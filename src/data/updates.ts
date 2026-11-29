@@ -29,6 +29,16 @@ export const RETIRED_IDS = ['2026-10-05-sounds', '2026-10-31-hoeher-tiefer-5'];
 
 export const UPDATES: UpdateNote[] = [
   {
+    id: '2026-11-29-talente',
+    date: '29.11.2026',
+    title: 'Mehr junge Spieler und genauerer Altersfilter',
+    items: [
+      '33 neue echte Spieler, vor allem 16- bis 18-Jährige: z. B. Chris Rigg, Giovanni Leoni, Reggie Walsh, Luca Reggiani, Wael Mohya, Joan Martínez, Anísio Cabral, Darryl Bakola.',
+      'Altersfilter mit einzelnen Jahrgängen (16, 17, 18, 19 …) statt grober Spannen. Mehrere gleichzeitig wählbar, an jedem Knopf steht die Anzahl.',
+      'Neu: Filter nach Position und Sortieren nach Wertung, Potenzial oder Alter. In der Liste steht jetzt auch das Potenzial.',
+    ],
+  },
+  {
     id: '2026-11-28-revierkampf-look',
     date: '28.11.2026',
     title: 'Revierkampf: neuer Look, mehr Wumms',

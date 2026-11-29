@@ -6419,3 +6419,13 @@ button.cz-chips > svg:last-child { margin-left: 2px; padding: 2px; border-radius
 @keyframes rk-pop { from { opacity: 0; transform: scale(.86) translateY(10px); } }
 @keyframes rk-star { 0% { opacity: .18; transform: scale(.3) rotate(-30deg); } 70% { transform: scale(1.35) rotate(8deg); } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rk-over.end, .rk-over.end section, .rk-stars span.on { animation: none; } }
+/* Echte Spieler: Altersfilter mit Jahrgängen */
+.real-ages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 2px; }
+.real-ages > small { width: 100%; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.real-ages .chip { min-height: 36px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.real-ages .chip em { font-style: normal; font-size: .7rem; opacity: .6; }
+.real-ages .chip:disabled { opacity: .3; }
+.real-filter select { min-width: 0; padding-left: 12px; padding-right: 30px; font-size: .9rem; text-overflow: ellipsis; }
+.real-filter select[aria-label="Sortieren"] { grid-column: 1 / -1; }
+.real-ages .chip { min-height: 34px; padding: 5px 10px; font-size: .86rem; }
+@media (max-width: 380px) { .real-filter { grid-template-columns: 1fr; } }

@@ -360,27 +360,49 @@ function OriginWheel({ result, onResult }: { result: OriginId | null; onResult: 
   );
 }
 
+/** Altersfilter: einzelne Jahrgänge für die Jungen, danach Spannen. */
 const AGE_RANGES: { label: string; range: [number, number] }[] = [
-  { label: 'Jedes Alter', range: [0, 99] },
-  { label: 'Bis 18 Jahre', range: [0, 18] },
-  { label: '19–21 Jahre', range: [19, 21] },
-  { label: '22–25 Jahre', range: [22, 25] },
-  { label: '26–29 Jahre', range: [26, 29] },
-  { label: 'Ab 30 Jahre', range: [30, 99] },
+  { label: 'Alle', range: [0, 99] },
+  { label: 'Bis 15', range: [0, 15] },
+  { label: '16', range: [16, 16] },
+  { label: '17', range: [17, 17] },
+  { label: '18', range: [18, 18] },
+  { label: '19', range: [19, 19] },
+  { label: '20', range: [20, 20] },
+  { label: '21', range: [21, 21] },
+  { label: '22–23', range: [22, 23] },
+  { label: '24–26', range: [24, 26] },
+  { label: '27–29', range: [27, 29] },
+  { label: '30–32', range: [30, 32] },
+  { label: '33+', range: [33, 99] },
+];
+type RealSort = 'ovr' | 'pot' | 'young';
+const SORTS: { id: RealSort; label: string }[] = [
+  { id: 'ovr', label: 'Wertung' },
+  { id: 'pot', label: 'Potenzial' },
+  { id: 'young', label: 'Jüngste' },
 ];
 
 function RealPlayer({ onCreate }: { onCreate: (c: Career) => void }) {
   const [query, setQuery] = useState('');
   const [leagueId, setLeagueId] = useState('');
-  const [age, setAge] = useState(0);
+  const [ages, setAges] = useState<number[]>([]);
+  const [position, setPosition] = useState('');
+  const [sort, setSort] = useState<RealSort>('ovr');
   const q = query.trim().toLowerCase();
-  const [minAge, maxAge] = AGE_RANGES[age].range;
-  const list = REAL_PLAYERS.filter(
+  // Ohne Altersfilter zählen: so sieht man an jedem Knopf, wie viele Spieler es in dem Alter gibt
+  const base = REAL_PLAYERS.filter(
     (p) =>
       (!q || p.name.toLowerCase().includes(q) || p.nation.toLowerCase().includes(q) || getClub(p.clubId).name.toLowerCase().includes(q)) &&
       (!leagueId || getClub(p.clubId).leagueId === leagueId) &&
-      p.age >= minAge && p.age <= maxAge,
-  ).sort((a, b) => b.ovr - a.ovr || a.age - b.age);
+      (!position || p.position === position),
+  );
+  const inRange = (age: number, i: number) => age >= AGE_RANGES[i].range[0] && age <= AGE_RANGES[i].range[1];
+  const list = base
+    .filter((p) => !ages.length || ages.some((i) => inRange(p.age, i)))
+    .sort((a, b) => (sort === 'pot' ? b.potential - a.potential || b.ovr - a.ovr : sort === 'young' ? a.age - b.age || b.potential - a.potential : b.ovr - a.ovr || a.age - b.age));
+  // Mehrere Altersknöpfe gleichzeitig möglich (z. B. 16 + 17 + 18); „Alle“ setzt zurück
+  const toggleAge = (i: number) => setAges((cur) => (i === 0 ? [] : cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]));
 
   const start = (p: RealPlayerTemplate) => onCreate(createCareer({ ...p }));
 
@@ -392,12 +414,28 @@ function RealPlayer({ onCreate }: { onCreate: (c: Career) => void }) {
           <option value="">Alle Ligen</option>
           {LEAGUES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
-        <select value={age} onChange={(e) => setAge(Number(e.target.value))} aria-label="Alter">
-          {AGE_RANGES.map((r, i) => <option key={r.label} value={i}>{r.label}</option>)}
+        <select value={position} onChange={(e) => setPosition(e.target.value)} aria-label="Position">
+          <option value="">Positionen</option>
+          {POSITIONS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value as RealSort)} aria-label="Sortieren">
+          {SORTS.map((x) => <option key={x.id} value={x.id}>Sortiert nach {x.label}</option>)}
         </select>
       </div>
+      <div className="real-ages" role="group" aria-label="Alter (Jahre)">
+        <small>Alter</small>
+        {AGE_RANGES.map((r, i) => {
+          const n = i === 0 ? base.length : base.filter((p) => inRange(p.age, i)).length;
+          const on = i === 0 ? !ages.length : ages.includes(i);
+          return (
+            <button key={r.label} type="button" className={`chip ${on ? 'active' : ''}`} aria-pressed={on} disabled={!n && !on} onClick={() => toggleAge(i)}>
+              {r.label}<em>{n}</em>
+            </button>
+          );
+        })}
+      </div>
       <p className="hint">
-        {list.length} Spieler · Werte sind eigene Schätzungen zum Saisonstart 2025/26 – keine offiziellen EA-Ratings.
+        {list.length} Spieler · Alter zum Saisonstart 2025/26 · Werte sind eigene Schätzungen – keine offiziellen EA-Ratings.
       </p>
       <ul className="real-list">
         {list.map((p) => (
@@ -406,7 +444,7 @@ function RealPlayer({ onCreate }: { onCreate: (c: Career) => void }) {
               <span className="save-ovr">{p.ovr}</span>
               <span className="grow">
                 <strong>{p.name}</strong>
-                <small>{p.position} · {p.age} Jahre · {getClub(p.clubId).name} · {p.nation}</small>
+                <small>{p.position} · {p.age} Jahre · Pot. {p.potential} · {getClub(p.clubId).name} · {p.nation}</small>
               </span>
               <span className="pill">Starten →</span>
             </button>

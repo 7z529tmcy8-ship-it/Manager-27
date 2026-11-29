@@ -706,7 +706,44 @@ const NOVEMBER_2026: typeof RAW = [
   ['Yassin Jemai', 'Tunesien', 'AV', 19, 56, 66, 'Hannover 96 II'],
 ];
 
-export const REAL_PLAYERS: RealPlayerTemplate[] = [...RAW, ...WONDERKIDS_2026, ...ADDITIONS_2026, ...WORLD_STARS_2026, ...DEPTH_2026, ...OCTOBER_2026, ...YOUTH_2026, ...YOUTH_2026_B, ...YOUTH_2026_C, ...NOVEMBER_2026]
+// Talente 16–18 (und ein paar 19-Jährige), Alter zum Saisonstart 2025/26 – Wertungen eigene Schätzungen
+const TALENTS_2026: typeof RAW = [
+  ['Chris Rigg', 'England', 'ZM', 18, 70, 85, 'Sunderland AFC'],
+  ['Trey Nyoni', 'England', 'ZM', 18, 64, 84, 'Liverpool FC'],
+  ['Giovanni Leoni', 'Italien', 'IV', 18, 72, 87, 'Liverpool FC'],
+  ['Jayden Danns', 'England', 'ST', 19, 63, 78, 'Liverpool FC'],
+  ['Divine Mukasa', 'England', 'ZOM', 18, 64, 84, 'Manchester City'],
+  ['Shumaira Mheuka', 'England', 'ST', 17, 60, 80, 'Chelsea FC'],
+  ['Reggie Walsh', 'England', 'ZM', 16, 60, 83, 'Chelsea FC'],
+  ['Tyrique George', 'England', 'FL', 19, 68, 80, 'Chelsea FC'],
+  ['Josh Acheampong', 'England', 'AV', 19, 67, 81, 'Chelsea FC'],
+  ['Jack Porter', 'England', 'TW', 17, 58, 80, 'Arsenal FC'],
+  ['Harrison Armstrong', 'England', 'ZM', 18, 62, 79, 'Everton FC'],
+  ['Lewis Miley', 'England', 'ZM', 19, 70, 83, 'Newcastle United'],
+  ['Luca Reggiani', 'Italien', 'IV', 17, 60, 82, 'Borussia Dortmund'],
+  ['Samuele Inácio', 'Italien', 'ST', 17, 59, 81, 'Borussia Dortmund'],
+  ['Felipe Chávez', 'Peru', 'ZM', 18, 61, 80, 'FC Bayern München'],
+  ['Wael Mohya', 'Deutschland', 'ZOM', 17, 61, 83, 'Borussia Mönchengladbach'],
+  ['Otto Stange', 'Deutschland', 'ST', 18, 60, 80, 'Hamburger SV'],
+  ['Guille Fernández', 'Spanien', 'ZM', 17, 61, 83, 'FC Barcelona'],
+  ['Jofre Torrents', 'Spanien', 'AV', 18, 62, 79, 'FC Barcelona'],
+  ['Diego Aguado', 'Spanien', 'IV', 18, 62, 79, 'Real Madrid'],
+  ['Joan Martínez', 'Spanien', 'IV', 18, 63, 83, 'Real Madrid'],
+  ['Daniel Yáñez', 'Spanien', 'FL', 18, 60, 79, 'Real Madrid'],
+  ['Pablo García', 'Spanien', 'FL', 19, 66, 81, 'Real Betis'],
+  ['Jan Virgili', 'Spanien', 'FL', 19, 67, 80, 'RCD Mallorca'],
+  ['Anísio Cabral', 'Portugal', 'ST', 17, 58, 82, 'Benfica Lissabon'],
+  ['Martim Fernandes', 'Portugal', 'AV', 19, 71, 83, 'FC Porto'],
+  ['Aaron Bouwman', 'Niederlande', 'IV', 18, 63, 80, 'Ajax Amsterdam'],
+  ['Rayane Bounida', 'Belgien', 'ZOM', 19, 66, 82, 'Ajax Amsterdam'],
+  ['Vasilije Adžić', 'Montenegro', 'ZM', 19, 67, 82, 'Juventus Turin'],
+  ['Quentin Ndjantou', 'Frankreich', 'ST', 18, 62, 81, 'Paris Saint-Germain'],
+  ['Rémi Himbert', 'Frankreich', 'ZM', 17, 60, 81, 'Olympique Lyon'],
+  ['Enzo Molebe', 'Frankreich', 'ST', 18, 61, 80, 'Olympique Lyon'],
+  ['Darryl Bakola', 'Frankreich', 'ZM', 18, 64, 82, 'Olympique Marseille'],
+];
+
+export const REAL_PLAYERS: RealPlayerTemplate[] = [...RAW, ...WONDERKIDS_2026, ...ADDITIONS_2026, ...WORLD_STARS_2026, ...DEPTH_2026, ...OCTOBER_2026, ...YOUTH_2026, ...YOUTH_2026_B, ...YOUTH_2026_C, ...NOVEMBER_2026, ...TALENTS_2026]
   // Doppelte Namen (z. B. schon in älteren Listen) nur einmal
   .filter((p, i, all) => all.findIndex((q) => q[0] === p[0]) === i).map(
   ([name, nation, position, age, ovr, potential, club]) => ({
