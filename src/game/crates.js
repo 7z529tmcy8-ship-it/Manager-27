@@ -32,7 +32,7 @@ export function rollCrate(kind, boats, owned, rnd = Math.random) {
 }
 
 /** Kiste kaufen und Ergebnis in den Spielstand übernehmen. Gibt null zurück, wenn die Münzen nicht reichen. */
-export function buyCrate(save, kind, boats, rnd = Math.random) {
+export function buyCrate(save, kind, boats, rnd = Math.random) { // (Aktionspreise laufen über event.js)
   const c = CRATES[kind];
   if (save.coins < c.price) return null;
   const res = rollCrate(kind, boats, save.owned, rnd);

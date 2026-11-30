@@ -16,6 +16,7 @@ import { loops, setSound, sfx, stopLoops, unlock } from './game/sound.js';
 import { applyRun, loadSave, resetSave, storeSave } from './game/save.js';
 import { CRATES, RARITY_COLOR, buyCrate, rollCrate } from './game/crates.js';
 import { createCrateShow } from './game/crateShow.js';
+import { BOAT_DISCOUNT, DEALS, EVENT, claimFree, countdown, dealState, eventActive, payDeal } from './game/event.js';
 
 const save = loadSave();
 const params = new URLSearchParams(location.search);
@@ -513,6 +514,7 @@ function refreshMenu() {
   $('m-map').textContent = map.name; $('m-stripe').style.background = stripeOf(map);
   $('m-boat').textContent = getBoat(save.boat).name;
   $('btn-login').textContent = save.name ? save.name : 'Anmelden';
+  $('btn-shop').classList.toggle('sale', eventActive());
   const r = save.records;
   $('m-pills').innerHTML = [
     ['i-trophy', `Bestwert ${fmt(save.best)}`], ['i-siren', `Stufe ${r.level || '–'}`], ['i-wreck', `${r.destroyed} versenkt`], ['i-coin', `${fmt(save.coins)}`],
@@ -539,6 +541,7 @@ function renderGarage() {
   $('garage-list').append(n);
 }
 // Shop
+const crateQueue = [];
 function openCrate(kind, free = false) {
   unlock();
   let res;
@@ -553,6 +556,7 @@ function openCrate(kind, free = false) {
 function renderShop() {
   $('shop-coins').innerHTML = `<span class="pill"><svg class="ic"><use href="#i-coin"/></svg>${fmt(save.coins)}</span>`;
   $('shop-list').innerHTML = '';
+  if (eventActive()) $('shop-list').append(cyberSection());
   // Kisten
   const VAR = { holz: ['#8a5a32', '#b8c2d0'], gold: ['#d9a92f', '#b04bff'], legendaer: ['#4a2660', '#ff9d1a'] };
   const row = document.createElement('div'); row.className = 'crate-row';
@@ -570,10 +574,10 @@ function renderShop() {
   $('shop-list').append(note);
   const forSale = BOATS.filter((b) => !save.owned.includes(b.id) && RARITY[b.rarity].price);
   for (const b of forSale) {
-    const price = RARITY[b.rarity].price, can = save.coins >= price;
+    const full = RARITY[b.rarity].price, price = eventActive() ? Math.round(full * (1 - BOAT_DISCOUNT) / 10) * 10 : full, can = save.coins >= price;
     const el = document.createElement('button');
     el.className = 'card item';
-    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name}</small>${statRows(b.stats)}</span><span class="tag buy">${fmt(price)}</span>`;
+    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name}</small>${statRows(b.stats)}</span>${price < full ? `<span class="was">${fmt(full)}</span>` : ''}<span class="tag buy">${fmt(price)}</span>`;
     el.onclick = () => { if (!can) { toast('Zu wenig Münzen'); return; } save.coins -= price; save.owned.push(b.id); save.boat = b.id; storeSave(save); sfx.coin(); setPlayerBoat(b.id); renderShop(); };
     $('shop-list').append(el);
   }
@@ -583,6 +587,70 @@ function renderShop() {
     $('shop-list').append(n);
   }
 }
+// ---------- Cyber Monday ----------
+const ICON = (id) => `<svg class="ic"><use href="#${id}"/></svg>`;
+function cyberSection() {
+  const sec = document.createElement('section');
+  sec.className = 'cyber';
+  sec.innerHTML = `
+    <div class="cy-head">
+      <div class="cy-title"><span class="cy-glitch" data-t="CYBER">CYBER</span><span class="cy-glitch b" data-t="MONDAY">MONDAY</span></div>
+      <div class="cy-timer">${ICON('i-clock')}<span>Endet in</span><b id="cy-countdown">${countdown()}</b></div>
+    </div>
+    <p class="cy-sub">Cyber Week bis So, 06.12. · alle Boote −${Math.round(BOAT_DISCOUNT * 100)} % · nur mit Spielmünzen</p>
+    <div class="cy-free"></div>
+    <div class="cy-deals"></div>`;
+  const free = sec.querySelector('.cy-free'), deals = sec.querySelector('.cy-deals');
+  for (const d of DEALS) {
+    const st = dealState(save, d);
+    const el = document.createElement('button');
+    if (d.kind === 'free') {
+      el.className = `cy-gift${st === 'open' ? ' ready' : ' done'}`;
+      el.innerHTML = `<span class="cy-gift-ic">${ICON(d.reward.crate ? 'i-crate' : 'i-gift')}</span><span class="cy-gift-txt"><small>GRATIS</small><b>${d.title}</b><em>${d.text}</em></span>
+        <span class="cy-cta">${st === 'open' ? 'Abholen' : st === 'tomorrow' ? 'Morgen wieder' : `${ICON('i-check')}Abgeholt`}</span>`;
+      el.disabled = st !== 'open';
+      el.onclick = () => {
+        const r = claimFree(save, d);
+        if (!r) return;
+        storeSave(save);
+        if (r.coins) { sfx.coin(); buzz(20); toast(`+${fmt(r.coins)} Münzen!`); renderShop(); burstCoins(el); }
+        if (r.crate) openCrate(r.crate, true);
+      };
+      free.append(el);
+    } else {
+      const can = save.coins >= d.price;
+      el.className = `cy-deal${can ? '' : ' poor'}`;
+      const VAR = { holz: ['#8a5a32', '#b8c2d0'], gold: ['#d9a92f', '#b04bff'], legendaer: ['#4a2660', '#ff9d1a'] };
+      const crates = d.kind === 'bundle' ? d.crates : [d.crate];
+      el.innerHTML = `<span class="cy-badge">${d.badge}</span>
+        <span class="cy-crates">${crates.map((c) => `<i style="background:${VAR[c][0]};--gem:${VAR[c][1]}"></i>`).join('')}</span>
+        <b>${d.title}</b>
+        <span class="cy-price"><s>${fmt(d.was)}</s><span>${ICON('i-coin')}${fmt(d.price)}</span></span>`;
+      el.onclick = () => {
+        const list = payDeal(save, d);
+        if (!list) { toast(`Zu wenig Münzen – du brauchst ${fmt(d.price)}`); sfx.tap(); return; }
+        storeSave(save);
+        crateQueue.push(...list.slice(1));
+        openCrate(list[0], true);
+      };
+      deals.append(el);
+    }
+  }
+  return sec;
+}
+/** Kleiner Münzregen aus einem Knopf (rein optisch) */
+function burstCoins(el) {
+  const r = el.getBoundingClientRect();
+  for (let i = 0; i < 14; i++) {
+    const c = document.createElement('i'); c.className = 'cy-coin';
+    c.style.left = `${r.left + r.width * 0.75}px`; c.style.top = `${r.top + r.height / 2}px`;
+    c.style.setProperty('--dx', `${(Math.random() - 0.5) * 220}px`); c.style.setProperty('--dy', `${-60 - Math.random() * 160}px`);
+    c.style.animationDelay = `${i * 0.02}s`;
+    document.body.append(c); setTimeout(() => c.remove(), 1100);
+  }
+}
+setInterval(() => { const el = document.getElementById('cy-countdown'); if (el) el.textContent = countdown(); }, 1000);
+
 // Karten
 function renderMaps() {
   $('map-list').innerHTML = '';
@@ -644,7 +712,7 @@ const crateShow = createCrateShow({
   makeBoatMesh: (id) => meshFromBoxes(getBoat(id).model()),
   vibe: (ms) => buzz(ms),
   onDrive: (id) => { save.boat = id; storeSave(save); setPlayerBoat(id); setMode('menu'); startRun(); },
-  onDone: () => { setMode('menu'); renderShop(); showScreen('scr-shop'); },
+  onDone: () => { if (crateQueue.length) { openCrate(crateQueue.shift(), true); return; } setMode('menu'); renderShop(); showScreen('scr-shop'); },
 });
 
 // ---------- Start ----------
