@@ -22,6 +22,9 @@ export const PALETTE = {
   licht: ['#fff3b0', 'leuchten'], lichtR: ['#ff5040', 'leuchten'], lichtG: ['#40ff80', 'leuchten'], rueck: ['#ff2a2a', 'rueck'],
   rumpf: ['#f2f0ea', 'lack'], rumpfB: ['#2a5fa8', 'lack'], netz: ['#3d4a3a', 'matt'],
   moewe: ['#ffffff', 'matt'], moeweF: ['#c9ced6', 'matt'],
+  // Boote
+  nachtblau: ['#12306b', 'lack'], nwKiel: ['#0b1838', 'lack'], nwGlas: ['#1b2a3a', 'glas'], teak: ['#b07a44', 'matt'],
+  creme: ['#efe6d2', 'matt'], gummi: ['#1c1d21', 'matt'],
 };
 
 // ---------- Modelle ----------

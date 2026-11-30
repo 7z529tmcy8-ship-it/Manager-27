@@ -291,6 +291,13 @@ export function createWorld(seed, mapId = 'gemischt') {
           for (let k = 3; k <= 7 && !ok; k++) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!isWater(tileType(x + dx * k, z + dz * k))) { ok = true; break; }
         }
         if (ok && reach(x, z) < 2500) ok = false;
+        // Kein Fischerboot / keine Boje direkt am Startplatz (dort schwimmt später das eigene Boot)
+        if (ok) {
+          for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1 && ok; dx++) {
+            const c = chunk(Math.floor(x / CHUNK) + dx, Math.floor(z / CHUNK) + dz);
+            if (c.deco.some((d) => (d.kind === 'fishboat' || d.kind === 'buoy') && Math.hypot(d.x - x, d.z - z) < 7)) ok = false;
+          }
+        }
         if (ok) return { x: x + 0.5, z: z + 0.5 };
       }
     }

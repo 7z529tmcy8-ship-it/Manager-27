@@ -24,8 +24,9 @@ export function makeMaterials() {
     land: new THREE.MeshLambertMaterial({ vertexColors: true }),
     matt: new THREE.MeshLambertMaterial({ vertexColors: true }),
     lack: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05 }),
-    glas: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.7 }),
-    chrom: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 1 }),
+    // Ohne Umgebungsbild wirken echte Metalle schwarz – daher nur leicht metallisch, dafür glänzend
+    glas: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.25 }),
+    chrom: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.35 }),
     leuchten: new THREE.MeshBasicMaterial({ vertexColors: true }),
     rueck: new THREE.MeshBasicMaterial({ vertexColors: true }),
   };

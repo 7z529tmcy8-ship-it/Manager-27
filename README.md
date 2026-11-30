@@ -29,5 +29,6 @@ Adresse mit `?seed=123&karte=hafen` öffnet eine bestimmte Welt.
 npm test                                   # Welt-Tests (Determinismus, Erreichbarkeit, Kacheltypen, Tempo)
 node tools/topview.mjs 7 gemischt 768 0 0 bilder/draufsicht.png    # Draufsicht als Bild
 node tools/welt-bilder.cjs 390 844 test    # Bilder im Spiel + Leistung (Playwright, Seite muss laufen)
+node tools/boot-ansichten.cjs nachtwal     # drei Ansichten eines Boots + Test auf allen Karten
 ```
 Three.js r170 liegt in `vendor/` (MIT-Lizenz, siehe `vendor/three-LICENSE.txt`).

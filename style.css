@@ -45,3 +45,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; col
 .perf { position: fixed; left: 12px; bottom: calc(var(--safe-b) + 10px); padding: 4px 10px; border-radius: 999px; background: rgba(16, 21, 31, .72); color: #fff; font-size: .7rem; font-weight: 600; pointer-events: none; max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) { .title b, .title small { display: none; } .title { padding: 10px; } }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
+
+.garage { display: flex; flex-direction: column; gap: 6px; }
+.boatcard { display: flex; gap: 10px; align-items: center; text-align: left; padding: 8px 10px; border: var(--line); border-radius: 14px; background: #fff; box-shadow: 0 3px 0 var(--ink); font: inherit; color: var(--ink); cursor: pointer; }
+.boatcard i { flex: none; width: 34px; height: 34px; border-radius: 10px; border: var(--line); }
+.boatcard span { display: flex; flex-direction: column; min-width: 0; }
+.boatcard small { font-size: .72rem; color: #4b5568; font-weight: 500; }
+.boatcard:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }

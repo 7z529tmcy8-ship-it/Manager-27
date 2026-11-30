@@ -1,0 +1,74 @@
+// Boote (Garage). Jedes Boot: Werte nach Seltenheit, Besonderheit, Modell als Quader-Liste (siehe world/models.js).
+// Ausrichtung der Modelle: Bug zeigt nach +z, Backbord (links) = +x, Steuerbord (rechts) = −x, Wasserlinie y = 0.
+
+export const RARITY = {
+  gewoehnlich: { name: 'Gewöhnlich', price: 250 },
+  selten: { name: 'Selten', price: 600 },
+  episch: { name: 'Episch', price: 1500 },
+  legendaer: { name: 'Legendär', price: 4000 },
+  mythisch: { name: 'Mythisch', price: null }, // nur Belohnung
+};
+
+// ---------- Nachtwal: tiefblaue Yacht mit breitem Prallbalken ----------
+function nachtwal() {
+  const m = [];
+  // Rumpf (V-Form): schmaler Kiel unter Wasser, breiter Rumpf darüber
+  m.push([0, -3, -2, 11, 3, 52, 'nwKiel']);
+  m.push([0, -1.5, -2, 16, 1.5, 54, 'nwKiel']);
+  m.push([0, 0, -2, 19, 6, 56, 'nachtblau']);
+  // Bug: zwei schräge Seitenplatten zur Spitze + Füllung (gedrehtes Quadrat)
+  m.push([4.75, -1, 32, 1.6, 7, 15.3, 'nachtblau', 0, -0.67]);
+  m.push([-4.75, -1, 32, 1.6, 7, 15.3, 'nachtblau', 0, 0.67]);
+  m.push([0, -1, 27, 13, 7, 13, 'nachtblau', 0, 0.785]);
+  m.push([0, -2.5, 27, 9, 1.6, 9, 'nwKiel', 0, 0.785]);
+  // Zierstreifen und Bullaugen
+  m.push([0, 4.4, -2, 19.3, 0.6, 56.3, 'weiss']);
+  m.push([4.8, 4.4, 32, 1.9, 0.6, 15.5, 'weiss', 0, -0.67], [-4.8, 4.4, 32, 1.9, 0.6, 15.5, 'weiss', 0, 0.67]);
+  for (const z of [-14, -6, 2, 10]) for (const x of [9.6, -9.6]) m.push([x, 2.2, z, 0.25, 1.2, 1.8, 'nwGlas']);
+  // Deck (Teak) und Badeplattform
+  m.push([0, 6, -2, 18, 0.5, 55, 'teak']);
+  m.push([0, 6, 27, 12, 0.5, 12, 'teak', 0, 0.785]);
+  m.push([0, 1, -32, 17, 1, 4, 'teak']);
+  m.push([0, 2, -30.2, 3, 3, 0.5, 'orange'], [0, 2.8, -30.5, 1.4, 1.4, 0.3, 'nachtblau']);
+  // Hauptkabine: weißer Aufbau, dunkles Fensterband, schräge Front
+  m.push([0, 6.5, -5, 15, 7, 30, 'weiss']);
+  m.push([0, 8.6, -5, 15.2, 2.4, 26, 'nwGlas']);
+  m.push([0, 6.5, 11, 15, 7.2, 3.5, 'weiss', -0.55]);
+  m.push([0, 8.4, 12.4, 13, 2.6, 0.3, 'nwGlas', -0.55]);
+  // Flybridge: Deck, Steuerstand, Scheibe, Sitzbank
+  m.push([0, 13.5, -8, 14, 0.6, 22, 'weiss']);
+  m.push([0, 14.1, -1, 6, 3, 3, 'weiss'], [0, 17.1, 0.2, 6, 2, 0.3, 'glas', -0.6]);
+  m.push([0, 14.1, -12, 10, 1.6, 4, 'creme'], [0, 15.7, -13.6, 10, 2, 0.8, 'creme']);
+  // Radarbügel (Chrom) mit Radar und Toplicht
+  m.push([5.5, 14.1, -15, 1, 7, 1.2, 'chrom', -0.25], [-5.5, 14.1, -15, 1, 7, 1.2, 'chrom', -0.25]);
+  m.push([0, 20.6, -16.7, 12, 1, 2, 'chrom']);
+  m.push([0, 21.6, -16.7, 5, 0.8, 1.5, 'weiss'], [0, 21.6, -18, 0.5, 2.2, 0.5, 'licht']);
+  // Reling am Vordeck (Chrom)
+  for (const x of [8.4, -8.4]) {
+    m.push([x, 9.2, 10, 0.35, 0.35, 16, 'chrom']);
+    for (const z of [3, 10, 17]) m.push([x, 6.5, z, 0.35, 2.7, 0.35, 'chrom']);
+  }
+  m.push([4.4, 9.2, 30, 0.35, 0.35, 11, 'chrom', 0, -0.67], [-4.4, 9.2, 30, 0.35, 0.35, 11, 'chrom', 0, 0.67]);
+  // Positionslichter: Backbord rot (+x), Steuerbord grün (−x), Hecklicht weiß
+  m.push([7.7, 6.9, 10, 0.6, 0.9, 1.3, 'lichtR'], [-7.7, 6.9, 10, 0.6, 0.9, 1.3, 'lichtG']);
+  m.push([0, 5.2, -30.2, 1.2, 0.6, 0.3, 'licht']);
+  // Prallbalken: dicker Gummibalken quer vor dem Bug, Chromkappen, Streben
+  m.push([2.5, 1.5, 36.3, 1.6, 2.4, 3, 'grau'], [-2.5, 1.5, 36.3, 1.6, 2.4, 3, 'grau']);
+  m.push([0, 0.5, 38.6, 16, 4.2, 2.8, 'gummi']);
+  m.push([0, 4.7, 38.6, 16.2, 0.5, 3, 'chrom']);
+  m.push([8.4, 0.4, 38.6, 1.2, 4.4, 3.2, 'chrom'], [-8.4, 0.4, 38.6, 1.2, 4.4, 3.2, 'chrom']);
+  return m;
+}
+
+export const BOATS = [
+  {
+    id: 'nachtwal', name: 'Nachtwal', group: 'Alltag & Luxus', kind: 'Yacht', rarity: 'episch', color: '#12306b',
+    special: { id: 'rammbug', name: 'Prallbalken', ram: 1.4, text: 'Breiter Balken am Bug schiebt Verfolger weg (Rammkraft ×1,4)' },
+    // Episch-Grundwerte; Yacht = groß und schwer: Tempo am unteren Rand, mehr Leben; Prallbalken = etwas mehr Masse
+    stats: { maxSpeed: 28, accel: 8.5, steer: 1.8, grip: 0.82, mass: 1.35, hp: 150 },
+    length: 19.5, width: 4.8, wake: true,
+    model: nachtwal,
+  },
+];
+
+export const getBoat = (id) => BOATS.find((b) => b.id === id) ?? BOATS[0];

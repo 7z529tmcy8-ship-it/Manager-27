@@ -9,6 +9,7 @@ import { buildChunkMesh, disposeGroup, makeMaterials } from './world/chunks.js';
 import { addBoxes, gullBody, gullWing, rgb } from './world/models.js';
 import { mapColor } from './world/mapcolors.js';
 import { seedFrom } from './rng.js';
+import { BOATS, RARITY, getBoat } from './boats/boats.js';
 
 // ---------- Einstellungen / Spielstand ----------
 const SAVE = 'wj-welt-v1';
@@ -18,7 +19,7 @@ const state = {
   seed: params.has('seed') ? seedFrom(params.get('seed')) : saved.seed ?? 7,
   map: params.get('karte') || saved.map || 'gemischt',
 };
-const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map })); } catch { /* ohne Speicher */ } };
+const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: saved.boat })); } catch { /* ohne Speicher */ } };
 
 // ---------- Grafik ----------
 const canvas = document.getElementById('game');
@@ -99,11 +100,39 @@ const gulls = Array.from({ length: 9 }, (_, i) => {
   return { g, l, r, a: i * 0.7, rad: 14 + (i % 3) * 9, h: 12 + (i % 4) * 3, sp: 0.35 + (i % 3) * 0.12, cx: 0, cz: 0 };
 });
 
+// ---------- Boot (Garage-Vorschau: schwimmt am Startpunkt, noch ohne Fahren) ----------
+const boatState = { id: saved.boat || BOATS[0].id, x: 0, z: 0, heading: 0.4 };
+let boatGroup = null;
+function buildBoat(id) {
+  if (boatGroup) { scene.remove(boatGroup); disposeGroup(boatGroup); }
+  const bufs = {};
+  addBoxes(bufs, getBoat(id).model(), { x: 0, y: 0, z: 0 });
+  boatGroup = new THREE.Group();
+  let tris = 0;
+  for (const [name, b] of Object.entries(bufs)) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, mats[name] ?? mats.matt);
+    mesh.castShadow = name !== 'leuchten'; mesh.receiveShadow = true;
+    boatGroup.add(mesh); tris += b.pos.length / 9;
+  }
+  boatGroup.userData.tris = tris;
+  scene.add(boatGroup);
+}
+function placeBoat(x, z) { boatState.x = x; boatState.z = z; }
+// Leerlauf-Blasen am Heck (die echte Heckwelle kommt mit der Fahr-Physik)
+const bubbleGeo = new THREE.BoxGeometry(0.35, 0.12, 0.35);
+const bubbleMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 });
+const bubbles = Array.from({ length: 18 }, (_, i) => { const m = new THREE.Mesh(bubbleGeo, bubbleMat); scene.add(m); return { m, t: i / 18 }; });
+
 // ---------- Kamera (schräg von oben, folgt weich) ----------
-const cam = { x: 0, z: 0, dist: 70, yaw: 0.6, tx: 0, tz: 0, tdist: 70, tyaw: 0.6, shake: 0 };
+const cam = { x: 0, z: 0, dist: 70, yaw: 0.6, tx: 0, tz: 0, tdist: 70, tyaw: 0.6, shake: 0, pitch: 0.95 };
 function spawn(biome = -1) {
   const p = world.findSpawn(0, 0, biome, true);
   cam.tx = cam.x = p.x * TILE; cam.tz = cam.z = p.z * TILE;
+  placeBoat(cam.x, cam.z);
   for (const g of gulls) { g.cx = cam.x; g.cz = cam.z; }
 }
 spawn();
@@ -184,7 +213,7 @@ function updateAtmosphere(f) {
 
 // ---------- Zeichnen ----------
 function render() {
-  const pitch = 0.95; // ~54° von oben
+  const pitch = cam.pitch; // ~54° von oben
   const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
   const hz = Math.cos(pitch) * cam.dist, hy = Math.sin(pitch) * cam.dist;
   camera.position.set(cam.x + s * hz, hy, cam.z + c * hz);
@@ -192,6 +221,18 @@ function render() {
   sun.position.set(cam.x + SUN_DIR.x * 150, SUN_DIR.y * 150, cam.z + SUN_DIR.z * 150);
   sun.target.position.set(cam.x, 0, cam.z);
   mats.water.uniforms.uTime.value = simTime;
+  if (boatGroup) {
+    const b = getBoat(boatState.id);
+    boatGroup.position.set(boatState.x, Math.sin(simTime * 1.3) * 0.12 - 0.05, boatState.z);
+    boatGroup.rotation.set(Math.sin(simTime * 0.9) * 0.025, boatState.heading, Math.sin(simTime * 1.1 + 1) * 0.035, 'YXZ');
+    const sx = Math.sin(boatState.heading), sz = Math.cos(boatState.heading), back = b.length * 0.42;
+    for (const p of bubbles) {
+      p.t = (p.t + 0.004) % 1;
+      const d = back + p.t * 4, side = Math.sin(p.t * 40 + p.m.id) * 1.6 * p.t;
+      p.m.position.set(boatState.x - sx * d + sz * side, 0.1, boatState.z - sz * d - sx * side);
+      p.m.scale.setScalar(1 + p.t * 2.5); p.m.visible = b.wake;
+    }
+  }
   for (const g of gulls) {
     const x = g.cx + Math.cos(g.a) * g.rad, z = g.cz + Math.sin(g.a) * g.rad;
     g.g.position.set(x, g.h + Math.sin(simTime * 0.8 + g.a) * 1.5, z);
@@ -245,9 +286,39 @@ for (const bm of BIOMES) {
   b.onclick = () => teleportBiome(bm.id);
   tpList.append(b);
 }
+const garage = $('garage');
+for (const bt of BOATS) {
+  const st = bt.stats;
+  const el = document.createElement('button');
+  el.className = 'boatcard'; el.dataset.id = bt.id;
+  el.innerHTML = `<i style="background:${bt.color}"></i><span><b>${bt.name}</b><small>${bt.kind} · ${RARITY[bt.rarity].name}${RARITY[bt.rarity].price ? ` · ${RARITY[bt.rarity].price} Münzen` : ''}</small><small>${bt.special.text}</small><small>Tempo ${st.maxSpeed} m/s · Leben ${st.hp} · Masse ${String(st.mass).replace('.', ',')}</small></span>`;
+  el.onclick = () => { boatState.id = bt.id; try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: bt.id })); } catch { /* egal */ } buildBoat(bt.id); cam.tx = boatState.x; cam.tz = boatState.z; cam.tdist = 35; };
+  garage.append(el);
+}
+buildBoat(boatState.id);
 $('seed').value = state.seed;
-$('seed-go').onclick = () => { state.seed = seedFrom($('seed').value || '7'); $('seed').value = state.seed; persist(); rebuild(); };
-$('seed-rnd').onclick = () => { state.seed = Math.floor(Math.random() * 1e6); $('seed').value = state.seed; persist(); rebuild(); };
+$('seed-go').onclick = () => { state.seed = seedFrom($('seed').value || '7'); const garage = $('garage');
+for (const bt of BOATS) {
+  const st = bt.stats;
+  const el = document.createElement('button');
+  el.className = 'boatcard'; el.dataset.id = bt.id;
+  el.innerHTML = `<i style="background:${bt.color}"></i><span><b>${bt.name}</b><small>${bt.kind} · ${RARITY[bt.rarity].name}${RARITY[bt.rarity].price ? ` · ${RARITY[bt.rarity].price} Münzen` : ''}</small><small>${bt.special.text}</small><small>Tempo ${st.maxSpeed} m/s · Leben ${st.hp} · Masse ${String(st.mass).replace('.', ',')}</small></span>`;
+  el.onclick = () => { boatState.id = bt.id; try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: bt.id })); } catch { /* egal */ } buildBoat(bt.id); cam.tx = boatState.x; cam.tz = boatState.z; cam.tdist = 35; };
+  garage.append(el);
+}
+buildBoat(boatState.id);
+$('seed').value = state.seed; persist(); rebuild(); };
+$('seed-rnd').onclick = () => { state.seed = Math.floor(Math.random() * 1e6); const garage = $('garage');
+for (const bt of BOATS) {
+  const st = bt.stats;
+  const el = document.createElement('button');
+  el.className = 'boatcard'; el.dataset.id = bt.id;
+  el.innerHTML = `<i style="background:${bt.color}"></i><span><b>${bt.name}</b><small>${bt.kind} · ${RARITY[bt.rarity].name}${RARITY[bt.rarity].price ? ` · ${RARITY[bt.rarity].price} Münzen` : ''}</small><small>${bt.special.text}</small><small>Tempo ${st.maxSpeed} m/s · Leben ${st.hp} · Masse ${String(st.mass).replace('.', ',')}</small></span>`;
+  el.onclick = () => { boatState.id = bt.id; try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: bt.id })); } catch { /* egal */ } buildBoat(bt.id); cam.tx = boatState.x; cam.tz = boatState.z; cam.tdist = 35; };
+  garage.append(el);
+}
+buildBoat(boatState.id);
+$('seed').value = state.seed; persist(); rebuild(); };
 $('btn-map').onclick = () => toggleMap();
 $('btn-menu').onclick = () => $('panel').classList.toggle('open');
 $('map-close').onclick = () => toggleMap(false);
@@ -314,7 +385,8 @@ mapCanvas.addEventListener('click', (e) => {
 // ---------- Test-Zugang für automatische Tests ----------
 window.__wj = {
   get world() { return world; }, cam, stats, chunks,
-  view(x, z, dist = cam.tdist, yaw = cam.tyaw) { cam.x = cam.tx = x; cam.z = cam.tz = z; cam.dist = cam.tdist = dist; cam.yaw = cam.tyaw = yaw; },
+  view(x, z, dist = cam.tdist, yaw = cam.tyaw, pitch = 0.95) { cam.x = cam.tx = x; cam.z = cam.tz = z; cam.dist = cam.tdist = dist; cam.yaw = cam.tyaw = yaw; cam.pitch = pitch; },
+  boat: boatState, boatTris: () => boatGroup?.userData.tris ?? 0, placeBoat,
   teleport: teleportBiome,
   setMap(id, seed) { if (seed !== undefined) state.seed = seed; state.map = id; rebuild(); },
   pending: () => updateChunks(0),
