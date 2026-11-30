@@ -1,66 +1,61 @@
-// Wellenjagd – Schritt 1: die Wasserwelt (noch ohne Boote und Verfolger).
-// Feste 60-Hz-Spiellogik, getrennt vom Zeichnen. Kamera schräg von oben, folgt weich.
+// Wellenjagd – Verfolgungsjagd auf dem Wasser.
+// Feste 60-Hz-Spiellogik, getrennt vom Zeichnen. Kamera schräg von oben hinter dem Boot, folgt weich, wackelt bei Aufprall.
 
 import * as THREE from '../vendor/three.module.min.js';
 import { createWorld } from './world/gen.js';
-import { BIOMES, BIOME_INDEX, MAPS } from './world/biomes.js';
-import { TILES, TILE, CHUNK, CHUNK_M } from './world/tiles.js';
-import { buildChunkMesh, disposeGroup, makeMaterials } from './world/chunks.js';
-import { addBoxes, gullBody, gullWing, rgb } from './world/models.js';
-import { mapColor } from './world/mapcolors.js';
-import { seedFrom } from './rng.js';
+import { BIOMES, MAPS } from './world/biomes.js';
+import { TILE, CHUNK_M } from './world/tiles.js';
+import { buildChunkMesh, disposeGroup, hideBreakable, makeMaterials } from './world/chunks.js';
+import { addBoxes, coinModel, gullBody, gullWing, policeModel, ringModel, rgb } from './world/models.js';
 import { BOATS, RARITY, getBoat } from './boats/boats.js';
+import { newRun, stepRun } from './game/run.js';
+import { levelOf, levelProgress } from './game/police.js';
+import { speedOf } from './game/physics.js';
+import { createFx } from './game/fx.js';
+import { loops, setSound, sfx, stopLoops, unlock } from './game/sound.js';
+import { applyRun, loadSave, resetSave, storeSave } from './game/save.js';
 
-// ---------- Einstellungen / Spielstand ----------
-const SAVE = 'wj-welt-v1';
+const save = loadSave();
 const params = new URLSearchParams(location.search);
-const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE) || '{}'); } catch { return {}; } })();
-const state = {
-  seed: params.has('seed') ? seedFrom(params.get('seed')) : saved.seed ?? 7,
-  map: params.get('karte') || saved.map || 'gemischt',
-};
-const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: saved.boat })); } catch { /* ohne Speicher */ } };
+if (params.has('karte')) save.map = params.get('karte');
+setSound(save.opts.sound);
 
 // ---------- Grafik ----------
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4;
 renderer.setPixelRatio(Math.min(lowEnd ? 1.5 : 2, window.devicePixelRatio || 1));
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = save.opts.shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fd3ff');
 scene.fog = new THREE.Fog('#a9ddff', 120, 330);
-const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 900);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 900);
 const hemi = new THREE.HemisphereLight('#bfe6ff', '#2a6a7a', 1.1);
-scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff4dc', 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(lowEnd ? 1024 : 2048, lowEnd ? 1024 : 2048);
-const SH = 90;
-Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 400 });
+Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 400 });
 sun.shadow.bias = -0.0004;
-scene.add(sun, sun.target);
+scene.add(hemi, sun, sun.target);
 const SUN_DIR = new THREE.Vector3(0.45, 0.85, 0.3).normalize();
 const mats = makeMaterials();
 mats.water.uniforms.uSunDir.value.copy(SUN_DIR);
+const fx = createFx(scene, lowEnd);
 
 // ---------- Welt + Chunks ----------
-let world = createWorld(state.seed, state.map);
-const chunks = new Map(); // key → { group, tris, ms }
-const stats = { built: 0, msTotal: 0, msMax: 0, tris: 0 };
+let world = null;
+let broken = new Set();
+const chunks = new Map();
 const VIEW_R = lowEnd ? 3 : 4;
-
-function clearChunks() {
+function setWorld(seed, mapId) {
   for (const c of chunks.values()) { scene.remove(c.group); disposeGroup(c.group); }
-  chunks.clear();
-  Object.assign(stats, { built: 0, msTotal: 0, msMax: 0, tris: 0 });
+  chunks.clear(); broken = new Set();
+  world = createWorld(seed, mapId);
 }
-function updateChunks(budgetMs = 8) {
-  const ccx = Math.floor(cam.x / CHUNK_M), ccz = Math.floor(cam.z / CHUNK_M);
-  // Fehlende Chunks, nächste zuerst
+function updateChunks(cx, cz, budgetMs = 7) {
+  const ccx = Math.floor(cx / CHUNK_M), ccz = Math.floor(cz / CHUNK_M);
   const want = [];
   for (let dz = -VIEW_R; dz <= VIEW_R; dz++) for (let dx = -VIEW_R; dx <= VIEW_R; dx++) {
     if (dx * dx + dz * dz > (VIEW_R + 0.5) ** 2) continue;
@@ -69,129 +64,238 @@ function updateChunks(budgetMs = 8) {
   }
   want.sort((a, b) => a[0] - b[0]);
   const t0 = performance.now();
-  for (const [, cx, cz, key] of want) {
-    if (performance.now() - t0 > budgetMs && stats.built > 0) break;
-    const r = buildChunkMesh(world, cx, cz, mats);
-    scene.add(r.group);
-    chunks.set(key, r);
-    stats.built++; stats.msTotal += r.ms; stats.msMax = Math.max(stats.msMax, r.ms);
+  let built = 0;
+  for (const [, x, z, key] of want) {
+    if (built && performance.now() - t0 > budgetMs) break;
+    const r = buildChunkMesh(world, x, z, mats, broken);
+    scene.add(r.group); chunks.set(key, r); built++;
   }
-  // Entfernte Chunks abbauen
   for (const [key, c] of chunks) {
-    const { cx, cz } = c.group.userData;
-    if (Math.abs(cx - ccx) > VIEW_R + 1 || Math.abs(cz - ccz) > VIEW_R + 1) { scene.remove(c.group); disposeGroup(c.group); chunks.delete(key); }
+    const { cx: x, cz: z } = c.group.userData;
+    if (Math.abs(x - ccx) > VIEW_R + 1 || Math.abs(z - ccz) > VIEW_R + 1) { scene.remove(c.group); disposeGroup(c.group); chunks.delete(key); }
   }
-  stats.tris = 0;
-  for (const c of chunks.values()) stats.tris += c.tris;
-  return want.length;
+  return want.length - built;
+}
+/** Hindernisse der geladenen Chunks um (x, z) */
+function near(x, z) {
+  const fixed = [], breakables = [];
+  const ccx = Math.floor(x / CHUNK_M), ccz = Math.floor(z / CHUNK_M);
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const c = chunks.get(`${ccx + dx},${ccz + dz}`);
+    if (!c) continue;
+    for (const f of c.fixed) if (Math.abs(f.x - x) < 40 && Math.abs(f.z - z) < 40) fixed.push(f);
+    for (const b of c.breakables) if (!b.broken && Math.abs(b.x - x) < 40 && Math.abs(b.z - z) < 40) breakables.push(b);
+  }
+  return { fixed, breakables };
 }
 
-// ---------- Möwen (kreisen über dem Wasser) ----------
-const gullMat = mats.matt;
-function gullMesh(make) { const b = {}; addBoxes(b, make(), { x: 0, y: 0, z: 0 }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.matt.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.matt.col, 3)); g.computeVertexNormals(); return g; }
-const gullGeo = { body: gullMesh(gullBody), wing: gullMesh(gullWing) };
-const gulls = Array.from({ length: 9 }, (_, i) => {
+// ---------- Modelle → Meshes ----------
+function meshFromBoxes(boxes, cast = true) {
+  const bufs = {};
+  addBoxes(bufs, boxes, { x: 0, y: 0, z: 0 });
   const g = new THREE.Group();
-  const body = new THREE.Mesh(gullGeo.body, gullMat);
-  const l = new THREE.Mesh(gullGeo.wing, gullMat), r = new THREE.Mesh(gullGeo.wing, gullMat);
-  r.scale.x = -1;
-  g.add(body, l, r); g.scale.setScalar(0.9); body.castShadow = true;
-  scene.add(g);
-  return { g, l, r, a: i * 0.7, rad: 14 + (i % 3) * 9, h: 12 + (i % 4) * 3, sp: 0.35 + (i % 3) * 0.12, cx: 0, cz: 0 };
+  for (const [name, b] of Object.entries(bufs)) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mats[name] ?? mats.matt);
+    m.castShadow = cast && !['leuchten', 'sireneA', 'sireneB'].includes(name);
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+const template = {
+  streife: meshFromBoxes(policeModel('streife')), schnell: meshFromBoxes(policeModel('schnell')), kreuzer: meshFromBoxes(policeModel('kreuzer')),
+  coin: meshFromBoxes(coinModel(), false), turbo: meshFromBoxes(ringModel('turbo'), false), repair: meshFromBoxes(ringModel('heil'), false),
+};
+const cloneOf = (t) => { const g = new THREE.Group(); for (const m of t.children) { const c = new THREE.Mesh(m.geometry, m.material); c.castShadow = m.castShadow; c.receiveShadow = true; g.add(c); } return g; };
+
+// Eigenes Boot
+let playerMesh = null;
+function setPlayerBoat(id) {
+  if (playerMesh) scene.remove(playerMesh);
+  playerMesh = meshFromBoxes(getBoat(id).model());
+  scene.add(playerMesh);
+}
+
+// Möwen
+const gullGeo = { body: meshFromBoxes(gullBody(), false).children[0].geometry, wing: meshFromBoxes(gullWing(), false).children[0].geometry };
+const gulls = Array.from({ length: 8 }, (_, i) => {
+  const g = new THREE.Group(), l = new THREE.Mesh(gullGeo.wing, mats.matt), r = new THREE.Mesh(gullGeo.wing, mats.matt);
+  r.scale.x = -1; g.add(new THREE.Mesh(gullGeo.body, mats.matt), l, r); g.scale.setScalar(0.9); scene.add(g);
+  return { g, l, r, a: i * 0.8, rad: 16 + (i % 3) * 10, h: 14 + (i % 4) * 3, sp: 0.35 + (i % 3) * 0.12, cx: 0, cz: 0 };
 });
 
-// ---------- Boot (Garage-Vorschau: schwimmt am Startpunkt, noch ohne Fahren) ----------
-const boatState = { id: saved.boat || BOATS[0].id, x: 0, z: 0, heading: 0.4 };
-let boatGroup = null;
-function buildBoat(id) {
-  if (boatGroup) { scene.remove(boatGroup); disposeGroup(boatGroup); }
-  const bufs = {};
-  addBoxes(bufs, getBoat(id).model(), { x: 0, y: 0, z: 0 });
-  boatGroup = new THREE.Group();
-  let tris = 0;
-  for (const [name, b] of Object.entries(bufs)) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-    g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, mats[name] ?? mats.matt);
-    mesh.castShadow = name !== 'leuchten'; mesh.receiveShadow = true;
-    boatGroup.add(mesh); tris += b.pos.length / 9;
-  }
-  boatGroup.userData.tris = tris;
-  scene.add(boatGroup);
-}
-function placeBoat(x, z) { boatState.x = x; boatState.z = z; }
-// Leerlauf-Blasen am Heck (die echte Heckwelle kommt mit der Fahr-Physik)
-const bubbleGeo = new THREE.BoxGeometry(0.35, 0.12, 0.35);
-const bubbleMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 });
-const bubbles = Array.from({ length: 18 }, (_, i) => { const m = new THREE.Mesh(bubbleGeo, bubbleMat); scene.add(m); return { m, t: i / 18 }; });
+// ---------- Zustand ----------
+let mode = 'menu';          // menu | play | pause | end
+let run = null;
+let menuBoat = { x: 0, z: 0, heading: 0 };
+const views = new Map();    // Verfolger- und Sammel-Meshes nach id
+const cam = { x: 0, z: 0, y: 30, lx: 0, lz: 0, yaw: 0, orbit: 0, shake: 0, fov: 55 };
+let simTime = 0;
 
-// ---------- Kamera (schräg von oben, folgt weich) ----------
-const cam = { x: 0, z: 0, dist: 70, yaw: 0.6, tx: 0, tz: 0, tdist: 70, tyaw: 0.6, shake: 0, pitch: 0.95 };
-function spawn(biome = -1) {
-  const p = world.findSpawn(0, 0, biome, true);
-  cam.tx = cam.x = p.x * TILE; cam.tz = cam.z = p.z * TILE;
-  placeBoat(cam.x, cam.z);
-  for (const g of gulls) { g.cx = cam.x; g.cz = cam.z; }
+function newWorldForMenu() {
+  const seed = save.opts.randomWorld ? Math.floor(Math.random() * 1e6) : save.seed;
+  save.seed = seed; storeSave(save);
+  setWorld(seed, save.map);
+  const s = world.findSpawn(0, 0, -1, true);
+  menuBoat = { x: s.x * TILE, z: s.z * TILE, heading: openHeading(s.x * TILE, s.z * TILE) };
+  cam.x = menuBoat.x; cam.z = menuBoat.z;
+  updateChunks(menuBoat.x, menuBoat.z, 1e9);
 }
-spawn();
+/** Richtung mit dem meisten freien Wasser (damit man nicht sofort ans Ufer fährt) */
+function openHeading(x, z) {
+  let best = 0, bestD = -1;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    let d = 0;
+    for (; d < 200; d += 4) if (world.tileType(Math.floor((x + Math.sin(a) * d) / TILE), Math.floor((z + Math.cos(a) * d) / TILE)) > 6) break;
+    if (d > bestD) { bestD = d; best = a; }
+  }
+  return best;
+}
 
 // ---------- Eingabe ----------
+const input = { steer: 0, brake: false };
 const keys = new Set();
-addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; keys.add(e.key.toLowerCase()); if (e.key === 'm') toggleMap(); });
-addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-const pointers = new Map();
-let pinch0 = 0, dist0 = 0;
-canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = cam.tdist; } });
-canvas.addEventListener('pointermove', (e) => {
-  const p = pointers.get(e.pointerId); if (!p) return;
-  const dx = e.clientX - p.x, dy = e.clientY - p.y;
-  p.x = e.clientX; p.y = e.clientY;
-  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) cam.tdist = clamp(dist0 * pinch0 / d, 25, 160); return; }
-  // Ziehen verschiebt die Karte (in Kamera-Richtung)
-  const k = cam.dist / innerHeight * 1.6;
-  const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
-  cam.tx -= (dx * c + dy * s) * k; cam.tz -= (-dx * s + dy * c) * k;
+const touches = new Map();
+const joy = document.getElementById('joy');
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  keys.add(e.key.toLowerCase());
+  if ((e.key === 'Escape' || e.key.toLowerCase() === 'p') && (mode === 'play' || mode === 'pause')) togglePause();
 });
-const up = (e) => { pointers.delete(e.pointerId); pinch0 = 0; };
-canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.tdist = clamp(cam.tdist * (1 + Math.sign(e.deltaY) * 0.12), 25, 160); }, { passive: false });
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'play') return;
+  unlock();
+  canvas.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, drag: false });
+  if (touches.size === 1) { joy.hidden = false; joy.style.left = `${e.clientX}px`; joy.style.top = `${e.clientY}px`; joy.firstElementChild.style.transform = ''; }
+  hideHint();
+});
+canvas.addEventListener('pointermove', (e) => {
+  const t = touches.get(e.pointerId); if (!t) return;
+  t.x = e.clientX; t.y = e.clientY;
+  if (Math.hypot(t.x - t.x0, t.y - t.y0) > 12) t.drag = true;
+  if (t === [...touches.values()][0]) {
+    const dx = Math.max(-40, Math.min(40, t.x - t.x0)), dy = Math.max(-40, Math.min(40, t.y - t.y0));
+    joy.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+});
+const lift = (e) => { touches.delete(e.pointerId); if (!touches.size) joy.hidden = true; };
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+function readInput() {
+  let steer = 0, brake = false;
+  const list = [...touches.values()];
+  if (list.length >= 2) brake = true;
+  if (list.length >= 1) {
+    const t = list[0];
+    // Ziehen = Joystick (Richtung zählt), Halten ohne Ziehen = linke/rechte Bildschirmhälfte
+    if (t.drag) steer = -Math.max(-1, Math.min(1, (t.x - t.x0) / 45));
+    else steer = t.x0 < innerWidth / 2 ? 1 : -1;
+  }
+  if (keys.has('arrowleft') || keys.has('a')) steer = 1;
+  if (keys.has('arrowright') || keys.has('d')) steer = -1;
+  if (keys.has('arrowdown') || keys.has('s') || keys.has(' ')) brake = true;
+  input.steer = steer; input.brake = brake;
+}
+
+// ---------- Runde ----------
+function startRun() {
+  unlock();
+  if (save.opts.randomWorld && run) newWorldForMenu();
+  for (const v of views.values()) scene.remove(v.mesh);
+  views.clear(); fx.clear();
+  const boat = getBoat(save.boat);
+  setPlayerBoat(boat.id);
+  run = newRun(world, boat, { x: menuBoat.x, z: menuBoat.z, heading: menuBoat.heading }, save.seed + 1);
+  cam.yaw = run.player.heading;
+  setMode('play');
+  showHint();
+}
+function endRun() {
+  const newBest = applyRun(save, run);
+  stopLoops();
+  $('end-title').textContent = run.destroyed >= 5 ? 'Starke Flucht!' : 'Versenkt!';
+  $('end-score').textContent = fmt(run.score);
+  const best = $('end-best');
+  best.textContent = newBest ? 'Neuer Bestwert!' : `Bestwert ${fmt(save.best)}`;
+  best.classList.toggle('new', newBest);
+  $('end-time').textContent = clock(run.t);
+  $('end-wrecks').textContent = run.destroyed;
+  $('end-level').textContent = `${run.maxLevel} von 6`;
+  $('end-coins').textContent = `+${run.coins}`;
+  setMode('end');
+}
+function togglePause() { if (mode === 'play') { setMode('pause'); stopLoops(); } else if (mode === 'pause') setMode('play'); }
+
+// ---------- Ereignisse → Effekte, Ton, Vibration ----------
+const buzz = (ms) => { if (!save.opts.vibe) return; try { navigator.vibrate?.(ms); } catch { /* ohne Vibration */ } };
+const DEBRIS = { buoy: ['#e0402f', '#f4f4ef', '#2fae5a'], fishboat: ['#f2f0ea', '#a3713f', '#2a5fa8', '#7b5230'], reeds: ['#9fb35a', '#7f9445', '#6b4a2a'] };
+function handleEvents() {
+  for (const e of run.events) {
+    if (e.k === 'hit') {
+      fx.sparks(e.x, e.z, e.power);
+      if (!e.police) { cam.shake = Math.max(cam.shake, 0.4 + e.power); sfx.hit(e.power); buzz(25); }
+    } else if (e.k === 'crash') {
+      fx.sparks(e.x, e.z, e.power); fx.splash(e.x, e.z, 10);
+      cam.shake = Math.max(cam.shake, 0.6 + e.power * 1.2); sfx.crash(e.power); buzz(e.ram ? [30, 20, 40] : 35);
+    } else if (e.k === 'break') {
+      hideBreakable(e.b); broken.add(e.b.id);
+      fx.debris(e.b.x, e.b.z, e.vx, e.vz, DEBRIS[e.b.kind] ?? ['#888888'], e.b.kind === 'fishboat' ? 22 : 10);
+      if (e.b.kind === 'fishboat') { fx.splash(e.b.x, e.b.z, 16); cam.shake = Math.max(cam.shake, 0.5); sfx.hit(0.6); }
+    } else if (e.k === 'wreck') {
+      fx.debris(e.x, e.z, 0, 0, ['#f4f4ef', '#1d4fd6', '#3a7bff', '#26282d'], 26); fx.splash(e.x, e.z, 24);
+      sfx.wreck(); buzz([40, 30, 60]); toast(`Verfolger versenkt +${e.points}`);
+    } else if (e.k === 'coin') { fx.sparkle(e.x, e.z); sfx.coin(); }
+    else if (e.k === 'turbo') { fx.sparkle(e.x, e.z, '#29e0ff'); sfx.turbo(); toast('Turbo!'); }
+    else if (e.k === 'repaired') { fx.sparkle(e.x, e.z, '#3dff7a'); sfx.repair(); toast('Repariert!'); }
+    else if (e.k === 'level') { sfx.level(); toast(`Fahndungsstufe ${e.level}`); buzz(20); }
+    else if (e.k === 'toast') toast(e.text);
+    else if (e.k === 'over') {
+      const p = run.player; fx.splash(p.x, p.z, 40); for (let i = 0; i < 10; i++) fx.smoke(p.x, p.z, 2);
+      sfx.over(); buzz([60, 40, 120]); cam.shake = 2;
+      setTimeout(() => { if (run?.over && mode === 'play') endRun(); }, 1400);
+    }
+  }
+  run.events.length = 0;
+}
 
 // ---------- Logik (fest 60 Hz) ----------
 const STEP = 1 / 60;
-let simTime = 0;
 function logic(dt) {
   simTime += dt;
-  const sp = cam.dist * 0.9 * dt;
-  const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
-  let mx = 0, mz = 0;
-  if (keys.has('w') || keys.has('arrowup')) mz -= 1;
-  if (keys.has('s') || keys.has('arrowdown')) mz += 1;
-  if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
-  if (keys.has('d') || keys.has('arrowright')) mx += 1;
-  if (keys.has('q')) cam.tyaw += 1.6 * dt;
-  if (keys.has('e')) cam.tyaw -= 1.6 * dt;
-  cam.tx += (mx * c + mz * s) * sp; cam.tz += (-mx * s + mz * c) * sp;
-  // weiches Folgen
-  const f = 1 - Math.exp(-dt * 6);
-  cam.x += (cam.tx - cam.x) * f; cam.z += (cam.tz - cam.z) * f;
-  cam.dist += (cam.tdist - cam.dist) * f; cam.yaw += (cam.tyaw - cam.yaw) * f;
-  // Möwen
-  for (const g of gulls) {
-    g.a += g.sp * dt;
-    if (Math.hypot(g.cx - cam.x, g.cz - cam.z) > 140) { g.cx = cam.x; g.cz = cam.z; }
+  if (mode === 'play' && run) {
+    readInput();
+    if (!run.over) stepRun(run, input, world, dt, { near });
+    else run.sink = (run.sink ?? 0) + dt;
+    handleEvents();
+    // Kielwasser / Gischt
+    const p = run.player, sp = speedOf(p), hx = Math.sin(p.heading), hz = Math.cos(p.heading);
+    const back = p.length * 0.45;
+    if (!run.over) {
+      fx.wake(p.x - hx * back, p.z - hz * back, hx, hz, Math.abs(sp), p.width);
+      fx.spray(p.x + hx * p.length * 0.45, p.z + hz * p.length * 0.45, hx, hz, Math.abs(sp), p.width);
+      if (p.hp < p.maxHp * 0.3 && Math.random() < 0.3) fx.smoke(p.x, p.z, 3);
+    }
+    for (const q of run.police) {
+      const b = q.body, s = Math.abs(speedOf(b)), qx = Math.sin(b.heading), qz = Math.cos(b.heading);
+      if (!q.wreck) fx.wake(b.x - qx * b.length * 0.45, b.z - qz * b.length * 0.45, qx, qz, s, b.width);
+      else if (Math.random() < 0.4) fx.smoke(b.x, b.z, 1.5);
+    }
   }
+  const f0 = run && mode !== 'menu' ? run.player : menuBoat;
+  for (const g of gulls) { g.a += g.sp * dt; if (Math.hypot(g.cx - f0.x, g.cz - f0.z) > 140) { g.cx = f0.x; g.cz = f0.z; } }
 }
 
 // ---------- Himmel/Nebel/Licht je Landschaft (weich) ----------
-const cur = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), hs: new THREE.Color(), hg: new THREE.Color(), near: 120, far: 330, sunI: 2.5, hemiI: 1.1 };
-const tmp = new THREE.Color();
-let lastTileInfo = null;
-function updateAtmosphere(f) {
-  const t = world.tile(cam.x / TILE, cam.z / TILE);
-  lastTileInfo = t;
+const cur = { sky: new THREE.Color('#8fd3ff'), fog: new THREE.Color('#a9ddff'), sun: new THREE.Color('#ffffff'), hs: new THREE.Color(), hg: new THREE.Color(), near: 120, far: 330, sunI: 2.5, hemiI: 1.1 };
+const tmpC = new THREE.Color();
+function atmosphere(x, z, f) {
+  const t = world.tile(x / TILE, z / TILE);
   const tgt = { sky: [0, 0, 0], fog: [0, 0, 0], sun: [0, 0, 0], hs: [0, 0, 0], hg: [0, 0, 0], near: 0, far: 0, sunI: 0, hemiI: 0 };
   t.w.forEach((w, i) => {
     if (w < 0.01) return;
@@ -199,199 +303,280 @@ function updateAtmosphere(f) {
     for (const [k, hex] of [['sky', b.sky], ['fog', b.fog], ['sun', b.sun], ['hs', b.hemiSky], ['hg', b.hemiGround]]) { const c = rgb(hex); tgt[k][0] += c[0] * w; tgt[k][1] += c[1] * w; tgt[k][2] += c[2] * w; }
     tgt.near += b.fogNear * w; tgt.far += b.fogFar * w; tgt.sunI += b.sunI * w; tgt.hemiI += b.hemiI * w;
   });
-  for (const k of ['sky', 'fog', 'sun', 'hs', 'hg']) { tmp.setRGB(...tgt[k], THREE.SRGBColorSpace); cur[k].lerp(tmp, f); }
+  for (const k of ['sky', 'fog', 'sun', 'hs', 'hg']) { tmpC.setRGB(...tgt[k], THREE.SRGBColorSpace); cur[k].lerp(tmpC, f); }
   for (const k of ['near', 'far', 'sunI', 'hemiI']) cur[k] += (tgt[k] - cur[k]) * f;
-  scene.background.copy(cur.sky);
-  scene.fog.color.copy(cur.fog);
-  const zoomFar = 1 + (cam.dist - 70) / 140;
-  scene.fog.near = cur.near * zoomFar; scene.fog.far = cur.far * zoomFar;
+  scene.background.copy(cur.sky); scene.fog.color.copy(cur.fog);
+  scene.fog.near = cur.near * 1.1; scene.fog.far = cur.far * 1.15;
   sun.color.copy(cur.sun); sun.intensity = cur.sunI;
   hemi.color.copy(cur.hs); hemi.groundColor.copy(cur.hg); hemi.intensity = cur.hemiI;
-  mats.water.uniforms.uSky.value.copy(cur.sky);
-  mats.water.uniforms.uSunColor.value.copy(cur.sun);
+  mats.water.uniforms.uSky.value.copy(cur.sky); mats.water.uniforms.uSunColor.value.copy(cur.sun);
 }
 
 // ---------- Zeichnen ----------
-function render() {
-  const pitch = cam.pitch; // ~54° von oben
-  const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
-  const hz = Math.cos(pitch) * cam.dist, hy = Math.sin(pitch) * cam.dist;
-  camera.position.set(cam.x + s * hz, hy, cam.z + c * hz);
-  camera.lookAt(cam.x, 0, cam.z);
-  sun.position.set(cam.x + SUN_DIR.x * 150, SUN_DIR.y * 150, cam.z + SUN_DIR.z * 150);
-  sun.target.position.set(cam.x, 0, cam.z);
-  mats.water.uniforms.uTime.value = simTime;
-  if (boatGroup) {
-    const b = getBoat(boatState.id);
-    boatGroup.position.set(boatState.x, Math.sin(simTime * 1.3) * 0.12 - 0.05, boatState.z);
-    boatGroup.rotation.set(Math.sin(simTime * 0.9) * 0.025, boatState.heading, Math.sin(simTime * 1.1 + 1) * 0.035, 'YXZ');
-    const sx = Math.sin(boatState.heading), sz = Math.cos(boatState.heading), back = b.length * 0.42;
-    for (const p of bubbles) {
-      p.t = (p.t + 0.004) % 1;
-      const d = back + p.t * 4, side = Math.sin(p.t * 40 + p.m.id) * 1.6 * p.t;
-      p.m.position.set(boatState.x - sx * d + sz * side, 0.1, boatState.z - sz * d - sx * side);
-      p.m.scale.setScalar(1 + p.t * 2.5); p.m.visible = b.wake;
-    }
+const CAM_DIST = { nah: 0.8, mittel: 1, weit: 1.3 };
+const portrait = () => innerHeight > innerWidth;
+function render(dt) {
+  const t = simTime;
+  let focus;
+  if (run && mode !== 'menu') {
+    const p = run.player, sp = speedOf(p);
+    focus = p;
+    playerMesh.position.set(p.x, run.over ? -Math.min(4, (run.sink ?? 0) * 1.5) : Math.sin(t * 1.4) * 0.1, p.z);
+    playerMesh.rotation.set(-p.pitch + Math.sin(t * 0.9) * 0.02, p.heading, p.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
+    // Kamera: hinter dem Boot, schräg oben; weiter weg bei Tempo
+    let dy = p.heading - cam.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+    cam.yaw += dy * Math.min(1, dt * 3.2);
+    const k = (CAM_DIST[save.opts.cam] ?? 1) * (portrait() ? 1.15 : 1);
+    const dist = (26 + Math.min(18, Math.abs(sp) * 0.5)) * k, h = (19 + Math.min(10, Math.abs(sp) * 0.3)) * k;
+    const lead = Math.min(14, Math.abs(sp) * 0.4);
+    const wx = p.x - Math.sin(cam.yaw) * dist, wz = p.z - Math.cos(cam.yaw) * dist;
+    const f = Math.min(1, dt * 6);
+    cam.x += (wx - cam.x) * f; cam.z += (wz - cam.z) * f; cam.y += (h - cam.y) * f;
+    cam.lx += (p.x + Math.sin(p.heading) * lead - cam.lx) * f; cam.lz += (p.z + Math.cos(p.heading) * lead - cam.lz) * f;
+    const fov = 55 + (run.boost > 0 ? 10 : 0) + Math.min(6, Math.abs(sp) * 0.15);
+    cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
+  } else {
+    // Menü: Kamera kreist langsam um das Boot
+    focus = menuBoat;
+    playerMesh.position.set(menuBoat.x, Math.sin(t * 1.3) * 0.12 - 0.05, menuBoat.z);
+    playerMesh.rotation.set(Math.sin(t * 0.9) * 0.025, menuBoat.heading, Math.sin(t * 1.1) * 0.035, 'YXZ');
+    cam.orbit += dt * 0.12;
+    const r = portrait() ? 34 : 28;
+    cam.x = menuBoat.x + Math.sin(cam.orbit) * r; cam.z = menuBoat.z + Math.cos(cam.orbit) * r; cam.y = 11;
+    cam.lx = menuBoat.x; cam.lz = menuBoat.z; cam.fov = 50;
   }
+  let sx = 0, sy = 0;
+  if (cam.shake > 0.01) { sx = (Math.random() - 0.5) * cam.shake; sy = (Math.random() - 0.5) * cam.shake; cam.shake *= Math.exp(-dt * 6); }
+  camera.position.set(cam.x + sx, cam.y + sy, cam.z);
+  camera.lookAt(cam.lx, mode === 'menu' ? (portrait() ? -1 : 2) : 0, cam.lz);
+  if (Math.abs(camera.fov - cam.fov) > 0.05) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+  sun.position.set(focus.x + SUN_DIR.x * 150, SUN_DIR.y * 150, focus.z + SUN_DIR.z * 150);
+  sun.target.position.set(focus.x, 0, focus.z);
+  mats.water.uniforms.uTime.value = t;
+  // Blaulicht blinkt
+  const blink = Math.floor(t * 6) % 2;
+  mats.sireneA.color.setScalar(blink ? 1.6 : 0.25); mats.sireneB.color.setScalar(blink ? 0.25 : 1.6);
+  if (run && mode !== 'menu') syncViews(t);
   for (const g of gulls) {
-    const x = g.cx + Math.cos(g.a) * g.rad, z = g.cz + Math.sin(g.a) * g.rad;
-    g.g.position.set(x, g.h + Math.sin(simTime * 0.8 + g.a) * 1.5, z);
-    g.g.rotation.y = -g.a;
-    const flap = Math.sin(simTime * 7 + g.rad) * 0.5;
-    g.l.rotation.z = flap; g.r.rotation.z = -flap;
+    g.g.position.set(g.cx + Math.cos(g.a) * g.rad, g.h + Math.sin(t * 0.8 + g.a) * 1.5, g.cz + Math.sin(g.a) * g.rad);
+    g.g.rotation.y = -g.a; const flap = Math.sin(t * 7 + g.rad) * 0.5; g.l.rotation.z = flap; g.r.rotation.z = -flap;
   }
+  fx.update(dt);
   renderer.render(scene, camera);
 }
+
+/** Verfolger und Sammelsachen als Meshes nachführen */
+function syncViews(t) {
+  const seen = new Set();
+  for (const q of run.police) {
+    const key = `p${q.id}`; seen.add(key);
+    let v = views.get(key);
+    if (!v) { v = { mesh: cloneOf(template[q.kind]) }; scene.add(v.mesh); views.set(key, v); }
+    const b = q.body;
+    const sink = q.wreck ? Math.min(3.5, q.wreck * 0.8) : 0;
+    v.mesh.position.set(b.x, Math.sin(t * 1.5 + q.id) * 0.1 - sink, b.z);
+    v.mesh.rotation.set(-b.pitch + (q.wreck ? sink * 0.12 : 0), b.heading, b.roll + (q.wreck ? sink * 0.2 : 0), 'YXZ');
+  }
+  for (const k of run.pickups) {
+    const key = `k${k.id}`; seen.add(key);
+    let v = views.get(key);
+    if (!v) { v = { mesh: cloneOf(template[k.kind]) }; scene.add(v.mesh); views.set(key, v); }
+    if (k.kind === 'coin') { v.mesh.position.set(k.x, 1.4 + Math.sin(t * 2.4 + k.a) * 0.3, k.z); v.mesh.rotation.y = t * 2.2 + k.a; }
+    else { v.mesh.position.set(k.x, 0.15, k.z); v.mesh.rotation.y = t * (k.kind === 'turbo' ? 1.2 : 0.6); }
+  }
+  for (const [key, v] of views) if (!seen.has(key)) { scene.remove(v.mesh); views.delete(key); }
+}
+
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
 // ---------- Schleife ----------
-let last = performance.now(), acc = 0, frames = 0, fpsT = last, fps = 60, hudT = 0;
+let last = performance.now(), acc = 0, hudT = 0;
 const frameMs = [];
 function loop(now) {
-  const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
   frameMs.push(dt * 1000); if (frameMs.length > 120) frameMs.shift();
-  acc += dt;
-  while (acc >= STEP) { logic(STEP); acc -= STEP; }
-  updateChunks();
-  updateAtmosphere(1 - Math.exp(-dt * 2));
-  render();
-  frames++;
-  if (now - fpsT > 500) { fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }
-  if (now - hudT > 150) { hudT = now; updateHud(); }
+  if (mode === 'play' && !document.hidden) { acc += dt; while (acc >= STEP) { logic(STEP); acc -= STEP; } }
+  else if (mode === 'menu') { acc = 0; logic(dt); }
+  const focus = run && mode !== 'menu' ? run.player : menuBoat;
+  updateChunks(focus.x, focus.z);
+  atmosphere(focus.x, focus.z, 1 - Math.exp(-dt * 2));
+  render(mode === 'pause' ? 0 : dt);
+  if (mode === 'play' && now - hudT > 100) { hudT = now; updateHud(); }
   requestAnimationFrame(loop);
 }
-// Erstes Bild: nahe Chunks sofort bauen
-updateChunks(1e9);
-cur.sky.set(BIOMES[0].sky); updateAtmosphere(1);
-requestAnimationFrame(loop);
 
 // ---------- Oberfläche ----------
 const $ = (id) => document.getElementById(id);
-const mapSel = $('map-list');
-for (const m of MAPS) {
-  const b = document.createElement('button');
-  b.className = 'chip'; b.textContent = m.name; b.dataset.id = m.id;
-  b.onclick = () => { state.map = m.id; persist(); rebuild(); };
-  mapSel.append(b);
+const fmt = (n) => Math.round(n).toLocaleString('de-DE');
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function setMode(m) {
+  mode = m;
+  document.body.className = `mode-${m}`;
+  $('menu').hidden = m !== 'menu';
+  $('hud').hidden = !(m === 'play' || m === 'pause');
+  $('pause').hidden = m !== 'pause';
+  $('end').hidden = m !== 'end';
+  if (m !== 'play') { joy.hidden = true; touches.clear(); $('repair').hidden = true; }
+  if (m === 'menu') { $('hint').hidden = true; $('toast').hidden = true; refreshMenu(); }
 }
-const tpList = $('tp-list');
-for (const bm of BIOMES) {
-  const b = document.createElement('button');
-  b.className = 'chip'; b.textContent = bm.name;
-  b.onclick = () => teleportBiome(bm.id);
-  tpList.append(b);
-}
-const garage = $('garage');
-for (const bt of BOATS) {
-  const st = bt.stats;
-  const el = document.createElement('button');
-  el.className = 'boatcard'; el.dataset.id = bt.id;
-  el.innerHTML = `<i style="background:${bt.color}"></i><span><b>${bt.name}</b><small>${bt.kind} · ${RARITY[bt.rarity].name}${RARITY[bt.rarity].price ? ` · ${RARITY[bt.rarity].price} Münzen` : ''}</small><small>${bt.special.text}</small><small>Tempo ${st.maxSpeed} m/s · Leben ${st.hp} · Masse ${String(st.mass).replace('.', ',')}</small></span>`;
-  el.onclick = () => { boatState.id = bt.id; try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: bt.id })); } catch { /* egal */ } buildBoat(bt.id); cam.tx = boatState.x; cam.tz = boatState.z; cam.tdist = 35; };
-  garage.append(el);
-}
-buildBoat(boatState.id);
-$('seed').value = state.seed;
-$('seed-go').onclick = () => { state.seed = seedFrom($('seed').value || '7'); const garage = $('garage');
-for (const bt of BOATS) {
-  const st = bt.stats;
-  const el = document.createElement('button');
-  el.className = 'boatcard'; el.dataset.id = bt.id;
-  el.innerHTML = `<i style="background:${bt.color}"></i><span><b>${bt.name}</b><small>${bt.kind} · ${RARITY[bt.rarity].name}${RARITY[bt.rarity].price ? ` · ${RARITY[bt.rarity].price} Münzen` : ''}</small><small>${bt.special.text}</small><small>Tempo ${st.maxSpeed} m/s · Leben ${st.hp} · Masse ${String(st.mass).replace('.', ',')}</small></span>`;
-  el.onclick = () => { boatState.id = bt.id; try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: bt.id })); } catch { /* egal */ } buildBoat(bt.id); cam.tx = boatState.x; cam.tz = boatState.z; cam.tdist = 35; };
-  garage.append(el);
-}
-buildBoat(boatState.id);
-$('seed').value = state.seed; persist(); rebuild(); };
-$('seed-rnd').onclick = () => { state.seed = Math.floor(Math.random() * 1e6); const garage = $('garage');
-for (const bt of BOATS) {
-  const st = bt.stats;
-  const el = document.createElement('button');
-  el.className = 'boatcard'; el.dataset.id = bt.id;
-  el.innerHTML = `<i style="background:${bt.color}"></i><span><b>${bt.name}</b><small>${bt.kind} · ${RARITY[bt.rarity].name}${RARITY[bt.rarity].price ? ` · ${RARITY[bt.rarity].price} Münzen` : ''}</small><small>${bt.special.text}</small><small>Tempo ${st.maxSpeed} m/s · Leben ${st.hp} · Masse ${String(st.mass).replace('.', ',')}</small></span>`;
-  el.onclick = () => { boatState.id = bt.id; try { localStorage.setItem(SAVE, JSON.stringify({ seed: state.seed, map: state.map, boat: bt.id })); } catch { /* egal */ } buildBoat(bt.id); cam.tx = boatState.x; cam.tz = boatState.z; cam.tdist = 35; };
-  garage.append(el);
-}
-buildBoat(boatState.id);
-$('seed').value = state.seed; persist(); rebuild(); };
-$('btn-map').onclick = () => toggleMap();
-$('btn-menu').onclick = () => $('panel').classList.toggle('open');
-$('map-close').onclick = () => toggleMap(false);
+function showScreen(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; $('menu').hidden = !!id; }
+for (const b of document.querySelectorAll('.screen .back')) b.onclick = () => { sfx.tap(); showScreen(null); refreshMenu(); };
 
-function teleportBiome(id) {
-  const idx = BIOME_INDEX[id];
-  // Suche spiralförmig um den aktuellen Ort
-  const p = world.findSpawn(Math.round(cam.x / TILE), Math.round(cam.z / TILE), idx, true);
-  cam.tx = cam.x = p.x * TILE; cam.tz = cam.z = p.z * TILE;
-}
-function rebuild() {
-  world = createWorld(state.seed, state.map);
-  clearChunks();
-  spawn();
-  updateChunks(1e9);
-  markMap();
-  if (!$('map').hidden) drawMap();
-}
-function markMap() { for (const b of mapSel.children) b.classList.toggle('active', b.dataset.id === state.map); }
-markMap();
-
+const SIREN = '<svg class="ic"><use href="#i-siren"/></svg>';
+$('h-sirens').innerHTML = SIREN.repeat(6);
 function updateHud() {
-  const t = lastTileInfo;
-  if (!t) return;
-  const avg = stats.built ? stats.msTotal / stats.built : 0;
-  $('hud-biome').textContent = BIOMES[t.dom].name;
-  $('hud-tile').textContent = TILES[t.t].name + (t.bridge ? ' · Brücke' : '') + (t.flow ? ' · Strömung' : '');
-  $('hud-pos').textContent = `${Math.round(cam.x)} | ${Math.round(cam.z)} m`;
-  $('perf').textContent = `${fps.toFixed(0)} FPS · ${chunks.size} Chunks · Ø ${avg.toFixed(1)} ms/Chunk (max ${stats.msMax.toFixed(0)}) · ${(stats.tris / 1000).toFixed(0)}k Dreiecke`;
+  const p = run.player;
+  $('h-score').textContent = fmt(run.score);
+  const hp = Math.max(0, p.hp);
+  $('h-hpbar').style.width = `${(hp / p.maxHp) * 100}%`;
+  $('h-hpbar').style.background = hp / p.maxHp < 0.3 ? 'var(--coral)' : '';
+  $('h-hp').textContent = Math.ceil(hp);
+  const lv = levelOf(run.heat);
+  [...$('h-sirens').children].forEach((s, i) => s.setAttribute('class', `ic${i < lv ? ' on' : ''}${i < lv && i % 2 ? ' red' : ''}`));
+  $('h-lvbar').style.width = `${levelProgress(run.heat) * 100}%`;
+  $('h-coins').textContent = run.coins; $('h-wrecks').textContent = run.destroyed;
+  const rep = run.repair;
+  $('repair').hidden = !rep; if (rep) $('repair-bar').style.width = `${(rep.t / 3) * 100}%`;
+  // Töne: Motor nach Tempo, Sirene je nach Nähe des nächsten Verfolgers
+  let nearest = 999;
+  for (const q of run.police) if (!q.wreck) nearest = Math.min(nearest, Math.hypot(q.body.x - p.x, q.body.z - p.z));
+  if (!run.over) loops(Math.min(1, Math.abs(speedOf(p)) / p.stats.maxSpeed), Math.max(0, 1 - nearest / 90), simTime);
+}
+let toastT = 0;
+function toast(text) {
+  const el = $('toast'); el.textContent = text; el.hidden = false;
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 1600);
+}
+let hintT = 0;
+function showHint() { if (!save.opts.hint) return; const h = $('hint'); h.hidden = false; h.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(hideHint, 5000); }
+function hideHint() { const h = $('hint'); if (h.hidden) return; h.style.opacity = 0; clearTimeout(hintT); hintT = setTimeout(() => { h.hidden = true; }, 500); }
+
+const stripeOf = (m) => {
+  const ids = m.only ? [m.only] : BIOMES.map((b) => b.id);
+  const cols = ids.flatMap((id) => { const b = BIOMES.find((x) => x.id === id); return [b.deep, b.shallow, b.land[0]]; });
+  return `linear-gradient(90deg, ${cols.map((c, i) => `${c} ${(i / cols.length) * 100}% ${((i + 1) / cols.length) * 100}%`).join(', ')})`;
+};
+function refreshMenu() {
+  const map = MAPS.find((m) => m.id === save.map) ?? MAPS[0];
+  $('m-map').textContent = map.name; $('m-stripe').style.background = stripeOf(map);
+  $('m-boat').textContent = getBoat(save.boat).name;
+  $('btn-login').textContent = save.name ? save.name : 'Anmelden';
+  const r = save.records;
+  $('m-pills').innerHTML = [
+    ['i-trophy', `Bestwert ${fmt(save.best)}`], ['i-siren', `Stufe ${r.level || '–'}`], ['i-wreck', `${r.destroyed} versenkt`], ['i-coin', `${fmt(save.coins)}`],
+  ].map(([ic, t]) => `<span class="pill"><svg class="ic"><use href="#${ic}"/></svg>${t}</span>`).join('');
 }
 
-// ---------- Draufsicht (2D) ----------
-const mapCanvas = $('map-canvas');
-const MAP_TILES = 320;
-function drawMap() {
-  const ctx = mapCanvas.getContext('2d');
-  mapCanvas.width = MAP_TILES; mapCanvas.height = MAP_TILES;
-  const img = ctx.createImageData(MAP_TILES, MAP_TILES);
-  const cx = Math.round(cam.x / TILE), cz = Math.round(cam.z / TILE);
-  for (let j = 0; j < MAP_TILES; j++) for (let i = 0; i < MAP_TILES; i++) {
-    const c = mapColor(world.tile(cx - MAP_TILES / 2 + i, cz - MAP_TILES / 2 + j));
-    const o = (j * MAP_TILES + i) * 4;
-    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+// Garage
+function statRows(st) {
+  const rows = [['Tempo', st.maxSpeed / 40], ['Beschl.', st.accel / 15], ['Lenkung', st.steer / 2.6], ['Leben', st.hp / 170]];
+  return `<div class="stats">${rows.map(([k, v]) => `<span>${k}</span><i><b style="width:${Math.round(v * 100)}%"></b></i>`).join('')}</div>`;
+}
+function renderGarage() {
+  $('garage-list').innerHTML = '';
+  for (const b of BOATS) {
+    const owned = save.owned.includes(b.id);
+    const el = document.createElement('button');
+    el.className = `card item${save.boat === b.id ? ' sel' : ''}`;
+    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name} · ${b.special.name}</small>${statRows(b.stats)}</span>${owned ? (save.boat === b.id ? '<span class="tag">Gewählt</span>' : '<span class="tag">Wählen</span>') : '<span class="tag buy">Im Shop</span>'}`;
+    el.onclick = () => { if (!owned) return; sfx.tap(); save.boat = b.id; storeSave(save); setPlayerBoat(b.id); renderGarage(); };
+    $('garage-list').append(el);
   }
-  ctx.putImageData(img, 0, 0);
-  ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.fillStyle = '#ffe14d';
-  ctx.beginPath(); ctx.arc(MAP_TILES / 2, MAP_TILES / 2, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  mapCanvas.dataset.cx = cx; mapCanvas.dataset.cz = cz;
+  const n = document.createElement('div'); n.className = 'card item';
+  n.innerHTML = '<span class="txt"><small>Neue Boote entstehen mit dem Boot-Skill – jedes kommt danach hier und im Shop dazu.</small></span>';
+  $('garage-list').append(n);
 }
-function toggleMap(force) {
-  const el = $('map');
-  const show = force ?? el.hidden;
-  el.hidden = !show;
-  if (show) drawMap();
+// Shop
+function renderShop() {
+  $('shop-coins').innerHTML = `<span class="pill"><svg class="ic"><use href="#i-coin"/></svg>${fmt(save.coins)}</span>`;
+  $('shop-list').innerHTML = '';
+  const forSale = BOATS.filter((b) => !save.owned.includes(b.id) && RARITY[b.rarity].price);
+  for (const b of forSale) {
+    const price = RARITY[b.rarity].price, can = save.coins >= price;
+    const el = document.createElement('button');
+    el.className = 'card item';
+    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name}</small>${statRows(b.stats)}</span><span class="tag buy">${fmt(price)}</span>`;
+    el.onclick = () => { if (!can) { toast('Zu wenig Münzen'); return; } save.coins -= price; save.owned.push(b.id); save.boat = b.id; storeSave(save); sfx.coin(); setPlayerBoat(b.id); renderShop(); };
+    $('shop-list').append(el);
+  }
+  if (!forSale.length) {
+    const n = document.createElement('div'); n.className = 'card item';
+    n.innerHTML = '<span class="txt"><b>Alles gekauft</b><small>Du hast alle Boote, die es gerade gibt. Sammle weiter Münzen – neue Boote kommen dazu.</small></span>';
+    $('shop-list').append(n);
+  }
 }
-mapCanvas.addEventListener('click', (e) => {
-  const r = mapCanvas.getBoundingClientRect();
-  const i = (e.clientX - r.left) / r.width * MAP_TILES, j = (e.clientY - r.top) / r.height * MAP_TILES;
-  cam.tx = cam.x = (Number(mapCanvas.dataset.cx) - MAP_TILES / 2 + i) * TILE;
-  cam.tz = cam.z = (Number(mapCanvas.dataset.cz) - MAP_TILES / 2 + j) * TILE;
-  toggleMap(false);
-});
+// Karten
+function renderMaps() {
+  $('map-list').innerHTML = '';
+  for (const m of MAPS) {
+    const el = document.createElement('button');
+    el.className = `card item${save.map === m.id ? ' sel' : ''}`;
+    el.innerHTML = `<span class="sw" style="background:${stripeOf(m)}"></span><span class="txt"><b>${m.name}</b><small>${m.only ? BIOMES.find((b) => b.id === m.only).name : 'Alle Landschaften im Wechsel'}</small></span>${save.map === m.id ? '<span class="tag">Gewählt</span>' : ''}`;
+    el.onclick = () => { sfx.tap(); save.map = m.id; storeSave(save); newWorldForMenu(); renderMaps(); };
+    $('map-list').append(el);
+  }
+}
+// Optionen
+function renderOptions() {
+  const o = save.opts;
+  const row = (label, opts, curV, set) => {
+    const d = document.createElement('div'); d.className = 'card opt';
+    d.innerHTML = `<b>${label}</b><span class="seg">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(curV) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+    d.querySelectorAll('button').forEach((b) => (b.onclick = () => { sfx.tap(); set(b.dataset.v); storeSave(save); renderOptions(); }));
+    return d;
+  };
+  const yn = [['true', 'An'], ['false', 'Aus']];
+  const list = $('opt-list'); list.innerHTML = '';
+  list.append(
+    row('Ton', yn, o.sound, (v) => { o.sound = v === 'true'; setSound(o.sound); }),
+    row('Vibration', yn, o.vibe, (v) => { o.vibe = v === 'true'; }),
+    row('Schatten', yn, o.shadows, (v) => { o.shadows = v === 'true'; renderer.shadowMap.enabled = o.shadows; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }),
+    row('Kamera', [['nah', 'Nah'], ['mittel', 'Mittel'], ['weit', 'Weit']], o.cam, (v) => { o.cam = v; }),
+    row('Neue Welt pro Runde', yn, o.randomWorld, (v) => { o.randomWorld = v === 'true'; }),
+    row('Steuerungs-Hinweis', yn, o.hint, (v) => { o.hint = v === 'true'; }),
+  );
+  const help = document.createElement('div'); help.className = 'card item';
+  help.innerHTML = '<span class="txt"><b>Steuerung</b><small>Das Boot fährt von selbst. Finger auflegen und ziehen = lenken (oder linke/rechte Hälfte halten). Zweiter Finger = bremsen und rückwärts. Tastatur: Pfeile oder A/D, S/Leertaste bremst, P = Pause.</small></span>';
+  const reset = document.createElement('button'); reset.className = 'card opt danger'; reset.textContent = 'Spielstand löschen';
+  reset.onclick = () => {
+    if (reset.dataset.sure) { Object.assign(save, resetSave()); setSound(save.opts.sound); setPlayerBoat(save.boat); renderOptions(); toast('Spielstand gelöscht'); }
+    else { reset.dataset.sure = '1'; reset.textContent = 'Wirklich löschen? Nochmal tippen'; }
+  };
+  list.append(help, reset);
+}
+
+$('btn-play').onclick = () => { sfx.tap(); startRun(); };
+$('btn-garage').onclick = () => { sfx.tap(); renderGarage(); showScreen('scr-garage'); };
+$('btn-shop').onclick = () => { sfx.tap(); renderShop(); showScreen('scr-shop'); };
+$('btn-options').onclick = () => { sfx.tap(); renderOptions(); showScreen('scr-options'); };
+$('btn-map').onclick = () => { sfx.tap(); renderMaps(); showScreen('scr-maps'); };
+$('btn-pause').onclick = () => { sfx.tap(); togglePause(); };
+$('btn-resume').onclick = () => { sfx.tap(); togglePause(); };
+$('btn-quit').onclick = () => { sfx.tap(); run.over = true; endRun(); };
+$('btn-again').onclick = () => { sfx.tap(); startRun(); };
+$('btn-menu').onclick = () => { sfx.tap(); run = null; for (const v of views.values()) scene.remove(v.mesh); views.clear(); fx.clear(); newWorldForMenu(); setMode('menu'); };
+$('btn-login').onclick = () => { $('login-name').value = save.name; $('login').hidden = false; };
+$('login-close').onclick = () => { $('login').hidden = true; };
+$('login-save').onclick = () => { save.name = $('login-name').value.trim().slice(0, 16); storeSave(save); $('login').hidden = true; refreshMenu(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') togglePause(); });
+
+// ---------- Start ----------
+newWorldForMenu();
+setPlayerBoat(save.boat);
+atmosphere(menuBoat.x, menuBoat.z, 1);
+setMode('menu');
+requestAnimationFrame(loop);
 
 // ---------- Test-Zugang für automatische Tests ----------
 window.__wj = {
-  get world() { return world; }, cam, stats, chunks,
-  view(x, z, dist = cam.tdist, yaw = cam.tyaw, pitch = 0.95) { cam.x = cam.tx = x; cam.z = cam.tz = z; cam.dist = cam.tdist = dist; cam.yaw = cam.tyaw = yaw; cam.pitch = pitch; },
-  boat: boatState, boatTris: () => boatGroup?.userData.tris ?? 0, placeBoat,
-  teleport: teleportBiome,
-  setMap(id, seed) { if (seed !== undefined) state.seed = seed; state.map = id; rebuild(); },
-  pending: () => updateChunks(0),
-  fps: () => fps, frameMs: () => [...frameMs],
+  get world() { return world; }, get run() { return run; }, get mode() { return mode; }, save, input, keys,
+  start: startRun, pending: () => updateChunks((run?.player ?? menuBoat).x, (run?.player ?? menuBoat).z, 0),
+  frameMs: () => [...frameMs],
 };
 
-// Offline-fähig (installierbare Web-App)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});

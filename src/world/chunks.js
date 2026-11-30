@@ -28,6 +28,8 @@ export function makeMaterials() {
     glas: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.25 }),
     chrom: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.35 }),
     leuchten: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    sireneA: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    sireneB: new THREE.MeshBasicMaterial({ vertexColors: true }),
     rueck: new THREE.MeshBasicMaterial({ vertexColors: true }),
   };
   m.water = new THREE.ShaderMaterial({
@@ -109,7 +111,7 @@ function geom(pos, col, extra) {
 }
 
 /** Einen Chunk als THREE.Group bauen. Gibt { group, tris, ms } zurück. */
-export function buildChunkMesh(world, cx, cz, mats) {
+export function buildChunkMesh(world, cx, cz, mats, broken) {
   const t0 = performance.now();
   const c = world.chunk(cx, cz);
   const ox = cx * CHUNK, oz = cz * CHUNK;
@@ -217,12 +219,26 @@ export function buildChunkMesh(world, cx, cz, mats) {
   }
 
   // ---------- Deko ----------
+  // Feste Deko wird zu wenigen Meshes verschmolzen; Zerbrechliches (Bojen, Fischerboote, Schilf) kommt als
+  // Instanzen, damit einzelne Teile beim Rammen verschwinden können.
   const bufs = {};
-  for (const d of c.deco) {
+  const fixed = [], breakables = [], inst = new Map();
+  c.deco.forEach((d, i) => {
     const make = MODELS[d.kind];
-    if (!make) continue;
-    addBoxes(bufs, make(d), { x: d.x * TILE, y: d.y, z: d.z * TILE }, d.rot, d.s, Math.floor(d.x * 7 + d.z * 13));
-  }
+    if (!make) return;
+    const wx = d.x * TILE, wz = d.z * TILE;
+    if (BREAK_R[d.kind]) {
+      const key = d.kind === 'buoy' ? `buoy${d.color}` : d.kind;
+      const id = `${cx},${cz},${i}`;
+      const b = { kind: d.kind, key, id, x: wx, z: wz, r: BREAK_R[d.kind] * d.s, rot: d.rot, s: d.s, broken: broken?.has(id) ?? false, slot: [] };
+      breakables.push(b);
+      if (!inst.has(key)) inst.set(key, []);
+      inst.get(key).push(b);
+      return;
+    }
+    if (FIXED_R[d.kind] && (d.fixed || d.kind === 'lighthouse')) fixed.push({ x: wx, z: wz, r: FIXED_R[d.kind] * d.s });
+    addBoxes(bufs, make(d), { x: wx, y: d.y, z: wz }, d.rot, d.s, Math.floor(d.x * 7 + d.z * 13));
+  });
   // Stege und Brücken pro Kachel
   for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const k = lz * CHUNK + lx, x = ox + lx, z = oz + lz;
@@ -253,10 +269,53 @@ export function buildChunkMesh(world, cx, cz, mats) {
     mesh.castShadow = name !== 'leuchten' && name !== 'rueck'; mesh.receiveShadow = name === 'matt' || name === 'lack';
     group.add(mesh); tris += b.pos.length / 9;
   }
+  // Zerbrechliches als Instanzen (eine InstancedMesh je Art und Materialgruppe)
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  for (const [key, list] of inst) {
+    for (const part of kindParts(key)) {
+      const im = new THREE.InstancedMesh(part.geo, mats[part.group] ?? mats.matt, list.length);
+      im.castShadow = part.group !== 'leuchten';
+      list.forEach((b, j) => {
+        q.setFromAxisAngle(up, b.rot); sc.setScalar(b.broken ? 0 : b.s); pos.set(b.x, 0, b.z);
+        im.setMatrixAt(j, m4.compose(pos, q, sc));
+        b.slot.push({ mesh: im, index: j });
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      group.add(im); tris += (part.geo.attributes.position.count / 3) * list.length;
+    }
+  }
   group.userData = { cx, cz };
-  return { group, tris, ms: performance.now() - t0 };
+  return { group, tris, ms: performance.now() - t0, fixed, breakables };
+}
+
+/** Zerbrechliches Teil verschwinden lassen (Instanz auf Größe 0) */
+const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+export function hideBreakable(b) {
+  b.broken = true;
+  for (const { mesh, index } of b.slot) { mesh.setMatrixAt(index, zero); mesh.instanceMatrix.needsUpdate = true; }
+}
+
+// Kollisions-Radien (Meter, vor Skalierung)
+const BREAK_R = { buoy: 1.1, fishboat: 2.6, reeds: 1.6 };
+const FIXED_R = { rock: 3.2, lighthouse: 3, mangrove: 1.4 };
+
+// Geometrie je zerbrechlicher Art einmal bauen (geteilt von allen Chunks)
+const partsCache = new Map();
+function kindParts(key) {
+  let parts = partsCache.get(key);
+  if (parts) return parts;
+  const kind = key.startsWith('buoy') ? 'buoy' : key;
+  const bufs = {};
+  addBoxes(bufs, MODELS[kind]({ color: key === 'buoy1' ? 1 : 0 }), { x: 0, y: 0, z: 0 }, 0, 1, 3);
+  parts = Object.entries(bufs).map(([group, b]) => {
+    const g = geom(b.pos, b.col); g.computeVertexNormals(); g.userData.shared = true;
+    return { group, geo: g };
+  });
+  partsCache.set(key, parts);
+  return parts;
 }
 
 export function disposeGroup(group) {
-  group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  group.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
 }

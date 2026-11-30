@@ -25,6 +25,8 @@ export const PALETTE = {
   // Boote
   nachtblau: ['#12306b', 'lack'], nwKiel: ['#0b1838', 'lack'], nwGlas: ['#1b2a3a', 'glas'], teak: ['#b07a44', 'matt'],
   creme: ['#efe6d2', 'matt'], gummi: ['#1c1d21', 'matt'],
+  polBlau: ['#1d4fd6', 'lack'], sireneA: ['#3a7bff', 'sireneA'], sireneB: ['#ff3b3b', 'sireneB'],
+  gold: ['#ffd23f', 'leuchten'], goldD: ['#c8901a', 'leuchten'], turbo: ['#29e0ff', 'leuchten'], heil: ['#3dff7a', 'leuchten'], heilW: ['#ffffff', 'leuchten'],
 };
 
 // ---------- Modelle ----------
@@ -141,6 +143,41 @@ export const pillar = (h) => [[0, -4, 0, 3, h / B + 4, 3, 'betonD']];
 /** Möwe: Körper + zwei Flügel (Flügel werden im Spiel bewegt) */
 export const gullBody = () => [[0, 0, 0, 1, 1, 3, 'moewe'], [0, 0.6, 1.6, 0.8, 0.8, 0.8, 'moewe'], [0, 0.6, 2.2, 0.3, 0.3, 0.6, 'gelb']];
 export const gullWing = () => [[2.2, 0, 0, 4.4, 0.3, 1.6, 'moeweF']];
+
+// ---------- Verfolger (Bug nach +z) ----------
+export const policeModel = (kind) => {
+  if (kind === 'kreuzer') return [
+    [0, -2.5, 0, 12, 2.5, 46, 'nwKiel'], [0, 0, 0, 17, 5, 46, 'weiss'], [0, -1, 24, 12, 6, 12, 'weiss', 0, 0.785],
+    [0, 3, 2, 17.2, 1.2, 46.2, 'rot'], [5, 3, 14, 1.2, 1.2, 8, 'polBlau', 0, 0.6],
+    [0, 5, 0, 16, 0.4, 45, 'grau'], [0, 5.4, -6, 13, 7, 18, 'weiss'], [0, 8.6, -6, 13.2, 2, 16, 'nwGlas'],
+    [0, 12.4, -9, 10, 4, 8, 'weiss'], [0, 13.6, -9, 10.2, 1.6, 7, 'nwGlas'],
+    [-2, 16.4, -9, 3, 1.2, 2, 'sireneA'], [2, 16.4, -9, 3, 1.2, 2, 'sireneB'], [0, 16.4, -12, 0.5, 6, 0.5, 'grau'],
+    [0, 0, -23.5, 10, 5, 1, 'weiss'],
+  ];
+  if (kind === 'schnell') return [
+    [0, -1.5, 0, 7, 1.5, 28, 'nwKiel'], [0, 0, -1, 11, 3.5, 28, 'polBlau'], [0, -0.5, 15, 8, 4, 8, 'polBlau', 0, 0.785],
+    [0, 2.2, -1, 11.2, 0.8, 28.2, 'weiss'], [0, 3.5, -1, 10, 0.4, 27, 'grau'],
+    [0, 3.9, -3, 8, 3, 8, 'weiss'], [0, 4.4, 1.2, 7.6, 3, 0.4, 'glas', -0.7],
+    [-1.4, 6.9, -4, 2.4, 1, 1.6, 'sireneA'], [1.4, 6.9, -4, 2.4, 1, 1.6, 'sireneB'],
+    [-2.5, 0, -15.5, 2.4, 5, 2, 'schwarz'], [2.5, 0, -15.5, 2.4, 5, 2, 'schwarz'],
+  ];
+  return [ // Streifenboot
+    [0, -2, 0, 9, 2, 32, 'nwKiel'], [0, 0, -1, 13, 4, 32, 'weiss'], [0, -0.5, 16, 9, 4.5, 9, 'weiss', 0, 0.785],
+    [0, 2.2, -1, 13.2, 1, 32.2, 'polBlau'], [0, 4, -1, 12, 0.4, 31, 'grau'],
+    [0, 4.4, -4, 9, 5, 11, 'weiss'], [0, 6.4, -4, 9.2, 1.8, 9, 'nwGlas'], [0, 4.4, 2.4, 8.6, 4.6, 1.6, 'weiss', -0.5],
+    [-1.6, 9.4, -4, 2.8, 1.2, 1.8, 'sireneA'], [1.6, 9.4, -4, 2.8, 1.2, 1.8, 'sireneB'], [0, 9.4, -8, 0.4, 5, 0.4, 'grau'],
+    [0, -1, -17, 3, 7, 2.2, 'schwarz'],
+  ];
+};
+// ---------- Sammelsachen ----------
+export const coinModel = () => [[0, 0, 0, 5, 5, 1, 'gold'], [0, 0.6, 0, 3.6, 3.8, 1.3, 'goldD'], [0, 1.4, 0, 1.2, 2.2, 1.5, 'gold']];
+export const ringModel = (key) => {
+  const out = [];
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; out.push([Math.sin(a) * 18, 0, Math.cos(a) * 18, 9.6, 1, 2, key, 0, a]); }
+  if (key === 'heil') out.push([0, 0, 0, 10, 1, 3, 'heilW'], [0, 0, 0, 3, 1, 10, 'heilW']);
+  if (key === 'turbo') for (const z of [-4, 2]) out.push([-2.5, 0, z, 1.5, 1, 7, 'turbo', 0, 0.7], [2.5, 0, z, 1.5, 1, 7, 'turbo', 0, -0.7]);
+  return out;
+};
 
 export const MODELS = { tree, pine, palm, mangrove, reeds, rock, container, crane, bollard, lamp, shed, lighthouse, buoy, fishboat };
 
