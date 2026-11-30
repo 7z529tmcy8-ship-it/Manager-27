@@ -20,7 +20,9 @@ export function applyRun(s, r) {
   const score = Math.round(r.score);
   const newBest = score > s.best;
   s.best = Math.max(s.best, score);
-  s.coins += r.coins;
+  // Münzen der Runde + Bonus aus den Punkten (1 Münze je 100 Punkte)
+  r.earned = r.coins + Math.floor(score / 100);
+  s.coins += r.earned;
   s.records.level = Math.max(s.records.level, r.maxLevel);
   s.records.destroyed = Math.max(s.records.destroyed, r.destroyed);
   s.records.time = Math.max(s.records.time, Math.round(r.t));

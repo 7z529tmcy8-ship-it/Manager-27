@@ -14,6 +14,8 @@ import { speedOf } from './game/physics.js';
 import { createFx } from './game/fx.js';
 import { loops, setSound, sfx, stopLoops, unlock } from './game/sound.js';
 import { applyRun, loadSave, resetSave, storeSave } from './game/save.js';
+import { CRATES, RARITY_COLOR, buyCrate, rollCrate } from './game/crates.js';
+import { createCrateShow } from './game/crateShow.js';
 
 const save = loadSave();
 const params = new URLSearchParams(location.search);
@@ -22,7 +24,7 @@ setSound(save.opts.sound);
 
 // ---------- Grafik ----------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4;
 renderer.setPixelRatio(Math.min(lowEnd ? 1.5 : 2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = save.opts.shadows;
@@ -129,7 +131,7 @@ const gulls = Array.from({ length: 8 }, (_, i) => {
 });
 
 // ---------- Zustand ----------
-let mode = 'menu';          // menu | play | pause | end
+let mode = 'menu';          // menu | play | pause | end | crate
 let run = null;
 let menuBoat = { x: 0, z: 0, heading: 0 };
 const views = new Map();    // Verfolger- und Sammel-Meshes nach id
@@ -227,7 +229,7 @@ function endRun() {
   $('end-time').textContent = clock(run.t);
   $('end-wrecks').textContent = run.destroyed;
   $('end-level').textContent = `${run.maxLevel} von 6`;
-  $('end-coins').textContent = `+${run.coins}`;
+  $('end-coins').textContent = `+${run.earned}`;
   setMode('end');
 }
 function togglePause() { if (mode === 'play') { setMode('pause'); stopLoops(); } else if (mode === 'pause') setMode('play'); }
@@ -401,6 +403,7 @@ function loop(now) {
   frameMs.push(dt * 1000); if (frameMs.length > 120) frameMs.shift();
   if (mode === 'play' && !document.hidden) { acc += dt; while (acc >= STEP) { logic(STEP); acc -= STEP; } }
   else if (mode === 'menu') { acc = 0; logic(dt); }
+  if (mode === 'crate') { crateShow.update(dt); crateShow.render(innerWidth, innerHeight); requestAnimationFrame(loop); return; }
   const focus = run && mode !== 'menu' ? run.player : menuBoat;
   updateChunks(focus.x, focus.z);
   atmosphere(focus.x, focus.z, 1 - Math.exp(-dt * 2));
@@ -415,6 +418,7 @@ const fmt = (n) => Math.round(n).toLocaleString('de-DE');
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function setMode(m) {
   mode = m;
+  if (m === 'crate') { $('menu').hidden = true; $('hud').hidden = true; return; }
   document.body.className = `mode-${m}`;
   $('menu').hidden = m !== 'menu';
   $('hud').hidden = !(m === 'play' || m === 'pause');
@@ -492,9 +496,35 @@ function renderGarage() {
   $('garage-list').append(n);
 }
 // Shop
+function openCrate(kind, free = false) {
+  unlock();
+  let res;
+  if (free) { res = rollCrate(kind, BOATS, save.owned); if (res.isNew) save.owned.push(res.boat.id); else save.coins += res.refund; }
+  else res = buyCrate(save, kind, BOATS);
+  if (!res) { toast(`Zu wenig Münzen – du brauchst ${fmt(CRATES[kind].price)}`); sfx.tap(); return; }
+  storeSave(save);
+  showScreen(null);
+  setMode('crate');
+  crateShow.open(kind, res);
+}
 function renderShop() {
   $('shop-coins').innerHTML = `<span class="pill"><svg class="ic"><use href="#i-coin"/></svg>${fmt(save.coins)}</span>`;
   $('shop-list').innerHTML = '';
+  // Kisten
+  const VAR = { holz: ['#8a5a32', '#b8c2d0'], gold: ['#d9a92f', '#b04bff'], legendaer: ['#4a2660', '#ff9d1a'] };
+  const row = document.createElement('div'); row.className = 'crate-row';
+  for (const c of Object.values(CRATES)) {
+    const el = document.createElement('button');
+    el.className = 'card cratebtn';
+    const odds = Object.entries(c.odds).map(([k, v]) => `${RARITY[k].name} ${v} %`).join(' · ');
+    el.innerHTML = `<i style="background:${VAR[c.id][0]};--gem:${VAR[c.id][1]}"></i><b>${c.name}</b><small>${odds}</small><span class="tag buy">${fmt(c.price)}</span>`;
+    el.onclick = () => openCrate(c.id);
+    row.append(el);
+  }
+  $('shop-list').append(row);
+  const note = document.createElement('p'); note.className = 'note'; note.style.color = '#fff';
+  note.textContent = 'Doppelte Boote geben Münzen zurück. In Kisten kommen nur Boote, die es im Spiel gibt.';
+  $('shop-list').append(note);
   const forSale = BOATS.filter((b) => !save.owned.includes(b.id) && RARITY[b.rarity].price);
   for (const b of forSale) {
     const price = RARITY[b.rarity].price, can = save.coins >= price;
@@ -565,6 +595,15 @@ $('login-close').onclick = () => { $('login').hidden = true; };
 $('login-save').onclick = () => { save.name = $('login-name').value.trim().slice(0, 16); storeSave(save); $('login').hidden = true; refreshMenu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') togglePause(); });
 
+// ---------- Kisten-Show ----------
+const crateShow = createCrateShow({
+  renderer,
+  makeBoatMesh: (id) => meshFromBoxes(getBoat(id).model()),
+  vibe: (ms) => buzz(ms),
+  onDrive: (id) => { save.boat = id; storeSave(save); setPlayerBoat(id); setMode('menu'); startRun(); },
+  onDone: () => { setMode('menu'); renderShop(); showScreen('scr-shop'); },
+});
+
 // ---------- Start ----------
 newWorldForMenu();
 setPlayerBoat(save.boat);
@@ -575,7 +614,7 @@ requestAnimationFrame(loop);
 // ---------- Test-Zugang für automatische Tests ----------
 window.__wj = {
   get world() { return world; }, get run() { return run; }, get mode() { return mode; }, save, input, keys,
-  start: startRun, pending: () => updateChunks((run?.player ?? menuBoat).x, (run?.player ?? menuBoat).z, 0),
+  start: startRun, openCrate, crate: () => crateShow.state, pending: () => updateChunks((run?.player ?? menuBoat).x, (run?.player ?? menuBoat).z, 0),
   frameMs: () => [...frameMs],
 };
 

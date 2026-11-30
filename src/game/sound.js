@@ -65,3 +65,25 @@ export function stopLoops() {
   if (engine) engine.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
   if (siren) siren.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
 }
+
+// ---------- Kisten-Töne ----------
+function sweep(f0, f1, dur, gain = 0.2) {
+  const c = audio(); if (!c) return;
+  const len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+  const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+  src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.value = gain; src.connect(f).connect(g).connect(c.destination); src.start();
+}
+export const crateSfx = {
+  whoosh: () => sweep(400, 2400, 0.45, 0.35),
+  thump: () => { noise(0.25, 0.35, 220); tone(70, 0.25, 'sine', 0.2, -30); },
+  crack: (n) => { noise(0.12, 0.3, 1800 + n * 700); tone(300 + n * 160, 0.08, 'square', 0.05); },
+  boom: () => { noise(0.8, 0.5, 900); tone(110, 0.6, 'sawtooth', 0.12, -80); },
+  fanfare: (level) => {
+    const notes = [523, 659, 784, 1047, 1319, 1568].slice(0, 3 + level);
+    notes.forEach((f, i) => setTimeout(() => { tone(f, 0.22 + (i === notes.length - 1 ? 0.5 : 0), 'square', 0.06); tone(f / 2, 0.22, 'triangle', 0.05); }, i * 110));
+  },
+  tick: () => tone(1500 + Math.random() * 300, 0.04, 'square', 0.035),
+  stamp: () => { noise(0.15, 0.4, 600); tone(160, 0.12, 'square', 0.08, -60); },
+};

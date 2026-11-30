@@ -114,3 +114,42 @@ button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink) !impo
 @media (max-height: 560px) and (orientation: landscape) { .screen-menu { flex-direction: row; align-items: center; justify-content: space-around; } .m-card { width: 360px; } }
 @media (max-width: 360px) { .hud-l { width: 108px; } .sirens svg { width: 14px; height: 14px; } }
 @media (prefers-reduced-motion: reduce) { .toast, .endcard { animation: none; } }
+
+/* ---------- Ebenen: Kisten-Hintergrund liegt hinter dem Canvas ---------- */
+#game { z-index: 1; }
+.screen-menu, .screen, #hud, .hint, .toast, .repair, .joy, .overlay, #crate-fg { z-index: 2; }
+
+/* ---------- Kisten-Show ---------- */
+#crate-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; --rc: #b04bff;
+  background: radial-gradient(circle at 50% 45%, #2a4a9a 0%, #12245a 38%, #070f2a 75%); }
+#crate-bg .rays { position: absolute; left: 50%; top: 45%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; opacity: .55;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 35%, transparent) 0deg 9deg, transparent 9deg 22.5deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, transparent 45%); mask: radial-gradient(circle, #000 0%, transparent 45%); will-change: transform; }
+#crate-fg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 16px calc(var(--safe-b) + 22px); touch-action: manipulation; }
+.flash { position: fixed; inset: 0; background: #fff; pointer-events: none; animation: flash .7s ease-out forwards; }
+@keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.taphint { margin-bottom: 14vh; padding: 10px 24px; border: var(--line); border-radius: 999px; background: var(--sun); box-shadow: var(--shadow); font-size: 1.4rem; font-weight: 900; animation: tappulse .9s ease-in-out infinite; pointer-events: none; }
+@keyframes tappulse { 50% { transform: scale(1.12); } }
+.crcard { --rc: #b04bff; position: relative; width: min(360px, 100%); padding: 30px 16px 16px; text-align: center; display: flex; flex-direction: column; gap: 8px; overflow: visible; }
+.crcard.in { animation: cardin .6s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes cardin { from { transform: translateY(120%); } }
+.ribbon { position: absolute; left: 50%; top: -18px; transform: translateX(-50%) skewX(-12deg); padding: 6px 22px; border: var(--line); background: var(--rc); color: #fff; font-weight: 900; letter-spacing: .1em; box-shadow: var(--shadow); text-shadow: 0 2px 0 rgba(0,0,0,.3); white-space: nowrap; }
+.cr-name { font-size: 2rem; font-weight: 900; line-height: 1.1; }
+.cr-name span { display: inline-block; animation: letter .35s cubic-bezier(.2, 1.8, .4, 1) both; }
+@keyframes letter { from { transform: translateY(-40px) scale(.4); opacity: 0; } }
+.cr-name.gold span { background: linear-gradient(90deg, #ff7a1f, #ffd23f, #fff3b0, #ffd23f, #ff7a1f); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: letter .35s cubic-bezier(.2, 1.8, .4, 1) both, shimmer 1.6s linear infinite; -webkit-text-stroke: 1px #8a4a00; }
+@keyframes shimmer { to { background-position: 300% 0; } }
+.cr-sub { color: #4b5568; font-size: .8rem; }
+.stamp { position: absolute; right: -6px; top: 18px; padding: 4px 12px; border: 4px solid #e0402f; border-radius: 10px; color: #e0402f; background: rgba(255,255,255,.9); font-size: 1.5rem; font-weight: 900; transform: rotate(14deg); animation: stamp .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes stamp { from { transform: rotate(14deg) scale(3); opacity: 0; } }
+.dupe { display: flex; align-items: center; justify-content: center; gap: 8px; color: #4b5568; font-size: .95rem; }
+.dupe b { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); font-variant-numeric: tabular-nums; }
+.dupe .ic { width: 18px; height: 18px; }
+.crate-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cratebtn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; text-align: center; }
+.cratebtn i { width: 54px; height: 46px; border: var(--line); border-radius: 8px; position: relative; }
+.cratebtn i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; transform: rotate(45deg); background: var(--gem); border: 2px solid var(--ink); }
+.cratebtn small { font-size: .66rem; color: #4b5568; font-weight: 600; }
+.cratebtn .tag { margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .taphint, .cr-name span, .crcard.in, .stamp { animation: none; } }

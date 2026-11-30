@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="mode-menu">
+  <div id="crate-bg" hidden><div class="rays"></div></div>
   <canvas id="game" aria-label="Spielwelt"></canvas>
 
   <!-- Eigene SVG-Symbole (keine Emojis) -->
@@ -98,6 +99,20 @@
       <input id="login-name" maxlength="16" placeholder="Spielername" autocomplete="nickname" />
       <button id="login-save" class="play small">Speichern</button>
       <button id="login-close" class="tiny">Abbrechen</button>
+    </div>
+  </section>
+
+  <!-- ===== Kisten-Show ===== -->
+  <section id="crate-fg" hidden>
+    <div id="crate-flash" class="flash" hidden></div>
+    <div id="crate-hint" class="taphint" hidden>Tippen!</div>
+    <div id="crate-card" class="card crcard" hidden>
+      <div class="ribbon" id="crate-ribbon">EPISCH</div>
+      <div class="cr-name" id="crate-name"></div>
+      <small class="cr-sub" id="crate-sub"></small>
+      <div class="stamp" id="crate-stamp" hidden>NEU!</div>
+      <div class="dupe" id="crate-dupe" hidden>Hast du schon <b><svg class="ic"><use href="#i-coin"/></svg><span id="crate-refund">+0</span></b></div>
+      <div class="row2"><button id="crate-drive" class="play small">Losfahren</button><button id="crate-next" class="sq wide">Weiter</button></div>
     </div>
   </section>
 

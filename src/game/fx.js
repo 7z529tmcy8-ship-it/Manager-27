@@ -4,7 +4,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 
 const MAX = 700;
-export function createFx(scene, lite = false) {
+/** scale: Größe der Teilchen (für Nah-Szenen wie die Kisten-Show kleiner) */
+export function createFx(scene, lite = false, scale = 1) {
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const mat = new THREE.MeshBasicMaterial({ vertexColors: false, fog: true }); // unbeleuchtet: Schaum bleibt weiß, auch im Schatten
   const mesh = new THREE.InstancedMesh(geo, mat, MAX);
@@ -18,7 +19,7 @@ export function createFx(scene, lite = false) {
   function add(o) {
     if (ps.length >= cap) ps.shift();
     ps.push({ x: o.x, y: o.y ?? 0.2, z: o.z, vx: o.vx ?? 0, vy: o.vy ?? 0, vz: o.vz ?? 0, life: o.life ?? 1, max: o.life ?? 1,
-      size: o.size ?? 0.5, grow: o.grow ?? 0, g: o.g ?? 0, drag: o.drag ?? 1.5, color: new THREE.Color(o.color ?? '#ffffff'), rot: Math.random() * 6, spin: (Math.random() - 0.5) * (o.spin ?? 6), float: o.float ?? false });
+      size: (o.size ?? 0.5) * scale, grow: o.grow ?? 0, g: o.g ?? 0, drag: o.drag ?? 1.5, color: new THREE.Color(o.color ?? '#ffffff'), rot: Math.random() * 6, spin: (Math.random() - 0.5) * (o.spin ?? 6), float: o.float ?? false });
   }
   const rnd = (a) => (Math.random() - 0.5) * a;
   const api = {
