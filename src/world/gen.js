@@ -152,7 +152,7 @@ export function createWorld(seed, mapId = 'gemischt') {
     // Hafenbecken gleichmäßig tief (sonst sieht man die Raster-Blöcke in der Wasserfarbe)
     const D = dom === 2 && w[2] > 0.55 ? 0.5 : Math.min(1, -L);
     // Dschungelstrom: freies Wasser ohne Hindernisse (kein Flachwasser, keine Sandbänke, kein Schilf)
-    if (dom === 5) return { type: D > 0.4 ? T.TIEF : T.WASSER, h: 0, depth: Math.max(0.15, D) };
+    if (dom === 5) return { type: D > 0.4 ? T.TIEF : T.WASSER, h: 0, depth: Math.min(1, 0.08 + D * 0.55) };
     // Stege im Hafen (Richtung +z ins Becken) und kleine Badestege an Seen
     if (dom === 2 && ((x % 12) + 12) % 12 === 0 && !isLandBase(x, z + 7)) {
       // Steg nur in große Becken (nicht in Kanäle): dahinter noch mindestens 7 Kacheln Wasser
@@ -183,6 +183,28 @@ export function createWorld(seed, mapId = 'gemischt') {
       return false;
     };
     let light = null, lightScore = -1;
+    const nearLand = (x, z) => { for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!isWater(tileType(x + dx, z + dz))) return true; return false; };
+    /** Wasser-Richtung von einer Landkachel aus (für Bäume, die sich übers Wasser neigen) */
+    const waterDir = (x, z) => { for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (isWater(tileType(x + dx, z + dz))) return Math.atan2(dx, dz); return null; };
+    /** Urwald: Ufer mit überhängenden Bäumen, Lianen und Wurzeln; dahinter Stockwerke aus Riesen, Kronen, Palmen, Farnen, Büschen, Blüten */
+    function jungle(x, z, add, r, r2, solid) {
+      const v = Math.floor(hash2(x, z, s + 204) * 4);
+      const wd = waterDir(x, z);
+      if (wd !== null) {
+        if (r < 0.32 && solid) add('leaner', { rot: wd + (r2 - 0.5) * 0.6, v, s: 0.85 + r2 * 0.4 });
+        else if (r < 0.55) add('roots', { rot: wd });
+        else if (r < 0.62 && !solid) add('log', { rot: wd + Math.PI / 2 + (r2 - 0.5) });
+        else if (r < 0.8) add('farn', { s: 0.8 + r2 * 0.5 });
+        return;
+      }
+      if (!solid) { if (r < 0.2) add('farn'); else if (r < 0.26) add('log'); return; }
+      if (r < 0.07) add('kapok', { s: 1 + r2 * 0.5 });
+      else if (r < 0.36) add('jtree', { v, s: 0.8 + r2 * 0.5 });
+      else if (r < 0.43) add('palm', { s: 0.9 + r2 * 0.4 });
+      else if (r < 0.58) add('busch', { v, s: 0.7 + r2 * 0.6 });
+      else if (r < 0.7) add('farn', { s: 0.7 + r2 * 0.6 });
+      else if (r < 0.74) add('blume', { v });
+    }
     for (let lz = 0; lz < CHUNK; lz++) {
       for (let lx = 0; lx < CHUNK; lx++) {
         const k = lz * CHUNK + lx, x = c.cx * CHUNK + lx, z = c.cz * CHUNK + lz;
@@ -191,10 +213,15 @@ export function createWorld(seed, mapId = 'gemischt') {
         const y = c.h[k];
         const add = (kind, extra = {}) => c.deco.push({ kind, x: px, z: pz, y, rot: r2 * Math.PI * 2, s: 0.8 + r * 0.4, ...extra });
         if (t === T.UFER) {
-          if (dom === 5) { if (r < 0.42) add(r < 0.16 ? 'kapok' : r < 0.3 ? 'tree' : 'palm', { s: 0.9 + r2 * 0.6 }); continue; }
+          if (dom === 5) { jungle(x, z, add, r, r2, true); continue; }
           if (dom === 0) { if (r < 0.09) add('palm'); }
           else if (r < (dom === 4 ? 0.16 : 0.12)) add(r2 < 0.35 ? 'pine' : 'tree');
           if ((dom === 0 || dom === 2) && nearWater(x, z) && r > lightScore) { lightScore = r; light = { x: x + 0.5, z: z + 0.5, y }; }
+        } else if (t === T.STRAND && dom === 5) {
+          jungle(x, z, add, r, r2, false);
+        } else if (dom === 5 && isWater(t)) {
+          // Seerosen am Ufersaum (nur Deko, kein Hindernis)
+          if (r < 0.14 && nearLand(x, z)) add('lily', { y: 0.12, v: Math.floor(r2 * 9), rot: r2 * 6 });
         } else if (t === T.STRAND && dom === 0) {
           if ((dom === 0) && nearWater(x, z) && r * 0.9 > lightScore) { lightScore = r * 0.9; light = { x: x + 0.5, z: z + 0.5, y }; }
           if (r < 0.03) add('palm');

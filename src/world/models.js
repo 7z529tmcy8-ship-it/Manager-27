@@ -25,7 +25,9 @@ export const PALETTE = {
   // Boote
   nachtblau: ['#12306b', 'lack'], nwKiel: ['#0b1838', 'lack'], nwGlas: ['#1b2a3a', 'glas'], teak: ['#b07a44', 'matt'],
   creme: ['#efe6d2', 'matt'], gummi: ['#1c1d21', 'matt'], jsDunkel: ['#2a2d33', 'lack'],
-  eWeiss: ['#ffffff', 'matt'], neon: ['#3ff0ff', 'leuchten'], ribGrau: ['#8b9096', 'matt'], ribDunkel: ['#555b62', 'matt'], ribDeck: ['#62686f', 'matt'],
+  eWeiss: ['#ffffff', 'matt'],
+  jg1: ['#3f8f2f', 'matt'], jg2: ['#2d6b25', 'matt'], jg3: ['#5aa83a', 'matt'], jg4: ['#7a9a2e', 'matt'], jg5: ['#245a2a', 'matt'],
+  liane: ['#2f5a1f', 'matt'], farn: ['#3c9a3a', 'matt'], seerose: ['#3f8a35', 'matt'], pink: ['#ff5fa2', 'matt'], bluete: ['#ffd23f', 'matt'], neon: ['#3ff0ff', 'leuchten'], ribGrau: ['#8b9096', 'matt'], ribDunkel: ['#555b62', 'matt'], ribDeck: ['#62686f', 'matt'],
   polBlau: ['#1d4fd6', 'lack'], sireneA: ['#3a7bff', 'sireneA'], sireneB: ['#ff3b3b', 'sireneB'],
   gold: ['#ffd23f', 'leuchten'], goldD: ['#c8901a', 'leuchten'], turbo: ['#29e0ff', 'leuchten'], heil: ['#3dff7a', 'leuchten'], heilW: ['#ffffff', 'leuchten'],
 };
@@ -44,6 +46,30 @@ const kapok = () => [
   [0, 20, 0, 20, 4, 18, 'blattD'], [2, 23, -1, 15, 4, 14, 'blatt'], [-2, 26, 2, 9, 3, 9, 'blattH'],
   [6, 17, 4, 0.5, 6, 0.5, 'blattD'], [-6, 16, -3, 0.5, 7, 0.5, 'blattD'],
 ];
+// ---------- Dschungel: abwechslungsreiche Pflanzen (Variante v wählt Grüntöne) ----------
+const GREENS = [['blatt', 'blattD', 'blattH'], ['jg1', 'jg2', 'jg3'], ['jg4', 'jg5', 'jg1'], ['jg2', 'jg5', 'jg3']];
+const jtree = (it) => {
+  const [a, b, c] = GREENS[(it.v ?? 0) % GREENS.length], h = 10 + (it.v ?? 0) * 2;
+  return [
+    [0, 0, 0, 2.2, h + 2, 2.2, 'stamm'],
+    [0, h, 0, 13, 4, 11, a], [3, h + 3, -2, 9, 4, 9, b], [-3, h + 2, 3, 8, 3, 7, c],
+    [-4, h - 2, -3, 6, 3, 5, b],
+  ];
+};
+const leaner = (it) => {
+  const [a, b] = GREENS[(it.v ?? 0) % GREENS.length];
+  return [
+    [0, 0, 0, 2.2, 10, 2.2, 'stamm', 0.45], [0, 8.5, 4.2, 2, 9, 2, 'stamm', 0.75],
+    [0, 14, 12, 14, 4, 12, a], [1, 17, 13, 9, 3, 9, b],
+    [4, 5, 15, 0.3, 10, 0.3, 'liane'], [-3, 7, 10, 0.3, 8, 0.3, 'liane'], [0, 4, 17, 0.3, 11, 0.3, 'liane'], [-5, 8, 15, 0.3, 7, 0.3, 'liane'],
+  ];
+};
+const farn = () => { const o = []; for (let i = 0; i < 6; i++) o.push([0, 0.5, 0, 1.4, 0.4, 7, 'farn', -0.55, i * 1.05]); return o; };
+const busch = (it) => { const [a, b] = GREENS[(it.v ?? 1) % GREENS.length]; return [[0, 0, 0, 6, 4, 5, a], [1, 2.5, -1, 4, 3, 4, b]]; };
+const blume = (it) => [[0, 0, 0, 0.4, 2.5, 0.4, 'farn'], [0, 2.5, 0, 1.2, 1, 1.2, it.v % 2 ? 'pink' : 'bluete'], [1.5, 0, 1, 0.4, 1.8, 0.4, 'farn'], [1.5, 1.8, 1, 1, 0.8, 1, 'rot']];
+const roots = () => { const o = []; for (let i = 0; i < 5; i++) o.push([0, -2, 0, 0.9, 5, 0.9, 'wurzel', 0.7, -0.9 + i * 0.45]); return o; };
+const log = () => [[0, -0.5, 0, 2.2, 2.2, 16, 'stammD'], [1.5, 0.5, 3, 0.8, 0.8, 4, 'stamm', 0, 1.1], [0, 1.6, -5, 2.6, 0.6, 3, 'farn']];
+const lily = (it) => [[0, 0, 0, 3, 0.15, 3, 'seerose', 0, 0.3], [3, 0, 2, 2, 0.15, 2, 'seerose', 0, 0.8], [-2, 0, 3, 2.4, 0.15, 2.4, 'seerose'], ...(it.v % 3 === 0 ? [[0, 0.15, 0, 0.9, 0.6, 0.9, 'pink']] : [])];
 const pine = () => [
   [0, 0, 0, 2, 6, 2, 'stammD'],
   [0, 5, 0, 10, 4, 10, 'nadel'],
@@ -187,7 +213,7 @@ export const ringModel = (key) => {
   return out;
 };
 
-export const MODELS = { tree, kapok, pine, palm, mangrove, reeds, rock, container, crane, bollard, lamp, shed, lighthouse, buoy, fishboat };
+export const MODELS = { tree, kapok, jtree, leaner, farn, busch, blume, roots, log, lily, pine, palm, mangrove, reeds, rock, container, crane, bollard, lamp, shed, lighthouse, buoy, fishboat };
 
 // ---------- Quader → Dreiecke (in Puffer je Materialgruppe) ----------
 const FACE_SHADE = [1, 0.62, 0.86, 0.86, 0.78, 0.78]; // oben, unten, ±x, ±z
