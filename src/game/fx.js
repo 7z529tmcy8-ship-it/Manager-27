@@ -47,6 +47,10 @@ export function createFx(scene, lite = false, scale = 1) {
     smoke(x, z, y = 2, dark = true) {
       add({ x: x + rnd(1.5), z: z + rnd(1.5), y, vx: rnd(1), vz: rnd(1), vy: 1.6 + Math.random(), life: 1.6, size: 0.45, grow: 1.3, color: dark ? '#7b8089' : '#d9dde3', drag: 0.4, spin: 1 });
     },
+    flame(x, z, vx, vz) {
+      const c = ['#ffffff', '#fff3b0', '#ffb02e', '#ff6a1f', '#29e0ff'][Math.floor(Math.random() * 5)];
+      add({ x: x + rnd(1), z: z + rnd(1), y: 0.9 + Math.random() * 0.6, vx: vx + rnd(3), vz: vz + rnd(3), vy: 1 + Math.random() * 2, life: 0.35 + Math.random() * 0.2, size: 0.5, grow: 0.8, color: c, drag: 2 });
+    },
     sparkle(x, z, color = '#ffd23f') {
       for (let i = 0; i < 10; i++) add({ x, z, y: 1.2, vx: rnd(7), vz: rnd(7), vy: 3 + Math.random() * 4, g: 10, life: 0.6, size: 0.3, color });
     },

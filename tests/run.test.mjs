@@ -78,3 +78,18 @@ test('Bordgeschütz (Grauhai): zielt auf nahe Verfolger, feuert Feuerstöße und
   for (let i = 0; i < 60 * 4; i++) { far.body.x = run2.player.x + 90; far.body.z = run2.player.z; stepRun(run2, { steer: 0, brake: true }, w, 1 / 60, env); shots2 += run2.events.filter((e) => e.k === 'shot').length; run2.events.length = 0; }
   assert.equal(shots2, 0);
 });
+
+test('Auto-Nitro (Eisfalke): zündet bei nahem Verfolger, dann 12 s Pause', async () => {
+  const { makePolice } = await import('../src/game/police.js');
+  const w = createWorld(7, 'meer'), s = start(w);
+  const run = newRun(w, BOATS.find((b) => b.id === 'eisfalke'), s, 4);
+  run.spawnCd = 1e9;
+  const q = makePolice('streife', s.x, s.z - 25, 0, 97); run.police.push(q);
+  let n = 0;
+  for (let i = 0; i < 60 * 14; i++) {
+    q.body.x = run.player.x + 8; q.body.z = run.player.z - 20; q.body.vx = q.body.vz = 0;
+    stepRun(run, { steer: 0, brake: false }, w, 1 / 60, env);
+    n += run.events.filter((e) => e.k === 'nitro').length; run.events.length = 0;
+  }
+  assert.equal(n, 1, `Nitro-Zündungen in 14 s: ${n}`);
+});

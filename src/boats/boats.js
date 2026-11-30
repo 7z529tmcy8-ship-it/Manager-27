@@ -140,6 +140,37 @@ function geschuetz() {
   ];
 }
 
+// ---------- Eisfalke: weiße Mega-Yacht (nach Foto) mit automatischem Nitro ----------
+function eisfalke() {
+  const m = [];
+  // Rumpf: lang, schlank, ganz weiß; senkrechter, scharfer Bug aus zwei Platten + Füllung
+  m.push([0, -4, -4, 12, 2.5, 88, 'grau']);
+  m.push([0, -2, -4, 24, 10, 92, 'eWeiss']);
+  m.push([6, -2, 48, 1.6, 10, 17, 'eWeiss', 0, -0.785], [-6, -2, 48, 1.6, 10, 17, 'eWeiss', 0, 0.785]);
+  m.push([0, -2, 42, 17, 10, 17, 'eWeiss', 0, 0.785]);
+  m.push([0, -0.7, -4, 24.3, 0.4, 92.3, 'schwarz']);
+  // Großes dunkles Fensterband im Rumpf
+  for (const x of [12.05, -12.05]) m.push([x, 3.4, -8, 0.2, 2.2, 42, 'nwGlas']);
+  // Langes helles Vordeck (Holz)
+  m.push([0, 8, 24, 22, 0.4, 38, 'teak'], [0, 8, 42, 16, 0.4, 16, 'teak', 0, 0.785]);
+  // Unterer Aufbau mit Fensterband und schräger Front
+  m.push([0, 8, -14, 20, 7, 48, 'eWeiss'], [0, 10, -14, 20.2, 3, 44, 'nwGlas'], [0, 8, 10.5, 20, 6.5, 5, 'eWeiss', -0.6]);
+  // Zweite Ebene
+  m.push([0, 15, -17, 16, 6, 34, 'eWeiss'], [0, 16.6, -17, 16.2, 2.4, 30, 'nwGlas']);
+  // Überstehendes, abgerundetes Dach (zwei Platten = runde Ecken) mit Glas-Öffnung und Sonnendeck
+  m.push([0, 21, -14, 22, 1.4, 46, 'eWeiss'], [0, 21, -14, 26, 1.2, 34, 'eWeiss'], [0, 21, 9, 15, 1.2, 15, 'eWeiss', 0, 0.785]);
+  m.push([0, 22.2, -6, 11, 0.5, 13, 'nwGlas'], [0, 22.4, -6, 8.5, 0.6, 10, 'teak'], [0, 23, -8, 6, 0.9, 3, 'creme'], [0, 23, -3.5, 6, 0.9, 2, 'creme']);
+  // Hohe, nach hinten geschwungene Flosse mit Licht
+  m.push([0, 22, -25, 2.2, 9, 11, 'eWeiss', -0.3], [0, 30.6, -27.7, 1.6, 5, 6, 'eWeiss', -0.3], [0, 35.4, -29.2, 0.8, 0.8, 0.8, 'licht']);
+  // Heck: Terrassen auf zwei Ebenen, Glasreling, Badeplattform
+  m.push([0, 8, -44, 22, 0.4, 12, 'teak'], [0, 15, -37, 16, 0.4, 6, 'teak'], [0, 1.5, -52, 22, 1, 4, 'teak']);
+  for (const x of [10.8, -10.8]) m.push([x, 8.4, -44, 0.2, 2.6, 12, 'glas']);
+  m.push([0, 8.4, -50, 21.6, 2.6, 0.2, 'glas']);
+  // Positionslichter: Backbord rot (+x), Steuerbord grün (−x), Heck weiß
+  m.push([12.1, 6, 30, 0.3, 0.6, 1.6, 'lichtR'], [-12.1, 6, 30, 0.3, 0.6, 1.6, 'lichtG'], [0, 6, -50.1, 1.6, 0.6, 0.3, 'licht']);
+  return m;
+}
+
 export const BOATS = [
   {
     id: 'nachtwal', name: 'Nachtwal', group: 'Alltag & Luxus', kind: 'Yacht', rarity: 'episch', color: '#12306b',
@@ -166,6 +197,15 @@ export const BOATS = [
     length: 7.8, width: 2.8, wake: true,
     model: grauhai,
     turret: { model: geschuetz, at: [0, 2.0, -7.5] },
+  },
+  {
+    id: 'eisfalke', name: 'Eisfalke', group: 'Alltag & Luxus', kind: 'Mega-Yacht', rarity: 'mythisch', color: '#f4f5f2',
+    special: { id: 'nitro', name: 'Auto-Nitro', ram: 1.2, near: 18, every: 12, dur: 3,
+      text: 'Zündet von selbst, wenn ein Verfolger näher als 18 m kommt (3 s, alle 12 s)' },
+    // Mythisch-Grundwerte; massive Yacht = schwer und viel Leben, trotzdem das schnellste Boot
+    stats: { maxSpeed: 36, accel: 12, steer: 2.0, grip: 0.9, mass: 1.6, hp: 200 },
+    length: 26, width: 6, wake: true,
+    model: eisfalke,
   },
 ];
 

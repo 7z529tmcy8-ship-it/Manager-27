@@ -287,6 +287,7 @@ function handleEvents() {
       sfx.shot(); if (e.last) buzz(10);
     } else if (e.k === 'coin') { fx.sparkle(e.x, e.z); sfx.coin(); }
     else if (e.k === 'turbo') { fx.sparkle(e.x, e.z, '#29e0ff'); sfx.turbo(); toast('Turbo!'); }
+    else if (e.k === 'nitro') { sfx.turbo(); toast('Nitro!'); buzz([20, 20, 40]); cam.shake = Math.max(cam.shake, 0.5); }
     else if (e.k === 'repaired') { fx.sparkle(e.x, e.z, '#3dff7a'); sfx.repair(); toast('Repariert!'); }
     else if (e.k === 'level') { sfx.level(); toast(`Fahndungsstufe ${e.level}`); buzz(20); }
     else if (e.k === 'toast') toast(e.text);
@@ -314,6 +315,8 @@ function logic(dt) {
     if (!run.over) {
       fx.wake(p.x - hx * back, p.z - hz * back, hx, hz, Math.abs(sp), p.width);
       fx.spray(p.x + hx * p.length * 0.45, p.z + hz * p.length * 0.45, hx, hz, Math.abs(sp), p.width);
+      // Schub (Turbo-Ring oder Nitro): Flammen und Funken am Heck
+      if (run.boost > 0) for (let i = 0; i < 2; i++) fx.flame(p.x - hx * back, p.z - hz * back, -hx * 14, -hz * 14);
       if (p.hp < p.maxHp * 0.3 && Math.random() < 0.12) fx.smoke(p.x, p.z, 1.5 + p.length * 0.05);
     }
     for (const q of run.police) {

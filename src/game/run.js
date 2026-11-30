@@ -76,6 +76,7 @@ export function stepRun(run, input, world, dt, env) {
   }
   // ---------- Bordgeschütz (Besonderheit mancher Boote) ----------
   turret(run, dt);
+  nitro(run, dt);
   // ---------- Fahndung ----------
   run.heat += dt * 1.3;
   const lv = levelOf(run.heat);
@@ -210,6 +211,23 @@ function turret(run, dt) {
       const tx = q.body.x + Math.sin(ma) * miss, tz = q.body.z + Math.cos(ma) * miss;
       if (hit) q.body.hp -= sp.dmg;
       emit(run, { k: 'shot', aim: t.aim, tx, tz, hit, last: t.left === 0 });
+    }
+  }
+}
+
+/** Auto-Nitro: zündet von selbst, wenn ein Verfolger sehr nah ist (Flucht-Schub) */
+function nitro(run, dt) {
+  const sp = run.boat.special;
+  if (sp?.id !== 'nitro') return;
+  run.nitroCd = Math.max(0, (run.nitroCd ?? 2) - dt);
+  if (run.nitroCd > 0) return;
+  const p = run.player;
+  for (const q of run.police) {
+    if (q.wreck) continue;
+    if (Math.hypot(q.body.x - p.x, q.body.z - p.z) < sp.near + p.length / 2) {
+      run.boost = Math.max(run.boost, sp.dur); run.nitroCd = sp.every;
+      emit(run, { k: 'nitro' });
+      return;
     }
   }
 }
