@@ -1,0 +1,200 @@
+// Modelle als Listen von Quadern: [x, y, z, Breite, Höhe, Tiefe, Farbschlüssel, Neigung, Drehung]
+// Einheit: 1 Klötzchen = 0,25 m. x/z = Mitte, y = Unterkante. Neigung = Kippen um die x-Achse (Bogenmaß),
+// Drehung (optional) = Drehen um die Hochachse. Große Flächen sind durchgehende Platten.
+
+export const B = 0.25;
+
+/** Farbschlüssel → Farbe und Materialgruppe (matt, lack, glas, chrom, leuchten, rueck) */
+export const PALETTE = {
+  stamm: ['#7a5333', 'matt'], stammD: ['#5e3f26', 'matt'],
+  blatt: ['#4f9a3a', 'matt'], blattD: ['#3c7d2c', 'matt'], blattH: ['#6cb84a', 'matt'],
+  nadel: ['#2f6e3a', 'matt'], nadelD: ['#255a30', 'matt'],
+  palm: ['#5fae3c', 'matt'], palmStamm: ['#9b7a4e', 'matt'],
+  mangrove: ['#3e6b2d', 'matt'], wurzel: ['#6b5338', 'matt'],
+  schilf: ['#9fb35a', 'matt'], schilfD: ['#7f9445', 'matt'], kolben: ['#6b4a2a', 'matt'],
+  fels: ['#8c8d96', 'matt'], felsD: ['#6f7079', 'matt'], felsH: ['#a6a7ae', 'matt'],
+  beton: ['#a9adb3', 'matt'], betonD: ['#8a8f96', 'matt'],
+  holz: ['#a3713f', 'matt'], holzD: ['#7b5230', 'matt'],
+  weiss: ['#f4f4ef', 'lack'], rot: ['#e0402f', 'lack'], gruen: ['#2fae5a', 'lack'], gelb: ['#ffc233', 'lack'],
+  orange: ['#ff7a1f', 'lack'], blau: ['#2f6fd6', 'lack'], schwarz: ['#26282d', 'matt'], grau: ['#5b616b', 'lack'],
+  c0: ['#d6452f', 'lack'], c1: ['#2f74c9', 'lack'], c2: ['#37a35a', 'lack'], c3: ['#e8a325', 'lack'], c4: ['#8a5bc9', 'lack'], c5: ['#e7e3d8', 'lack'],
+  glas: ['#7fc4e8', 'glas'], chrom: ['#d8dde3', 'chrom'],
+  licht: ['#fff3b0', 'leuchten'], lichtR: ['#ff5040', 'leuchten'], lichtG: ['#40ff80', 'leuchten'], rueck: ['#ff2a2a', 'rueck'],
+  rumpf: ['#f2f0ea', 'lack'], rumpfB: ['#2a5fa8', 'lack'], netz: ['#3d4a3a', 'matt'],
+  moewe: ['#ffffff', 'matt'], moeweF: ['#c9ced6', 'matt'],
+};
+
+// ---------- Modelle ----------
+const tree = () => [
+  [0, 0, 0, 2, 9, 2, 'stamm'],
+  [0, 8, 0, 10, 6, 10, 'blatt'],
+  [1, 13, -1, 7, 4, 7, 'blattH'],
+  [-1, 9, 1, 6, 3, 6, 'blattD'],
+];
+const pine = () => [
+  [0, 0, 0, 2, 6, 2, 'stammD'],
+  [0, 5, 0, 10, 4, 10, 'nadel'],
+  [0, 9, 0, 7, 4, 7, 'nadelD'],
+  [0, 13, 0, 4, 4, 4, 'nadel'],
+];
+const palm = () => {
+  const out = [
+    [0, 0, 0, 2, 5, 2, 'palmStamm', 0.08],
+    [0.5, 4.6, 0, 2, 5, 2, 'palmStamm', 0.16],
+    [1.4, 9.2, 0, 2, 5, 2, 'palmStamm', 0.22],
+  ];
+  for (let i = 0; i < 5; i++) out.push([2.5, 13.6, 0, 2.4, 0.8, 10, 'palm', -0.35, i * 1.257]);
+  out.push([2.5, 13.2, 0, 2.2, 2, 2.2, 'stammD']);
+  return out;
+};
+const mangrove = () => {
+  const out = [];
+  for (let i = 0; i < 4; i++) out.push([0, -1, 0, 1, 6, 1, 'wurzel', 0.5, i * 1.57 + 0.4]);
+  out.push([0, 3, 0, 2, 7, 2, 'wurzel']);
+  out.push([0, 8, 0, 14, 3, 12, 'mangrove'], [1, 10, -1, 9, 3, 9, 'blattD'], [-2, 8.5, 2, 7, 2, 7, 'blatt']);
+  return out;
+};
+const reeds = () => {
+  const out = [];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, r = 1 + (i % 3) * 1.6;
+    const h = 5 + (i * 7) % 5;
+    out.push([Math.cos(a) * r, -1, Math.sin(a) * r, 0.5, h, 0.5, i % 2 ? 'schilf' : 'schilfD', (i % 3 - 1) * 0.12]);
+    if (i % 3 === 0) out.push([Math.cos(a) * r, h - 2, Math.sin(a) * r, 0.9, 1.6, 0.9, 'kolben']);
+  }
+  return out;
+};
+const rock = () => [
+  [0, -2, 0, 12, 7, 10, 'fels', 0.05],
+  [3, 2, -2, 7, 6, 6, 'felsH', -0.1, 0.4],
+  [-3, 0, 3, 6, 4, 5, 'felsD', 0.15, 0.9],
+];
+const container = (it) => {
+  const c = `c${it.color ?? 0}`, out = [];
+  for (let k = 0; k < (it.stack ?? 1); k++) {
+    out.push([0, k * 10.4, 0, 10, 10, 24, k % 2 ? `c${((it.color ?? 0) + 2) % 6}` : c]);
+    out.push([0, k * 10.4 + 1, 12.05, 8, 8, 0.2, 'schwarz']);
+  }
+  return out;
+};
+const crane = () => [
+  // Portalkran: vier Beine, Querträger, Ausleger übers Wasser, Kabine
+  [-6, 0, -6, 2, 30, 2, 'gelb'], [6, 0, -6, 2, 30, 2, 'gelb'], [-6, 0, 6, 2, 30, 2, 'gelb'], [6, 0, 6, 2, 30, 2, 'gelb'],
+  [0, 30, -6, 14, 2.5, 2, 'gelb'], [0, 30, 6, 14, 2.5, 2, 'gelb'],
+  [0, 32.5, 10, 6, 3, 54, 'orange'],
+  [0, 35.5, -10, 5, 5, 6, 'grau'],
+  [0, 26, 4, 4, 4, 4, 'weiss'], [0, 26.5, 6.05, 3.2, 2.4, 0.2, 'glas'],
+  [0, 20, 30, 0.4, 12.5, 0.4, 'schwarz'], [0, 18.5, 30, 3, 1.5, 3, 'grau'],
+];
+const bollard = () => [[0, 0, 0, 2, 3, 2, 'schwarz'], [0, 3, 0, 3, 1, 3, 'schwarz']];
+const lamp = () => [[0, 0, 0, 1, 18, 1, 'grau'], [1.5, 18, 0, 4, 1, 2, 'grau'], [2.5, 17.4, 0, 2.5, 0.6, 1.5, 'licht']];
+const shed = () => [
+  [0, 0, 0, 44, 22, 26, 'betonD'],
+  [0, 22, 0, 46, 2, 28, 'rot'],
+  [0, 0, 13.05, 14, 14, 0.4, 'grau'],
+  [-14, 12, 13.05, 8, 4, 0.3, 'glas'], [14, 12, 13.05, 8, 4, 0.3, 'glas'],
+];
+const lighthouse = () => {
+  const out = [[0, -1, 0, 18, 5, 18, 'fels'], [0, 4, 0, 13, 3, 13, 'beton']];
+  for (let i = 0; i < 6; i++) out.push([0, 7 + i * 7, 0, 10 - i * 0.6, 7, 10 - i * 0.6, i % 2 ? 'weiss' : 'rot']);
+  out.push([0, 49, 0, 12, 1, 12, 'schwarz'], [0, 50, 0, 7, 5, 7, 'glas'], [0, 51, 0, 4, 3, 4, 'licht'], [0, 55, 0, 8, 2, 8, 'rot'], [0, 57, 0, 3, 2, 3, 'schwarz']);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) out.push([dx * 5.6, 50, dz * 5.6, dx ? 0.4 : 11, 2, dz ? 0.4 : 11, 'schwarz']);
+  return out;
+};
+const buoy = (it) => {
+  const c = it.color ? 'gruen' : 'rot';
+  return [[0, -1, 0, 5, 3, 5, c], [0, 2, 0, 3.4, 4, 3.4, c], [0, 6, 0, 2, 3, 2, c], [0, 9, 0, 1.2, 1.2, 1.2, it.color ? 'lichtG' : 'lichtR'], [0, 0.5, 0, 5.4, 0.8, 5.4, 'weiss']];
+};
+const fishboat = () => [
+  // Rumpf: durchgehende Platten, Bug schräg nach oben
+  [0, -1, 0, 9, 4, 22, 'rumpf'],
+  [0, -1.6, 0, 7, 1.2, 20, 'rumpfB'],
+  [0, 1.2, 12.5, 7.4, 3, 5, 'rumpf', -0.45],
+  [0, 3, 0, 8.4, 0.4, 21, 'holz'],
+  [0, 3.4, -4, 6, 6, 6, 'weiss'], [0, 6.2, -1, 5.6, 2.4, 0.3, 'glas'], [0, 9.4, -4, 6.6, 0.6, 6.6, 'blau'],
+  [0, 3.4, 6, 0.6, 16, 0.6, 'holzD'], [0, 12, 9, 0.4, 0.4, 7, 'holzD'],
+  [0, 3.4, 9, 6, 1.6, 5, 'netz'],
+];
+/** Brückendeck je Kachel (rails: welche Seiten ein Geländer bekommen) */
+export const bridgeTile = (rails) => {
+  const out = [[0, 12, 0, 16, 1.6, 16, 'beton'], [0, 11.4, 0, 14, 0.6, 14, 'betonD']];
+  if (rails.n) out.push([0, 13.6, -7.6, 16, 2.4, 0.6, 'weiss']);
+  if (rails.s) out.push([0, 13.6, 7.6, 16, 2.4, 0.6, 'weiss']);
+  if (rails.w) out.push([-7.6, 13.6, 0, 0.6, 2.4, 16, 'weiss']);
+  if (rails.e) out.push([7.6, 13.6, 0, 0.6, 2.4, 16, 'weiss']);
+  // Pfeiler nur an den Ecken zum Ufer hin – unten bleibt Platz für Boote
+  return out;
+};
+/** Steg: Holzplanken auf Pfählen */
+export const pierTile = (h) => {
+  const top = h / B;
+  const out = [[0, top - 1, 0, 14, 1, 16, 'holz']];
+  for (const [dx, dz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) out.push([dx, -3, dz, 1.4, top + 2, 1.4, 'holzD']);
+  for (let i = -1; i <= 1; i++) out.push([0, top - 0.95, i * 5, 14.2, 0.1, 0.4, 'holzD']);
+  return out;
+};
+export const pillar = (h) => [[0, -4, 0, 3, h / B + 4, 3, 'betonD']];
+
+/** Möwe: Körper + zwei Flügel (Flügel werden im Spiel bewegt) */
+export const gullBody = () => [[0, 0, 0, 1, 1, 3, 'moewe'], [0, 0.6, 1.6, 0.8, 0.8, 0.8, 'moewe'], [0, 0.6, 2.2, 0.3, 0.3, 0.6, 'gelb']];
+export const gullWing = () => [[2.2, 0, 0, 4.4, 0.3, 1.6, 'moeweF']];
+
+export const MODELS = { tree, pine, palm, mangrove, reeds, rock, container, crane, bollard, lamp, shed, lighthouse, buoy, fishboat };
+
+// ---------- Quader → Dreiecke (in Puffer je Materialgruppe) ----------
+const FACE_SHADE = [1, 0.62, 0.86, 0.86, 0.78, 0.78]; // oben, unten, ±x, ±z
+const hexCache = new Map();
+function rgb(hex) {
+  let c = hexCache.get(hex);
+  if (!c) { c = [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255]; hexCache.set(hex, c); }
+  return c;
+}
+export { rgb };
+
+/** Neue leere Puffer: { gruppe: { pos: [], col: [] } } */
+export const newBuffers = () => ({});
+
+/**
+ * Quader-Liste in die Puffer schreiben.
+ * at: { x, y, z } Weltmeter, rot: Drehung des ganzen Modells, scale: Größe, seed: für Farbvariation pro Ecke
+ */
+export function addBoxes(bufs, boxes, at, rot = 0, scale = 1, seed = 0) {
+  const cr = Math.cos(rot), sr = Math.sin(rot);
+  for (let bi = 0; bi < boxes.length; bi++) {
+    const [bx, by, bz, bw, bh, bd, key, tilt = 0, yaw = 0] = boxes[bi];
+    const [hex, group] = PALETTE[key] ?? ['#ff00ff', 'matt'];
+    const base = rgb(hex);
+    const g = (bufs[group] ??= { pos: [], col: [] });
+    const hw = bw / 2, hd = bd / 2;
+    const ct = Math.cos(tilt), st = Math.sin(tilt), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    // 8 Ecken im Klötzchen-Raum (Unterkante Mitte = Drehpunkt für Neigung)
+    const corners = [];
+    for (let i = 0; i < 8; i++) {
+      let x = i & 1 ? hw : -hw, y = i & 2 ? bh : 0, z = i & 4 ? hd : -hd;
+      // Neigung um x
+      const y1 = y * ct - z * st, z1 = y * st + z * ct; y = y1; z = z1;
+      // Drehung um die Hochachse (Box)
+      const x2 = x * cy + z * sy, z2 = -x * sy + z * cy; x = x2; z = z2;
+      x += bx; y += by; z += bz;
+      // Modell-Drehung und Größe
+      const wx = (x * cr + z * sr) * B * scale, wz = (-x * sr + z * cr) * B * scale;
+      corners.push([at.x + wx, at.y + y * B * scale, at.z + wz]);
+    }
+    // Flächen: Ecken-Indizes (gegen den Uhrzeigersinn von außen)
+    const faces = [
+      [2, 6, 7, 3], [0, 1, 5, 4], [1, 3, 7, 5], [0, 4, 6, 2], [4, 5, 7, 6], [0, 2, 3, 1],
+    ];
+    for (let f = 0; f < 6; f++) {
+      const [a, b, c, d] = faces[f];
+      const sh = FACE_SHADE[f];
+      const quad = [a, b, c, a, c, d];
+      for (let q = 0; q < 6; q++) {
+        const p = corners[quad[q]];
+        g.pos.push(p[0], p[1], p[2]);
+        // leichte Farbvariation pro Ecke (deterministisch)
+        const v = 1 + (((quad[q] * 73 + bi * 31 + seed) % 17) / 17 - 0.5) * 0.08;
+        g.col.push(base[0] * sh * v, base[1] * sh * v, base[2] * sh * v);
+      }
+    }
+  }
+}

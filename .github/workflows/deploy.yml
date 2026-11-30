@@ -22,13 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
       - run: npm test
-      - run: npm run build
+      # Kein Build-Schritt: die Dateien werden so veröffentlicht, wie sie sind
+      - run: mkdir -p _site && cp -r index.html style.css manifest.webmanifest sw.js icon.svg icon-192.png icon-512.png src vendor _site/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
 
   deploy:
     needs: build

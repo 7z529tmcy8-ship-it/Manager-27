@@ -1,22 +1,60 @@
 <!doctype html>
 <html lang="de">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="preload" href="/fonts/rajdhani-700.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#ffffff" />
-    <meta name="apple-mobile-web-app-title" content="Manager Sim" />
-    <title>Manager Sim</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Wellenjagd</title>
+  <meta name="theme-color" content="#0b4f8f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game" aria-label="Wasserwelt"></canvas>
+
+  <!-- SVG-Symbole (eigene, keine Emojis) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c3-3 5-3 7 0s4 3 7 0 4-3 6 0M2 19c3-3 5-3 7 0s4 3 7 0 4-3 6 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/><circle cx="15" cy="15" r="1.6" fill="currentColor"/><circle cx="15" cy="9" r="1.6" fill="currentColor"/><circle cx="9" cy="15" r="1.6" fill="currentColor"/></symbol>
+  </svg>
+
+  <header class="hud">
+    <div class="card title"><svg class="ic"><use href="#i-wave"/></svg><b>Wellenjagd</b><small>Welt-Vorschau</small></div>
+    <div class="card where"><b id="hud-biome">–</b><small id="hud-tile">–</small><small id="hud-pos">–</small></div>
+    <div class="btns">
+      <button id="btn-map" class="round" aria-label="Draufsicht (M)"><svg class="ic"><use href="#i-map"/></svg></button>
+      <button id="btn-menu" class="round" aria-label="Welt-Menü"><svg class="ic"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <aside id="panel" class="card panel">
+    <h2>Karte</h2>
+    <div id="map-list" class="chips"></div>
+    <h2>Seed</h2>
+    <div class="row">
+      <input id="seed" inputmode="numeric" aria-label="Seed" />
+      <button id="seed-go" class="btn">Bauen</button>
+      <button id="seed-rnd" class="round small" aria-label="Zufälliger Seed"><svg class="ic"><use href="#i-dice"/></svg></button>
+    </div>
+    <h2>Springen zu</h2>
+    <div id="tp-list" class="chips"></div>
+    <p class="help">Ziehen = Karte verschieben · Zwei Finger / Mausrad = Zoom · WASD, Q/E drehen · M = Draufsicht</p>
+  </aside>
+
+  <section id="map" class="overlay" hidden>
+    <div class="card mapcard">
+      <div class="maphead"><b>Draufsicht</b><small>1 Pixel = 4 m · antippen = hinspringen</small><button id="map-close" class="round small" aria-label="Schließen"><svg class="ic"><use href="#i-close"/></svg></button></div>
+      <canvas id="map-canvas" width="320" height="320"></canvas>
+    </div>
+  </section>
+
+  <footer id="perf" class="perf">…</footer>
+  <script type="module" src="src/main.js"></script>
+</body>
 </html>
