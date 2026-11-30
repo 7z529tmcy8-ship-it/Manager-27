@@ -38,6 +38,7 @@ export const sfx = {
   repair: () => { tone(523, 0.1, 'triangle', 0.08); setTimeout(() => tone(784, 0.18, 'triangle', 0.08), 90); },
   level: () => { tone(660, 0.12, 'square', 0.06); setTimeout(() => tone(880, 0.16, 'square', 0.06), 120); },
   tap: () => tone(700, 0.05, 'triangle', 0.05),
+  shot: () => { noise(0.07, 0.22, 2600); tone(180, 0.05, 'square', 0.04, -80); },
   over: () => { tone(440, 0.25, 'triangle', 0.08, -200); setTimeout(() => tone(260, 0.5, 'triangle', 0.08, -120), 220); },
 };
 

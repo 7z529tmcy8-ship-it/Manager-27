@@ -115,11 +115,33 @@ const template = {
 const cloneOf = (t) => { const g = new THREE.Group(); for (const m of t.children) { const c = new THREE.Mesh(m.geometry, m.material); c.castShadow = m.castShadow; c.receiveShadow = true; g.add(c); } return g; };
 
 // Eigenes Boot
-let playerMesh = null;
+let playerMesh = null, turretMesh = null;
 function setPlayerBoat(id) {
   if (playerMesh) scene.remove(playerMesh);
-  playerMesh = meshFromBoxes(getBoat(id).model());
+  const boat = getBoat(id);
+  playerMesh = meshFromBoxes(boat.model());
+  turretMesh = null;
+  if (boat.turret) {
+    // Drehbares Teil (Bordgeschütz) als eigenes Kind-Mesh am Drehpunkt
+    turretMesh = meshFromBoxes(boat.turret.model());
+    const [x, y, z] = boat.turret.at;
+    turretMesh.position.set(x * 0.25, y * 0.25, z * 0.25);
+    playerMesh.add(turretMesh);
+  }
   scene.add(playerMesh);
+}
+// Leuchtspur der Schüsse (kurz aufblitzende, gestreckte Klötzchen)
+const tracerGeo = new THREE.BoxGeometry(0.12, 0.12, 1);
+const tracerMat = new THREE.MeshBasicMaterial({ color: '#ffe680' });
+const tracers = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(tracerGeo, tracerMat); m.visible = false; scene.add(m); return { m, life: 0 }; });
+let tracerIdx = 0;
+function tracer(x0, y0, z0, x1, z1) {
+  const t = tracers[tracerIdx++ % tracers.length];
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  t.m.position.set((x0 + x1) / 2, (y0 + 0.6) / 2, (z0 + z1) / 2);
+  t.m.lookAt(x1, 0.6, z1);
+  t.m.scale.set(1, 1, len);
+  t.m.visible = true; t.life = 0.06;
 }
 
 // Möwen
@@ -253,6 +275,15 @@ function handleEvents() {
     } else if (e.k === 'wreck') {
       fx.debris(e.x, e.z, 0, 0, ['#f4f4ef', '#1d4fd6', '#3a7bff', '#26282d'], 26); fx.splash(e.x, e.z, 24);
       sfx.wreck(); buzz([40, 30, 60]); toast(`Verfolger versenkt +${e.points}`);
+    } else if (e.k === 'shot') {
+      // Mündung = Spitze des Laufs am Drehpunkt des Geschützes
+      const p = run.player, b = getBoat(save.boat), at = b.turret?.at ?? [0, 2, 0];
+      const ox = p.x + Math.sin(p.heading) * at[2] * 0.25, oz = p.z + Math.cos(p.heading) * at[2] * 0.25;
+      const mx = ox + Math.sin(e.aim) * 1.2, mz = oz + Math.cos(e.aim) * 1.2, my = at[1] * 0.25 + 0.45;
+      tracer(mx, my, mz, e.tx, e.tz);
+      fx.sparks(mx, mz, 0.08);
+      if (e.hit) fx.sparks(e.tx, e.tz, 0.35); else fx.splash(e.tx, e.tz, 4);
+      sfx.shot(); if (e.last) buzz(10);
     } else if (e.k === 'coin') { fx.sparkle(e.x, e.z); sfx.coin(); }
     else if (e.k === 'turbo') { fx.sparkle(e.x, e.z, '#29e0ff'); sfx.turbo(); toast('Turbo!'); }
     else if (e.k === 'repaired') { fx.sparkle(e.x, e.z, '#3dff7a'); sfx.repair(); toast('Repariert!'); }
@@ -326,6 +357,7 @@ function render(dt) {
     focus = p;
     playerMesh.position.set(p.x, run.over ? -Math.min(4, (run.sink ?? 0) * 1.5) : Math.sin(t * 1.4) * 0.1, p.z);
     playerMesh.rotation.set(-p.pitch + Math.sin(t * 0.9) * 0.02, p.heading, p.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
+    if (turretMesh && run.turret) turretMesh.rotation.y = run.turret.aim - p.heading;
     // Kamera: hinter dem Boot, schräg oben; weiter weg bei Tempo
     let dy = p.heading - cam.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     cam.yaw += dy * Math.min(1, dt * 3.2);
@@ -344,6 +376,7 @@ function render(dt) {
     focus = menuBoat;
     playerMesh.position.set(menuBoat.x, Math.sin(t * 1.3) * 0.12 - 0.05, menuBoat.z);
     playerMesh.rotation.set(Math.sin(t * 0.9) * 0.025, menuBoat.heading, Math.sin(t * 1.1) * 0.035, 'YXZ');
+    if (turretMesh) turretMesh.rotation.y = Math.PI + Math.sin(t * 0.5) * 1.2; // schwenkt im Menü langsam hin und her
     cam.orbit += dt * 0.12;
     const r = (portrait() ? 34 : 28) * (0.55 + Math.min(0.55, getBoat(save.boat).length / 36));
     cam.x = menuBoat.x + Math.sin(cam.orbit) * r; cam.z = menuBoat.z + Math.cos(cam.orbit) * r; cam.y = 11;
@@ -372,6 +405,7 @@ function render(dt) {
     g.g.position.set(g.cx + Math.cos(g.a) * g.rad, g.h + Math.sin(t * 0.8 + g.a) * 1.5, g.cz + Math.sin(g.a) * g.rad);
     g.g.rotation.y = -g.a; const flap = Math.sin(t * 7 + g.rad) * 0.5; g.l.rotation.z = flap; g.r.rotation.z = -flap;
   }
+  for (const tr of tracers) if (tr.life > 0) { tr.life -= dt; if (tr.life <= 0) tr.m.visible = false; }
   fx.update(dt);
   renderer.render(scene, camera);
 }

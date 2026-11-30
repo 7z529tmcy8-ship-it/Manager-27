@@ -93,6 +93,53 @@ function wasserwespe() {
   return m;
 }
 
+// ---------- Grauhai: graues Festrumpf-Schlauchboot (RIB) mit drehbarem Bordgeschütz ----------
+function grauhai() {
+  const m = [];
+  // Schwarzer V-Rumpf unter dem Schlauch
+  m.push([0, -3, 0, 3, 1.2, 22, 'schwarz'], [0, -2, -0.5, 7, 2, 25, 'schwarz'], [0, -2, 11, 6, 2, 6, 'schwarz', 0, 0.785]);
+  // Luftschlauch: Seiten, Bug (spitz, leicht hochgezogen), Enden über das Heck hinaus
+  for (const x of [4.6, -4.6]) m.push([x, -0.2, -1.5, 2.4, 2.4, 25, 'ribGrau']);
+  m.push([2.4, 0.1, 13.6, 2.4, 2.4, 6.4, 'ribGrau', -0.16, -0.62], [-2.4, 0.1, 13.6, 2.4, 2.4, 6.4, 'ribGrau', -0.16, 0.62]);
+  m.push([0, 0.7, 16.3, 3, 2.3, 2.3, 'ribGrau']);
+  // Scheuerstreifen und dunklere Flicken
+  for (const x of [5.85, -5.85]) {
+    m.push([x, 0.4, -1.5, 0.3, 0.6, 25, 'schwarz']);
+    for (const z of [-10, -4, 2, 8]) m.push([x, 1.3, z, 0.2, 0.7, 2.4, 'ribDunkel']);
+  }
+  // Deck und Heckspiegel
+  m.push([0, 0.4, 0, 7, 0.4, 25, 'ribDeck'], [0, -1, -13.2, 8, 3, 0.6, 'ribDunkel']);
+  // Außenborder
+  m.push([0, -3, -15, 1.6, 4, 1.6, 'schwarz'], [0, 1.2, -15.2, 2.8, 3.4, 3.2, 'schwarz'], [0, 4.6, -15.2, 2.4, 0.4, 2.8, 'grau']);
+  // Überrollbügel am Heck mit Licht
+  for (const x of [3.6, -3.6]) m.push([x, 0.8, -11.4, 0.45, 8, 0.45, 'schwarz', -0.15], [x, 8.5, -11.2, 0.45, 0.45, 3, 'schwarz']);
+  m.push([0, 8.5, -12.6, 7.6, 0.45, 0.45, 'schwarz'], [0, 8.95, -12.6, 0.7, 0.6, 0.7, 'licht']);
+  // Konsole mit rotem Feld, Steuerrad, hoher Scheibe am Pfosten; rote Tanks daneben
+  m.push([0, 0.8, 1.2, 3.6, 4.6, 3.2, 'ribGrau'], [0, 0.8, 3.1, 3.6, 4.2, 1.2, 'ribGrau', -0.3]);
+  m.push([0, 3, -0.45, 2.4, 1, 0.3, 'rot'], [0, 4.4, -0.3, 1.4, 1.4, 0.3, 'schwarz', -0.5]);
+  m.push([0, 5.3, 2.4, 0.6, 6.4, 0.5, 'ribDunkel', -0.12], [0, 5.4, 2.8, 3.2, 2.6, 0.25, 'glas', -0.45]);
+  m.push([2.7, 0.8, 0.8, 1, 1.5, 2.2, 'rot'], [-2.7, 0.8, 0.8, 1, 1.5, 2.2, 'rot']);
+  // Steuersitz hinter der Konsole, zwei Jockey-Sitze davor
+  m.push([0, 0.8, -2.3, 2.4, 2.6, 2, 'schwarz'], [0, 3.4, -3.2, 2.4, 2.6, 0.6, 'schwarz']);
+  for (const x of [1.5, -1.5]) m.push([x, 0.8, 6.8, 2, 2.8, 2.2, 'schwarz'], [x, 3.6, 5.9, 2, 2, 0.5, 'schwarz']);
+  // Sockel fürs Bordgeschütz (das Geschütz selbst dreht sich, siehe turret)
+  m.push([0, 0.8, -7.5, 2.4, 1.2, 2.4, 'grau']);
+  // Lichter: Backbord rot (+x), Steuerbord grün (−x)
+  m.push([5.85, 2.3, 9, 0.3, 0.4, 0.8, 'lichtR'], [-5.85, 2.3, 9, 0.3, 0.4, 0.8, 'lichtG']);
+  return m;
+}
+/** Bordgeschütz (dreht sich als eigenes Teil um die Hochachse; Lauf zeigt nach +z) */
+function geschuetz() {
+  return [
+    [0, 0, 0, 1.6, 1.2, 1.6, 'ribDunkel'],
+    [0, 1.2, 0, 1.4, 1.2, 1.8, 'ribDunkel'],
+    [0, 1.2, 1.05, 2.6, 1.8, 0.3, 'ribDunkel', -0.15],
+    [0, 1.65, 2.6, 0.4, 0.4, 3.4, 'schwarz'],
+    [0, 1.55, 4.4, 0.6, 0.6, 0.5, 'grau'],
+    [0.95, 0.5, -0.3, 0.7, 0.8, 1, 'ribDeck'],
+  ];
+}
+
 export const BOATS = [
   {
     id: 'nachtwal', name: 'Nachtwal', group: 'Alltag & Luxus', kind: 'Yacht', rarity: 'episch', color: '#12306b',
@@ -109,6 +156,16 @@ export const BOATS = [
     stats: { maxSpeed: 25, accel: 8, steer: 2.35, grip: 0.8, mass: 0.6, hp: 70 },
     length: 3.5, width: 1.2, wake: true,
     model: wasserwespe,
+  },
+  {
+    id: 'grauhai', name: 'Grauhai', group: 'Schnell & sportlich', kind: 'Speedboot (Schlauchboot)', rarity: 'episch', color: '#8b9096',
+    special: { id: 'geschuetz', name: 'Bordgeschütz', ram: 1, range: 60, every: 3, shots: 5, gap: 0.09, dmg: 6, hit: 0.8,
+      text: 'Dreht sich zum nächsten Verfolger (60 m) und feuert alle 3 s einen Feuerstoß' },
+    // Episch-Grundwerte; Speedboot = schnell und wendig, etwas weniger Leben
+    stats: { maxSpeed: 31, accel: 10, steer: 2.0, grip: 0.85, mass: 0.95, hp: 120 },
+    length: 7.8, width: 2.8, wake: true,
+    model: grauhai,
+    turret: { model: geschuetz, at: [0, 2.0, -7.5] },
   },
 ];
 

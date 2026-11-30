@@ -54,3 +54,27 @@ test('Runde: Verfolger kommen, Fahndung steigt, Treffer kosten Leben, Ende kommt
   assert.ok(run.player.hp < run.player.maxHp, 'Spieler hat Schaden genommen');
   assert.ok(run.pickups.some((k) => k.kind === 'coin'), 'Münzen liegen auf dem Wasser');
 });
+
+test('Bordgeschütz (Grauhai): zielt auf nahe Verfolger, feuert Feuerstöße und beschädigt sie', async () => {
+  const { makePolice } = await import('../src/game/police.js');
+  const w = createWorld(7, 'meer'), s = start(w);
+  const boat = BOATS.find((b) => b.id === 'grauhai');
+  const run = newRun(w, boat, s, 3);
+  run.spawnCd = 1e9; // keine weiteren Verfolger
+  const q = makePolice('streife', s.x + 30, s.z + 10, 0, 99);
+  run.police.push(q);
+  let shots = 0;
+  for (let i = 0; i < 60 * 8; i++) {
+    q.body.x = run.player.x + 30; q.body.z = run.player.z + 10; q.body.vx = q.body.vz = 0;
+    stepRun(run, { steer: 0, brake: true }, w, 1 / 60, env);
+    shots += run.events.filter((e) => e.k === 'shot').length; run.events.length = 0;
+  }
+  assert.ok(shots >= 10 && shots <= 15, `Schüsse in 8 s: ${shots} (erwartet 2–3 Feuerstöße à 5)`);
+  assert.ok(q.body.hp < 60 || q.wreck, `Verfolger beschädigt: ${q.body.hp.toFixed(0)}`);
+  // Außer Reichweite: kein Feuer
+  const run2 = newRun(w, boat, s, 3); run2.spawnCd = 1e9;
+  const far = makePolice('streife', s.x + 90, s.z, 0, 98); run2.police.push(far);
+  let shots2 = 0;
+  for (let i = 0; i < 60 * 4; i++) { far.body.x = run2.player.x + 90; far.body.z = run2.player.z; stepRun(run2, { steer: 0, brake: true }, w, 1 / 60, env); shots2 += run2.events.filter((e) => e.k === 'shot').length; run2.events.length = 0; }
+  assert.equal(shots2, 0);
+});
