@@ -36,6 +36,13 @@ export const BIOMES = [
     sky: '#9fd0ff', fog: '#b7dcff', fogNear: 120, fogFar: 320,
     sun: '#fff6e2', sunI: 2.5, hemiSky: '#cde7ff', hemiGround: '#3f6f48', hemiI: 1.1,
   },
+  {
+    id: 'dschungel', name: 'Dschungelstrom', mix: false, // nur als eigene Karte (Kongo-Becken: breite Urwaldflüsse)
+    land: ['#2f7a2a', '#2a7026'], beach: ['#9a6a3e', '#8f6138'],
+    shallow: '#7a8a4a', deep: '#4a5a2e',
+    sky: '#cfe3c8', fog: '#c4d8b8', fogNear: 90, fogFar: 260,
+    sun: '#fff2d0', sunI: 2.3, hemiSky: '#e2f0d6', hemiGround: '#2c4a22', hemiI: 1.2,
+  },
 ];
 
 export const BIOME_INDEX = Object.fromEntries(BIOMES.map((b, i) => [b.id, i]));
@@ -48,4 +55,5 @@ export const MAPS = [
   { id: 'hafen', name: 'Hafenstadt', only: 'hafen' },
   { id: 'mangroven', name: 'Mangroven', only: 'mangroven' },
   { id: 'seen', name: 'Seen', only: 'seen' },
+  { id: 'kongo', name: 'Dschungelstrom', only: 'dschungel' },
 ];

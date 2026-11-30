@@ -508,7 +508,7 @@ function showHint() { if (!save.opts.hint) return; const h = $('hint'); h.hidden
 function hideHint() { const h = $('hint'); if (h.hidden) return; h.style.opacity = 0; clearTimeout(hintT); hintT = setTimeout(() => { h.hidden = true; }, 500); }
 
 const stripeOf = (m) => {
-  const ids = m.only ? [m.only] : BIOMES.map((b) => b.id);
+  const ids = m.only ? [m.only] : BIOMES.filter((b) => b.mix !== false).map((b) => b.id);
   const cols = ids.flatMap((id) => { const b = BIOMES.find((x) => x.id === id); return [b.deep, b.shallow, b.land[0]]; });
   return `linear-gradient(90deg, ${cols.map((c, i) => `${c} ${(i / cols.length) * 100}% ${((i + 1) / cols.length) * 100}%`).join(', ')})`;
 };

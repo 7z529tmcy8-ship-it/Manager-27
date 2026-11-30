@@ -37,6 +37,13 @@ const tree = () => [
   [1, 13, -1, 7, 4, 7, 'blattH'],
   [-1, 9, 1, 6, 3, 6, 'blattD'],
 ];
+// Urwaldriese mit Brettwurzeln und breiter, mehrlagiger Krone
+const kapok = () => [
+  [0, 0, 0, 3, 22, 3, 'stamm'],
+  [2, 0, 0, 3, 5, 1, 'stammD', 0, 0], [-2, 0, 0, 3, 5, 1, 'stammD'], [0, 0, 2, 1, 5, 3, 'stammD'], [0, 0, -2, 1, 5, 3, 'stammD'],
+  [0, 20, 0, 20, 4, 18, 'blattD'], [2, 23, -1, 15, 4, 14, 'blatt'], [-2, 26, 2, 9, 3, 9, 'blattH'],
+  [6, 17, 4, 0.5, 6, 0.5, 'blattD'], [-6, 16, -3, 0.5, 7, 0.5, 'blattD'],
+];
 const pine = () => [
   [0, 0, 0, 2, 6, 2, 'stammD'],
   [0, 5, 0, 10, 4, 10, 'nadel'],
@@ -180,7 +187,7 @@ export const ringModel = (key) => {
   return out;
 };
 
-export const MODELS = { tree, pine, palm, mangrove, reeds, rock, container, crane, bollard, lamp, shed, lighthouse, buoy, fishboat };
+export const MODELS = { tree, kapok, pine, palm, mangrove, reeds, rock, container, crane, bollard, lamp, shed, lighthouse, buoy, fishboat };
 
 // ---------- Quader → Dreiecke (in Puffer je Materialgruppe) ----------
 const FACE_SHADE = [1, 0.62, 0.86, 0.86, 0.78, 0.78]; // oben, unten, ±x, ±z

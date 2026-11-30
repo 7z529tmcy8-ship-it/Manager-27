@@ -17,8 +17,9 @@ const CENTERS = [
   [-0.1, 0.34],  // hafen
   [0.06, -0.3],  // mangroven
   [0.3, 0.3],    // seen
+  [9, 9],        // dschungel (nie in „Gemischt“)
 ];
-const SIG2 = [0.02, 0.022, 0.01, 0.016, 0.018];
+const SIG2 = [0.02, 0.022, 0.01, 0.016, 0.018, 0.02];
 
 export function createWorld(seed, mapId = 'gemischt') {
   const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
@@ -69,6 +70,10 @@ export function createWorld(seed, mapId = 'gemischt') {
         const c1 = fbm(x / 28, z / 28, s + 41, 3), c2 = fbm(x / 36, z / 36, s + 42, 3);
         const M = Math.min(Math.abs(c1) - 0.065, Math.abs(c2) - 0.065) * 6;
         return Math.min(0.5, M, R);
+      }
+      case 5: { // Dschungelstrom: breite, verzweigte Urwaldflüsse (zwei große Netze)
+        const a = fbm(x / 170, z / 170, s + 61, 3), b2 = fbm(x / 230, z / 230, s + 62, 3);
+        return Math.min(0.8, (Math.abs(a) - 0.095) * 7, (Math.abs(b2) - 0.075) * 7);
       }
       default: { // Seen, durch Flüsse verbunden
         const lake = fbm(x / 70, z / 70, s + 31, 3);
@@ -136,6 +141,7 @@ export function createWorld(seed, mapId = 'gemischt') {
     if (L > 0) {
       if (dom === 2 && w[2] > 0.45) return { type: T.KAI, h: 1.5, depth: 0 };
       if (dom === 3) return { type: T.MATSCH, h: 0.3 + Math.min(0.3, L), depth: 0 };
+      if (dom === 5) return L < 0.05 ? { type: T.STRAND, h: 0.35, depth: 0 } : { type: T.UFER, h: Math.round((0.6 + L * 1.2 + Math.max(0, fbm(x / 25, z / 25, s + 63, 2)) * 1.2) * 4) / 4, depth: 0 };
       if (dom !== 0 && Math.abs(roadN(x, z)) < 0.012 && L > 0.05) return { type: T.STRASSE, h: 0.75, depth: 0 };
       if (L < 0.06) return { type: T.STRAND, h: 0.3, depth: 0 };
       if (L > 0.38 && fbm(x / 18, z / 18, s + 91, 2) > 0.42) return { type: T.FELS, h: 2 + Math.round(hash2(x, z, s + 92) * 4) * 0.5 + (L - 0.25) * 4, depth: 0 };
@@ -145,6 +151,8 @@ export function createWorld(seed, mapId = 'gemischt') {
     }
     // Hafenbecken gleichmäßig tief (sonst sieht man die Raster-Blöcke in der Wasserfarbe)
     const D = dom === 2 && w[2] > 0.55 ? 0.5 : Math.min(1, -L);
+    // Dschungelstrom: freies Wasser ohne Hindernisse (kein Flachwasser, keine Sandbänke, kein Schilf)
+    if (dom === 5) return { type: D > 0.4 ? T.TIEF : T.WASSER, h: 0, depth: Math.max(0.15, D) };
     // Stege im Hafen (Richtung +z ins Becken) und kleine Badestege an Seen
     if (dom === 2 && ((x % 12) + 12) % 12 === 0 && !isLandBase(x, z + 7)) {
       // Steg nur in große Becken (nicht in Kanäle): dahinter noch mindestens 7 Kacheln Wasser
@@ -183,6 +191,7 @@ export function createWorld(seed, mapId = 'gemischt') {
         const y = c.h[k];
         const add = (kind, extra = {}) => c.deco.push({ kind, x: px, z: pz, y, rot: r2 * Math.PI * 2, s: 0.8 + r * 0.4, ...extra });
         if (t === T.UFER) {
+          if (dom === 5) { if (r < 0.42) add(r < 0.16 ? 'kapok' : r < 0.3 ? 'tree' : 'palm', { s: 0.9 + r2 * 0.6 }); continue; }
           if (dom === 0) { if (r < 0.09) add('palm'); }
           else if (r < (dom === 4 ? 0.16 : 0.12)) add(r2 < 0.35 ? 'pine' : 'tree');
           if ((dom === 0 || dom === 2) && nearWater(x, z) && r > lightScore) { lightScore = r; light = { x: x + 0.5, z: z + 0.5, y }; }

@@ -37,7 +37,7 @@ test('Gemischte Karte enthält alle Landschaften und die wichtigsten Kacheltypen
   const w = createWorld(7);
   const biomes = new Set(), types = new Set();
   for (let z = -380; z < 380; z += 3) for (let x = -380; x < 380; x += 3) { const t = w.tile(x, z); biomes.add(t.dom); types.add(t.t); }
-  assert.equal(biomes.size, BIOMES.length);
+  assert.equal(biomes.size, BIOMES.filter((b) => b.mix !== false).length);
   for (const t of [T.TIEF, T.WASSER, T.FLACH, T.SANDBANK, T.RIFF, T.STROM, T.SCHILF, T.STRAND, T.UFER, T.FELS, T.KAI, T.MATSCH]) assert.ok(types.has(t), `fehlt: ${TILES[t].name}`);
 });
 
@@ -97,4 +97,18 @@ test('Chunk-Berechnung ist schnell genug (unter 3 ms im Schnitt)', () => {
   for (let i = 0; i < 40; i++) w.chunk(i % 8 - 4, Math.floor(i / 8) - 3);
   const ms = (performance.now() - t0) / 40;
   assert.ok(ms < 3, `${ms.toFixed(2)} ms pro Chunk`);
+});
+
+test('Dschungelstrom: breite Flüsse ohne Hindernisse im Wasser', () => {
+  const w = createWorld(7, 'kongo');
+  let water = 0, bad = 0, wide = 0;
+  for (let z = -200; z < 200; z += 2) for (let x = -200; x < 200; x += 2) {
+    const t = w.tile(x, z).t;
+    if (isWater(t)) { water++; if (t !== T.WASSER && t !== T.TIEF) bad++; }
+  }
+  for (let cz = -4; cz < 4; cz++) for (let cx = -4; cx < 4; cx++) assert.ok(!w.chunk(cx, cz).deco.some((d) => d.breakable || d.kind === 'rock'), 'keine Hindernisse');
+  // Breite: vom Start aus in mind. einer Achse 8+ Kacheln (32 m) Wasser
+  const p = w.findSpawn(); const sx = Math.floor(p.x), sz = Math.floor(p.z);
+  for (const [dx, dz] of [[1, 0], [0, 1]]) { let n = 0; for (let k = -15; k <= 15; k++) if (isWater(w.tileType(sx + dx * k, sz + dz * k))) n++; wide = Math.max(wide, n); }
+  assert.equal(bad, 0); assert.ok(water > 6000, `Wasser ${water}`); assert.ok(wide >= 8, `Breite ${wide}`);
 });
