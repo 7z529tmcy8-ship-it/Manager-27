@@ -25,7 +25,7 @@ export const PALETTE = {
   // Boote
   nachtblau: ['#12306b', 'lack'], nwKiel: ['#0b1838', 'lack'], nwGlas: ['#1b2a3a', 'glas'], teak: ['#b07a44', 'matt'],
   creme: ['#efe6d2', 'matt'], gummi: ['#1c1d21', 'matt'], jsDunkel: ['#2a2d33', 'lack'],
-  eWeiss: ['#ffffff', 'matt'], ribGrau: ['#8b9096', 'matt'], ribDunkel: ['#555b62', 'matt'], ribDeck: ['#62686f', 'matt'],
+  eWeiss: ['#ffffff', 'matt'], neon: ['#3ff0ff', 'leuchten'], ribGrau: ['#8b9096', 'matt'], ribDunkel: ['#555b62', 'matt'], ribDeck: ['#62686f', 'matt'],
   polBlau: ['#1d4fd6', 'lack'], sireneA: ['#3a7bff', 'sireneA'], sireneB: ['#ff3b3b', 'sireneB'],
   gold: ['#ffd23f', 'leuchten'], goldD: ['#c8901a', 'leuchten'], turbo: ['#29e0ff', 'leuchten'], heil: ['#3dff7a', 'leuchten'], heilW: ['#ffffff', 'leuchten'],
 };
