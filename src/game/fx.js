@@ -45,7 +45,7 @@ export function createFx(scene, lite = false, scale = 1) {
       for (let i = 0; i < n; i++) add({ x: x + rnd(2), z: z + rnd(2), y: 0.8, vx: vx * 0.5 + rnd(8), vz: vz * 0.5 + rnd(8), vy: 3 + Math.random() * 6, g: 16, life: 1.4 + Math.random(), size: 0.3 + Math.random() * 0.4, color: colors[i % colors.length], drag: 0.6, spin: 10 });
     },
     smoke(x, z, y = 2, dark = true) {
-      add({ x: x + rnd(1.5), z: z + rnd(1.5), y, vx: rnd(1), vz: rnd(1), vy: 1.6 + Math.random(), life: 2.2, size: 0.8, grow: 2.2, color: dark ? '#4a4d55' : '#c9ced6', drag: 0.4, spin: 1 });
+      add({ x: x + rnd(1.5), z: z + rnd(1.5), y, vx: rnd(1), vz: rnd(1), vy: 1.6 + Math.random(), life: 1.6, size: 0.45, grow: 1.3, color: dark ? '#7b8089' : '#d9dde3', drag: 0.4, spin: 1 });
     },
     sparkle(x, z, color = '#ffd23f') {
       for (let i = 0; i < 10; i++) add({ x, z, y: 1.2, vx: rnd(7), vz: rnd(7), vy: 3 + Math.random() * 4, g: 10, life: 0.6, size: 0.3, color });

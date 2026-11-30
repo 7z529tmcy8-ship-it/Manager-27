@@ -137,6 +137,7 @@ let menuBoat = { x: 0, z: 0, heading: 0 };
 const views = new Map();    // Verfolger- und Sammel-Meshes nach id
 const cam = { x: 0, z: 0, y: 30, lx: 0, lz: 0, yaw: 0, orbit: 0, shake: 0, fov: 55 };
 let simTime = 0;
+let testView = null;
 
 function newWorldForMenu() {
   const seed = save.opts.randomWorld ? Math.floor(Math.random() * 1e6) : save.seed;
@@ -281,7 +282,7 @@ function logic(dt) {
     if (!run.over) {
       fx.wake(p.x - hx * back, p.z - hz * back, hx, hz, Math.abs(sp), p.width);
       fx.spray(p.x + hx * p.length * 0.45, p.z + hz * p.length * 0.45, hx, hz, Math.abs(sp), p.width);
-      if (p.hp < p.maxHp * 0.3 && Math.random() < 0.3) fx.smoke(p.x, p.z, 3);
+      if (p.hp < p.maxHp * 0.3 && Math.random() < 0.12) fx.smoke(p.x, p.z, 1.5 + p.length * 0.05);
     }
     for (const q of run.police) {
       const b = q.body, s = Math.abs(speedOf(b)), qx = Math.sin(b.heading), qz = Math.cos(b.heading);
@@ -328,7 +329,8 @@ function render(dt) {
     // Kamera: hinter dem Boot, schräg oben; weiter weg bei Tempo
     let dy = p.heading - cam.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     cam.yaw += dy * Math.min(1, dt * 3.2);
-    const k = (CAM_DIST[save.opts.cam] ?? 1) * (portrait() ? 1.15 : 1);
+    // Kamera-Abstand passt sich der Bootsgröße an (Jetski näher, Yacht weiter weg)
+    const k = (CAM_DIST[save.opts.cam] ?? 1) * (portrait() ? 1.15 : 1) * (0.7 + Math.min(0.6, (p.length ?? 10) / 40));
     const dist = (26 + Math.min(18, Math.abs(sp) * 0.5)) * k, h = (19 + Math.min(10, Math.abs(sp) * 0.3)) * k;
     const lead = Math.min(14, Math.abs(sp) * 0.4);
     const wx = p.x - Math.sin(cam.yaw) * dist, wz = p.z - Math.cos(cam.yaw) * dist;
@@ -343,14 +345,21 @@ function render(dt) {
     playerMesh.position.set(menuBoat.x, Math.sin(t * 1.3) * 0.12 - 0.05, menuBoat.z);
     playerMesh.rotation.set(Math.sin(t * 0.9) * 0.025, menuBoat.heading, Math.sin(t * 1.1) * 0.035, 'YXZ');
     cam.orbit += dt * 0.12;
-    const r = portrait() ? 34 : 28;
+    const r = (portrait() ? 34 : 28) * (0.55 + Math.min(0.55, getBoat(save.boat).length / 36));
     cam.x = menuBoat.x + Math.sin(cam.orbit) * r; cam.z = menuBoat.z + Math.cos(cam.orbit) * r; cam.y = 11;
     cam.lx = menuBoat.x; cam.lz = menuBoat.z; cam.fov = 50;
+    // Nur für Tests: feste Ansicht aufs Boot (seitlich, vorn, oben)
+    const o = testView;
+    if (o) {
+      const hd = Math.cos(o.pitch) * o.dist;
+      cam.x = menuBoat.x + Math.sin(menuBoat.heading + o.yaw) * hd; cam.z = menuBoat.z + Math.cos(menuBoat.heading + o.yaw) * hd;
+      cam.y = Math.max(1.2, Math.sin(o.pitch) * o.dist);
+    }
   }
   let sx = 0, sy = 0;
   if (cam.shake > 0.01) { sx = (Math.random() - 0.5) * cam.shake; sy = (Math.random() - 0.5) * cam.shake; cam.shake *= Math.exp(-dt * 6); }
   camera.position.set(cam.x + sx, cam.y + sy, cam.z);
-  camera.lookAt(cam.lx, mode === 'menu' ? (portrait() ? -1 : 2) : 0, cam.lz);
+  camera.lookAt(cam.lx, testView ? 0.8 : mode === 'menu' ? (portrait() ? -1 : 2) : 0, cam.lz);
   if (Math.abs(camera.fov - cam.fov) > 0.05) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   sun.position.set(focus.x + SUN_DIR.x * 150, SUN_DIR.y * 150, focus.z + SUN_DIR.z * 150);
   sun.target.position.set(focus.x, 0, focus.z);
@@ -614,7 +623,9 @@ requestAnimationFrame(loop);
 // ---------- Test-Zugang für automatische Tests ----------
 window.__wj = {
   get world() { return world; }, get run() { return run; }, get mode() { return mode; }, save, input, keys,
-  start: startRun, openCrate, crate: () => crateShow.state, pending: () => updateChunks((run?.player ?? menuBoat).x, (run?.player ?? menuBoat).z, 0),
+  start: startRun, openCrate, setView: (v) => { testView = v; }, get menuBoat() { return menuBoat; },
+  selectBoat: (id) => { save.boat = id; setPlayerBoat(id); }, setMap: (id) => { save.map = id; newWorldForMenu(); },
+  boatTris: () => { let n = 0; playerMesh.traverse((o) => { if (o.geometry) n += o.geometry.attributes.position.count / 3; }); return n; }, crate: () => crateShow.state, pending: () => updateChunks((run?.player ?? menuBoat).x, (run?.player ?? menuBoat).z, 0),
   frameMs: () => [...frameMs],
 };
 

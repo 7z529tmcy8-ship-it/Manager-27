@@ -115,7 +115,7 @@ export function createCrateShow({ renderer, makeBoatMesh, onDrive, onDone, vibe 
     rings.forEach((r) => { r.material.color.copy(color); r.material.opacity = 0; });
     const boat = makeBoatMesh(result.boat.id);
     const len = result.boat.length ?? 12;
-    boat.userData.fit = 4.6 / len;
+    boat.userData.fit = Math.min(1.5, 4.6 / len); // kleine Boote nicht riesig aufblasen
     boat.visible = false; scene.add(boat);
     s = { kind, result, color, phase: 'fall', t: 0, taps: 0, tapT: 9, glow: 0, shake: 0, raySpeed: 0.05, rayAngle: 0, slow: 1, boat, lidV: null, landed: false };
     bg.hidden = false; fg.hidden = false; card.hidden = true; hint.hidden = true;

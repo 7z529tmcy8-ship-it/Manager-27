@@ -60,6 +60,39 @@ function nachtwal() {
   return m;
 }
 
+// ---------- Wasserwespe: signalgelber Jetski ----------
+function wasserwespe() {
+  const m = [];
+  // Rumpf: dunkler Kiel, gelber V-Rumpf, spitzer Bug aus zwei schrägen Platten
+  m.push([0, -2, -0.5, 2.4, 2, 10, 'jsDunkel']);
+  m.push([0, -1, -0.5, 4.6, 2.2, 11, 'gelb']);
+  m.push([1.1, -1, 5.7, 0.8, 2.6, 4.2, 'gelb', 0, -0.5], [-1.1, -1, 5.7, 0.8, 2.6, 4.2, 'gelb', 0, 0.5]);
+  m.push([0, -1, 5, 3.2, 2.6, 3.2, 'gelb', 0, 0.785]);
+  m.push([0, -1.8, 5, 1.8, 1, 1.8, 'jsDunkel', 0, 0.785]);
+  // Schwarzer Seitenstreifen
+  m.push([0, 0.8, -0.5, 4.7, 0.45, 11.1, 'schwarz']);
+  // Haube mit weißem Streifen, kleine Windschutzscheibe
+  m.push([0, 1.2, 3, 4, 1.6, 4, 'gelb']);
+  m.push([0, 1.2, 5.2, 3.2, 1.2, 2, 'gelb', -0.35]);
+  m.push([0, 2.8, 3.4, 4.1, 0.2, 1.2, 'weiss']);
+  m.push([0, 2.8, 4.3, 2.4, 1.3, 0.2, 'glas', -0.6]);
+  // Lenksäule, Chrom-Lenker, Griffe
+  m.push([0, 2.6, 2.3, 1, 2, 1, 'schwarz', -0.4]);
+  m.push([0, 4.4, 1.6, 4.6, 0.4, 0.4, 'chrom']);
+  m.push([2.3, 4.3, 1.6, 0.7, 0.6, 0.6, 'schwarz'], [-2.3, 4.3, 1.6, 0.7, 0.6, 0.6, 'schwarz']);
+  // Sattel und Trittflächen
+  m.push([0, 1.2, -1.8, 4, 0.5, 6.5, 'gelb']);
+  m.push([0, 1.6, -1.8, 2.1, 1.2, 4.8, 'schwarz'], [0, 2.8, -1.8, 1.9, 0.3, 4.4, 'jsDunkel']);
+  m.push([2.05, 1.1, -1.2, 0.6, 0.3, 5.5, 'gelb'], [-2.05, 1.1, -1.2, 0.6, 0.3, 5.5, 'gelb']);
+  // Heckplattform und Jet-Düse
+  m.push([0, 0.6, -5.3, 4, 0.6, 1.6, 'gelb']);
+  m.push([0, -0.7, -6.4, 1.3, 1.1, 1.2, 'chrom']);
+  // Lichter: Backbord rot (+x), Steuerbord grün (−x), Heck weiß
+  m.push([2.35, 1.6, 3, 0.3, 0.4, 0.6, 'lichtR'], [-2.35, 1.6, 3, 0.3, 0.4, 0.6, 'lichtG']);
+  m.push([0, 1.3, -6.15, 0.8, 0.3, 0.2, 'licht']);
+  return m;
+}
+
 export const BOATS = [
   {
     id: 'nachtwal', name: 'Nachtwal', group: 'Alltag & Luxus', kind: 'Yacht', rarity: 'episch', color: '#12306b',
@@ -68,6 +101,14 @@ export const BOATS = [
     stats: { maxSpeed: 28, accel: 8.5, steer: 1.8, grip: 0.82, mass: 1.35, hp: 150 },
     length: 19.5, width: 4.8, wake: true,
     model: nachtwal,
+  },
+  {
+    id: 'wasserwespe', name: 'Wasserwespe', group: 'Schnell & sportlich', kind: 'Jetski', rarity: 'gewoehnlich', color: '#ffc233',
+    special: { id: 'keine', name: 'Keine Besonderheit', ram: 1, text: 'Ohne Extra – dafür das wendigste Boot' },
+    // Gewöhnlich-Grundwerte; Jetski = beste Lenkung im Spiel, leicht, wenig Leben
+    stats: { maxSpeed: 25, accel: 8, steer: 2.35, grip: 0.8, mass: 0.6, hp: 70 },
+    length: 3.5, width: 1.2, wake: true,
+    model: wasserwespe,
   },
 ];
 

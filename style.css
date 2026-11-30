@@ -141,7 +141,7 @@ button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink) !impo
   animation: letter .35s cubic-bezier(.2, 1.8, .4, 1) both, shimmer 1.6s linear infinite; -webkit-text-stroke: 1px #8a4a00; }
 @keyframes shimmer { to { background-position: 300% 0; } }
 .cr-sub { color: #4b5568; font-size: .8rem; }
-.stamp { position: absolute; right: -6px; top: 18px; padding: 4px 12px; border: 4px solid #e0402f; border-radius: 10px; color: #e0402f; background: rgba(255,255,255,.9); font-size: 1.5rem; font-weight: 900; transform: rotate(14deg); animation: stamp .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+.stamp { position: absolute; right: -10px; top: -30px; padding: 4px 12px; border: 4px solid #e0402f; border-radius: 10px; color: #e0402f; background: rgba(255,255,255,.9); font-size: 1.5rem; font-weight: 900; transform: rotate(14deg); animation: stamp .35s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes stamp { from { transform: rotate(14deg) scale(3); opacity: 0; } }
 .dupe { display: flex; align-items: center; justify-content: center; gap: 8px; color: #4b5568; font-size: .95rem; }
 .dupe b { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); font-variant-numeric: tabular-nums; }

@@ -14,6 +14,7 @@ const [W = 390, H = 844] = process.argv.slice(2).map(Number);
   for (let i = 0; i < 60; i++) if (!(await p.evaluate(() => window.__wj.pending()))) break;
   await p.waitForTimeout(1200);
   await p.screenshot({ path: `${OUT}/spiel-menu-${W}.png` });
+  await p.evaluate(() => window.__wj.selectBoat('wasserwespe'));
   await p.click('#btn-play');
   await p.waitForTimeout(2500);
   await p.screenshot({ path: `${OUT}/spiel-start-${W}.png` });

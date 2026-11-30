@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { BOATS, RARITY } from '../src/boats/boats.js';
 import { PALETTE } from '../src/world/models.js';
 
-const RANGE = { episch: { maxSpeed: [28, 33], accel: [8, 11], steer: [1.8, 2.2], grip: [0.8, 0.9] } };
+// Lenkung darf je nach Art abweichen (Jetski = beste Lenkung), daher hier nur Tempo/Beschleunigung/Grip
+const RANGE = { gewoehnlich: { maxSpeed: [22, 26], accel: [6, 8], grip: [0.7, 0.8] }, episch: { maxSpeed: [28, 33], accel: [8, 11], grip: [0.8, 0.9] } };
 
 for (const b of BOATS) {
   test(`${b.name}: Werte, Lichter, Modell`, () => {
