@@ -17,7 +17,7 @@ export function newRun(world, boat, spawn, seed = 1) {
   const p = makeBody(boat.stats, spawn.x, spawn.z, spawn.heading ?? 0, { length: boat.length, width: boat.width, ram: boat.special?.ram ?? 1 });
   return {
     t: 0, boat, player: p, police: [], nextId: 1, heat: 0, level: 1, score: 0, coins: 0, destroyed: 0, maxLevel: 1,
-    pickups: [], events: [], over: false, boost: 0, repair: null, toastAt: {}, spawnCd: 2, rnd: mulberry32(seed), distance: 0,
+    pickups: [], events: [], over: false, boost: 0, repair: null, toastAt: {}, spawnCd: 1, rnd: mulberry32(seed), distance: 0,
   };
 }
 
@@ -77,7 +77,7 @@ export function stepRun(run, input, world, dt, env) {
   // ---------- Bordgeschütz (Besonderheit mancher Boote) ----------
   turret(run, dt);
   // ---------- Fahndung ----------
-  run.heat += dt * 1.1;
+  run.heat += dt * 1.3;
   const lv = levelOf(run.heat);
   if (lv !== run.level) { run.level = lv; run.maxLevel = Math.max(run.maxLevel, lv); emit(run, { k: 'level', level: lv }); }
   run.score += dt * (4 + run.level * 4);
@@ -86,14 +86,14 @@ export function stepRun(run, input, world, dt, env) {
   const active = run.police.filter((q) => !q.wreck).length;
   run.spawnCd -= dt;
   if (active < w.count && run.spawnCd <= 0) {
-    const spot = waterSpot(world, run.rnd, p.x, p.z, 110, 170, 30, 2);
+    const spot = waterSpot(world, run.rnd, p.x, p.z, 80, 140, 30, 2);
     if (spot) {
       const kind = w.kinds[Math.floor(run.rnd() * w.kinds.length)];
       const heading = Math.atan2(p.x - spot.x, p.z - spot.z);
       run.police.push(makePolice(kind, spot.x, spot.z, heading, run.nextId++));
       emit(run, { k: 'spawn' });
     }
-    run.spawnCd = 2.5 - Math.min(1.5, run.level * 0.25);
+    run.spawnCd = 1.6 - Math.min(1, run.level * 0.18);
   }
   // ---------- Verfolger bewegen ----------
   for (const q of run.police) {
@@ -142,19 +142,34 @@ export function stepRun(run, input, world, dt, env) {
 function pickups(run, world, dt) {
   const p = run.player;
   // Entfernte weg, neue nachlegen
-  run.pickups = run.pickups.filter((k) => !k.taken && Math.hypot(k.x - p.x, k.z - p.z) < 260);
+  run.pickups = run.pickups.filter((k) => !k.taken && Math.hypot(k.x - p.x, k.z - p.z) < 200);
   const count = (kind) => run.pickups.filter((k) => k.kind === kind).length;
-  const want = { coin: 26, turbo: 3, repair: 1 };
+  const want = { coin: 70, turbo: 4, repair: 1 };
   for (const kind of ['coin', 'turbo', 'repair']) {
-    for (let n = count(kind); n < want[kind]; n++) {
-      const spot = waterSpot(world, run.rnd, p.x, p.z, kind === 'coin' ? 35 : 60, 190, 12, kind === 'repair' ? 2 : 1);
+    let guard = 0;
+    for (let n = count(kind); n < want[kind] && guard < 30; guard++) {
+      const spot = waterSpot(world, run.rnd, p.x, p.z, kind === 'coin' ? 25 : 60, kind === 'coin' ? 160 : 190, 12, kind === 'repair' ? 2 : 1);
       if (!spot) break;
-      run.pickups.push({ id: run.nextId++, kind, x: spot.x, z: spot.z, taken: false, a: run.rnd() * 6 });
+      if (kind === 'coin' && run.rnd() < 0.6) {
+        // Meist vor dem Boot in Fahrtrichtung (±50°, 30–110 m), damit man beim Fahren hineinfährt
+        const fa = p.heading + (run.rnd() - 0.5) * 1.75, fr = 30 + run.rnd() * 80;
+        const fx = p.x + Math.sin(fa) * fr, fz = p.z + Math.cos(fa) * fr;
+        if (isWater(world.tileType(Math.floor(fx / TILE), Math.floor(fz / TILE)))) { spot.x = fx; spot.z = fz; }
+      }
+      if (kind === 'coin') {
+        // Münz-Reihe: bis zu 6 Münzen hintereinander auf dem Wasser (zum Einsammeln im Vorbeifahren)
+        const a = run.rnd() * Math.PI * 2, len = 3 + Math.floor(run.rnd() * 4);
+        for (let i = 0; i < len && n < want.coin; i++) {
+          const x = spot.x + Math.sin(a) * i * 6, z = spot.z + Math.cos(a) * i * 6;
+          if (!isWater(world.tileType(Math.floor(x / TILE), Math.floor(z / TILE)))) break;
+          run.pickups.push({ id: run.nextId++, kind, x, z, taken: false, a: run.rnd() * 6 }); n++;
+        }
+      } else { run.pickups.push({ id: run.nextId++, kind, x: spot.x, z: spot.z, taken: false, a: run.rnd() * 6 }); n++; }
     }
   }
   for (const k of run.pickups) {
     const d = Math.hypot(k.x - p.x, k.z - p.z);
-    if (k.kind === 'coin' && d < 4) { k.taken = true; run.coins++; run.score += 10; emit(run, { k: 'coin', x: k.x, z: k.z }); }
+    if (k.kind === 'coin' && d < 5) { k.taken = true; run.coins++; run.score += 10; emit(run, { k: 'coin', x: k.x, z: k.z }); }
     if (k.kind === 'turbo' && d < 5) { k.taken = true; run.boost = 3; emit(run, { k: 'turbo', x: k.x, z: k.z }); }
     if (k.kind === 'repair') {
       // Reparatur: 3 Sekunden im Ring (langsam) bleiben

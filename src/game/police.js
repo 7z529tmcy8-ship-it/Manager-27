@@ -11,7 +11,7 @@ export const POLICE = {
 };
 
 /** Fahndungsstufe aus „Hitze“ (steigt mit Zeit und zerstörten Verfolgern) */
-export const LEVEL_HEAT = [0, 25, 70, 135, 220, 330];
+export const LEVEL_HEAT = [0, 20, 55, 105, 170, 250];
 export const levelOf = (heat) => { let l = 1; for (let i = 0; i < LEVEL_HEAT.length; i++) if (heat >= LEVEL_HEAT[i]) l = i + 1; return l; };
 export const levelProgress = (heat) => {
   const l = levelOf(heat);
@@ -20,7 +20,7 @@ export const levelProgress = (heat) => {
 };
 /** Wie viele Verfolger gleichzeitig und welche Arten je Stufe */
 export function wanted(level) {
-  const count = [1, 2, 3, 4, 5, 7][level - 1];
+  const count = [2, 3, 5, 6, 8, 10][level - 1];
   const kinds = level <= 2 ? ['streife'] : level <= 4 ? ['streife', 'schnell'] : ['streife', 'schnell', 'kreuzer'];
   return { count, kinds };
 }
