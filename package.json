@@ -6,6 +6,7 @@
   "scripts": {
     "start": "python3 -m http.server 4180",
     "test": "node --test tests/*.test.mjs",
-    "draufsicht": "node tools/topview.mjs 7 gemischt 768 0 0 bilder/draufsicht.png"
+    "draufsicht": "node tools/topview.mjs 7 gemischt 768 0 0 bilder/draufsicht.png",
+    "build": "node tools/build.mjs"
   }
 }

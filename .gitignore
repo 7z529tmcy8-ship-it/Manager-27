@@ -1,3 +1,4 @@
 bilder/
 node_modules/
 *.log
+dist/

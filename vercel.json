@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "echo keine Pakete noetig",
+  "buildCommand": "node tools/build.mjs",
+  "outputDirectory": "dist"
+}
