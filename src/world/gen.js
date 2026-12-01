@@ -71,9 +71,9 @@ export function createWorld(seed, mapId = 'gemischt') {
         const M = Math.min(Math.abs(c1) - 0.065, Math.abs(c2) - 0.065) * 6;
         return Math.min(0.5, M, R);
       }
-      case 5: { // Dschungelstrom: breite, verzweigte Urwaldflüsse (zwei große Netze)
-        const a = fbm(x / 170, z / 170, s + 61, 3), b2 = fbm(x / 230, z / 230, s + 62, 3);
-        return Math.min(0.8, (Math.abs(a) - 0.095) * 7, (Math.abs(b2) - 0.075) * 7);
+      case 5: { // Dschungelstrom: breite, verzweigte Urwaldflüsse (zwei große Netze + schmalere Seitenarme)
+        const a = fbm(x / 170, z / 170, s + 61, 3), b2 = fbm(x / 230, z / 230, s + 62, 3), c3 = fbm(x / 110, z / 110, s + 64, 3);
+        return Math.min(0.8, (Math.abs(a) - 0.095) * 7, (Math.abs(b2) - 0.075) * 7, (Math.abs(c3) - 0.05) * 8);
       }
       default: { // Seen, durch Flüsse verbunden
         const lake = fbm(x / 70, z / 70, s + 31, 3);
