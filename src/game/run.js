@@ -59,7 +59,7 @@ export function stepRun(run, input, world, dt, env) {
   }
   // Kachel-Hinweise (kurz, mit Pause)
   const tt = res.tile.t;
-  const shallowOk = p.stats.draft === 'flach' && (tt === T.RIFF || tt === T.SANDBANK);
+  const shallowOk = (p.stats.draft === 'flach' && (tt === T.RIFF || tt === T.SANDBANK)) || (p.stats.draft === 'luft' && tt !== T.STROM);
   if (TOASTS[tt] && !shallowOk && Math.abs(speedOf(p)) > 4 && (run.toastAt[tt] ?? -99) < run.t - 6) { run.toastAt[tt] = run.t; emit(run, { k: 'toast', text: TOASTS[tt] }); }
   // Zerbrechliches rammen
   for (const b of near.breakables) {

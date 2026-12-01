@@ -178,6 +178,42 @@ function eisfalke() {
   return m;
 }
 
+// ---------- Orkanpolster: oranges Rettungs-Luftkissenboot (Vorbild: militärische Landungs-Luftkissenboote) ----------
+function orkanpolster() {
+  const m = [];
+  // Schwarze Gummischürze rundum (hält das Luftpolster), mit Faltenstreifen
+  m.push([0, -1, 0, 18, 3.2, 38, 'gummi']);
+  m.push([0, -0.6, 19.5, 14, 2.8, 3, 'gummi', 0.35], [0, -0.6, -19.5, 14, 2.8, 3, 'gummi', -0.35]);
+  for (const x of [9.05, -9.05]) for (let z = -16; z <= 16; z += 4) m.push([x, -0.6, z, 0.2, 2.6, 0.6, 'schwarz']);
+  // Orange Plattform mit weißem Streifen und Schutzrand
+  m.push([0, 2.2, 0, 17, 1.6, 37, 'orange']);
+  m.push([0, 3.1, 0, 17.2, 0.5, 37.2, 'weiss']);
+  // Offenes Ladedeck mit Seitenwänden und hochgeklappter Bugrampe
+  m.push([0, 3.8, 0, 12, 0.3, 34, 'grau']);
+  for (const x of [7.4, -7.4]) m.push([x, 3.6, 3, 2, 4, 28, 'orange']);
+  m.push([0, 3.8, 17.2, 11, 6, 0.8, 'grau', -0.25], [0, 3.9, 17.6, 9, 4.6, 0.3, 'schwarz', -0.25]);
+  // Kommandokabine seitlich versetzt (Steuerbord vorn) mit Rundum-Fenstern und Blaulicht-Balken
+  m.push([-7.4, 7.6, 8, 2.6, 4, 7, 'weiss'], [-7.4, 9.2, 8, 2.8, 1.6, 7.2, 'nwGlas'], [-7.4, 11.6, 8, 3, 0.6, 7.4, 'orange']);
+  m.push([-7.4, 12.2, 9, 1.6, 0.6, 2.4, 'licht']);
+  // Zweiter Mannschaftsraum Backbord, Rettungsinsel-Behälter
+  m.push([7.4, 7.6, -4, 2.6, 3, 9, 'weiss'], [7.4, 9, -4, 2.8, 1.2, 9.2, 'nwGlas']);
+  m.push([7.4, 7.6, 5, 2.4, 1.6, 3, 'weiss'], [7.4, 7.6, 9, 2.4, 1.6, 3, 'weiss']);
+  // Zwei große ummantelte Propeller hinten (Ring aus acht Platten), Nabe und Blätter, Ruder dahinter
+  for (const x of [4.6, -4.6]) {
+    // Ring als Achteck: oben/unten/links/rechts + vier Eckstücke (wirkt rund)
+    m.push([x, 12.6, -14, 4.4, 1.4, 3, 'orange'], [x, 4.6, -14, 4.4, 1.4, 3, 'orange']);
+    m.push([x + 3.9, 6.6, -14, 1.4, 4.8, 3, 'orange'], [x - 3.9, 6.6, -14, 1.4, 4.8, 3, 'orange']);
+    for (const [cx, cy] of [[2.9, 11.2], [-2.9, 11.2], [2.9, 5.6], [-2.9, 5.6]]) m.push([x + cx, cy, -14, 1.6, 1.6, 3, 'orange']);
+    m.push([x, 9, -14, 1.2, 1.2, 1.6, 'grau']);
+    m.push([x, 8.4, -14.3, 0.5, 6.2, 0.3, 'schwarz', 0, 0], [x, 9.2, -14.3, 6.2, 0.5, 0.3, 'schwarz']);
+    m.push([x, 3.8, -14, 1, 1, 1, 'grau']);
+    m.push([x, 5.8, -17.3, 0.4, 6.4, 2.2, 'weiss']);
+  }
+  // Lichter: Backbord rot (+x), Steuerbord grün (−x), Heck weiß
+  m.push([8.6, 3.2, 14, 0.3, 0.6, 1.2, 'lichtR'], [-8.6, 3.2, 14, 0.3, 0.6, 1.2, 'lichtG'], [0, 3.6, -18.5, 1.2, 0.6, 0.3, 'licht']);
+  return m;
+}
+
 export const BOATS = [
   {
     id: 'nachtwal', name: 'Nachtwal', group: 'Alltag & Luxus', kind: 'Yacht', rarity: 'episch', color: '#12306b',
@@ -213,6 +249,14 @@ export const BOATS = [
     stats: { maxSpeed: 36, accel: 12, steer: 2.0, grip: 0.9, mass: 1.6, hp: 200, draft: 'tief' },
     length: 26, width: 6, wake: true,
     model: eisfalke,
+  },
+  {
+    id: 'orkanpolster', name: 'Orkanpolster', group: 'Ausgefallen', kind: 'Luftkissen-Amphibie', rarity: 'gewoehnlich', color: '#ff7a1f',
+    special: { id: 'keine', name: 'Luftkissen', ram: 1, text: 'Gleitet über Riffe, Sandbänke, Schilf, Strand und Matsch – dort kommt keine Polizei hin' },
+    // Gewöhnlich-Grundwerte; Luftkissen = rutschiger (weniger Grip), dafür überall unterwegs
+    stats: { maxSpeed: 24, accel: 7, steer: 1.7, grip: 0.7, mass: 1.0, hp: 100, draft: 'luft' },
+    length: 9.5, width: 4.5, wake: true,
+    model: orkanpolster,
   },
 ];
 

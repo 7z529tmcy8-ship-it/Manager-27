@@ -5,6 +5,12 @@
 import { TILES, TILE, T, isWater } from '../world/tiles.js';
 
 const SHALLOW = new Set([T.FLACH, T.SANDBANK, T.RIFF]);
+// Luftkissen: gleitet zusätzlich über Schilf, Strand und Matsch (flaches Land) – dort etwas langsamer
+const HOVER_WATER = new Set([T.FLACH, T.SANDBANK, T.RIFF, T.SCHILF]);
+const HOVER_LAND = new Set([T.STRAND, T.MATSCH]);
+const HOVER_ON_LAND = { ...TILES[T.WASSER], water: true, maxSpeed: 0.7, grip: 0.75 };
+/** Ist die Kachel für dieses Boot befahrbar? */
+export const passable = (st, t) => isWater(t) || (st.draft === 'luft' && HOVER_LAND.has(t));
 
 export function makeBody(stats, x, z, heading, extra = {}) {
   return {
@@ -29,7 +35,9 @@ export function stepBody(b, input, world, dt, obstacles = []) {
   const tx = Math.floor(b.x / TILE), tz = Math.floor(b.z / TILE);
   const t = world.tile(tx, tz);
   // Flacher Tiefgang (Jetski, Schlauchboot): Flachwasser, Sandbank und Riff wirken wie normales Wasser
-  const info = st.draft === 'flach' && SHALLOW.has(t.t) ? TILES[T.WASSER] : TILES[t.t];
+  const info = st.draft === 'luft' && HOVER_WATER.has(t.t) ? TILES[T.WASSER]
+    : st.draft === 'luft' && HOVER_LAND.has(t.t) ? HOVER_ON_LAND
+      : st.draft === 'flach' && SHALLOW.has(t.t) ? TILES[T.WASSER] : TILES[t.t];
   b.tile = t;
   const [fx, fz] = fwd(b);
   let fs = b.vx * fx + b.vz * fz;          // Vorwärts-Tempo
@@ -89,7 +97,7 @@ function collide(b, world, obstacles) {
     const x0 = Math.floor((c.x - c.r) / TILE), x1 = Math.floor((c.x + c.r) / TILE);
     const z0 = Math.floor((c.z - c.r) / TILE), z1 = Math.floor((c.z + c.r) / TILE);
     for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) {
-      if (isWater(world.tileType(tx, tz))) continue;
+      if (passable(b.stats, world.tileType(tx, tz))) continue;
       const px = Math.max(tx * TILE, Math.min(c.x, (tx + 1) * TILE)), pz = Math.max(tz * TILE, Math.min(c.z, (tz + 1) * TILE));
       let dx = c.x - px, dz = c.z - pz, d = Math.hypot(dx, dz);
       if (d >= c.r) continue;

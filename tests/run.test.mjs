@@ -105,3 +105,13 @@ test('Tiefgang: flache Boote werden auf Riff/Sandbank nicht langsamer, tiefe sch
   assert.equal(flat.hp, flat.maxHp, 'kein Riff-Schaden für flache Boote');
   assert.ok(speedOf(deep) < 12 && deep.hp < deep.maxHp, `Yacht auf Riff: ${speedOf(deep).toFixed(1)}, Leben ${deep.hp.toFixed(0)}`);
 });
+
+test('Luftkissen (Orkanpolster): gleitet über Strand und Matsch, normales Boot prallt ab', async () => {
+  const { T: TY } = await import('../src/world/tiles.js');
+  const w = createWorld(7, 'meer');
+  const beach = { ...w, tile: (x, z) => ({ ...w.tile(x, z), t: z > 3 ? TY.STRAND : TY.WASSER, h: 0.3, flow: null }), tileType: (x, z) => (z > 3 ? TY.STRAND : TY.WASSER) };
+  const go = (id) => { const bt = BOATS.find((b) => b.id === id); const b = makeBody(bt.stats, 2, 0, 0, { length: bt.length, width: bt.width }); for (let i = 0; i < 300; i++) stepBody(b, { steer: 0, throttle: 1 }, beach, 1 / 60); return b; };
+  const hover = go('orkanpolster'), boat = go('wasserwespe');
+  assert.ok(hover.z > 40, `Luftkissen kam bis z=${hover.z.toFixed(0)} m (über den Strand)`);
+  assert.ok(boat.z < 16, `Jetski bleibt am Ufer: z=${boat.z.toFixed(0)} m`);
+});

@@ -359,7 +359,10 @@ function render(dt) {
   if (run && mode !== 'menu') {
     const p = run.player, sp = speedOf(p);
     focus = p;
-    playerMesh.position.set(p.x, run.over ? -Math.min(4, (run.sink ?? 0) * 1.5) : Math.sin(t * 1.4) * 0.1, p.z);
+    // Luftkissen schwebt über Strand/Matsch auf Höhe des Bodens
+    const ground = p.stats.draft === 'luft' && p.tile && p.tile.t > 6 ? p.tile.h : 0;
+    playerMesh.position.set(p.x, run.over ? -Math.min(4, (run.sink ?? 0) * 1.5) : ground + Math.sin(t * 1.4) * 0.1, p.z);
+    if (p.stats.draft === 'luft' && !run.over && Math.random() < 0.5) fx.spray(p.x, p.z, Math.sin(p.heading), Math.cos(p.heading), 20, p.width * 1.6);
     playerMesh.rotation.set(-p.pitch + Math.sin(t * 0.9) * 0.02, p.heading, p.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
     if (turretMesh && run.turret) turretMesh.rotation.y = run.turret.aim - p.heading;
     // Kamera: hinter dem Boot, schräg oben; weiter weg bei Tempo
@@ -535,7 +538,7 @@ function renderGarage() {
     const owned = save.owned.includes(b.id);
     const el = document.createElement('button');
     el.className = `card item${save.boat === b.id ? ' sel' : ''}`;
-    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name} · ${b.special.name} · Tiefgang ${b.stats.draft === 'flach' ? 'flach' : 'tief'}</small>${statRows(b.stats)}</span>${owned ? (save.boat === b.id ? '<span class="tag">Gewählt</span>' : '<span class="tag">Wählen</span>') : '<span class="tag buy">Im Shop</span>'}`;
+    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name} · ${b.special.name} · ${b.stats.draft === 'luft' ? 'Luftkissen' : `Tiefgang ${b.stats.draft === 'flach' ? 'flach' : 'tief'}`}</small>${statRows(b.stats)}</span>${owned ? (save.boat === b.id ? '<span class="tag">Gewählt</span>' : '<span class="tag">Wählen</span>') : '<span class="tag buy">Im Shop</span>'}`;
     el.onclick = () => { if (!owned) return; sfx.tap(); save.boat = b.id; storeSave(save); setPlayerBoat(b.id); renderGarage(); };
     $('garage-list').append(el);
   }

@@ -13,7 +13,7 @@ const id = process.argv[2] || 'nachtwal';
   await p.evaluate((boat) => { window.__wj.selectBoat(boat); window.__wj.setMap('meer'); document.getElementById('menu').hidden = true; }, id);
   const settle = async () => { for (let i = 0; i < 80; i++) if (!(await p.evaluate(() => window.__wj.pending()))) break; await p.waitForTimeout(900); };
   const views = [['seitlich', Math.PI / 2, 0.12], ['vorn', 0.55, 0.38], ['oben', 0, 1.5]];
-  const dist = await p.evaluate((boat) => ({ nachtwal: 30, grauhai: 16, eisfalke: 40 }[boat] ?? 9), id);
+  const dist = await p.evaluate((boat) => ({ nachtwal: 30, grauhai: 16, eisfalke: 40, orkanpolster: 22 }[boat] ?? 9), id);
   for (const [name, yaw, pitch] of views) {
     await p.evaluate(([y, pi, d]) => window.__wj.setView({ yaw: y, pitch: pi, dist: d }), [yaw, pitch, dist]);
     await settle();
