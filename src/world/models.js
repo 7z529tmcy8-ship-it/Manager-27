@@ -25,7 +25,7 @@ export const PALETTE = {
   // Boote
   nachtblau: ['#12306b', 'lack'], nwKiel: ['#0b1838', 'lack'], nwGlas: ['#1b2a3a', 'glas'], teak: ['#b07a44', 'matt'],
   creme: ['#efe6d2', 'matt'], gummi: ['#1c1d21', 'matt'], jsDunkel: ['#2a2d33', 'lack'],
-  eWeiss: ['#ffffff', 'matt'],
+  eWeiss: ['#ffffff', 'matt'], silber: ['#d4d9e0', 'chrom'], deckD: ['#3a3d44', 'matt'], neonBlau: ['#4aa8ff', 'leuchten'], pool: ['#3fd8ff', 'leuchten'],
   jg1: ['#3f8f2f', 'matt'], jg2: ['#2d6b25', 'matt'], jg3: ['#5aa83a', 'matt'], jg4: ['#7a9a2e', 'matt'], jg5: ['#245a2a', 'matt'],
   liane: ['#2f5a1f', 'matt'], farn: ['#3c9a3a', 'matt'], seerose: ['#3f8a35', 'matt'], pink: ['#ff5fa2', 'matt'], bluete: ['#ffd23f', 'matt'], neon: ['#3ff0ff', 'leuchten'], ribGrau: ['#8b9096', 'matt'], ribDunkel: ['#555b62', 'matt'], ribDeck: ['#62686f', 'matt'],
   polBlau: ['#1d4fd6', 'lack'], sireneA: ['#3a7bff', 'sireneA'], sireneB: ['#ff3b3b', 'sireneB'],

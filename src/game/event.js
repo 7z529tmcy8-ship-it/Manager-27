@@ -5,6 +5,7 @@ export const EVENT = { id: 'cyber2026', name: 'Cyber Monday', start: new Date(20
 export const BOAT_DISCOUNT = 0.3; // alle Boote im Shop −30 %
 
 export const DEALS = [
+  { id: 'cy-yacht', kind: 'free', title: 'Silberleviathan', text: 'Legendäre Chrom-Superyacht mit zwei Geschützen', reward: { boat: 'silberleviathan' }, once: true, star: true },
   { id: 'cy-coins', kind: 'free', title: 'Willkommens-Geschenk', text: '500 Münzen geschenkt', reward: { coins: 500 }, once: true },
   { id: 'cy-crate', kind: 'free', title: 'Gratis-Kiste', text: 'Eine Holzkiste aufs Haus', reward: { crate: 'holz' }, once: true },
   { id: 'cy-daily', kind: 'free', title: 'Täglicher Bonus', text: '150 Münzen – jeden Tag neu', reward: { coins: 150 }, daily: true },
@@ -32,6 +33,7 @@ export function claimFree(save, deal, now = new Date()) {
   if (deal.kind !== 'free' || !eventActive(now) || dealState(save, deal, now) !== 'open') return null;
   save.claims = { ...(save.claims ?? {}), [deal.id]: deal.daily ? day(now) : true };
   if (deal.reward.coins) save.coins += deal.reward.coins;
+  if (deal.reward.boat && !save.owned.includes(deal.reward.boat)) save.owned.push(deal.reward.boat);
   return deal.reward;
 }
 

@@ -8,7 +8,7 @@ import { TILE, CHUNK_M } from './world/tiles.js';
 import { buildChunkMesh, disposeGroup, hideBreakable, makeMaterials } from './world/chunks.js';
 import { addBoxes, coinModel, gullBody, gullWing, policeModel, ringModel, rgb } from './world/models.js';
 import { BOATS, RARITY, getBoat } from './boats/boats.js';
-import { newRun, stepRun } from './game/run.js';
+import { mountsOf, newRun, stepRun } from './game/run.js';
 import { levelOf, levelProgress } from './game/police.js';
 import { speedOf } from './game/physics.js';
 import { createFx } from './game/fx.js';
@@ -44,6 +44,22 @@ sun.shadow.bias = -0.0004;
 scene.add(hemi, sun, sun.target);
 const SUN_DIR = new THREE.Vector3(0.45, 0.85, 0.3).normalize();
 const mats = makeMaterials();
+// Spiegelung: kleine Himmel-Szene als Umgebungsbild, damit Chrom und Glas glänzen statt grau wirken
+{
+  const env = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(50, 24, 12);
+  const pos = geo.attributes.position, col = [];
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / 50; const c = new THREE.Color(y > 0 ? '#bfe6ff' : '#2a6a8a').lerp(new THREE.Color('#ffffff'), Math.max(0, 1 - Math.abs(y) * 4) * 0.6); col.push(c.r, c.g, c.b); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const sunBox = new THREE.Mesh(new THREE.BoxGeometry(14, 14, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 6, 5.5) }));
+  sunBox.position.set(22, 38, 14); sunBox.lookAt(0, 0, 0); env.add(sunBox);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const envMap = pm.fromScene(env, 0.02).texture;
+  for (const k of ['chrom', 'glas', 'lack']) mats[k].envMap = envMap;
+  mats.chrom.metalness = 0.95; mats.chrom.roughness = 0.12;
+  mats.glas.metalness = 0.6; mats.lack.envMapIntensity = 0.5;
+}
 mats.water.uniforms.uSunDir.value.copy(SUN_DIR);
 const fx = createFx(scene, lowEnd);
 
@@ -116,19 +132,20 @@ const template = {
 const cloneOf = (t) => { const g = new THREE.Group(); for (const m of t.children) { const c = new THREE.Mesh(m.geometry, m.material); c.castShadow = m.castShadow; c.receiveShadow = true; g.add(c); } return g; };
 
 // Eigenes Boot
-let playerMesh = null, turretMesh = null;
+let playerMesh = null, turretMeshes = [];
 function setPlayerBoat(id) {
   if (playerMesh) scene.remove(playerMesh);
   const boat = getBoat(id);
   playerMesh = meshFromBoxes(boat.model());
-  turretMesh = null;
-  if (boat.turret) {
-    // Drehbares Teil (Bordgeschütz) als eigenes Kind-Mesh am Drehpunkt
-    turretMesh = meshFromBoxes(boat.turret.model());
-    const [x, y, z] = boat.turret.at;
-    turretMesh.position.set(x * 0.25, y * 0.25, z * 0.25);
-    playerMesh.add(turretMesh);
-  }
+  // Drehbare Teile (Bordgeschütze) als eigene Kind-Meshes am Drehpunkt
+  turretMeshes = mountsOf(boat).map((m) => {
+    const tm = meshFromBoxes(m.model());
+    const [x, y, z] = m.at;
+    tm.position.set(x * 0.25, y * 0.25, z * 0.25);
+    tm.userData.rest = z >= 0 ? 0 : Math.PI;
+    playerMesh.add(tm);
+    return tm;
+  });
   scene.add(playerMesh);
 }
 // Leuchtspur der Schüsse (kurz aufblitzende, gestreckte Klötzchen)
@@ -278,7 +295,7 @@ function handleEvents() {
       sfx.wreck(); buzz([40, 30, 60]); toast(`Verfolger versenkt +${e.points}`);
     } else if (e.k === 'shot') {
       // Mündung = Spitze des Laufs am Drehpunkt des Geschützes
-      const p = run.player, b = getBoat(save.boat), at = b.turret?.at ?? [0, 2, 0];
+      const p = run.player, b = getBoat(save.boat), at = mountsOf(b)[e.mount ?? 0]?.at ?? [0, 2, 0];
       const ox = p.x + Math.sin(p.heading) * at[2] * 0.25, oz = p.z + Math.cos(p.heading) * at[2] * 0.25;
       const mx = ox + Math.sin(e.aim) * 1.2, mz = oz + Math.cos(e.aim) * 1.2, my = at[1] * 0.25 + 0.45;
       tracer(mx, my, mz, e.tx, e.tz);
@@ -364,7 +381,7 @@ function render(dt) {
     playerMesh.position.set(p.x, run.over ? -Math.min(4, (run.sink ?? 0) * 1.5) : ground + Math.sin(t * 1.4) * 0.1, p.z);
     if (p.stats.draft === 'luft' && !run.over && Math.random() < 0.5) fx.spray(p.x, p.z, Math.sin(p.heading), Math.cos(p.heading), 20, p.width * 1.6);
     playerMesh.rotation.set(-p.pitch + Math.sin(t * 0.9) * 0.02, p.heading, p.roll + Math.sin(t * 1.1) * 0.03, 'YXZ');
-    if (turretMesh && run.turret) turretMesh.rotation.y = run.turret.aim - p.heading;
+    turretMeshes.forEach((tm, i) => { if (run.turrets?.[i]) tm.rotation.y = run.turrets[i].aim - p.heading; });
     // Kamera: hinter dem Boot, schräg oben; weiter weg bei Tempo
     let dy = p.heading - cam.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     cam.yaw += dy * Math.min(1, dt * 3.2);
@@ -383,7 +400,7 @@ function render(dt) {
     focus = menuBoat;
     playerMesh.position.set(menuBoat.x, Math.sin(t * 1.3) * 0.12 - 0.05, menuBoat.z);
     playerMesh.rotation.set(Math.sin(t * 0.9) * 0.025, menuBoat.heading, Math.sin(t * 1.1) * 0.035, 'YXZ');
-    if (turretMesh) turretMesh.rotation.y = Math.PI + Math.sin(t * 0.5) * 1.2; // schwenkt im Menü langsam hin und her
+    turretMeshes.forEach((tm, i) => { tm.rotation.y = tm.userData.rest + Math.sin(t * 0.5 + i) * 1.2; }); // schwenken im Menü langsam
     cam.orbit += dt * 0.12;
     const r = (portrait() ? 34 : 28) * (0.55 + Math.min(0.55, getBoat(save.boat).length / 36));
     cam.x = menuBoat.x + Math.sin(cam.orbit) * r; cam.z = menuBoat.z + Math.cos(cam.orbit) * r; cam.y = 11;
@@ -578,7 +595,7 @@ function renderShop() {
   const note = document.createElement('p'); note.className = 'note'; note.style.color = '#fff';
   note.textContent = 'Doppelte Boote geben Münzen zurück. In Kisten kommen nur Boote, die es im Spiel gibt.';
   $('shop-list').append(note);
-  const forSale = BOATS.filter((b) => !save.owned.includes(b.id) && RARITY[b.rarity].price);
+  const forSale = BOATS.filter((b) => !save.owned.includes(b.id) && RARITY[b.rarity].price && !b.gift);
   for (const b of forSale) {
     const full = RARITY[b.rarity].price, price = eventActive() ? Math.round(full * (1 - BOAT_DISCOUNT) / 10) * 10 : full, can = save.coins >= price;
     const el = document.createElement('button');
@@ -611,8 +628,8 @@ function cyberSection() {
     const st = dealState(save, d);
     const el = document.createElement('button');
     if (d.kind === 'free') {
-      el.className = `cy-gift${st === 'open' ? ' ready' : ' done'}`;
-      el.innerHTML = `<span class="cy-gift-ic">${ICON(d.reward.crate ? 'i-crate' : 'i-gift')}</span><span class="cy-gift-txt"><small>GRATIS</small><b>${d.title}</b><em>${d.text}</em></span>
+      el.className = `cy-gift${st === 'open' ? ' ready' : ' done'}${d.star ? ' star' : ''}`;
+      el.innerHTML = `<span class="cy-gift-ic">${ICON(d.reward.boat ? 'i-boat' : d.reward.crate ? 'i-crate' : 'i-gift')}</span><span class="cy-gift-txt"><small>GRATIS</small><b>${d.title}</b><em>${d.text}</em></span>
         <span class="cy-cta">${st === 'open' ? 'Abholen' : st === 'tomorrow' ? 'Morgen wieder' : `${ICON('i-check')}Abgeholt`}</span>`;
       el.disabled = st !== 'open';
       el.onclick = () => {
@@ -621,6 +638,12 @@ function cyberSection() {
         storeSave(save);
         if (r.coins) { sfx.coin(); buzz(20); toast(`+${fmt(r.coins)} Münzen!`); renderShop(); burstCoins(el); }
         if (r.crate) openCrate(r.crate, true);
+        if (r.boat) {
+          // Geschenk-Boot mit der großen Enthüllung (legendäre Kiste)
+          const bt = getBoat(r.boat);
+          showScreen(null); setMode('crate');
+          crateShow.open('legendaer', { boat: bt, rarity: bt.rarity, rarityName: RARITY[bt.rarity].name, isNew: true, refund: 0 });
+        }
       };
       free.append(el);
     } else {

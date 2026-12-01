@@ -183,37 +183,46 @@ function pickups(run, world, dt) {
   }
 }
 
-/** Bordgeschütz: zielt auf den nächsten Verfolger in Reichweite, feuert alle `every` Sekunden einen Feuerstoß. */
+/** Geschütz-Halterungen eines Boots (ein oder mehrere drehbare Geschütze) */
+export const mountsOf = (boat) => boat.turrets ?? (boat.turret ? [boat.turret] : []);
+
+/** Bordgeschütze: jedes zielt auf den nächsten Verfolger in Reichweite und feuert alle `every` Sekunden einen Feuerstoß. */
 function turret(run, dt) {
   const sp = run.boat.special;
   if (sp?.id !== 'geschuetz') return;
-  const p = run.player;
-  const t = (run.turret ??= { aim: p.heading + Math.PI, cd: 1.5, left: 0, gap: 0, target: null });
-  let best = null, bd = sp.range;
-  for (const q of run.police) {
-    if (q.wreck) continue;
-    const d = Math.hypot(q.body.x - p.x, q.body.z - p.z);
-    if (d < bd) { bd = d; best = q; }
-  }
-  // Drehen zum Ziel (sonst langsam nach hinten zurück)
-  const want = best ? Math.atan2(best.body.x - p.x, best.body.z - p.z) : p.heading + Math.PI;
-  let diff = want - t.aim; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
-  t.aim += Math.max(-6 * dt, Math.min(6 * dt, diff));
-  t.cd -= dt;
-  if (t.left <= 0 && t.cd <= 0 && best && Math.abs(diff) < 0.3) { t.left = sp.shots; t.gap = 0; t.target = best; t.cd = sp.every; }
-  if (t.left > 0) {
-    t.gap -= dt;
-    if (t.gap <= 0) {
-      t.left--; t.gap = sp.gap;
-      const q = t.target;
-      if (!q || q.wreck) { t.left = 0; return; }
-      const hit = run.rnd() < sp.hit;
-      const miss = hit ? 0 : 3 + run.rnd() * 4, ma = run.rnd() * Math.PI * 2;
-      const tx = q.body.x + Math.sin(ma) * miss, tz = q.body.z + Math.cos(ma) * miss;
-      if (hit) q.body.hp -= sp.dmg;
-      emit(run, { k: 'shot', aim: t.aim, tx, tz, hit, last: t.left === 0 });
+  const p = run.player, mounts = mountsOf(run.boat);
+  run.turrets ??= mounts.map((m, i) => ({ aim: p.heading + (m.at[2] >= 0 ? 0 : Math.PI), cd: 1.2 + i * (sp.every / 2), left: 0, gap: 0, target: null }));
+  run.turret = run.turrets[0];
+  const sh = Math.sin(p.heading), ch = Math.cos(p.heading);
+  mounts.forEach((m, i) => {
+    const t = run.turrets[i];
+    const mx = p.x + sh * m.at[2] * 0.25, mz = p.z + ch * m.at[2] * 0.25;
+    let best = null, bd = sp.range;
+    for (const q of run.police) {
+      if (q.wreck) continue;
+      const d = Math.hypot(q.body.x - mx, q.body.z - mz);
+      if (d < bd) { bd = d; best = q; }
     }
-  }
+    // Drehen zum Ziel (sonst langsam in Ruhestellung: vorderes nach vorn, hinteres nach hinten)
+    const want = best ? Math.atan2(best.body.x - mx, best.body.z - mz) : p.heading + (m.at[2] >= 0 ? 0 : Math.PI);
+    let diff = want - t.aim; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+    t.aim += Math.max(-6 * dt, Math.min(6 * dt, diff));
+    t.cd -= dt;
+    if (t.left <= 0 && t.cd <= 0 && best && Math.abs(diff) < 0.3) { t.left = sp.shots; t.gap = 0; t.target = best; t.cd = sp.every; }
+    if (t.left > 0) {
+      t.gap -= dt;
+      if (t.gap <= 0) {
+        t.left--; t.gap = sp.gap;
+        const q = t.target;
+        if (!q || q.wreck) { t.left = 0; return; }
+        const hit = run.rnd() < sp.hit;
+        const miss = hit ? 0 : 3 + run.rnd() * 4, ma = run.rnd() * Math.PI * 2;
+        const tx = q.body.x + Math.sin(ma) * miss, tz = q.body.z + Math.cos(ma) * miss;
+        if (hit) q.body.hp -= sp.dmg;
+        emit(run, { k: 'shot', mount: i, aim: t.aim, tx, tz, hit, last: t.left === 0 });
+      }
+    }
+  });
 }
 
 /** Auto-Nitro: zündet von selbst, wenn ein Verfolger sehr nah ist (Flucht-Schub) */

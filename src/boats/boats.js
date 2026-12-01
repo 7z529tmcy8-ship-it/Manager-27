@@ -214,6 +214,56 @@ function orkanpolster() {
   return m;
 }
 
+// ---------- Silberleviathan: Chrom-Superyacht mit zwei Bordgeschützen (Cyber-Week-Geschenk) ----------
+function silberleviathan() {
+  const m = [];
+  // Rumpf: Axt-Bug (senkrecht, scharf), Chrom-Silber, schwarze Wasserlinie, dunkler Kiel
+  m.push([0, -4, -3, 11, 2.6, 80, 'schwarz']);
+  m.push([0, -2.4, -3, 22, 9, 84, 'silber']);
+  m.push([5.6, -2.4, 44, 1.6, 9, 16, 'silber', 0, -0.785], [-5.6, -2.4, 44, 1.6, 9, 16, 'silber', 0, 0.785]);
+  m.push([0, -2.4, 38.5, 15.6, 9, 15.6, 'silber', 0, 0.785]);
+  m.push([0, -1, -3, 22.3, 0.5, 84.3, 'schwarz']);
+  // Rumpf-Fensterband (getönt) und blauer Leuchtstreifen bis zur Spitze
+  for (const x of [11.05, -11.05]) m.push([x, 2.2, -6, 0.2, 2, 50, 'nwGlas'], [x, 5.2, -3, 0.2, 0.4, 80, 'neonBlau']);
+  m.push([4.6, 5.2, 44.5, 0.2, 0.4, 15.5, 'neonBlau', 0, -0.785], [-4.6, 5.2, 44.5, 0.2, 0.4, 15.5, 'neonBlau', 0, 0.785]);
+  // Vordeck: dunkles Deck mit leuchtendem Infinity-Pool
+  m.push([0, 6.6, 22, 20, 0.4, 32, 'deckD'], [0, 6.6, 38.5, 14, 0.4, 14, 'deckD', 0, 0.785]);
+  m.push([0, 6.8, 20, 9, 0.5, 10, 'pool'], [0, 6.7, 20, 10, 0.6, 11, 'silber']);
+  // Ebene 1 (lang) mit Glasband und keilförmiger Front
+  m.push([0, 7, -12, 19, 5.5, 44, 'silber'], [0, 8.6, -12, 19.2, 2.6, 40, 'nwGlas']);
+  m.push([0, 7, 11.6, 19, 6, 6, 'silber', -0.95], [0, 7.6, 12.6, 18, 4.6, 5, 'nwGlas', -0.95]);
+  // Ebene 2 mit Brücke (Rundum-Glas) und keilförmiger Front
+  m.push([0, 12.5, -14, 16, 5, 34, 'silber'], [0, 13.8, -14, 16.2, 2.6, 30, 'nwGlas']);
+  m.push([0, 12.5, 4.4, 16, 5.4, 5, 'silber', -1.0], [0, 13, 5.2, 15, 4, 4, 'nwGlas', -1.0]);
+  // Ebene 3: Sky-Lounge mit überstehendem Dach
+  m.push([0, 17.5, -16, 12, 4, 22, 'silber'], [0, 18.6, -16, 12.2, 2.2, 20, 'nwGlas']);
+  m.push([0, 21.5, -14, 15, 0.8, 28, 'silber']);
+  // Radarmast (Chrom) mit Kuppeln und Toplicht
+  m.push([0, 22.3, -19, 1.2, 6, 1.2, 'chrom'], [0, 26, -19, 8, 0.6, 1.2, 'chrom']);
+  m.push([2.8, 26.6, -19, 2, 2, 2, 'weiss'], [-2.8, 26.6, -19, 2, 2, 2, 'weiss'], [0, 28.3, -19, 0.8, 0.8, 0.8, 'licht']);
+  // Heck: Helideck mit gelbem H und Lichtrand, Garage-Tor, Badeplattform
+  m.push([0, 6.6, -36, 20, 0.6, 18, 'deckD']);
+  m.push([-2, 7.2, -36, 0.8, 0.1, 6, 'gelb'], [2, 7.2, -36, 0.8, 0.1, 6, 'gelb'], [0, 7.2, -36, 4, 0.1, 0.8, 'gelb']);
+  for (const [x, z, w, d] of [[0, -27.2, 20, 0.4], [0, -44.8, 20, 0.4], [9.8, -36, 0.4, 18], [-9.8, -36, 0.4, 18]]) m.push([x, 7.2, z, w, 0.2, d, 'neonBlau']);
+  m.push([0, 0, -45.2, 12, 5, 0.3, 'grau'], [0, 0.8, -47, 21, 0.8, 4, 'deckD']);
+  // Sockel der Geschütze (die Geschütze selbst drehen sich, siehe turrets)
+  m.push([0, 6.9, 32, 2.6, 1.2, 2.6, 'grau'], [0, 22.3, -24, 2.6, 1, 2.6, 'grau']);
+  // Lichter: Backbord rot (+x), Steuerbord grün (−x), Heck weiß
+  m.push([11.1, 4.2, 26, 0.3, 0.6, 1.6, 'lichtR'], [-11.1, 4.2, 26, 0.3, 0.6, 1.6, 'lichtG'], [0, 4.2, -45.4, 1.6, 0.6, 0.3, 'licht']);
+  return m;
+}
+/** Schweres Doppel-Geschütz (für den Silberleviathan) */
+function doppelgeschuetz() {
+  return [
+    [0, 0, 0, 2.4, 1.4, 2.4, 'chrom'],
+    [0, 1.4, 0, 2.6, 1.6, 3, 'grau'],
+    [0, 1.4, 1.6, 2.6, 1.6, 1, 'grau', -0.4],
+    [0.6, 1.9, 3.4, 0.4, 0.4, 4.2, 'schwarz'], [-0.6, 1.9, 3.4, 0.4, 0.4, 4.2, 'schwarz'],
+    [0.6, 1.8, 5.6, 0.6, 0.6, 0.5, 'chrom'], [-0.6, 1.8, 5.6, 0.6, 0.6, 0.5, 'chrom'],
+    [0, 3, -0.6, 0.3, 1.4, 0.3, 'neonBlau'],
+  ];
+}
+
 export const BOATS = [
   {
     id: 'nachtwal', name: 'Nachtwal', group: 'Alltag & Luxus', kind: 'Yacht', rarity: 'episch', color: '#12306b',
@@ -257,6 +307,17 @@ export const BOATS = [
     stats: { maxSpeed: 24, accel: 7, steer: 1.7, grip: 0.7, mass: 1.0, hp: 100, draft: 'luft' },
     length: 9.5, width: 4.5, wake: true,
     model: orkanpolster,
+  },
+  {
+    id: 'silberleviathan', name: 'Silberleviathan', group: 'Alltag & Luxus', kind: 'Superyacht', rarity: 'legendaer', color: '#c9ced6',
+    gift: 'cyber2026', // nicht im Shop zu kaufen: Cyber-Week-Geschenk, danach nur aus Kisten
+    special: { id: 'geschuetz', name: 'Zwei Bordgeschütze', ram: 1.2, range: 80, every: 2, shots: 6, gap: 0.08, dmg: 7, hit: 0.85,
+      text: 'Zwei schwere Geschütze (vorn und hinten), 80 m, Feuerstoß alle 2 s' },
+    // Legendär-Grundwerte; Superyacht = groß, schwer, viel Leben
+    stats: { maxSpeed: 32, accel: 10.5, steer: 1.95, grip: 0.88, mass: 1.5, hp: 180, draft: 'tief' },
+    length: 24, width: 5.6, wake: true,
+    model: silberleviathan,
+    turrets: [{ model: doppelgeschuetz, at: [0, 8.1, 32] }, { model: doppelgeschuetz, at: [0, 23.3, -24] }],
   },
 ];
 

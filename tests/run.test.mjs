@@ -115,3 +115,20 @@ test('Luftkissen (Orkanpolster): gleitet über Strand und Matsch, normales Boot 
   assert.ok(hover.z > 40, `Luftkissen kam bis z=${hover.z.toFixed(0)} m (über den Strand)`);
   assert.ok(boat.z < 16, `Jetski bleibt am Ufer: z=${boat.z.toFixed(0)} m`);
 });
+
+test('Silberleviathan: zwei Geschütze feuern unabhängig', async () => {
+  const { makePolice } = await import('../src/game/police.js');
+  const w = createWorld(7, 'meer'), s = start(w);
+  const run = newRun(w, BOATS.find((b) => b.id === 'silberleviathan'), s, 3);
+  run.spawnCd = 1e9;
+  const q1 = makePolice('kreuzer', 0, 0, 0, 91), q2 = makePolice('kreuzer', 0, 0, 0, 92);
+  q1.body.hp = q2.body.hp = 1e6; run.police.push(q1, q2);
+  const mounts = new Set();
+  for (let i = 0; i < 60 * 6; i++) {
+    const p = run.player; q1.body.x = p.x + 40; q1.body.z = p.z + 50; q2.body.x = p.x - 40; q2.body.z = p.z - 50;
+    stepRun(run, { steer: 0, brake: true }, w, 1 / 60, env);
+    for (const e of run.events) if (e.k === 'shot') mounts.add(e.mount);
+    run.events.length = 0;
+  }
+  assert.deepEqual([...mounts].sort(), [0, 1]);
+});

@@ -29,3 +29,17 @@ test('Rabatt-Angebote ziehen den Aktionspreis ab und liefern die Kisten', () => 
   assert.equal(payDeal(s, deal('cy-leg'), mon), null); assert.equal(s.coins, 150);
   for (const d of DEALS.filter((x) => x.kind !== 'free')) assert.ok(d.price < d.was);
 });
+
+test('Geschenk-Yacht: einmal abholen, landet in der Garage; nicht im Shop kaufbar, aber in Kisten', async () => {
+  const { BOATS } = await import('../src/boats/boats.js');
+  const { rollCrate } = await import('../src/game/crates.js');
+  const s = { coins: 0, owned: ['nachtwal'] };
+  assert.deepEqual(claimFree(s, deal('cy-yacht'), mon), { boat: 'silberleviathan' });
+  assert.ok(s.owned.includes('silberleviathan'));
+  assert.equal(claimFree(s, deal('cy-yacht'), tue), null);
+  const b = BOATS.find((x) => x.id === 'silberleviathan');
+  assert.ok(b.gift && b.rarity === 'legendaer');
+  let seen = false;
+  for (let i = 0; i < 300 && !seen; i++) seen = rollCrate('legendaer', BOATS, [], Math.random).boat.id === 'silberleviathan';
+  assert.ok(seen, 'kommt auch aus der legendären Kiste');
+});

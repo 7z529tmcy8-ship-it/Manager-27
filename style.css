@@ -208,3 +208,9 @@ button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink) !impo
 @media (max-width: 380px) { .cy-glitch { font-size: 1.7rem; } .cy-deals { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { .cy-glitch::after, .cy-gift.ready, .sq.sale .salebadge, .cy-coin { animation: none; } }
 .screen .body > * { flex: none; }
+
+.cy-gift.star { background: linear-gradient(100deg, #8a93a3, #e9edf3 45%, #9aa3b3 55%, #d4d9e0); color: var(--ink); background-size: 200% 100%; animation: giftglow 1.4s ease-in-out infinite, chrome 3s linear infinite; }
+.cy-gift.star .cy-gift-txt small { color: #b0127f; }
+.cy-gift.star.done { background: #2a2f45; color: #a9b0c8; animation: none; }
+@keyframes chrome { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .cy-gift.star { animation: none; } }
