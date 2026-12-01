@@ -535,7 +535,7 @@ function renderGarage() {
     const owned = save.owned.includes(b.id);
     const el = document.createElement('button');
     el.className = `card item${save.boat === b.id ? ' sel' : ''}`;
-    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name} · ${b.special.name}</small>${statRows(b.stats)}</span>${owned ? (save.boat === b.id ? '<span class="tag">Gewählt</span>' : '<span class="tag">Wählen</span>') : '<span class="tag buy">Im Shop</span>'}`;
+    el.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="txt"><b>${b.name}</b><small>${b.kind} · ${RARITY[b.rarity].name} · ${b.special.name} · Tiefgang ${b.stats.draft === 'flach' ? 'flach' : 'tief'}</small>${statRows(b.stats)}</span>${owned ? (save.boat === b.id ? '<span class="tag">Gewählt</span>' : '<span class="tag">Wählen</span>') : '<span class="tag buy">Im Shop</span>'}`;
     el.onclick = () => { if (!owned) return; sfx.tap(); save.boat = b.id; storeSave(save); setPlayerBoat(b.id); renderGarage(); };
     $('garage-list').append(el);
   }

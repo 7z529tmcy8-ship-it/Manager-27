@@ -58,7 +58,8 @@ Dazu: Werte (siehe unten), Besonderheit, Farbe, Name. Dann bauen.
   | Mythisch | 34–40 | 12–15 | 2,0–2,6 | 0,9–1,0 | 1,3 | 170 |
 
   Art: schnell = mehr Tempo, weniger Leben · robust = mehr Masse/Leben/Rammkraft, weniger Tempo · Jetski = beste
-  Lenkung, wenig Leben · Luftkissenboot = fährt über Sandbänke/Matsch ohne Bremsen · U-Boot = kurz abtauchen
+  Lenkung, wenig Leben · **Tiefgang** (`stats.draft`): 'flach' (Jetski, Schlauchboot, Speedboot, Luftkissen) fährt über
+  Flachwasser, Sandbank und Riff ohne Bremsen/Schaden, 'tief' (Yachten, Kutter, Schlepper) wird dort langsamer · Luftkissenboot = fährt über Sandbänke/Matsch ohne Bremsen · U-Boot = kurz abtauchen
   (Verfolger verlieren es) · Segelboot = langsamer, aber Rückenwind-Bonus.
 - Physik der Kacheln steht in `src/world/tiles.js` (maxSpeed, grip, brake, damage, push) – ein Boot darf das nicht
   ändern, nur seine eigenen Werte.

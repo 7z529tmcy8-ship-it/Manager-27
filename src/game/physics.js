@@ -2,7 +2,9 @@
 // Strömung), Kollision mit Land/Fels (Boot als Kreise gegen Kachel-Rechtecke) und festen Hindernissen.
 // Ausrichtung: heading 0 = Bug nach +z; Vorwärts = (sin h, cos h).
 
-import { TILES, TILE, isWater } from '../world/tiles.js';
+import { TILES, TILE, T, isWater } from '../world/tiles.js';
+
+const SHALLOW = new Set([T.FLACH, T.SANDBANK, T.RIFF]);
 
 export function makeBody(stats, x, z, heading, extra = {}) {
   return {
@@ -26,7 +28,8 @@ export function stepBody(b, input, world, dt, obstacles = []) {
   const st = b.stats;
   const tx = Math.floor(b.x / TILE), tz = Math.floor(b.z / TILE);
   const t = world.tile(tx, tz);
-  const info = TILES[t.t];
+  // Flacher Tiefgang (Jetski, Schlauchboot): Flachwasser, Sandbank und Riff wirken wie normales Wasser
+  const info = st.draft === 'flach' && SHALLOW.has(t.t) ? TILES[T.WASSER] : TILES[t.t];
   b.tile = t;
   const [fx, fz] = fwd(b);
   let fs = b.vx * fx + b.vz * fz;          // Vorwärts-Tempo

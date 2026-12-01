@@ -93,3 +93,15 @@ test('Auto-Nitro (Eisfalke): zündet bei nahem Verfolger, dann 12 s Pause', asyn
   }
   assert.equal(n, 1, `Nitro-Zündungen in 14 s: ${n}`);
 });
+
+test('Tiefgang: flache Boote werden auf Riff/Sandbank nicht langsamer, tiefe schon', async () => {
+  const { TILES: TT, T: TY } = await import('../src/world/tiles.js');
+  const w = createWorld(7, 'meer');
+  // Welt, die überall Riff meldet
+  const reef = { ...w, tile: (x, z) => ({ ...w.tile(x, z), t: TY.RIFF, flow: null }), tileType: () => TY.RIFF };
+  const run = (id) => { const b = makeBody(BOATS.find((x) => x.id === id).stats, 0, 0, 0); for (let i = 0; i < 240; i++) stepBody(b, { steer: 0, throttle: 1 }, reef, 1 / 60); return b; };
+  const flat = run('wasserwespe'), deep = run('nachtwal');
+  assert.ok(speedOf(flat) > 18, `Jetski auf Riff: ${speedOf(flat).toFixed(1)}`);
+  assert.equal(flat.hp, flat.maxHp, 'kein Riff-Schaden für flache Boote');
+  assert.ok(speedOf(deep) < 12 && deep.hp < deep.maxHp, `Yacht auf Riff: ${speedOf(deep).toFixed(1)}, Leben ${deep.hp.toFixed(0)}`);
+});

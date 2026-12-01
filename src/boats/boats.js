@@ -183,7 +183,7 @@ export const BOATS = [
     id: 'nachtwal', name: 'Nachtwal', group: 'Alltag & Luxus', kind: 'Yacht', rarity: 'episch', color: '#12306b',
     special: { id: 'rammbug', name: 'Prallbalken', ram: 1.4, text: 'Breiter Balken am Bug schiebt Verfolger weg (Rammkraft ×1,4)' },
     // Episch-Grundwerte; Yacht = groß und schwer: Tempo am unteren Rand, mehr Leben; Prallbalken = etwas mehr Masse
-    stats: { maxSpeed: 28, accel: 8.5, steer: 1.8, grip: 0.82, mass: 1.35, hp: 150 },
+    stats: { maxSpeed: 28, accel: 8.5, steer: 1.8, grip: 0.82, mass: 1.35, hp: 150, draft: 'tief' },
     length: 19.5, width: 4.8, wake: true,
     model: nachtwal,
   },
@@ -191,7 +191,7 @@ export const BOATS = [
     id: 'wasserwespe', name: 'Wasserwespe', group: 'Schnell & sportlich', kind: 'Jetski', rarity: 'gewoehnlich', color: '#ffc233',
     special: { id: 'keine', name: 'Keine Besonderheit', ram: 1, text: 'Ohne Extra – dafür das wendigste Boot' },
     // Gewöhnlich-Grundwerte; Jetski = beste Lenkung im Spiel, leicht, wenig Leben
-    stats: { maxSpeed: 25, accel: 8, steer: 2.35, grip: 0.8, mass: 0.6, hp: 70 },
+    stats: { maxSpeed: 25, accel: 8, steer: 2.35, grip: 0.8, mass: 0.6, hp: 70, draft: 'flach' },
     length: 3.5, width: 1.2, wake: true,
     model: wasserwespe,
   },
@@ -200,7 +200,7 @@ export const BOATS = [
     special: { id: 'geschuetz', name: 'Bordgeschütz', ram: 1, range: 60, every: 3, shots: 5, gap: 0.09, dmg: 6, hit: 0.8,
       text: 'Dreht sich zum nächsten Verfolger (60 m) und feuert alle 3 s einen Feuerstoß' },
     // Episch-Grundwerte; Speedboot = schnell und wendig, etwas weniger Leben
-    stats: { maxSpeed: 31, accel: 10, steer: 2.0, grip: 0.85, mass: 0.95, hp: 120 },
+    stats: { maxSpeed: 31, accel: 10, steer: 2.0, grip: 0.85, mass: 0.95, hp: 120, draft: 'flach' },
     length: 7.8, width: 2.8, wake: true,
     model: grauhai,
     turret: { model: geschuetz, at: [0, 2.0, -7.5] },
@@ -210,7 +210,7 @@ export const BOATS = [
     special: { id: 'nitro', name: 'Auto-Nitro', ram: 1.2, near: 18, every: 12, dur: 3,
       text: 'Zündet von selbst, wenn ein Verfolger näher als 18 m kommt (3 s, alle 12 s)' },
     // Mythisch-Grundwerte; massive Yacht = schwer und viel Leben, trotzdem das schnellste Boot
-    stats: { maxSpeed: 36, accel: 12, steer: 2.0, grip: 0.9, mass: 1.6, hp: 200 },
+    stats: { maxSpeed: 36, accel: 12, steer: 2.0, grip: 0.9, mass: 1.6, hp: 200, draft: 'tief' },
     length: 26, width: 6, wake: true,
     model: eisfalke,
   },
