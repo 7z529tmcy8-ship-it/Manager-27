@@ -229,7 +229,7 @@ export { note };
 
 export function pay(s, amount, cat = 'ereignisse') {
   s.cash -= amount;
-  if (cat === 'shop') s.today.exp.shop = (s.today.exp.shop ?? 0) + amount;
+  if (cat === 'shop' || cat === 'schmuck') s.today.exp[cat] = (s.today.exp[cat] ?? 0) + amount;
   else if (cat in s.today.exp) s.today.exp[cat] += amount; else s.today.invest[cat] = (s.today.invest[cat] ?? 0) + amount;
 }
 export function gain(s, amount, cat = 'sonstiges') { s.cash += amount; s.today.income[cat] = (s.today.income[cat] ?? 0) + amount; }

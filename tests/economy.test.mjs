@@ -208,7 +208,7 @@ test('VELEANE: Startbedingungen, Lieferung nach 3 Wochen, Shop, Beiträge, Beste
   const s = E.newGame(80); const v = VEL.ensureVel(s);
   assert.equal(v.followers.clips, 300); assert.equal(v.shop.open, false);
   assert.equal(v.inbound[0].qty, 6); assert.equal(Math.round((v.inbound[0].arrive - v.inbound[0].placed) / 24), 21);
-  assert.equal(v.products['perlen:premium'].price, 29.9);
+  assert.equal(v.products['perlen:premium'].price, 329);
   for (let h = 0; h < 24 * 22; h++) simHour(s);
   assert.equal(v.stock['perlen:premium'] >= 5, true, 'Ware ist da');
   assert.ok(VEL.openStore(s).ok); v.shop.auto = true;
@@ -221,5 +221,5 @@ test('VELEANE: Startbedingungen, Lieferung nach 3 Wochen, Shop, Beiträge, Beste
   assert.ok((v.ledger.umsatz ?? 0) > 0 && (v.ledger.shopgebuehr ?? 0) < 0 && (v.ledger.porto ?? 0) < 0);
   assert.ok(v.followers.clips > 300);
   const b = VEL.buySupplies(s, 'herzkette', 'standard', 20, 'express'); assert.ok(b.ok || b.why);
-  const t = VEL.transfer(s, 50); assert.ok(t.ok);
+  assert.equal(s.vel.cash, undefined, 'kein eigenes Konto');
 });

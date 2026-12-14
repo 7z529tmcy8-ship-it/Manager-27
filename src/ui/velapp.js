@@ -58,8 +58,8 @@ export function createVelApp(api) {
     if (!isOpen()) return;
     const s = api.s, v = V.ensureVel(s);
     $('vp-clock').textContent = `Tag ${s.day} · ${String(s.hour).padStart(2, '0')}:00`;
-    $('vp-cash').textContent = eur(v.cash);
-    $('vp-cash').className = v.cash < 0 ? 'neg' : '';
+    $('vp-cash').textContent = eur(s.cash);
+    $('vp-cash').className = s.cash < 0 ? 'neg' : '';
     const A = APPS.find((a) => a.id === app);
     $('vp-bar').classList.toggle('hidden', !A);
     root.style.setProperty('--vp-acc', A?.ring ?? A?.color ?? '#c9a24a');
@@ -82,7 +82,7 @@ export function createVelApp(api) {
     const badge = { shop: open, grosshandel: inb, clips: 0, feed: 0 };
     const stock = Object.values(v.stock).reduce((a, b) => a + b, 0);
     return `<div class="vp-home">
-      <div class="vp-widget"><div><span>Kontostand</span><b>${eur(v.cash)}</b></div><div><span>Lager</span><b>${stock} Stück</b></div><div><span>Clips-Follower</span><b>${big(v.followers.clips)}</b></div></div>
+      <div class="vp-widget"><div><span>Kontostand</span><b>${eur(s.cash)}</b></div><div><span>Lager</span><b>${stock} Stück</b></div><div><span>Clips-Follower</span><b>${big(v.followers.clips)}</b></div></div>
       ${!v.shop.open ? '<div class="vp-hint">Dein Shop ist noch nicht eröffnet. Deine Ohrringe sind unterwegs – bereite schon mal Bilder und Beiträge vor.</div>' : ''}
       <div class="vp-grid">${APPS.map((a) => `<button class="vp-app" data-app="${a.id}"><i style="background:${a.color};${a.ring ? `box-shadow: inset 0 0 0 3px ${a.ring}` : ''}">${a.glyph}</i><span>${a.name}</span>${badge[a.id] ? `<em>${badge[a.id]}</em>` : ''}</button>`).join('')}</div>
       <div class="vp-next">${nextHint(s, v)}</div></div>`;
@@ -138,7 +138,7 @@ export function createVelApp(api) {
         return `<div class="vp-card vp-prod"><div class="vp-row"><img class="vp-th big" src="${img ? imgURL(img, 120, 150) : imgURL(productRecipe(...sku.split(':')), 120, 150)}"><div class="vp-grow"><b>${esc(V.skuName(sku))}</b>
             <span class="${stock ? '' : 'neg'}">${stock} auf Lager${incoming ? ` · ${incoming} unterwegs` : ''}</span><span>Fairer Preis laut Kunden: ca. ${eur(V.fairPrice(sku))}</span></div>
             <label class="vp-switch"><input type="checkbox" data-list="${sku}" ${p.listed ? 'checked' : ''}><i></i></label></div>
-          <div class="vp-two"><label>Preis (€)<input class="vp-in" type="number" step="0.10" min="1" value="${p.price.toFixed(2)}" data-price="${sku}"></label><div><span>Marge</span><b class="${m.profit > 0 ? 'pos' : 'neg'}">${eur(m.profit)} · ${Math.round(m.pct)} %</b></div></div>
+          <div class="vp-two"><label>Preis (DH)<input class="vp-in" type="number" step="1" min="1" value="${Math.round(p.price)}" data-price="${sku}"></label><div><span>Marge</span><b class="${m.profit > 0 ? 'pos' : 'neg'}">${eur(m.profit)} · ${Math.round(m.pct)} %</b></div></div>
           <label class="vp-lab">Beschreibung</label><textarea class="vp-in" rows="2" maxlength="300" placeholder="z. B. Zarte Perlen-Creolen aus Edelstahl, 18K vergoldet, hypoallergen." data-desc="${sku}">${esc(p.desc)}</textarea>
           <label class="vp-lab">Produktbild</label><div class="vp-pick">${v.images.length ? v.images.map((i) => `<button class="${i.id === p.image ? 'on' : ''}" data-pimg="${sku}:${i.id}"><img src="${imgURL(i, 80, 100)}"></button>`).join('') : '<span class="vp-muted">Erstelle Bilder im Studio.</span>'}</div>
           <button class="vp-btn ghost" data-restock="${sku}">Nachbestellen</button></div>`;
@@ -193,7 +193,7 @@ export function createVelApp(api) {
       <div class="vp-label">Text</div><textarea class="vp-in" id="vp-cap" rows="3" maxlength="300" placeholder="Schreib etwas über dein Schmuckstück …">${esc(c.caption)}</textarea>
       <div class="vp-label">Hashtags</div><div class="vp-chips">${V.HASHTAGS.map((h) => `<button class="${c.tags.includes(h) ? 'on' : ''}" data-tag="${h}">${h}</button>`).join('')}</div>
       <div class="vp-row vp-card"><div class="vp-grow"><b>Shop-Link anhängen</b><span>${v.shop.open ? 'Zuschauer können direkt kaufen' : 'Shop ist noch nicht eröffnet'}</span></div><label class="vp-switch"><input type="checkbox" data-link ${c.link ? 'checked' : ''}><i></i></label></div>
-      <div class="vp-row"><b>Bezahlte Werbung</b><b>${eur(c.boost)}</b></div><input type="range" min="0" max="50" step="5" value="${c.boost}" data-boost style="--p:${c.boost * 2}%">
+      <div class="vp-row"><b>Bezahlte Werbung</b><b>${eur(c.boost)}</b></div><input type="range" min="0" max="550" step="50" value="${c.boost}" data-boost style="--p:${c.boost / 5.5}%">
       <div class="vp-card vp-est"><span>Erwartete Reichweite</span><b>${big(est.lo)}–${big(est.hi)} Aufrufe</b><small>${s.hour >= 17 && s.hour <= 22 ? 'Gute Uhrzeit zum Posten' : 'Tipp: abends posten bringt mehr'}</small></div>
       <button class="vp-btn wide" data-publish>Veröffentlichen</button>`;
   }
@@ -202,7 +202,7 @@ export function createVelApp(api) {
     const imgs = c.images.map((id) => v.images.find((i) => i.id === id)).filter(Boolean);
     const q = imgs.length ? imgs.reduce((a, i) => a + V.IMAGE_TYPES[i.type].post, 0) / imgs.length : 0.3;
     const qq = Math.max(0.3, 0.55 + q * 0.4 + (c.caption.length >= 20 ? 0.12 : 0) + (c.tags.length >= 3 && c.tags.length <= 6 ? 0.1 : 0) + (s.hour >= 17 && s.hour <= 22 ? 0.15 : 0));
-    const b = c.boost * (app === 'clips' ? 95 : 60);
+    const b = c.boost * (app === 'clips' ? 8.6 : 5.5);
     return { lo: base * qq * 0.65 + b, hi: base * qq * 1.45 + b };
   }
 
@@ -226,19 +226,17 @@ export function createVelApp(api) {
 
   // ---------- Finanzen ----------
   function finanzen(s, v) {
-    $('vp-sub').textContent = 'Geschäftskonto';
+    $('vp-sub').textContent = 'Spielgeld (DH)';
     const L = v.ledger, cats = [['einkauf', 'Wareneinkauf'], ['lieferkosten', 'Lieferkosten Einkauf'], ['shopgebuehr', 'Shop-Abo'], ['zahlungsgebuehr', 'Zahlungsgebühren'], ['verpackung', 'Verpackung'], ['porto', 'Porto'], ['werbung', 'Werbung'], ['erstattung', 'Erstattungen']];
     const costs = cats.reduce((a, [k]) => a + -(L[k] ?? 0), 0), rev = L.umsatz ?? 0, profit = rev - costs;
-    return `<div class="vp-kpis"><div class="vp-kpi"><span>Kontostand</span><b>${eur(v.cash)}</b></div><div class="vp-kpi"><span>Gewinn gesamt</span><b class="${profit >= 0 ? 'pos' : 'neg'}">${eur(profit)}</b></div>
+    return `<div class="vp-kpis"><div class="vp-kpi"><span>Kontostand</span><b>${eur(s.cash)}</b></div><div class="vp-kpi"><span>Gewinn gesamt</span><b class="${profit >= 0 ? 'pos' : 'neg'}">${eur(profit)}</b></div>
         <div class="vp-kpi"><span>Umsatz</span><b>${eur(rev)}</b></div><div class="vp-kpi"><span>Marge</span><b>${rev ? `${Math.round(profit / rev * 100)} %` : '–'}</b></div></div>
       <div class="vp-card"><b>Umsatz und Kosten</b><canvas id="vp-chart"></canvas></div>
       <div class="vp-card"><b>Ausgaben</b>${cats.map(([k, l]) => `<div class="vp-line"><span>${l}</span><b>${eur(-(L[k] ?? 0))}</b></div>`).join('')}<div class="vp-line tot"><span>Summe</span><b>${eur(costs)}</b></div></div>
       <div class="vp-card"><b>Marge pro Stück</b>${Object.keys(v.products).map((sku) => { const m = V.margin(s, sku); return `<div class="vp-line"><span>${esc(V.skuName(sku))}<small> · VK ${eur(v.products[sku].price)}, Kosten ${eur(m.costs)}</small></span><b class="${m.profit > 0 ? 'pos' : 'neg'}">${eur(m.profit)}</b></div>`; }).join('') || '<span class="vp-muted">Noch keine Produkte.</span>'}</div>
-      <div class="vp-card"><div class="vp-row"><b>Bezahlte Werbung</b><b>${eur(v.adsDaily)}/Tag</b></div><input type="range" min="0" max="40" step="2" value="${v.adsDaily}" data-ads style="--p:${v.adsDaily * 2.5}%" ${v.shop.open ? '' : 'disabled'}>
-        <span class="vp-muted">${v.shop.open ? `Bringt ca. ${num(v.adsDaily * 2.2)} Besucher am Tag direkt in den Shop.` : 'Erst den Shop eröffnen.'}</span></div>
-      <div class="vp-card"><b>Geld bewegen</b><span class="vp-muted">Kurs: 1 € = ${V.EUR_DH} DH vom Hof-Konto</span>
-        <div class="vp-two"><button class="vp-btn ghost" data-tr="50">+50 € einzahlen</button><button class="vp-btn ghost" data-tr="250">+250 € einzahlen</button></div>
-        <div class="vp-two"><button class="vp-btn ghost" data-tr="-50">50 € entnehmen</button><button class="vp-btn ghost" data-tr="-${Math.max(0, Math.floor(v.cash))}">Alles entnehmen</button></div></div>`;
+      <div class="vp-card"><div class="vp-row"><b>Bezahlte Werbung</b><b>${eur(v.adsDaily)}/Tag</b></div><input type="range" min="0" max="440" step="20" value="${v.adsDaily}" data-ads style="--p:${v.adsDaily / 4.4}%" ${v.shop.open ? '' : 'disabled'}>
+        <span class="vp-muted">${v.shop.open ? `Bringt ca. ${num(v.adsDaily * 0.2)} Besucher am Tag direkt in den Shop.` : 'Erst den Shop eröffnen.'}</span></div>
+`;
   }
   function chart(v) {
     const c = $('vp-chart'); if (!c) return;
@@ -286,7 +284,7 @@ export function createVelApp(api) {
     on('[data-tag]', (b) => { const c = st.compose, t = b.dataset.tag; c.tags = c.tags.includes(t) ? c.tags.filter((x) => x !== t) : [...c.tags, t]; render(); });
     on('[data-link]', (c) => { st.compose.link = c.checked; render(); }, 'change');
     on('[data-boost]', (r) => { st.compose.boost = +r.value; render(); }, 'change');
-    on('[data-boost]', (r) => { r.style.setProperty('--p', `${r.value * 2}%`); r.closest('main').querySelector('.vp-row b:last-child').textContent = eur(+r.value); }, 'input');
+    on('[data-boost]', (r) => { r.style.setProperty('--p', `${r.value / 5.5}%`); r.closest('main').querySelector('.vp-row b:last-child').textContent = eur(+r.value); }, 'input');
     on('[data-publish]', () => {
       const c = st.compose; c.caption = $('vp-cap')?.value ?? c.caption;
       const r = V.publish(s, { app, ...c }); if (!r.ok) return api.toast(r.why, 'bad');
@@ -308,7 +306,6 @@ export function createVelApp(api) {
     on('[data-idel]', (b) => { v.images = v.images.filter((i) => i.id !== +b.dataset.idel); redo(); });
     // Finanzen
     on('[data-ads]', (r) => { v.adsDaily = +r.value; redo(); }, 'change');
-    on('[data-tr]', (b) => { const x = +b.dataset.tr; if (!x) return; const r = V.transfer(s, x); if (!r.ok) return api.toast(r.why, 'bad'); redo(); });
   }
 
   const newOrders = (s) => (s.vel ? s.vel.orders.filter((o) => o.status === 'neu' || o.status === 'verpackt').length : 0);

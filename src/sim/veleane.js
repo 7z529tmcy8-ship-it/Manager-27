@@ -1,33 +1,35 @@
 // VELEANE – kleiner Online-Schmuckshop als zusätzlicher Modus. Läuft im selben Stundentakt wie das Spiel.
 // Großhandel (Einkauf, Lieferzeit, Sendungsverfolgung) → Lager → eigener Shop (Bestellungen, Verpacken, Versand)
-// ← Besucher aus Clips/Foto-Feed (Beiträge mit Studio-Bildern) und bezahlter Werbung. Geld in Euro, eigene Kasse.
+// ← Besucher aus Clips/Foto-Feed (Beiträge mit Studio-Bildern) und bezahlter Werbung. Bezahlt wird mit dem normalen Spielgeld (DH).
 // Alles rein simuliert.
 
 import { rand, note, pay, gain, freeCash } from './economy.js';
 
-export const EUR_DH = 11;                     // Umrechnung für Überweisungen vom Hof-Konto
-export const PLAN_FEE = 29;                   // Shop-Abo pro Monat (30 Spieltage)
-export const PAY_FEE = (x) => x * 0.029 + 0.3;
-export const PACKAGING = { beutel: { name: 'Organza-Beutel', cost: 0.6, review: 0 }, box: { name: 'VELEANE-Box', cost: 1.8, review: 0.45, needs: 'verpackung' } };
-export const POSTAGE = { brief: { name: 'Warensendung', cost: 0.95, days: [2, 4], lost: 0.03, track: false }, paeckchen: { name: 'Päckchen mit Sendungsnummer', cost: 3.99, days: [1, 3], lost: 0, track: true } };
-export const SUPPLIER_SHIP = { standard: { name: 'Standardversand', cost: 1.99, days: [15, 25] }, express: { name: 'Express', cost: 6.99, perUnit: 0.6, days: [7, 12] } };
+const cashOf = (s) => freeCash(s);
+
+export const EUR_DH = 11;                     // nur zum Umrechnen alter Spielstände
+export const PLAN_FEE = 320;                  // Shop-Abo pro Monat (30 Spieltage), DH
+export const PAY_FEE = (x) => x * 0.029 + 3.3;
+export const PACKAGING = { beutel: { name: 'Organza-Beutel', cost: 7, review: 0 }, box: { name: 'VELEANE-Box', cost: 20, review: 0.45, needs: 'verpackung' } };
+export const POSTAGE = { brief: { name: 'Warensendung', cost: 10, days: [2, 4], lost: 0.03, track: false }, paeckchen: { name: 'Päckchen mit Sendungsnummer', cost: 44, days: [1, 3], lost: 0, track: true } };
+export const SUPPLIER_SHIP = { standard: { name: 'Standardversand', cost: 22, days: [15, 25] }, express: { name: 'Express', cost: 77, perUnit: 7, days: [7, 12] } };
 export const QUALITY = {
   standard: { name: 'Standard', mult: 1, value: 1, defect: 0.08, stars: 3.6, text: 'Legierung, vergoldet' },
   premium: { name: 'Premium', mult: 2.4, value: 1.6, defect: 0.03, stars: 4.3, text: 'Edelstahl, 18K vergoldet' },
   luxus: { name: 'Luxus', mult: 4.6, value: 2.3, defect: 0.01, stars: 4.8, text: '925 Sterlingsilber' },
 };
-// Großhandels-Katalog: Grundpreis (Standard) in € pro Stück, Wert = was Kunden für fair halten (Standard)
+// Großhandels-Katalog: Grundpreis (Standard) in DH pro Stück, Wert = was Kunden für fair halten (Standard)
 export const CATALOG = [
-  { id: 'perlen', name: 'Perlen-Creolen', cat: 'Ohrringe', base: 1.35, value: 19, shape: 'hoop-pearl' },
-  { id: 'creolen', name: 'Goldene Creolen', cat: 'Ohrringe', base: 1.1, value: 17, shape: 'hoop' },
-  { id: 'stecker', name: 'Zirkonia-Stecker', cat: 'Ohrringe', base: 0.85, value: 14, shape: 'stud' },
-  { id: 'statement', name: 'Statement-Ohrringe', cat: 'Ohrringe', base: 1.9, value: 24, shape: 'drop' },
-  { id: 'herzkette', name: 'Herz-Kette', cat: 'Ketten', base: 1.6, value: 22, shape: 'necklace-heart' },
-  { id: 'layering', name: 'Layering-Kette', cat: 'Ketten', base: 2.2, value: 26, shape: 'necklace-layer' },
-  { id: 'armband', name: 'Glieder-Armband', cat: 'Armbänder', base: 1.4, value: 19, shape: 'bracelet' },
-  { id: 'charm', name: 'Charm-Armband', cat: 'Armbänder', base: 2.1, value: 24, shape: 'bracelet-charm' },
-  { id: 'ringset', name: 'Ring-Set (3 Stück)', cat: 'Ringe', base: 1.5, value: 21, shape: 'rings' },
-  { id: 'fuss', name: 'Fußkettchen', cat: 'Armbänder', base: 0.9, value: 14, shape: 'anklet' },
+  { id: 'perlen', name: 'Perlen-Creolen', cat: 'Ohrringe', base: 14.9, value: 210, shape: 'hoop-pearl' },
+  { id: 'creolen', name: 'Goldene Creolen', cat: 'Ohrringe', base: 12.1, value: 190, shape: 'hoop' },
+  { id: 'stecker', name: 'Zirkonia-Stecker', cat: 'Ohrringe', base: 9.3, value: 150, shape: 'stud' },
+  { id: 'statement', name: 'Statement-Ohrringe', cat: 'Ohrringe', base: 20.9, value: 260, shape: 'drop' },
+  { id: 'herzkette', name: 'Herz-Kette', cat: 'Ketten', base: 17.6, value: 240, shape: 'necklace-heart' },
+  { id: 'layering', name: 'Layering-Kette', cat: 'Ketten', base: 24.2, value: 290, shape: 'necklace-layer' },
+  { id: 'armband', name: 'Glieder-Armband', cat: 'Armbänder', base: 15.4, value: 210, shape: 'bracelet' },
+  { id: 'charm', name: 'Charm-Armband', cat: 'Armbänder', base: 23.1, value: 260, shape: 'bracelet-charm' },
+  { id: 'ringset', name: 'Ring-Set (3 Stück)', cat: 'Ringe', base: 16.5, value: 230, shape: 'rings' },
+  { id: 'fuss', name: 'Fußkettchen', cat: 'Armbänder', base: 9.9, value: 150, shape: 'anklet' },
 ];
 export const itemOf = (id) => CATALOG.find((c) => c.id === id) ?? CATALOG[0];
 export const skuName = (sku) => { const [id, q] = sku.split(':'); return `${itemOf(id).name} · ${QUALITY[q]?.name ?? ''}`; };
@@ -42,9 +44,10 @@ const CITIES = ['Berlin', 'Hamburg', 'München', 'Köln', 'Wien', 'Zürich', 'Le
 export const HASHTAGS = ['#schmuck', '#ohrringe', '#jewelry', '#goldschmuck', '#perlen', '#ootd', '#geschenkidee', '#smallbusiness', '#veleane', '#minimalist'];
 
 export function ensureVel(s) {
+  if (s.vel && s.vel.unit !== 'dh') migrate(s);
   if (s.vel) return s.vel;
   const v = s.vel = {
-    cash: 140, followers: { clips: 300, feed: 120 }, posts: [], images: [], nextId: 1,
+    unit: 'dh', followers: { clips: 300, feed: 120 }, posts: [], images: [], nextId: 1,
     stock: {}, inbound: [], products: {}, orders: [], reviews: [],
     shop: { open: false, since: 0, nextFee: 0, auto: false, pack: 'beutel', post: 'brief' },
     adsDaily: 0, today: { visitors: 0, orders: 0, revenue: 0, costs: 0 }, days: [], ledger: {}, unseen: 0,
@@ -52,7 +55,7 @@ export function ensureVel(s) {
   // Startbestellung: 6 Paar Perlen-Creolen, drei Wochen Lieferzeit
   const first = inboundOrder(s, 'perlen', 'premium', 6, 'standard', 21, 6 * unitCost('perlen', 'premium') + SUPPLIER_SHIP.standard.cost, true);
   first.delay = 0; first.arrive = first.eta; v.inbound.push(first);
-  v.products['perlen:premium'] = { listed: true, price: 29.9, desc: '', image: null };
+  v.products['perlen:premium'] = { listed: true, price: 329, desc: '', image: null };
   return v;
 }
 
@@ -60,7 +63,7 @@ function book(s, cat, amount) {
   const v = s.vel;
   v.ledger[cat] = (v.ledger[cat] ?? 0) + amount;
   if (amount < 0) v.today.costs += -amount; else if (cat === 'umsatz') v.today.revenue += amount;
-  v.cash += amount;
+  if (amount < 0) pay(s, -amount, 'schmuck'); else gain(s, amount, 'schmuck');
 }
 
 function inboundOrder(s, id, q, qty, ship, days, cost, paid = false) {
@@ -77,34 +80,21 @@ export function buySupplies(s, id, q, qty, ship) {
   const v = ensureVel(s), S = SUPPLIER_SHIP[ship];
   qty = Math.max(1, Math.min(500, Math.round(qty)));
   const cost = unitCost(id, q) * qty + S.cost + (S.perUnit ?? 0) * qty;
-  if (v.cash < cost) return { ok: false, why: `Zu wenig Geld auf dem VELEANE-Konto (${eur(cost)}).` };
+  if (cashOf(s) < cost) return { ok: false, why: `Zu wenig freies Geld (${eur(cost)}).` };
   const days = S.days[0] + Math.floor(rand(s) * (S.days[1] - S.days[0] + 1));
   book(s, 'einkauf', -unitCost(id, q) * qty); book(s, 'lieferkosten', -(S.cost + (S.perUnit ?? 0) * qty));
   v.inbound.unshift(inboundOrder(s, id, q, qty, ship, days, cost));
-  v.products[`${id}:${q}`] ??= { listed: false, price: Math.round(fairPrice(`${id}:${q}`) * 1.05 - 0.1) + 0.9, desc: '', image: null };
+  v.products[`${id}:${q}`] ??= { listed: false, price: Math.round(fairPrice(`${id}:${q}`) * 1.05 / 10) * 10 - 1, desc: '', image: null };
   return { ok: true, cost, days };
 }
 
 export function openStore(s) {
   const v = ensureVel(s);
   if (v.shop.open) return { ok: false };
-  if (v.cash < PLAN_FEE) return { ok: false, why: `Für den ersten Monat brauchst du ${eur(PLAN_FEE)}.` };
+  if (cashOf(s) < PLAN_FEE) return { ok: false, why: `Für den ersten Monat brauchst du ${eur(PLAN_FEE)}.` };
   book(s, 'shopgebuehr', -PLAN_FEE);
   v.shop.open = true; v.shop.since = s.day; v.shop.nextFee = s.day + 30;
   note(s, 'VELEANE: Dein Shop ist online.', 'good', 'markt');
-  return { ok: true };
-}
-
-export function transfer(s, eurAmount) {
-  const v = ensureVel(s);
-  if (eurAmount > 0) {
-    const dh = eurAmount * EUR_DH;
-    if (freeCash(s) < dh) return { ok: false, why: `Auf dem Hof-Konto fehlen ${Math.round(dh).toLocaleString('de-DE')} DH.` };
-    pay(s, dh, 'kaeufe'); book(s, 'einlage', eurAmount);
-  } else {
-    const e = -eurAmount; if (v.cash < e) return { ok: false, why: 'So viel liegt nicht auf dem VELEANE-Konto.' };
-    book(s, 'entnahme', -e); gain(s, e * EUR_DH, 'sonstiges');
-  }
   return { ok: true };
 }
 
@@ -130,7 +120,7 @@ export const imageScore = (img) => (img ? IMAGE_TYPES[img.type].score * (img.log
 export function publish(s, { app, kind, images, caption, tags, link, boost }) {
   const v = ensureVel(s);
   if (!images?.length) return { ok: false, why: 'Wähle mindestens ein Bild aus der Galerie.' };
-  if (boost > 0 && v.cash < boost) return { ok: false, why: `Für die Werbung fehlen ${eur(boost)}.` };
+  if (boost > 0 && cashOf(s) < boost) return { ok: false, why: `Für die Werbung fehlen ${eur(boost)}.` };
   if (boost > 0) book(s, 'werbung', -boost);
   const imgs = images.map((id) => v.images.find((i) => i.id === id)).filter(Boolean);
   const q = imgs.reduce((a, i) => a + IMAGE_TYPES[i.type].post * (i.logo ? 1.05 : 1), 0) / imgs.length;
@@ -144,14 +134,14 @@ export function publish(s, { app, kind, images, caption, tags, link, boost }) {
   let target = base * quality * (0.65 + rand(s) * 0.8);
   const viral = rand(s) < (app === 'clips' ? 0.025 : 0.012) + q * 0.02;
   if (viral) target *= 8 + rand(s) * 30;
-  target += boost * (app === 'clips' ? 95 : 60);
+  target += boost * (app === 'clips' ? 8.6 : 5.5);
   const p = { id: v.nextId++, app, kind, images, caption, tags, link, boost, quality, target: Math.round(target), viral, t: 0, day: s.day, hour: s.hour,
     views: 0, likes: 0, shares: 0, clicks: 0, comments: [], newFollowers: 0 };
   v.posts.unshift(p); if (v.posts.length > 40) v.posts.length = 40;
   return { ok: true, post: p };
 }
 
-const eur = (n) => `${n.toFixed(2).replace('.', ',')} €`;
+const eur = (n) => `${(Math.round(n) || 0).toLocaleString("de-DE")} DH`;
 export { eur };
 
 /** Eine Spielstunde VELEANE */
@@ -181,8 +171,8 @@ export function velHour(s) {
   }
   // Bezahlte Werbung (Tagesbudget) und etwas organischer Verkehr
   if (shopOpen && v.adsDaily > 0) {
-    const spend = Math.min(v.adsDaily / 24, Math.max(0, v.cash));
-    if (spend > 0) { book(s, 'werbung', -spend); visitors += spend * 2.2; }
+    const spend = Math.min(v.adsDaily / 24, Math.max(0, s.cash));
+    if (spend > 0) { book(s, 'werbung', -spend); visitors += spend * 0.2; }
   }
   if (shopOpen) visitors += (2 + (v.followers.clips + v.followers.feed) / 900) / 24;
   v.today.visitors += visitors;
@@ -245,7 +235,7 @@ export function velHour(s) {
   }
   // Monatliche Shop-Gebühr
   if (shopOpen && s.day >= v.shop.nextFee && s.hour === 9) {
-    if (v.cash >= PLAN_FEE) { book(s, 'shopgebuehr', -PLAN_FEE); v.shop.nextFee += 30; }
+    if (s.cash >= PLAN_FEE) { book(s, 'shopgebuehr', -PLAN_FEE); v.shop.nextFee += 30; }
     else { v.shop.open = false; out.push(note(s, 'VELEANE: Shop-Abo konnte nicht bezahlt werden – der Shop ist offline.', 'bad', 'markt')); }
   }
   if (s.hour === 23) {
@@ -262,7 +252,7 @@ export function packOrder(s, id) {
   let pk = v.shop.pack;
   if (pk === 'box' && !v.images.some((i) => i.type === 'verpackung')) pk = 'beutel';
   const c = PACKAGING[pk].cost * o.qty;
-  if (v.cash < c) return { ok: false, why: 'Kein Geld für Verpackung.' };
+  if (s.cash < c) return { ok: false, why: 'Kein Geld für Verpackung.' };
   book(s, 'verpackung', -c); o.status = 'verpackt'; o.pack = pk; o.packed = s.day * 24 + s.hour;
   return { ok: true };
 }
@@ -270,7 +260,7 @@ export function shipOrder(s, id) {
   const v = s.vel, o = v.orders.find((x) => x.id === id);
   if (!o || o.status !== 'verpackt') return { ok: false };
   const P = POSTAGE[v.shop.post];
-  if (v.cash < P.cost) return { ok: false, why: 'Kein Geld für Porto.' };
+  if (s.cash < P.cost) return { ok: false, why: 'Kein Geld für Porto.' };
   book(s, 'porto', -P.cost);
   const days = P.days[0] + Math.floor(rand(s) * (P.days[1] - P.days[0] + 1));
   o.status = 'versendet'; o.post = v.shop.post; o.arrive = s.day * 24 + s.hour + days * 24; o.lost = rand(s) < P.lost;
@@ -285,4 +275,20 @@ export function margin(s, sku) {
   const ek = unitCost(id, q) + SUPPLIER_SHIP.standard.cost / 10;
   const costs = ek + PACKAGING[v.shop.pack].cost + POSTAGE[v.shop.post].cost + PAY_FEE(p.price);
   return { ek, costs, profit: p.price - costs, pct: (p.price - costs) / p.price * 100 };
+}
+
+/** Alte Spielstände mit eigenem Euro-Konto auf das normale Spielgeld umstellen */
+function migrate(s) {
+  const v = s.vel, k = EUR_DH;
+  if (v.cash) s.cash += v.cash * k;
+  delete v.cash;
+  for (const p of Object.values(v.products)) p.price = Math.round(p.price * k);
+  for (const key in v.ledger) v.ledger[key] *= k;
+  for (const o of v.inbound) o.cost *= k;
+  for (const o of v.orders) o.total *= k;
+  for (const d of v.days) { d.revenue *= k; d.costs *= k; }
+  v.today.revenue *= k; v.today.costs *= k; v.adsDaily = Math.round(v.adsDaily * k);
+  for (const p of v.posts) p.boost *= k;
+  delete v.ledger.einlage; delete v.ledger.entnahme;
+  v.unit = 'dh';
 }
