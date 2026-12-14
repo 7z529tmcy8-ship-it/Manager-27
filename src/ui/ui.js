@@ -5,7 +5,7 @@ import * as E from '../sim/economy.js';
 import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
-import { getEvent, CHARACTERS, resolveEvent } from '../sim/events.js';
+import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
 import { PLACES } from '../world/map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +32,8 @@ export function createUI(api) {
   $('tb-day').addEventListener('click', () => showMenu());
   $('tb-money').addEventListener('click', () => openTab('finanzen'));
   $('chip-heat').addEventListener('click', () => toast('Polizei-Aufmerksamkeit: Ab 40 % fährt Streife, ab 92 % droht ein Großeinsatz. Diskretion, Sicherung und legale Geschäfte senken sie.', 'info', 'police', 6000));
-  $('chip-store').addEventListener('click', () => api.select({ kind: 'building', id: 'lager' }));
+  $('chip-news').addEventListener('click', () => (tab === 'news' ? closeSheet() : openTab('news')));
+  $('toasts').addEventListener('click', () => openTab('news'));
   document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => (tab === b.dataset.tab && !detail ? closeSheet() : openTab(b.dataset.tab))));
   $('sheet-x').addEventListener('click', () => closeSheet());
 
@@ -57,8 +58,16 @@ export function createUI(api) {
     $('heat-val').textContent = Math.round(a);
     $('chip-heat').classList.toggle('hot', a > 70);
     const cap = E.storageCap(s);
-    $('store-val').textContent = `${fmt(s.inventory)}/${fmt(cap)}`;
-    $('store-val').className = s.inventory > cap * 0.9 ? 'bad' : '';
+    const un = unread(s);
+    $('news-val').textContent = un > 9 ? '9+' : un;
+    $('chip-news').classList.toggle('has', un > 0);
+    // Kleine Punkte an den Reitern, in denen eine laufende Lage gesteuert wird
+    const tabs = new Set(s.lagen.map((l) => LAGEN[l.id]?.tab).filter(Boolean));
+    if (s.inventory > cap * 0.85) tabs.add('plantage');
+    document.querySelectorAll('#nav button').forEach((b) => {
+      const on = tabs.has(b.dataset.tab), has = b.querySelector('.badge');
+      if (on && !has) b.insertAdjacentHTML('beforeend', '<i class="badge"></i>'); else if (!on && has) has.remove();
+    });
   }
 
   // ---------- Meldungen ----------
@@ -106,7 +115,7 @@ export function createUI(api) {
   function render() {
     const s = api.s;
     if (detail) return renderDetail(s);
-    const T = { welt: renderWelt, plantage: renderPlantage, finanzen: renderFinanzen, immobilien: renderImmo, personal: renderPersonal }[tab];
+    const T = { welt: renderWelt, plantage: renderPlantage, finanzen: renderFinanzen, immobilien: renderImmo, personal: renderPersonal, news: renderNews }[tab];
     if (T) { const top = body.scrollTop; T(s); body.scrollTop = top; bind(); refresh(); }
   }
 
@@ -150,6 +159,7 @@ export function createUI(api) {
       propInc: dh(e.propIncome), costQ: dh(e.costs.qualitaet), costW: dh(e.costs.wartung), costA: dh(e.costs.automation), costL: dh(e.costs.loehne),
     };
     s.fields.forEach((f, i) => { V[`f${i}`] = pct(f.stage * 100); V[`f${i}W`] = f.stage * 100; });
+    for (const l of s.lagen) { V[`lage_${l.id}`] = l.progress; V[`lage_${l.id}t`] = pct(l.progress); }
     if (detail?.kind === 'field') { const f = s.fields[detail.idx]; if (f) { const left = (1 - f.stage) * CYCLE_DAYS * strainOf(f.strain).growth / Math.max(1e-6, e.efficiency); V.fStage = pct(f.stage * 100); V.fLeft = e.efficiency > 0 ? `${left.toFixed(1).replace('.', ',')} Tage` : 'Stillstand'; } }
     return V;
   }
@@ -175,6 +185,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.sub.split(':'); sub[n] = k; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
+    body.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.goto)));
   }
 
   function act(a, arg) {
@@ -203,8 +214,41 @@ export function createUI(api) {
         ${kpi('gem', 'Qualität', 'quality', 'qualityW')}${kpi('gear', 'Ausrüstung', 'equip', 'equipW')}${kpi('herz', 'Stimmung', 'sat', 'satW')}
         ${kpi('star', 'Ruf', 'rep', 'repW')}${kpi('police', 'Aufmerksamk.', 'attn', 'attnW')}${kpi('crate', 'Lager', 'store', 'storeW')}
       </div>
-      <div class="sec">Meldungen</div>
-      <div class="log card">${s.log.slice(0, 6).map((l) => `<div><time>Tag ${l.day}</time><span class="${l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</span></div>`).join('') || '<div class="muted">Noch keine Meldungen.</div>'}</div>`;
+      <div class="sec">Aktuelle Lage</div>
+      ${lagenHTML(s, true)}
+      <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Neueste Nachrichten <button class="btn ghost small" data-open="news">Alle</button></div>
+      <div class="feed card">${feedHTML(s, s.log.filter((n) => ['bad', 'warn', 'good'].includes(n.kind)).slice(0, 4))}</div>`;
+    body.querySelector('[data-open]')?.addEventListener('click', () => openTab('news'));
+  }
+
+  // ---------- Nachrichten und Lagen ----------
+  let newsCat = 'alle';
+  function lagenHTML(s, compact) {
+    if (!s.lagen.length) return '<div class="lage good"><div class="top"><b>Alles ruhig</b><span>keine laufenden Entwicklungen</span></div></div>';
+    return `<div class="stack">${s.lagen.map((l) => {
+      const d = LAGEN[l.id]; if (!d) return '';
+      const timed = !!d.days, left = timed ? Math.max(0, Math.ceil((l.until - E.absHour(s)) / 24)) : 0;
+      const danger = !timed && l.progress > 65;
+      return `<div class="lage ${timed ? 'timed' : danger ? 'bad' : ''}"><div class="top"><b>${d.title}</b><span>${CATS[d.cat]} · seit Tag ${l.since}</span></div>
+        ${timed ? '' : `<div class="bar"><i data-w="lage_${l.id}" style="background:${danger ? 'var(--bad)' : 'var(--warn)'}"></i></div>`}
+        ${compact ? '' : `<p>${d.hint}</p>`}
+        <div class="foot"><span>${timed ? `noch etwa ${left} Tag${left === 1 ? '' : 'e'}` : `${d.bar}: <b data-v="lage_${l.id}t"></b>`}</span><button class="btn ghost small" data-goto="${d.tab}">Gegensteuern</button></div></div>`;
+    }).join('')}</div>`;
+  }
+  function feedHTML(s, list) {
+    const seen = s.readIdShown ?? 0;
+    return list.map((n) => `<div><span class="k ${n.kind}"></span><time>Tag ${n.day} ${String(n.hour).padStart(2, '0')}h</time><span class="${n.id > seen ? 'new' : 'muted2'}">${esc(n.text)}</span></div>`).join('') || '<div class="muted">Noch keine Nachrichten.</div>';
+  }
+  function renderNews(s) {
+    setHead('Nachrichten', 'news');
+    s.readIdShown = s.readId ?? 0;
+    const list = s.log.filter((n) => (newsCat === 'alle' ? n.kind !== 'harvest' && n.kind !== 'sale' : newsCat === 'routine' ? ['harvest', 'sale', 'day'].includes(n.kind) : n.cat === newsCat));
+    body.innerHTML = `<div class="sec">Aktuelle Lage</div>${lagenHTML(s, false)}
+      <div class="sec">Nachrichten</div>
+      <div class="cats">${[['alle', 'Wichtig'], ...Object.entries(CATS), ['routine', 'Ernte & Verkauf']].map(([k, l]) => `<button data-cat="${k}" class="${newsCat === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="feed">${feedHTML(s, list.slice(0, 40))}</div>`;
+    body.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { newsCat = b.dataset.cat; render(); }));
+    markRead(s); updateTop();
   }
 
   function renderPlantage(s) {
@@ -222,7 +266,7 @@ export function createUI(api) {
       h += `<div class="list">
         <div class="item"><div class="ic">${icon('plantage', 24)}</div><div class="grow"><div class="t">Parzelle ${dots(n, FIELD_SLOTS)}</div><div class="s">${n < FIELD_SLOTS ? `+${Math.round(100 * 0.85 + 30 * s.quality / 100 * 1)} kg pro Ernte, braucht 2 Leute` : 'Gelände voll ausgebaut'}</div></div>
           ${n < FIELD_SLOTS ? `<button class="btn" data-act="field" data-cost="${fc}">${dh(fc)}</button>` : ''}</div>
-        ${Object.entries(UPGRADES).map(([k, u]) => upgradeRow(s, k, u)).join('')}
+        ${Object.entries(UPGRADES).filter(([, u]) => !u.luxus).map(([k, u]) => upgradeRow(s, k, u)).join('')}
       </div>`;
     }
     body.innerHTML = h;
@@ -307,11 +351,17 @@ export function createUI(api) {
     setHead('Immobilien', 'immobilien');
     const owned = PROPERTIES.filter((p) => s.properties[p.id]);
     const total = owned.reduce((a, p) => a + E.propertyIncome(s, p), 0);
-    body.innerHTML = `<div class="split"><div class="stat"><span>Besitz</span><b>${owned.length} / ${PROPERTIES.length}</b></div><div class="stat"><span>Einnahmen/Tag</span><b class="good">${dh(total)}</b></div></div>
+    const A = s.upgrades.anwesen ?? 0, au = UPGRADES.anwesen, an = au.levels[A + 1];
+    body.innerHTML = `<div class="sec">Dein Anwesen</div>
+      <div class="anw"><div class="row"><div class="ic" style="width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center">${icon('hotel', 26)}</div><div class="grow"><b>${au.levels[A].name}</b>${dots(A, au.levels.length - 1)}<div class="small muted">${A ? `Ruf +${(A * 0.12).toFixed(2).replace('.', ',')} pro Tag` : 'Noch ein einfaches Bauernhaus'}</div></div><button class="btn ghost small" data-look="haus">Ansehen</button></div>
+        ${an ? `<div class="row" style="margin-top:10px"><div class="grow small muted">Nächste Stufe: <b style="color:var(--text)">${an.name}</b></div><button class="btn small" data-act="up" data-arg="anwesen" data-cost="${an.cost}">${dh(an.cost)}</button></div>` : '<p class="small good" style="margin:8px 0 0">Höchste Stufe – das prächtigste Anwesen im Rif.</p>'}</div>
+      <div class="sec">Geschäfte</div>
+      <div class="split"><div class="stat"><span>Besitz</span><b>${owned.length} / ${PROPERTIES.length}</b></div><div class="stat"><span>Einnahmen/Tag</span><b class="good">${dh(total)}</b></div></div>
       <div class="sec">Angebote in Marsa Taziri</div>
       <div class="list">${PROPERTIES.map((p) => propRow(s, p)).join('')}</div>
       <p class="small muted">Legale Geschäfte bringen sichere Einnahmen und lassen die Aufmerksamkeit schneller sinken. Tippe auf einen Eintrag, um hinzufliegen.</p>`;
     body.querySelectorAll('[data-prop]').forEach((el) => el.addEventListener('click', () => api.select({ kind: 'property', id: el.dataset.prop }, true)));
+    body.querySelector('[data-look]')?.addEventListener('click', () => api.select({ kind: 'building', id: 'haus' }, true));
   }
   function propRow(s, p) {
     const o = s.properties[p.id], net = E.propertyIncome(s, p) - p.upkeep;
@@ -359,40 +409,19 @@ export function createUI(api) {
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es unter Plantage → Sorten.</p>`;
       }
     } else {
-      const u = UPGRADES[d.id], info = u ?? BUILD_INFO[d.id];
+      const uk = d.id === 'haus' ? 'anwesen' : d.id, u = UPGRADES[uk], info = d.id === 'haus' ? { name: u.levels[s.upgrades.anwesen ?? 0].name, icon: 'immobilien', text: `${BUILD_INFO.haus.text} ${u.text}` } : u;
       setHead(info.name, info.icon);
       let h = `<p class="muted" style="margin:0 0 10px">${info.text}</p>`;
       if (d.id === 'lager') h += `<div class="split" style="margin-bottom:10px"><div class="stat"><span>Im Lager</span><b data-v="store"></b></div><div class="stat"><span>Platz</span><b data-v="cap"></b></div></div>`;
       if (d.id === 'haus') h += `<div class="split" style="margin-bottom:10px"><div class="stat"><span>Vermögen</span><b data-v="worth"></b></div><div class="stat"><span>Ergebnis/Tag</span><b data-v="profitDay"></b></div></div>`;
       if (u) {
-        const L = s.upgrades[d.id], next = u.levels[L + 1];
+        const L = s.upgrades[uk] ?? 0, next = u.levels[L + 1];
         h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${u.levels.length - 1} ${dots(L, u.levels.length - 1)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
-          ${next ? `<button class="btn wide" data-act="up" data-arg="${d.id}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
+          ${next ? `<button class="btn wide" data-act="up" data-arg="${uk}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
       }
       body.innerHTML = h;
     }
     bind(); refresh();
-  }
-
-  // ---------- Ereigniskarte ----------
-  function showEvent(s, onDone) {
-    const ev = getEvent(s.event.id), who = CHARACTERS[ev.who];
-    const modal = $('modal'), card = $('modal-card');
-    card.innerHTML = `<div class="ev-who"><div class="avatar" style="background:${who.color}">${icon(ev.who === 'rachidi' ? 'police' : 'personal', 34)}</div><div><b>${who.name}</b><span>${who.role}</span></div></div>
-      <h3 class="ev-title">${ev.title}</h3><p class="ev-text">${esc(ev.text(s, s.event.v))}</p>
-      <div class="choices">${ev.choices.map((c, i) => `<button class="choice" data-c="${i}"><b>${c.label}</b><span>${c.hint}</span></button>`).join('')}</div>`;
-    modal.classList.remove('hidden');
-    card.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => {
-      const r = resolveEvent(s, +b.dataset.c);
-      const chips = [];
-      if (Math.abs(r.delta.cash) >= 1) chips.push(`<span class="${r.delta.cash >= 0 ? 'good' : 'bad'}">Geld ${sign(r.delta.cash)} DH</span>`);
-      if (Math.abs(r.delta.rep) >= 0.5) chips.push(`<span class="${r.delta.rep >= 0 ? 'good' : 'bad'}">Ruf ${sign(r.delta.rep)}</span>`);
-      if (Math.abs(r.delta.attn) >= 0.5) chips.push(`<span class="${r.delta.attn <= 0 ? 'good' : 'bad'}">Aufmerksamkeit ${sign(r.delta.attn)}</span>`);
-      if (Math.abs(r.delta.sat) >= 0.5) chips.push(`<span class="${r.delta.sat >= 0 ? 'good' : 'bad'}">Stimmung ${sign(r.delta.sat)}</span>`);
-      card.innerHTML = `<div class="ev-who"><div class="avatar" style="background:${who.color}">${icon(ev.who === 'rachidi' ? 'police' : 'personal', 34)}</div><div><b>${ev.title}</b><span>Folgen deiner Entscheidung</span></div></div>
-        <p class="ev-text">${esc(r.text)}</p><div class="deltas">${chips.join('')}</div><button class="btn wide" id="ev-ok">Weiter</button>`;
-      $('ev-ok').addEventListener('click', () => { modal.classList.add('hidden'); onDone(); render(); updateTop(); });
-    }));
   }
 
   // ---------- Menü, Start, Pleite ----------
@@ -517,5 +546,5 @@ export function createUI(api) {
     draw();
   }
 
-  return { updateGoal, showCreator, updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showEvent, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
+  return { updateGoal, showCreator, updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
 }

@@ -51,6 +51,12 @@ export const UPGRADES = {
     levels: [{ cost: 0, beds: 6, sat: 0 }, { cost: 7500, beds: 11, sat: 5 }, { cost: 19000, beds: 18, sat: 10 }],
     effect: (l) => `${l.beds} Betten, +${l.sat} Stimmung`,
   },
+  anwesen: {
+    name: 'Dein Anwesen', icon: 'immobilien', luxus: true,
+    text: 'Aus dem Bauernhaus wird ein Landsitz. Bringt jeden Tag Ruf – Luxus fällt aber auch auf.',
+    levels: [{ cost: 0, name: 'Bauernhaus' }, { cost: 24000, name: 'Landhaus mit Terrasse' }, { cost: 65000, name: 'Villa mit Pool' }, { cost: 160000, name: 'Luxus-Anwesen mit Hubschrauber' }],
+    effect: (l) => l.name,
+  },
   sicherung: {
     name: 'Sicherung', icon: 'shield',
     text: 'Mauer, Tor und Wachtürme. Weniger neugierige Blicke, Schutz vor Sabotage.',

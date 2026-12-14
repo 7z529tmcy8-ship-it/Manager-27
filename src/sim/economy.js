@@ -25,14 +25,14 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
     company: '', player: null, goal: 0,
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
-    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0 },
+    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0 },
     workers: [], nextWorkerId: 1,
     properties: {},
     market: { price: BASE_PRICE, demand: 0.66, trend: 0 },
     fund: 0, mods: [], flags: {}, halted: 0,
     today: emptyDay(), history: [],
     eventCd: 30, event: null, log: [], bankrupt: false,
-    stats: { harvests: 0, soldKg: 0, events: 0 },
+    stats: { harvests: 0, soldKg: 0, events: 0 }, lagen: [], nid: 0, readId: 0,
   };
   for (let i = 0; i < 4; i++) hireWorker(s, true);
   return s;
@@ -121,7 +121,7 @@ export function estimate(s, sl = s.sliders) {
   const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int)) * HOURS;
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
-  const attnBase = (0.012 * attnFields + 0.006 * W) * HOURS * (1 + modSum(s, 'attention'));
+  const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0)) * HOURS * (1 + modSum(s, 'attention'));
   const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm) * (1 + legal * 0.08);
   const attnSales = 0.03 * (0.4 + risk);
   const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;
@@ -158,7 +158,15 @@ export function plantStrain(s, idx, id) {
 }
 
 // ---------- Aktionen ----------
-function note(s, text, kind = 'info') { s.log.unshift({ day: s.day, hour: s.hour, text, kind }); if (s.log.length > 60) s.log.length = 60; return { text, kind }; }
+const CAT_OF = { harvest: 'betrieb', sale: 'markt', day: 'finanzen', good: 'betrieb', bad: 'betrieb', info: 'betrieb', goal: 'betrieb' };
+/** Nachricht in den Verlauf schreiben (Kategorie für den Nachrichten-Bereich) */
+function note(s, text, kind = 'info', cat) {
+  s.nid = (s.nid ?? 0) + 1;
+  const n = { id: s.nid, day: s.day, hour: s.hour, text, kind, cat: cat ?? CAT_OF[kind] ?? 'betrieb' };
+  s.log.unshift(n); if (s.log.length > 120) s.log.length = 120;
+  return n;
+}
+export function removeMod(s, label) { s.mods = s.mods.filter((m) => m.label !== label); }
 export { note };
 
 export function pay(s, amount, cat = 'ereignisse') {
@@ -238,6 +246,7 @@ export function takeLoan(s, amount) {
   const room = creditLimit(s) - s.loan - s.debt;
   if (amount > room) return { ok: false, why: 'Die Bank gibt nicht mehr Kredit.' };
   s.loan += amount; s.cash += amount;
+  if ((s.flags.sonderkredit ?? 0) >= s.day) { addMod(s, 'zinsrabatt', 1, 24 * 30, 'Sonderkredit'); delete s.flags.sonderkredit; }
   note(s, `Kredit über ${amount.toLocaleString('de-DE')} DH aufgenommen (0,6 % Zinsen pro Tag).`, 'info');
   return { ok: true };
 }
@@ -320,7 +329,7 @@ export function endOfDay(s) {
   m.price = Math.max(30, m.price + (BASE_PRICE - m.price) * 0.08 + m.trend * 4);
   m.demand = clamp(0.66 + 0.2 * Math.sin(s.day / 7 * Math.PI / 2) + (rand(s) - 0.5) * 0.12, 0.25, 1.1);
   // Ruf
-  s.reputation = clamp(s.reputation + (s.quality - 55) * 0.02 + (s.satisfaction - 50) * 0.012 + (s.today.soldKg > 0 ? 0.1 : -0.15));
+  s.reputation = clamp(s.reputation + (s.quality - 55) * 0.02 + (s.satisfaction - 50) * 0.012 + (s.today.soldKg > 0 ? 0.1 : -0.15) + (s.upgrades.anwesen ?? 0) * 0.12);
   // Personal: Kündigungen bei schlechter Stimmung
   if (s.workers.length && s.satisfaction < 30 && rand(s) < (30 - s.satisfaction) / 40) {
     const w = s.workers.reduce((a, b) => (workerSat(s, a) <= workerSat(s, b) ? a : b));

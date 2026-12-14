@@ -92,7 +92,46 @@ export function createFarm(mats, root) {
     });
 
     // Wohnhaus (immer)
-    { const b = new VB(), p = SPOTS.haus; b.at(p.x, Y, p.z, Math.PI / 2); M.adobeHouse(b, 36, 26, 2, 0xd4bd90, 101); b.at(p.x + 6, Y, p.z + 6, 0); M.pickup(b, 0xe8e4da); pickGroup(b, { kind: 'building', id: 'haus' }); }
+    { const b = new VB(), p = SPOTS.haus, A = u.anwesen ?? 0;
+      if (A === 0) { b.at(p.x, Y, p.z, Math.PI / 2); M.adobeHouse(b, 36, 26, 2, 0xd4bd90, 101); b.at(p.x + 6, Y, p.z + 6, 0); M.pickup(b, 0xe8e4da); }
+      else {
+        // Hofplatz aus Stein
+        b.boxM(p.x + 1, Y, p.z, A >= 2 ? 22 : 16, 0.08, A >= 2 ? 18 : 14, 0xd8c59a);
+        if (A === 1) {
+          b.at(p.x, Y, p.z, Math.PI / 2); M.adobeHouse(b, 44, 30, 2, 0xe0cca0, 102, { awning: 0x3a7a5a });
+          b.box(-12, 24, -6, 14, 0.5, 12, 0xc0392b, 'm', { tilt: 0.06 }); for (const [x, z] of [[-18, -11], [-6, -11], [-18, -1], [-6, -1]]) b.box(x, 24, z, 0.5, 6, 0.5, 0x8a6440);
+          b.at(p.x + 8, Y, p.z + 5, 0.1); M.pickup(b, 0xf2f2f2);
+        } else {
+          // Weiße Villa: Erdgeschoss mit Glasfront, zurückgesetztes Obergeschoss, Dachterrasse
+          b.at(p.x, Y, p.z, Math.PI / 2);
+          b.box(0, 0, 0, 52, 1.2, 36, 0xd8c59a);
+          b.box(0, 1.2, -2, 48, 12, 30, 0xf2ece0);
+          b.box(0, 3, 13.1, 40, 8, 0.4, 0x8fc4d8, 'g'); for (let x = -20; x <= 20; x += 8) b.box(x, 1.2, 13.3, 0.8, 12, 0.8, 0xf2ece0);
+          b.box(-6, 13.2, -4, 32, 10, 22, 0xf2ece0); b.box(-6, 15, 7.1, 28, 6, 0.4, 0x8fc4d8, 'g');
+          b.box(0, 13.2, -2, 50, 0.6, 32, 0xe0d8c8); b.box(-6, 23.2, -4, 34, 0.8, 24, 0xe0d8c8);
+          b.box(14, 13.8, 8, 10, 0.5, 8, 0xff5a3c, 'm'); b.box(14, 13.8, 8, 0.4, 6, 0.4, 0x9a9a92, 'c');
+          for (const x of [-22, 22]) b.box(x, 13.8, 12, 0.4, 3, 0.4, 0xfff0b0, 'e');
+          // Pool mit Liegen vor dem Haus
+          b.at(p.x + 11, Y, p.z, Math.PI / 2);
+          b.box(0, 0, 0, 40, 1.4, 18, 0xe8e0d0); b.box(0, 0.4, 0, 36, 1.05, 14, 0x3fb6bf, 'g');
+          for (let i = -2; i <= 2; i++) { b.box(i * 7, 1.4, 11, 3, 1, 7, 0xffffff); b.box(i * 7, 2.4, 13.5, 3, 1.4, 2, 0xffffff, 'm', { tilt: -0.6 }); }
+          b.box(-17, 1.4, 11, 0.5, 8, 0.5, 0x9a9a92, 'c'); b.box(-17, 9, 11, 9, 0.4, 9, 0x2f5fa8);
+          b.at(p.x + 7, Y, p.z + 9, 0); M.sportsCar(b, 0xc0392b);
+          for (const [dx, dz, h] of [[-6, -9, 26], [6, -9, 30], [16, -7, 24], [16, 7, 28]]) { b.at(p.x + dx, Y, p.z + dz, dx); M.palm(b, h, dx + dz); }
+          if (A >= 3) {
+            // Hubschrauberlandeplatz, Brunnen, zweites Auto, Laternen
+            const hx = -58, hz = -26;
+            b.boxM(hx, Y, hz, 7, 0.25, 7, 0x2a2f3a); b.boxM(hx, Y + 0.25, hz, 6.4, 0.04, 6.4, 0xffffff); b.boxM(hx, Y + 0.25, hz, 5.8, 0.06, 5.8, 0x2a2f3a);
+            b.boxM(hx - 1, Y + 0.3, hz, 0.4, 0.04, 2.6, 0xffffff); b.boxM(hx + 1, Y + 0.3, hz, 0.4, 0.04, 2.6, 0xffffff); b.boxM(hx, Y + 0.3, hz, 2, 0.04, 0.4, 0xffffff);
+            for (const [ax, az] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) b.boxM(hx + ax, Y + 0.25, hz + az, 0.3, 0.2, 0.3, 0xfff0b0, 'e');
+            b.at(hx, Y + 0.3, hz, 0.6); M.helicopter(b);
+            b.at(p.x + 2, Y, p.z + 12, 0); b.box(0, 0, 0, 12, 2, 12, 0xe8e0d0); b.box(0, 2, 0, 10, 0.4, 10, 0x3fb6bf, 'g'); b.box(0, 0, 0, 2, 7, 2, 0xf2ece0); b.box(0, 7, 0, 4, 0.8, 4, 0xd8b04a, 'c');
+            b.at(p.x + 7, Y, p.z - 9, Math.PI); M.sportsCar(b, 0x1a1a1a);
+            for (let k = 0; k < 6; k++) { b.boxM(p.x + 14, Y, p.z - 10 + k * 4, 0.25, 2.2, 0.25, 0x2a2a2a); b.boxM(p.x + 14, Y + 2.2, p.z - 10 + k * 4, 0.5, 0.5, 0.5, 0xfff0b0, 'e'); }
+          }
+        }
+      }
+      pickGroup(b, { kind: 'building', id: 'haus' }); }
 
     // Lagerhalle: wächst mit der Stufe
     {

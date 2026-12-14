@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/sim/economy.js';
-import { EVENTS, maybeEvent, resolveEvent, getEvent } from '../src/sim/events.js';
+import { LAGEN, simHour, unread, markRead } from '../src/sim/news.js';
 import { load, save } from '../src/sim/save.js';
 
 const days = (s, n) => { for (let i = 0; i < n * 24; i++) E.tickHour(s); };
@@ -64,24 +64,44 @@ test('Kredit aufnehmen und tilgen', () => {
   assert.equal(E.takeLoan(s, 1e7).ok, false);
 });
 
-test('Ereignisse: jede Wahl läuft ohne Fehler und ändert etwas', () => {
-  for (const ev of EVENTS) for (let i = 0; i < ev.choices.length; i++) {
-    const s = E.newGame(11 + i); s.attention = 60; s.inventory = 150; s.day = 10; s.history.push({ income: 4000 });
-    s.event = { id: ev.id, v: ev.setup(s) };
-    const r = resolveEvent(s, i);
-    assert.ok(r && typeof r.text === 'string' && r.text.length > 5, ev.id);
-    assert.equal(s.event, null); assert.ok(Number.isFinite(s.cash) && s.inventory >= 0);
+test('Lagen: jede Lage startet und endet ohne Fehler und ohne Entscheidung', () => {
+  for (const [id, d] of Object.entries(LAGEN)) {
+    const s = E.newGame(30); s.attention = 70; s.satisfaction = 30; s.inventory = 150; s.day = 12; s.history.push({ income: 5000 }); s.fields.push({ stage: 0.5, strain: 'beldia' });
+    const l = { id, since: s.day, progress: 0 }; assert.ok(d.start(s, l).length > 5, id);
+    if (d.days) l.until = E.absHour(s) + 1; else l.progress = 99.9;
+    s.lagen.push(l);
+    for (let h = 0; h < 30 && s.lagen.length; h++) simHour(s);
+    assert.ok(Number.isFinite(s.cash) && s.inventory >= 0, id);
   }
 });
 
-test('Hohe Aufmerksamkeit erzwingt die Razzia', () => {
-  const s = E.newGame(12); s.attention = 95; const ev = maybeEvent(s); assert.equal(ev.id, 'razzia');
+test('Ermittlung: hohe Aufmerksamkeit führt im Hintergrund zur Durchsuchung, niedrige stellt sie ein', () => {
+  const a = E.newGame(31); a.attention = 95; a.lagen.push({ id: 'ermittlung', since: 1, progress: 50 });
+  const inv = (a.inventory = 200); for (let h = 0; h < 200 && a.lagen.length; h++) { a.attention = 95; simHour(a); }
+  assert.equal(a.lagen.length, 0); assert.ok(a.inventory < inv);
+  const b = E.newGame(32); b.attention = 5; b.lagen.push({ id: 'ermittlung', since: 1, progress: 10 });
+  for (let h = 0; h < 200 && b.lagen.some((l) => l.id === 'ermittlung'); h++) { b.attention = 5; simHour(b); }
+  assert.ok(!b.lagen.some((l) => l.id === 'ermittlung')); assert.ok(b.log.some((n) => n.text.includes('eingestellt')));
 });
 
-test('Ereignisse kommen im normalen Spiel vor', () => {
-  const s = E.newGame(13); let n = 0;
-  for (let h = 0; h < 24 * 30; h++) { E.tickHour(s); if (maybeEvent(s)) { n++; resolveEvent(s, 0); } }
-  assert.ok(n >= 4 && n <= 30, `Ereignisse: ${n}`);
+test('Unmut: Spieler reagiert über den Lohn-Regler', () => {
+  const s = E.newGame(33); s.satisfaction = 30; s.lagen.push({ id: 'unmut', since: 1, progress: 40 });
+  s.sliders.lohn = 100; s.sliders.personal = 20;
+  for (let h = 0; h < 24 * 8 && s.lagen.some((l) => l.id === 'unmut'); h++) simHour(s);
+  assert.ok(!s.lagen.some((l) => l.id === 'unmut')); assert.ok(s.workers.length === 4, 'kein Streik');
+});
+
+test('Im normalen Spiel entstehen Lagen und Nachrichten, das Spiel hält nie an', () => {
+  const s = E.newGame(34); let started = 0;
+  for (let h = 0; h < 24 * 40; h++) { const n0 = s.lagen.length; simHour(s); if (s.lagen.length > n0) started++; }
+  assert.ok(started >= 3, `Lagen: ${started}`); assert.equal(s.event, null); assert.ok(s.day >= 40);
+  assert.ok(unread(s) > 0); markRead(s); assert.equal(unread(s), 0);
+});
+
+test('Anwesen: Luxus-Ausbau bringt Ruf', () => {
+  const s = E.newGame(35); s.cash = 300000;
+  assert.ok(E.buyUpgrade(s, 'anwesen').ok); assert.ok(E.buyUpgrade(s, 'anwesen').ok); assert.equal(s.upgrades.anwesen, 2);
+  const r0 = s.reputation; s.quality = 55; s.satisfaction = 50; E.endOfDay(s); assert.ok(s.reputation > r0);
 });
 
 test('Speichern und Laden', () => {

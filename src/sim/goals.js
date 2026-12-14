@@ -15,7 +15,10 @@ export const GOALS = [
   { id: 'ruf50', title: 'Erreiche einen Ruf von 50', why: 'Ruf öffnet Sorten und Immobilien. Qualität und zufriedene Leute helfen.', check: (s) => s.reputation >= 50, hint: 'welt', reward: 3000 },
   { id: 'reich', title: 'Erreiche 150.000 DH Vermögen', why: 'Vermögen = Geld + Hof + Immobilien − Schulden.', check: (s) => netWorth(s) >= 150000, hint: 'finanzen', reward: 5000 },
   { id: 'felder8', title: 'Bepflanze alle 8 Parzellen', why: 'Das ganze Gelände unter Kultur.', check: (s) => s.fields.length >= 8, hint: 'ausbau', reward: 8000 },
+  { id: 'villa', title: 'Baue dein Anwesen zum Landhaus aus', why: 'Luxus bringt jeden Tag Ruf – unter Immobilien → Dein Anwesen.', check: (s) => (s.upgrades.anwesen ?? 0) >= 1, hint: 'immobilien', reward: 2500 },
   { id: 'hotel', title: 'Kaufe das Gästehaus am Strand', why: 'Das erste Hotel deines Imperiums.', check: (s) => !!s.properties.gaestehaus, hint: 'immobilien', reward: 15000 },
+  { id: 'palast', title: 'Baue das Luxus-Anwesen mit Hubschrauber', why: 'Die höchste Stufe deines Landsitzes.', check: (s) => (s.upgrades.anwesen ?? 0) >= 3, hint: 'immobilien', reward: 25000 },
+  { id: 'million', title: 'Werde Millionär', why: 'Eine Million DH Vermögen.', check: (s) => netWorth(s) >= 1000000, hint: 'finanzen', reward: 0 },
 ];
 
 export const currentGoal = (s) => GOALS[s.goal] ?? null;

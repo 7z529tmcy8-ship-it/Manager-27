@@ -214,3 +214,25 @@ export function playerBody(b, a) {
   if (a.hat === 4 || a.outfit === 1) { b.box(0, 6.0, -0.2, 1.7, 1.6, 1.4, a.outfit === 1 ? c : 0x5a5a64); b.box(0, 7.4, -0.5, 0.9, 0.9, 0.9, a.outfit === 1 ? c : 0x5a5a64); }
 }
 export const playerPants = (a) => (a.outfit === 1 ? (LOOK.colors[a.color] ?? 0x8a7a5a) : a.outfit === 3 ? (LOOK.colors[a.color]) : (LOOK.colors[a.pants] ?? 0x22252c));
+
+// ---------- Luxus ----------
+export function sportsCar(b, color = 0xc0392b) {
+  b.box(0, 1, 0, 7, 2, 17, color);
+  b.box(0, 3, -1, 6, 1.6, 7, color);
+  b.box(0, 3.1, 2.6, 5.6, 1.4, 0.2, 0x8fb4c8, 'g', { tilt: -0.9 });
+  b.box(3.05, 3.1, -1, 0.2, 1.2, 5, 0x8fb4c8, 'g'); b.box(-3.05, 3.1, -1, 0.2, 1.2, 5, 0x8fb4c8, 'g');
+  b.box(0, 3, -7.5, 7, 0.4, 2, 0x1a1a1a);
+  for (const [x, z] of [[-3.4, 5], [3.4, 5], [-3.4, -5.5], [3.4, -5.5]]) b.box(x, 0, z, 1.2, 2.6, 3, K.dark);
+  b.box(2.4, 1.8, 8.55, 1.6, 0.6, 0.2, 0xfff4c0, 'e'); b.box(-2.4, 1.8, 8.55, 1.6, 0.6, 0.2, 0xfff4c0, 'e');
+}
+export function helicopter(b) {
+  b.box(0, 1.6, 2, 6, 6, 12, 0x1d2433);
+  b.box(0, 3, 8.2, 5.4, 4, 0.4, 0x8fb4c8, 'g', { tilt: -0.5 });
+  b.box(3.05, 3.6, 3, 0.2, 2.6, 6, 0x8fb4c8, 'g'); b.box(-3.05, 3.6, 3, 0.2, 2.6, 6, 0x8fb4c8, 'g');
+  b.box(0, 4, -9, 1.6, 1.6, 14, 0x1d2433); b.box(0, 4.4, -16, 0.6, 4, 2.4, 0xff5a3c);
+  b.box(0, 7.6, 2, 2, 1, 2, 0x5a5a5a, 'c');
+  b.box(0, 8.6, 2, 1, 0.3, 36, 0x2a2a2a, 'm', { yaw: 0.5 }); b.box(0, 8.6, 2, 1, 0.3, 36, 0x2a2a2a, 'm', { yaw: 0.5 + Math.PI / 2 });
+  b.box(3, 0, 2, 0.5, 0.5, 13, 0x9a9a92, 'c'); b.box(-3, 0, 2, 0.5, 0.5, 13, 0x9a9a92, 'c');
+  for (const z of [-2, 6]) { b.box(3, 0.5, z, 0.4, 1.4, 0.4, 0x9a9a92, 'c'); b.box(-3, 0.5, z, 0.4, 1.4, 0.4, 0x9a9a92, 'c'); }
+  b.box(0, 1.8, 2, 6.1, 0.6, 12.1, 0xff5a3c);
+}

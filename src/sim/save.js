@@ -15,6 +15,10 @@ export function load(storage = globalThis.localStorage) {
     for (const k in base.sliders) if (!(k in s.sliders)) s.sliders[k] = base.sliders[k];
     for (const k in base.upgrades) if (!(k in s.upgrades)) s.upgrades[k] = 0;
     for (const f of s.fields) f.strain ??= 'beldia';
+    s.event = null;                       // alte Entscheidungsfenster gibt es nicht mehr
+    s.lagen ??= []; s.flags ??= {};
+    s.nid ??= 0; for (const n of s.log) { if (!n.id) n.id = ++s.nid; n.cat ??= 'betrieb'; }
+    s.readId ??= s.nid;
     return s;
   } catch { return null; }
 }

@@ -9,7 +9,7 @@ Orte und Firmen sind erfunden; Abläufe sind abstrakte Spielmechanik.
 - Hosting: Vercel baut mit `node tools/build.mjs` nach `dist/`
 
 ## Aufbau
-- `src/sim/` – reine Simulation: `economy.js` (Stundentakt, Schätzung, Aktionen), `events.js` (Ereigniskarten), `data.js`, `save.js`
+- `src/sim/` – reine Simulation: `economy.js` (Stundentakt, Schätzung, Aktionen), `news.js` (Lagen und Nachrichten im Hintergrund, ohne Popups), `data.js`, `save.js`
 - `src/world/` – Voxel-Welt: `map.js` (Gelände, Fluss, Küste, Straßen), `world.js` (Dörfer, Hafen, Vegetation, Immobilien),
   `farm.js` (Plantage, wächst mit dem Ausbau), `life.js` (Figuren, Fahrzeuge, Boote, Polizei, Staub), `voxel.js`, `models.js`
 - `src/ui/` – Oberfläche: `ui.js` (Topbar, Reiter, Regler, Ereignisse, Menü), `icons.js` (eigene Voxel-Icons)

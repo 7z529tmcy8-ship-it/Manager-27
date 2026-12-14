@@ -9,7 +9,7 @@ import { PLACES, HALF } from './world/map.js';
 import { createUI } from './ui/ui.js';
 import { createPreview } from './world/preview.js';
 import * as E from './sim/economy.js';
-import { maybeEvent } from './sim/events.js';
+import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { FIELD_RECTS } from './world/map.js';
@@ -67,7 +67,7 @@ const api = {
   get s() { return s; },
   get speed() { return pauses.size ? 0 : speed; },
   opts,
-  setSpeed(v) { if (pauses.has('event') || pauses.has('intro')) return; speed = v; if (v) lastSpeed = v; ui.updateTop(); },
+  setSpeed(v) { if (pauses.has('intro')) return; speed = v; if (v) lastSpeed = v; ui.updateTop(); },
   pauseFor(k, on) { if (on) pauses.add(k); else pauses.delete(k); ui.updateTop(); },
   save: () => save(s),
   changed: () => { dirty = true; save(s); },
@@ -251,12 +251,12 @@ function step(now) {
     acc += dt * sp;
     while (acc >= HOUR_SEC) {
       acc -= HOUR_SEC;
-      const notes = E.tickHour(s);
-      for (const n of notes) if (['bad', 'good', 'day'].includes(n.kind)) ui.toast(n.text, n.kind, undefined, n.kind === 'day' ? 4200 : 3400);
+      const notes = simHour(s);
+      // Nur kurze, nicht blockierende Hinweise für Ernstes – alles andere landet still im Nachrichten-Bereich
+      for (const n of notes) if (n.kind === 'bad' || n.kind === 'warn') ui.toast(n.text, n.kind, undefined, 3000);
       api.goalCheck();
       dirty = true;
       if (s.bankrupt) { save(s); ui.showBankrupt(s); break; }
-      if (maybeEvent(s)) { acc = 0; openEvent(); break; }
       if (s.day !== saveDay) { saveDay = s.day; save(s); ui.render(); }
     }
   }
@@ -270,10 +270,6 @@ function step(now) {
   updateMarker();
   renderer.render(scene, camera);
   requestAnimationFrame(step);
-}
-function openEvent() {
-  pauses.add('event');
-  ui.showEvent(s, () => { pauses.delete('event'); dirty = true; save(s); });
 }
 
 addEventListener('visibilitychange', () => { if (document.hidden) save(s); });
@@ -291,7 +287,7 @@ ui.updateGoal();
 const startTip = () => ui.toast('Oben steht dein nächstes Ziel – tippe darauf für einen Hinweis.', 'info', 'star', 5000);
 ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (hadSave) api.newGame(); else ui.showCreator(true, () => { save(s); startTip(); }); },
-  () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.event) openEvent(); else if (s.bankrupt) ui.showBankrupt(s); });
+  () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) E.tickHour(s); dirty = true; } };
+window.__rif = { get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
