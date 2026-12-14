@@ -10,7 +10,7 @@ const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
 export const SPOTS = {
   haus: { x: -46, z: -36 }, lager: { x: -48, z: -10 }, trockner: { x: -47, z: 14 }, werkstatt: { x: -38, z: 28 },
-  unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 },
+  unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 }, versand: { x: -57, z: 30 },
 };
 
 export function createFarm(mats, root) {
@@ -207,7 +207,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -350,6 +350,18 @@ export function createFarm(mats, root) {
       for (let k = 0; k < (L === 1 ? 4 : 8); k++) b.box(-1 + (k % 2) * 2.2, 1 + Math.floor(k / 2) * 0.55, 3.8, 2, 0.5, 1.4, 0x5a3a22);
       if (L === 2) { b.at(p.x - 4, Y, p.z + 5, 0); b.box(0, 0, 0, 4, 3, 4, 0x8a6440); b.box(0, 3, 0, 4.4, 0.4, 4.4, 0x5a3a22); }
       pickGroup(b, { kind: 'building', id: 'presse' });
+    }
+    // Versandhaus des Online-Shops
+    if (s.shop?.open) {
+      const b = new VB(), p = SPOTS.versand, L = s.shop.capacity ?? 0;
+      const acc = parseInt((['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433'][s.shop.color] ?? '#ff5a3c').slice(1), 16);
+      b.at(p.x, Y, p.z, Math.PI);
+      M.adobeHouse(b, 22 + L * 4, 16, L >= 2 ? 2 : 1, 0xe8dcc0, 77);
+      b.box(0, 0, 8.2, 8, 8, 0.4, 0x2a2f3a); b.box(0, 9, 8.4, 14, 2.4, 0.4, acc);
+      b.box(-6, 0, 11, 8, 3, 5, 0x8a6440);
+      for (let k = 0; k < 6 + L * 3; k++) b.box(-9 + (k % 4) * 2.2, 3 + Math.floor(k / 4) * 1.6, 11 + (k % 2) * 1.2 - 0.6, 1.8, 1.5, 1.8, k % 3 ? 0xc8a070 : 0xb89060);
+      if (L >= 1) { b.at(p.x + 7, Y, p.z - 3, Math.PI / 2); M.pickup(b, 0xf2f2f2); }
+      pickGroup(b, { kind: 'shop' });
     }
     // Paletten unter dem Lagerbestand
     { const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } built.add(b.build(mats)); }

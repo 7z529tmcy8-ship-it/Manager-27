@@ -57,6 +57,7 @@ const MODELS = {
   shield: () => plane(['sssss', 'swsws', 'sssss', '.sss.', '..s..'], { s: '#9aa6c0', w: '#eef2fb' }),
   gem: () => plane(['.ccc.', 'ccccc', '.ccc.', '..c..'], { c: '#3fd0c8' }),
   house: () => [...box(0, 0, 0, 1, 1, 1, '#d4bd90'), [0, 0, 2, '#2f5fa8']],
+  cart: () => [...box(0, 1, 0, 3, 2, 1, '#3ccf7a'), [0, 3, 0, '#9aa6c0'], [-1, 3, 0, '#9aa6c0'], [0, 0, 0, '#1d2433'], [3, 0, 0, '#1d2433']],
   news: () => plane(['wwwww', 'wdddw', 'wwwww', 'wdwdw', 'wwwww'], { w: '#eef2fb', d: '#9aa6c0' }),
   warn: () => plane(['..o..', '.ooo.', '.owo.', 'ooooo'], { o: '#ff5a3c', w: '#eef2fb' }),
   clock: () => plane(['.www.', 'wwdww', 'wwddw', 'wwwww', '.www.'], { w: '#eef2fb', d: '#1d2433' }),

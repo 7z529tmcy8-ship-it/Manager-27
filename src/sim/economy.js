@@ -14,7 +14,7 @@ export function rand(s) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-const emptyDay = () => ({ income: { verkauf: 0, immobilien: 0, sonstiges: 0 }, exp: { loehne: 0, qualitaet: 0, wartung: 0, automation: 0, betrieb: 0, zinsen: 0, ereignisse: 0 }, invest: { ausbau: 0, kaeufe: 0 }, soldKg: 0, harvestKg: 0 });
+const emptyDay = () => ({ income: { verkauf: 0, online: 0, immobilien: 0, sonstiges: 0 }, exp: { loehne: 0, qualitaet: 0, wartung: 0, automation: 0, betrieb: 0, zinsen: 0, ereignisse: 0 }, invest: { ausbau: 0, kaeufe: 0 }, soldKg: 0, harvestKg: 0 });
 
 export function newGame(seed = (Date.now() % 1e9) | 0) {
   const s = {
@@ -201,9 +201,10 @@ export { note };
 
 export function pay(s, amount, cat = 'ereignisse') {
   s.cash -= amount;
-  if (cat in s.today.exp) s.today.exp[cat] += amount; else s.today.invest[cat] = (s.today.invest[cat] ?? 0) + amount;
+  if (cat === 'shop') s.today.exp.shop = (s.today.exp.shop ?? 0) + amount;
+  else if (cat in s.today.exp) s.today.exp[cat] += amount; else s.today.invest[cat] = (s.today.invest[cat] ?? 0) + amount;
 }
-export function gain(s, amount, cat = 'sonstiges') { s.cash += amount; s.today.income[cat] += amount; }
+export function gain(s, amount, cat = 'sonstiges') { s.cash += amount; s.today.income[cat] = (s.today.income[cat] ?? 0) + amount; }
 
 export function hireWorker(s, free = false) {
   if (!free) {
@@ -324,8 +325,10 @@ export function tickHour(s) {
   s.attention = clamp(s.attention + (e.attnBase - e.attnDecay * s.attention) / HOURS);
 
   // Verkauf am Abend
-  if (s.hour === 18 && s.inventory > 0) {
-    const kg = Math.min(s.inventory, e.salesCap);
+  // Für den Online-Shop reservierter Bestand geht nicht an die Händler
+  const reserved = s.shop?.open ? Math.min(s.inventory, storageCap(s) * (s.shop.stockPct ?? 25) / 100) : 0;
+  if (s.hour === 18 && s.inventory - reserved > 0) {
+    const kg = Math.min(s.inventory - reserved, e.salesCap);
     if (kg > 0.5) {
       s.inventory -= kg; s.today.soldKg += kg; s.stats.soldKg += kg;
       gain(s, kg * e.price, 'verkauf');

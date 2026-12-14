@@ -4,6 +4,7 @@
 
 import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth } from './economy.js';
 import { STRAINS } from './data.js';
+import { shopHour } from './shop.js';
 
 const dh = (n) => `${Math.round(n).toLocaleString('de-DE')} DH`;
 const legalShield = (s) => Math.min(0.45, reserveAmount(s) / 60000 + Object.keys(s.properties).length * 0.03);
@@ -122,6 +123,7 @@ const MILESTONES = [50000, 100000, 250000, 500000, 1000000, 2500000];
 export function simHour(s) {
   const out = tickHour(s);
   if (s.bankrupt) return out;
+  out.push(...shopHour(s));
   const push = (r, cat, title) => { if (r) out.push(note(s, title ? `${title}: ${r.text}` : r.text, r.kind, cat)); };
   // Laufende Lagen
   for (const l of [...s.lagen]) {

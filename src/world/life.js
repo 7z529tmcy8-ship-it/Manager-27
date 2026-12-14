@@ -237,5 +237,40 @@ export function createLife(mats, scene, world) {
     dgeo.attributes.position.needsUpdate = true;
     dust.position.set(camTarget.x, 0, camTarget.z);
   }
-  return { update, root, player };
+  // ---------- Online-Shop: Lieferwagen und Drohnen ----------
+  const couriers = [];
+  const vanGeo = (() => { const b = new VB(); M.pickup(b, 0xf2f2f2); b.box(0, 4.2, -4.5, 6.8, 3.2, 7.2, 0xf2f2f2); return b; })();
+  const droneGeo = (() => { const b = new VB(); b.box(0, 0, 0, 3, 1, 3, 0x1d2433); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { b.box(x / 1.5, 0.4, z / 1.5, 0.6, 0.4, 0.6, 0x9a9a92, 'c'); b.box(x, 1, z, 3.4, 0.15, 0.5, 0x2a2a2a); } b.box(0, -1.4, 0, 1.8, 1.4, 1.8, 0xc8a070); b.box(0, 0.3, 1.6, 0.6, 0.3, 0.2, 0x3ccf7a, 'e'); return b; })();
+  const VAN_ROUTE = [[-57, 26], [-47, 26], [-46, 0], [-30, -4], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
+  function ship(mode) {
+    const vans = couriers.filter((c) => !c.drone).length, drones = couriers.filter((c) => c.drone).length;
+    if (mode === 'drohne') {
+      if (drones >= 5) return;
+      const g = droneGeo.build(mats); root.add(g);
+      const a = Math.random() * Math.PI * 1.2 - 0.3;
+      couriers.push({ g, drone: true, t: 0, x: -57, z: 30, dx: Math.cos(a), dz: -Math.abs(Math.sin(a)) - 0.3 });
+    } else {
+      if (vans >= 2) return;
+      const g = vanGeo.build(mats); root.add(g);
+      couriers.push({ g, drone: false, route: VAN_ROUTE, seg: 0, t: 0, dir: 1, speed: 8, lane: 1.1, pause: 0 });
+    }
+  }
+  function updateCouriers(dt, speed) {
+    for (let i = couriers.length - 1; i >= 0; i--) {
+      const c = couriers[i];
+      if (speed === 0) continue;
+      if (c.drone) {
+        c.t += dt;
+        const up = Math.min(1, c.t / 2.2), y = 2 + up * up * 26;
+        if (c.t > 1.8) { c.x += c.dx * dt * 16; c.z += c.dz * dt * 16; }
+        c.g.position.set(c.x, y + Math.sin(c.t * 6) * 0.15, c.z); c.g.rotation.y = Math.atan2(c.dx, c.dz); c.g.scale.setScalar(1.4);
+        if (c.t > 14) { c.g.removeFromParent(); couriers.splice(i, 1); }
+      } else {
+        const r = c.route; const end = c.seg >= r.length - 2 && c.t >= 0.98;
+        follow(c, dt * 1.2);
+        if (end || c.dir < 0) { c.g.removeFromParent(); couriers.splice(i, 1); }
+      }
+    }
+  }
+  return { update: (dt, s, speed, camTarget) => { update(dt, s, speed, camTarget); updateCouriers(dt * Math.min(speed, 2.5), speed); }, root, player, ship };
 }

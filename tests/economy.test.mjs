@@ -150,3 +150,20 @@ test('Ernte meldet eine Animation, Haschpresse erhöht den Wert', () => {
   const a = E.newGame(42); a.cash = 1e5; E.buyUpgrade(a, 'presse'); a.fields[0].stage = 0.9999; a.inventory = 0; a.hour = 3; E.tickHour(a);
   assert.ok(a.invMult > 0.9 * 1.15);
 });
+
+import * as SH from '../src/sim/shop.js';
+test('Online-Shop: eröffnen, Bestellungen, Versand, Bewertungen, Umsatz', () => {
+  const s = E.newGame(50); s.cash = 50000; s.inventory = 200;
+  assert.ok(SH.openShop(s, { name: 'Rif Store', mode: 'darknet', theme: 'dark' }).ok);
+  const sh = s.shop; assert.ok(sh.open); assert.ok(Object.values(sh.products).some((p) => p.online));
+  let ships = 0;
+  for (let h = 0; h < 24 * 6; h++) { const out = simHour(s); ships += out.filter((n) => n.kind === 'ship').length; }
+  assert.ok(sh.orders.length > 5, `Bestellungen ${sh.orders.length}`); assert.ok(ships > 0); assert.ok(sh.days.length >= 5);
+  assert.ok(s.history.some((d) => d.d.income.online > 0)); assert.ok(sh.reviews.length > 0);
+});
+test('Online-Shop: Tarn-Modus ist unauffälliger, teure Preise senken die Bestellungen', () => {
+  const a = E.newGame(51); a.cash = 50000; SH.openShop(a, { name: 'A', mode: 'darknet' });
+  const b = E.newGame(51); b.cash = 50000; SH.openShop(b, { name: 'B', mode: 'tarn' });
+  assert.ok(SH.shopEstimate(b).attn < SH.shopEstimate(a).attn);
+  const before = SH.shopEstimate(a).orders; SH.productOf(a, 'beldia').price = 1.8; assert.ok(SH.shopEstimate(a).orders < before);
+});

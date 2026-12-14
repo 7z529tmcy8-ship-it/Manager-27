@@ -7,6 +7,7 @@ import { createFarm } from './world/farm.js';
 import { createLife } from './world/life.js';
 import { PLACES, HALF } from './world/map.js';
 import { createUI } from './ui/ui.js';
+import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
 import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
 import * as E from './sim/economy.js';
@@ -75,7 +76,7 @@ const api = {
   fly: (k) => { if (k === 'plantage') return flyFarm(); const p = PLACES[k]; if (p) flyTo(p.x, p.z, 110); },
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
-  newGame: () => { wipe(); s = E.newGame(); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
+  newGame: () => { wipe(); s = E.newGame(); shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => { const g = checkGoals(s); if (g) { ui.toast(s.log[0].text, 'goal', 'star', 4200); save(s); } ui.updateGoal(); },
   hintField: () => { const r = FIELD_RECTS[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
@@ -83,6 +84,9 @@ const api = {
   applyOpts,
 };
 const ui = createUI(api);
+const shopApp = createShopApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound });
+shopApp.init(s);
+document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); shopApp.open(); });
 
 function applyOpts() {
   try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch { /* egal */ }
@@ -199,6 +203,7 @@ function pickAt(x, y) {
   else if (ui.detail) ui.closeSheet();
 }
 function selectPick(pick, fly, obj) {
+  if (pick.kind === 'shop') { ui.closeSheet(); shopApp.open(); return; }
   let target = obj;
   if (!target) target = [...world.pickables, ...farm.pickables].find((g) => { const p = g.userData.pick; return p && p.kind === pick.kind && p.id === pick.id && p.idx === pick.idx; });
   let top = null;
@@ -268,7 +273,7 @@ function syncWorld() {
 }
 
 // ---------- Spieltakt ----------
-let acc = 0, uiT = 0, plantT = 0, saveDay = s.day, last = performance.now();
+let shopT = 0, acc = 0, uiT = 0, plantT = 0, saveDay = s.day, last = performance.now();
 function step(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const sp = api.speed;
@@ -281,6 +286,7 @@ function step(now) {
       for (const n of notes) {
         if (n.kind === 'bad' || n.kind === 'warn') ui.toast(n.text, n.kind, undefined, 3000);
         if (n.kind === 'anim') { farm.harvestFx(n.field, n.strain); const r = farm.fieldCenter(n.field); floatLabel(r.x, 5, r.z, `+${Math.round(n.kg)} kg ${strainOf(n.strain).name}`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); }
+        if (n.kind === 'ship') life.ship?.(n.ship);
         if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); }
       }
       api.goalCheck();
@@ -298,7 +304,8 @@ function step(now) {
   const arrived = farm.update(dt, now / 1000, s);
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
-  uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
+  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
   renderer.render(scene, camera);
   requestAnimationFrame(step);

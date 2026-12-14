@@ -1,0 +1,217 @@
+// Shop-App: Vollbild-Verwaltung des Online-Shops im Stil eines Shop-Baukastens (Dashboard, Produkte, Bestellungen,
+// Marketing, Einstellungen, Vorschau). Das Spiel läuft dabei weiter.
+
+import * as SH from '../sim/shop.js';
+import { strainIcon, icon } from './icons.js';
+import { strainOf } from '../sim/data.js';
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(n).toLocaleString('de-DE');
+const dh = (n) => `${fmt(n)} DH`;
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const stars = (r) => { const f = Math.round(r); return `<span class="stars">${'★'.repeat(f)}<i>${'★'.repeat(5 - f)}</i></span>`; };
+const STATUS = { neu: ['Neu', 'st-new'], wartet: ['Wartet auf Ware', 'st-wait'], verpackt: ['Verpackt', 'st-pack'], verschickt: ['Unterwegs', 'st-ship'], zugestellt: ['Zugestellt', 'st-done'] };
+const prodIcon = (id, size) => (id === SH.HASCH ? icon('crate', size) : strainIcon(strainOf(id), size));
+
+export function createShopApp(api) {
+  const root = document.createElement('div');
+  root.id = 'shopapp'; root.className = 'hidden';
+  root.innerHTML = `<header class="sa-head"><div class="sa-logo" id="sa-logo"></div><div class="sa-title"><b id="sa-name"></b><span id="sa-sub"></span></div>
+      <button class="sa-view" id="sa-view">Shop ansehen</button><button class="sa-x" id="sa-x" aria-label="Schließen">×</button></header>
+    <main id="sa-body"></main>
+    <nav class="sa-nav">${[['start', 'Start'], ['produkte', 'Produkte'], ['bestellungen', 'Bestellungen'], ['marketing', 'Marketing'], ['einstellungen', 'Einstellungen']].map(([k, l]) => `<button data-sa="${k}">${l}</button>`).join('')}</nav>
+    <div id="sa-preview" class="hidden"></div>`;
+  document.getElementById('app').appendChild(root);
+  const body = $('sa-body');
+  let tab = 'start', ordFilter = 'alle', busy = false, seenOrder = 0;
+  const setup = { name: '', mode: 'darknet', theme: 'dark', color: 0 };
+
+  $('sa-x').onclick = close;
+  $('sa-view').onclick = preview;
+  root.querySelectorAll('[data-sa]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.sa; body.scrollTop = 0; render(); }));
+  // Während man an Reglern zieht oder tippt, nicht neu zeichnen
+  body.addEventListener('pointerdown', (e) => { if (e.target.closest('input')) busy = true; });
+  addEventListener('pointerup', () => { if (busy) { busy = false; render(); } });
+
+  function open() { root.classList.remove('hidden'); render(); }
+  function close() { root.classList.add('hidden'); $('sa-preview').classList.add('hidden'); }
+  const isOpen = () => !root.classList.contains('hidden');
+
+  function head(s) {
+    const sh = SH.ensureShop(s), col = SH.COLORS[sh.color] ?? SH.COLORS[0];
+    $('sa-logo').style.background = col; $('sa-logo').textContent = (sh.name || 'S').slice(0, 1).toUpperCase();
+    $('sa-name').textContent = sh.open ? sh.name : 'Online-Shop';
+    $('sa-sub').innerHTML = sh.open ? `<i class="dot"></i>${SH.MODES[sh.mode].name} · <span class="stars">★</span> ${sh.rating.toFixed(1).replace('.', ',')}` : 'Noch nicht eröffnet';
+    $('sa-view').style.display = sh.open ? '' : 'none';
+    root.querySelector('.sa-nav').style.display = sh.open ? '' : 'none';
+    root.querySelectorAll('[data-sa]').forEach((b) => b.classList.toggle('on', b.dataset.sa === tab));
+    root.style.setProperty('--sa-acc', col);
+  }
+
+  function render() {
+    if (!isOpen() || busy) return;
+    const s = api.s, sh = SH.ensureShop(s);
+    head(s);
+    const top = body.scrollTop;
+    body.innerHTML = !sh.open ? setupHTML(s) : { start: startHTML, produkte: prodHTML, bestellungen: ordHTML, marketing: mktHTML, einstellungen: setHTML }[tab](s);
+    bind(s); body.scrollTop = top;
+    if (tab === 'start' && sh.open) chart(s);
+    if (tab === 'bestellungen') seenOrder = sh.nextOrder - 1;
+  }
+
+  // ---------- Eröffnen ----------
+  function setupHTML(s) {
+    const modeCard = (k) => `<button class="sa-opt ${setup.mode === k ? 'on' : ''}" data-set="mode:${k}"><b>${SH.MODES[k].name}</b><span>${SH.MODES[k].text}</span></button>`;
+    return `<section class="sa-card sa-hero"><h2>Eröffne deinen Online-Shop</h2><p>Verkaufe deine Sorten direkt an Kunden – mit eigenen Preisen, Versand, Werbung und Bewertungen. Zusätzlich zu den Händlern.</p></section>
+      <section class="sa-card"><label class="sa-lab">Name des Shops</label><input class="sa-in" id="su-name" maxlength="22" placeholder="z. B. Rif Garden" value="${esc(setup.name || (s.company ? `${s.company} Shop` : ''))}">
+        <label class="sa-lab">Art des Shops</label><div class="sa-opts">${modeCard('darknet')}${modeCard('tarn')}</div>
+        <label class="sa-lab">Design</label><div class="sa-themes">${Object.entries(SH.THEMES).map(([k, t]) => `<button class="sa-theme ${setup.theme === k ? 'on' : ''}" data-set="theme:${k}" style="background:${t.bg};color:${t.text}"><i style="background:${t.card}"></i><i style="background:${t.card}"></i>${t.name}</button>`).join('')}</div>
+        <label class="sa-lab">Markenfarbe</label><div class="sa-colors">${SH.COLORS.map((c, i) => `<button class="${setup.color === i ? 'on' : ''}" data-set="color:${i}" style="background:${c}" aria-label="Farbe ${i + 1}"></button>`).join('')}</div>
+        <button class="sa-btn wide" id="su-go">Shop eröffnen · ${dh(SH.SHOP_COST)}</button></section>`;
+  }
+
+  // ---------- Start ----------
+  function startHTML(s) {
+    const sh = s.shop, e = SH.shopEstimate(s), y = sh.days.at(-1);
+    const kpi = (l, v, sub) => `<div class="sa-kpi"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const open = sh.orders.filter((o) => o.status === 'neu' || o.status === 'wartet' || o.status === 'verpackt').length;
+    return `<section class="sa-kpis">
+        ${kpi('Umsatz heute', dh(sh.today.revenue), y ? `gestern ${dh(y.revenue)}` : '')}${kpi('Bestellungen', fmt(sh.today.orders), `${open} offen`)}
+        ${kpi('Besucher', fmt(sh.today.visitors), `~${fmt(e.visitors)} pro Tag`)}${kpi('Conversion', `${(e.conv * 100).toFixed(1).replace('.', ',')} %`, 'Besucher → Kauf')}</section>
+      ${e.orders > e.capacity ? `<section class="sa-card sa-alert"><b>Versand überlastet</b><span>Es kommen mehr Bestellungen (${fmt(e.orders)}/Tag) als du verpacken kannst (${fmt(e.capacity)}/Tag). Versandhaus ausbauen, mehr Personal oder Preise erhöhen.</span></section>` : ''}
+      <section class="sa-card"><div class="sa-row"><b>Umsatz der letzten Tage</b><span class="sa-muted">${sh.days.length} Tage</span></div><canvas id="sa-chart"></canvas></section>
+      <section class="sa-card"><div class="sa-row"><b>Neueste Bestellungen</b><button class="sa-link" data-go="bestellungen">Alle</button></div>${sh.orders.slice(0, 5).map(orderRow).join('') || '<p class="sa-muted">Noch keine Bestellungen – stelle Produkte online und mach Werbung.</p>'}</section>
+      <section class="sa-card sa-grid2">
+        <div><span class="sa-muted">Gewinn pro Tag (geschätzt)</span><b class="${e.profit >= 0 ? 'pos' : 'neg'}">${e.profit >= 0 ? '+' : '−'}${dh(Math.abs(e.profit))}</b></div>
+        <div><span class="sa-muted">Versand pro Tag</span><b>${fmt(Math.min(e.orders, e.capacity))} / ${fmt(e.capacity)}</b></div>
+        <div><span class="sa-muted">Shop-Lager (reserviert)</span><b>${fmt(Math.min(s.inventory, s.upgrades ? (sh.stockPct ?? 25) * 0.01 * capOf(s) : 0))} kg</b></div>
+        <div><span class="sa-muted">Spuren (Aufmerksamkeit)</span><b class="${e.attn > 1.5 ? 'neg' : ''}">+${e.attn.toFixed(1).replace('.', ',')}/Tag</b></div></section>`;
+  }
+  const capOf = (s) => [240, 480, 850, 1400][s.upgrades.lager] ?? 240;
+  function orderRow(o) {
+    const [l, c] = STATUS[o.status] ?? ['?', ''];
+    return `<div class="sa-order"><div class="sa-thumb">${prodIcon(o.product, 30)}</div><div class="sa-grow"><b>#${1000 + o.id} · ${esc(o.who)}${o.repeat ? ' <em>Stammkunde</em>' : ''}</b><span>${o.grams} g ${esc(SH.productName(o.product))} · ${SH.SHIPPING[o.ship].name}</span></div><div class="sa-right"><b>${dh(o.total)}</b><span class="sa-pill ${c}">${l}</span></div></div>`;
+  }
+  function chart(s) {
+    const c = $('sa-chart'); if (!c) return;
+    const d = s.shop.days, dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
+    const col = getComputedStyle(root).getPropertyValue('--sa-acc').trim() || '#ff5a3c';
+    if (d.length < 2) { g.fillStyle = '#8a93a8'; g.font = '12px system-ui'; g.fillText('Daten nach dem ersten vollen Tag.', 10, h / 2); return; }
+    const max = Math.max(100, ...d.map((x) => x.revenue)), step = (w - 20) / (d.length - 1);
+    g.strokeStyle = '#e3e5e8'; g.lineWidth = 1; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(10, 10 + k * (h - 30) / 3); g.lineTo(w - 10, 10 + k * (h - 30) / 3); g.stroke(); }
+    const pts = d.map((x, i) => [10 + i * step, 10 + (1 - x.revenue / max) * (h - 30)]);
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.lineTo(pts.at(-1)[0], h - 20); g.lineTo(10, h - 20); g.closePath();
+    g.fillStyle = col + '22'; g.fill();
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = col; g.lineWidth = 2.5; g.stroke();
+    g.fillStyle = '#8a93a8'; g.font = '10px system-ui'; g.fillText(`Tag ${d[0].day}`, 10, h - 5); g.fillText(`Tag ${d.at(-1).day}`, w - 50, h - 5); g.fillText(dh(max), 12, 20);
+  }
+
+  // ---------- Produkte ----------
+  function prodHTML(s) {
+    const ids = SH.listable(s);
+    return `<p class="sa-note">Produkte sind die Sorten, die gerade auf deinen Feldern wachsen${(s.upgrades.presse ?? 0) ? ' – plus Hasch-Platten aus der Presse' : ''}. Preise gelten pro 100 g.</p>
+      ${ids.map((id) => { const p = SH.productOf(s, id), ref = SH.refPrice(s, id), price = SH.salePrice(s, id);
+        const pct = Math.round(p.price * 100);
+        return `<section class="sa-card sa-prod ${p.online ? '' : 'off'}"><div class="sa-row"><div class="sa-thumb big">${prodIcon(id, 44)}</div><div class="sa-grow"><b>${esc(SH.productName(id))}</b><span class="sa-muted">${id === SH.HASCH ? 'Gepresst' : esc(strainOf(id).origin)}</span></div>
+          <label class="sa-switch"><input type="checkbox" data-on="${id}" ${p.online ? 'checked' : ''}><i></i><span>${p.online ? 'Online' : 'Offline'}</span></label></div>
+          <div class="sa-price"><div><span class="sa-muted">Preis pro 100 g</span><b>${dh(price)}</b></div><div><span class="sa-muted">Marktüblich</span><b class="sa-muted">${dh(ref)}</b></div></div>
+          <input type="range" min="50" max="200" step="5" value="${pct}" data-pr="${id}" style="--p:${(pct - 50) / 1.5}%"><div class="sa-ends"><span>Günstig – mehr Kunden</span><span>${pct} %</span><span>Teuer – mehr Marge</span></div>
+          <div class="sa-chips"><span class="sa-muted">Abzeichen</span>${Object.entries(SH.BADGES).map(([k, l]) => `<button class="${p.badge === k ? 'on' : ''}" data-badge="${id}:${k}">${l}</button>`).join('')}</div>
+          <div class="sa-chips"><span class="sa-muted">Rabatt</span>${[0, 10, 20, 30].map((d) => `<button class="${p.discount === d ? 'on' : ''}" data-disc="${id}:${d}">${d ? `−${d} %` : 'Keiner'}</button>`).join('')}</div></section>`;
+      }).join('')}`;
+  }
+
+  // ---------- Bestellungen ----------
+  function ordHTML(s) {
+    const f = { alle: () => true, offen: (o) => ['neu', 'wartet', 'verpackt'].includes(o.status), unterwegs: (o) => o.status === 'verschickt', zugestellt: (o) => o.status === 'zugestellt' }[ordFilter];
+    const list = s.shop.orders.filter(f);
+    return `<div class="sa-chips sa-filter">${[['alle', 'Alle'], ['offen', 'Offen'], ['unterwegs', 'Unterwegs'], ['zugestellt', 'Zugestellt']].map(([k, l]) => `<button class="${ordFilter === k ? 'on' : ''}" data-of="${k}">${l}</button>`).join('')}</div>
+      <section class="sa-card">${list.map(orderRow).join('') || '<p class="sa-muted">Keine Bestellungen in dieser Ansicht.</p>'}</section>`;
+  }
+
+  // ---------- Marketing ----------
+  function mktHTML(s) {
+    const sh = s.shop, e = SH.shopEstimate(s);
+    return `<section class="sa-card"><div class="sa-row"><b>Werbebudget</b><b>${dh(sh.ads * 14)}/Tag</b></div>
+        <input type="range" min="0" max="100" step="5" value="${sh.ads}" data-ads style="--p:${sh.ads}%"><div class="sa-ends"><span>Keine Werbung</span><span>~${fmt(e.visitors)} Besucher/Tag</span><span>Volle Kampagne</span></div>
+        <p class="sa-note">Werbung in Foren und sozialen Netzwerken bringt Besucher – und hinterlässt Spuren.</p></section>
+      <section class="sa-card"><div class="sa-row"><b>Rabattaktion</b>${sh.code ? `<span class="sa-pill st-done">${sh.code.name} aktiv · noch ${Math.ceil(sh.code.hours / 24)} T</span>` : ''}</div>
+        <p class="sa-note">Ein Code für alle Kunden, 3 Tage lang. Mehr Bestellungen, weniger Marge.</p>
+        <div class="sa-chips">${[10, 20, 30].map((p) => `<button data-code="${p}" ${sh.code ? 'disabled' : ''}>−${p} % · ${dh(p * 60)}</button>`).join('')}</div></section>
+      <section class="sa-card"><div class="sa-row"><b>Bewertungen</b><span>${stars(sh.rating)} ${sh.rating.toFixed(1).replace('.', ',')}</span></div>
+        <p class="sa-note">Gute Qualität, faire Preise und schnelle Lieferung bringen Sterne. Mehr Sterne = mehr Besucher.</p>
+        ${sh.reviews.slice(0, 12).map((r) => `<div class="sa-review"><div class="sa-row"><b>${esc(r.who)}</b>${stars(r.stars)}</div><span>„${esc(r.text)}“ · ${esc(SH.productName(r.product))} · Tag ${r.day}</span></div>`).join('') || '<p class="sa-muted">Noch keine Bewertungen.</p>'}</section>`;
+  }
+
+  // ---------- Einstellungen ----------
+  function setHTML(s) {
+    const sh = s.shop, next = SH.PACK_UP[(sh.capacity ?? 0) + 1];
+    const tog = (k, l, d) => `<div class="sa-row sa-toggle"><div><b>${l}</b><span class="sa-muted">${d}</span></div><label class="sa-switch"><input type="checkbox" data-tg="${k}" ${sh[k] ? 'checked' : ''}><i></i></label></div>`;
+    return `<section class="sa-card"><label class="sa-lab">Shop-Name</label><input class="sa-in" id="st-name" maxlength="22" value="${esc(sh.name)}">
+        <label class="sa-lab">Art des Shops</label><div class="sa-opts">${Object.entries(SH.MODES).map(([k, m]) => `<button class="sa-opt ${sh.mode === k ? 'on' : ''}" data-mode="${k}"><b>${m.name}</b><span>${m.text}</span></button>`).join('')}</div>
+        <label class="sa-lab">Design</label><div class="sa-themes">${Object.entries(SH.THEMES).map(([k, t]) => `<button class="sa-theme ${sh.theme === k ? 'on' : ''}" data-theme="${k}" style="background:${t.bg};color:${t.text}"><i style="background:${t.card}"></i><i style="background:${t.card}"></i>${t.name}</button>`).join('')}</div>
+        <label class="sa-lab">Markenfarbe</label><div class="sa-colors">${SH.COLORS.map((c, i) => `<button class="${sh.color === i ? 'on' : ''}" data-col="${i}" style="background:${c}" aria-label="Farbe ${i + 1}"></button>`).join('')}</div></section>
+      <section class="sa-card"><b>Versand</b><div class="sa-ships">${Object.entries(SH.SHIPPING).map(([k, v]) => `<button class="sa-opt ${sh.ship === k ? 'on' : ''}" data-ship="${k}"><b>${v.name}</b><span>${v.text}</span><em>${dh(v.cost)} pro Paket · ${v.days ? `${v.days} Tag${v.days > 1 ? 'e' : ''}` : 'selber Tag'}</em></button>`).join('')}</div></section>
+      <section class="sa-card"><b>Sicherheit</b>${tog('crypto', 'Krypto-Zahlung', 'Weniger Spuren, 3 % Gebühren')}${tog('vpn', 'Verschlüsselung', 'Weniger Spuren, 180 DH pro Tag')}</section>
+      <section class="sa-card"><div class="sa-row"><b>Lager-Reserve für den Shop</b><b>${sh.stockPct ?? 25} %</b></div>
+        <input type="range" min="0" max="80" step="5" value="${sh.stockPct ?? 25}" data-stock style="--p:${(sh.stockPct ?? 25) / 0.8}%">
+        <p class="sa-note">So viel vom Lager bekommen die Händler nicht – es bleibt für Online-Bestellungen.</p></section>
+      <section class="sa-card"><div class="sa-row"><div><b>Versandhaus</b><span class="sa-muted">Stufe ${sh.capacity ?? 0} · ${SH.capacity(s)} Pakete pro Tag</span></div>${next ? `<button class="sa-btn" data-pack>Ausbauen · ${dh(next.cost)}</button>` : '<span class="sa-muted">Max.</span>'}</div></section>`;
+  }
+
+  // ---------- Vorschau (Kundensicht) ----------
+  function preview() {
+    const s = api.s, sh = s.shop, t = SH.THEMES[sh.theme], col = SH.COLORS[sh.color];
+    const items = SH.listable(s).filter((id) => SH.productOf(s, id).online);
+    const pv = $('sa-preview');
+    pv.innerHTML = `<div class="pv-phone" style="background:${t.bg};color:${t.text}">
+      <div class="pv-bar" style="background:${t.card}"><b style="color:${col}">${esc(sh.name)}</b><span>${sh.mode === 'tarn' ? 'Kräuter · Tee · Natur' : 'Premium aus dem Rif'}</span><button id="pv-x" style="color:${t.text}">×</button></div>
+      <div class="pv-hero" style="background:${col}"><b>${sh.code ? `Nur jetzt: −${sh.code.pct} % mit ${sh.code.name}` : sh.mode === 'tarn' ? 'Handverlesen aus den Bergen' : 'Frisch geerntet. Diskret geliefert.'}</b><span>${stars(sh.rating)} ${sh.rating.toFixed(1).replace('.', ',')} · ${fmt(sh.customers)} Kunden</span></div>
+      <div class="pv-grid">${items.map((id) => { const p = SH.productOf(s, id); return `<div class="pv-item" style="background:${t.card}">${p.badge ? `<em style="background:${col}">${SH.BADGES[p.badge]}</em>` : ''}${p.discount ? `<em class="r" style="background:#e5484d">−${p.discount} %</em>` : ''}<div class="pv-img">${prodIcon(id, 70)}</div><b>${sh.mode === 'tarn' && id !== SH.HASCH ? `Kräutermischung „${esc(SH.productName(id))}“` : esc(SH.productName(id))}</b><span style="color:${t.muted}">ab ${dh(SH.salePrice(s, id))} / 100 g</span><button style="background:${col}">In den Warenkorb</button></div>`; }).join('') || `<p style="color:${t.muted}">Keine Produkte online.</p>`}</div>
+      <div class="pv-foot" style="color:${t.muted}">Versand: ${SH.SHIPPING[sh.ship].name}${sh.crypto ? ' · Zahlung mit Krypto' : ''}</div></div>`;
+    pv.classList.remove('hidden');
+    $('pv-x').onclick = () => pv.classList.add('hidden');
+    pv.onclick = (e) => { if (e.target === pv) pv.classList.add('hidden'); };
+  }
+
+  // ---------- Eingaben ----------
+  function bind(s) {
+    const sh = s.shop, act = () => { api.changed(); render(); };
+    body.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => { const [k, v] = b.dataset.set.split(':'); setup.name = $('su-name')?.value ?? setup.name; setup[k] = k === 'color' ? +v : v; render(); }));
+    $('su-name')?.addEventListener('input', (e) => { setup.name = e.target.value; });
+    $('su-go')?.addEventListener('click', () => {
+      const name = ($('su-name').value || '').trim();
+      if (name.length < 2) { api.toast('Gib deinem Shop einen Namen.', 'bad'); return; }
+      const r = SH.openShop(s, { name, mode: setup.mode, theme: setup.theme, color: setup.color });
+      if (!r.ok) { api.toast(r.why, 'bad'); return; }
+      api.buildSound?.(); tab = 'start'; act();
+    });
+    body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.go; render(); }));
+    body.querySelectorAll('[data-on]').forEach((c) => c.addEventListener('change', () => { SH.productOf(s, c.dataset.on).online = c.checked; act(); }));
+    body.querySelectorAll('[data-pr]').forEach((r) => r.addEventListener('input', () => {
+      const id = r.dataset.pr, p = SH.productOf(s, id); p.price = +r.value / 100; r.style.setProperty('--p', `${(r.value - 50) / 1.5}%`);
+      const card = r.closest('.sa-prod'); card.querySelector('.sa-price b').textContent = dh(SH.salePrice(s, id)); card.querySelector('.sa-ends span:nth-child(2)').textContent = `${r.value} %`;
+    }));
+    body.querySelectorAll('[data-badge]').forEach((b) => b.addEventListener('click', () => { const [id, k] = b.dataset.badge.split(':'); SH.productOf(s, id).badge = k; act(); }));
+    body.querySelectorAll('[data-disc]').forEach((b) => b.addEventListener('click', () => { const [id, d] = b.dataset.disc.split(':'); SH.productOf(s, id).discount = +d; act(); }));
+    body.querySelectorAll('[data-of]').forEach((b) => b.addEventListener('click', () => { ordFilter = b.dataset.of; render(); }));
+    const ads = body.querySelector('[data-ads]');
+    ads?.addEventListener('input', () => { sh.ads = +ads.value; ads.style.setProperty('--p', `${ads.value}%`); const c = ads.closest('.sa-card'); c.querySelector('.sa-row b:last-child').textContent = `${dh(sh.ads * 14)}/Tag`; c.querySelector('.sa-ends span:nth-child(2)').textContent = `~${fmt(SH.shopEstimate(s).visitors)} Besucher/Tag`; });
+    body.querySelectorAll('[data-code]').forEach((b) => b.addEventListener('click', () => { const r = SH.startCode(s, +b.dataset.code); if (!r.ok) api.toast(r.why, 'bad'); act(); }));
+    $('st-name')?.addEventListener('change', (e) => { const v = e.target.value.trim(); if (v.length >= 2) { sh.name = v; act(); } });
+    body.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { sh.mode = b.dataset.mode; act(); }));
+    body.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => { sh.theme = b.dataset.theme; act(); }));
+    body.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => { sh.color = +b.dataset.col; act(); }));
+    body.querySelectorAll('[data-ship]').forEach((b) => b.addEventListener('click', () => { sh.ship = b.dataset.ship; act(); }));
+    body.querySelectorAll('[data-tg]').forEach((c) => c.addEventListener('change', () => { sh[c.dataset.tg] = c.checked; act(); }));
+    const st = body.querySelector('[data-stock]');
+    st?.addEventListener('input', () => { sh.stockPct = +st.value; st.style.setProperty('--p', `${st.value / 0.8}%`); st.closest('.sa-card').querySelector('.sa-row b:last-child').textContent = `${st.value} %`; });
+    body.querySelector('[data-pack]')?.addEventListener('click', () => { const r = SH.upgradePacking(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
+  }
+
+  /** Neue Bestellungen seit dem letzten Blick in die Bestellungen */
+  const newOrders = (s) => (s.shop?.open ? Math.max(0, s.shop.nextOrder - 1 - seenOrder) : 0);
+  function init(s) { seenOrder = (s.shop?.nextOrder ?? 1) - 1; }
+  return { open, close, isOpen, render: () => { if (!api.s.shop?.open) return; if ((tab === 'start' || tab === 'bestellungen') && !body.contains(document.activeElement)) render(); else head(api.s); }, newOrders, init };
+}
