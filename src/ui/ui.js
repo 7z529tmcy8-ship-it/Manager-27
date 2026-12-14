@@ -7,6 +7,7 @@ import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
 import * as LAB from '../sim/lab.js';
+import { createKessel } from './kessel.js';
 import { PLACES } from '../world/map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -117,6 +118,7 @@ export function createUI(api) {
   function setHead(title, ic) { $('sheet-h').textContent = title; $('sheet-icon').innerHTML = icon(ic, 24); }
 
   function render() {
+    sheet.classList.toggle('tall', tab === 'labor' && labMode === 'mix' && !detail);
     if (!(tab === 'plantage' && sub.plantage === 'sorten' && book && book !== 'lab')) stopPv?.();
     const s = api.s;
     if (detail) return renderDetail(s);
@@ -205,6 +207,7 @@ export function createUI(api) {
     else if (a === 'up') r = E.buyUpgrade(s, arg);
     else if (a === 'ext') r = E.buyExtra(s, arg);
     else if (a === 'marina') r = E.buildMarina(s);
+    else if (a === 'discard') { if (!confirm('Diese Sorte endgültig verwerfen?')) return; r = LAB.discardCustom(s, arg); if (r.ok) { book = null; toast('Sorte verworfen.', 'info'); } }
     else if (a === 'clubbuild') r = E.buildClub(s);
     else if (a === 'clubpool') r = E.buildClubPool(s);
     else if (a === 'resbuy') r = E.buyResidenz(s);
@@ -314,11 +317,79 @@ export function createUI(api) {
   let labRoomSel = 0, labMode = 'overview';
   const SIMPLE_GENES = [['ertrag', 'Ertrag'], ['potenz', 'Potenz (Preis)'], ['tempo', 'Wachstumstempo']];
   function labRoom(r) { labRoomSel = r; labMode = 'overview'; if (tab !== 'labor') openTab('labor'); else render(); }
+  // ---------- Mischkessel ----------
+  let mixIds = [], mixRes = null, kes = null, holdT = 0, holdRaf = 0;
+  const budRGB = (id) => (strainOf(id).bud ?? [0.5, 0.8, 0.4]).map((v) => Math.round(v * 255));
+  function renderMix(s) {
+    const lab = LAB.ensureLab(s), wait = LAB.mixReadyIn(s);
+    mixIds = mixIds.filter((id) => s.strains.includes(id));
+    if (mixRes) {
+      if (mixRes.junk) {
+        body.innerHTML = `<div class="reveal junk"><div class="rv-smoke"></div><b>Fehlschlag</b><span>${esc(mixRes.text)}</span></div><button class="btn wide" data-mixact="again">Nochmal mischen</button>`;
+      } else {
+        const st = strainOf(mixRes.id), rar = RARITY[st.rarity] ?? RARITY.gewoehnlich, M2 = st.mutation ? LAB.MUTATIONS[st.mutation] : null;
+        body.innerHTML = `<div class="reveal r-${st.rarity}" style="--rc:${rar.color}"><canvas id="mix-pv"></canvas>
+          <span class="rv-rar">${rar.name}</span><b class="rv-name">${esc(st.name)}</b>
+          ${M2 ? `<div class="rv-mut">Mutation: <b>${M2.name}</b> – ${M2.text}</div>` : ''}</div>
+          ${strainTags(s, st)}
+          <div class="row" style="gap:8px;margin-top:8px"><input class="sel" id="mix-name" maxlength="24" value="${esc(st.name)}"><button class="btn small ghost" data-mixact="rename">Umbenennen</button></div>
+          <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" data-mixact="book">Im Sortenbuch</button><button class="btn grow" data-mixact="again">Weiter mischen</button></div>`;
+        const cv = $('mix-pv'); if (cv) { pv = api.preview(cv); pv?.setPlant(st); }
+      }
+    } else {
+      const counts = {}; mixIds.forEach((id) => (counts[id] = (counts[id] ?? 0) + 1));
+      body.innerHTML = `<div class="kessel-wrap"><canvas id="kessel"></canvas><span class="k-count" id="k-count">${mixIds.length} / ${LAB.MIX_MAX}</span></div>
+        <div class="mix-chips">${[...new Set(s.strains)].map((id) => { const x = strainOf(id); return `<button class="chip-s" data-mixadd="${id}">${strainIcon(x, 26)}<span>${esc(x.name)}</span><i class="${counts[id] ? '' : 'hidden'}" data-mixn="${id}">${counts[id] ?? 0}</i></button>`; }).join('')}</div>
+        <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost small" data-mixact="clear">Leeren</button><button class="btn grow hold" id="mix-hold" ${mixIds.length < 2 || wait > 0 ? 'disabled' : ''}><span>${wait > 0 ? `Kessel kühlt ab · ${wait} h` : mixIds.length < 2 ? 'Wirf mindestens 2 Sorten rein' : 'Gedrückt halten zum Mischen'}</span></button></div>
+        <p class="small muted">Tippe Sorten an, so oft du willst. Je mehr verschiedene drin sind, desto wilder das Ergebnis – manchmal mit Mutation, manchmal nur Rauch. Mischen kostet nichts.</p>`;
+      kes = createKessel($('kessel')); kes.setColors(mixIds.map(budRGB));
+    }
+    body.querySelectorAll('[data-mixadd]').forEach((b) => b.addEventListener('click', () => {
+      if (mixIds.length >= LAB.MIX_MAX) { toast(`Höchstens ${LAB.MIX_MAX} Sorten passen in den Kessel.`, 'bad'); return; }
+      const id = b.dataset.mixadd; mixIds.push(id); kes?.setColors(mixIds.map(budRGB));
+      const n = mixIds.filter((x) => x === id).length, badge = body.querySelector(`[data-mixn="${id}"]`); if (badge) { badge.textContent = n; badge.classList.remove('hidden'); }
+      $('k-count').textContent = `${mixIds.length} / ${LAB.MIX_MAX}`;
+      const hold = $('mix-hold'); if (hold && LAB.mixReadyIn(s) <= 0) { hold.disabled = mixIds.length < 2; hold.firstChild.textContent = mixIds.length < 2 ? 'Wirf mindestens 2 Sorten rein' : 'Gedrückt halten zum Mischen'; }
+      // Leuchtkugel fliegt in den Kessel
+      const from = b.getBoundingClientRect(), to = $('kessel').getBoundingClientRect(), orb = document.createElement('i'), c = budRGB(id);
+      orb.className = 'orb'; orb.style.cssText = `left:${from.left + from.width / 2}px;top:${from.top + from.height / 2}px;background:rgb(${c});box-shadow:0 0 14px rgb(${c})`;
+      document.body.appendChild(orb); requestAnimationFrame(() => { orb.style.transform = `translate(${to.left + to.width / 2 - from.left - from.width / 2}px, ${to.top + to.height * 0.55 - from.top - from.height / 2}px) scale(0.4)`; orb.style.opacity = '0.2'; });
+      setTimeout(() => orb.remove(), 520);
+      try { navigator.vibrate?.(8); } catch { /* egal */ }
+    }));
+    body.querySelectorAll('[data-mixact]').forEach((b) => b.addEventListener('click', () => {
+      const a = b.dataset.mixact;
+      if (a === 'clear') { mixIds = []; render(); }
+      else if (a === 'again') { mixRes = null; mixIds = []; render(); }
+      else if (a === 'book') { const id = mixRes.id; mixRes = null; sub.plantage = 'sorten'; book = id; openTab('plantage'); }
+      else if (a === 'rename') { const r = LAB.renameCustom(s, mixRes.id, $('mix-name').value); if (!r.ok) toast(r.why, 'bad'); else { api.changed(); render(); } }
+    }));
+    const hold = $('mix-hold');
+    if (hold) {
+      const stop = () => { cancelAnimationFrame(holdRaf); holdRaf = 0; if (kes) kes.setCharge(0); hold.style.setProperty('--p', '0%'); };
+      const tick = () => {
+        const p = Math.min(1, (performance.now() - holdT) / 1600); kes?.setCharge(p); hold.style.setProperty('--p', `${p * 100}%`);
+        if (p < 1) { holdRaf = requestAnimationFrame(tick); return; }
+        holdRaf = 0; hold.disabled = true;
+        const r = LAB.mixStrains(s, mixIds);
+        if (!r.ok) { toast(r.why, 'bad'); stop(); return; }
+        api.changed(); updateTop();
+        try { navigator.vibrate?.(r.junk ? [30, 40, 30] : [20, 30, 60]); } catch { /* egal */ }
+        if (r.junk) { kes?.fizzle(); setTimeout(() => { mixRes = { junk: true, text: r.text }; render(); }, 900); }
+        else { kes?.burst((r.strain.bud ?? [0.6, 0.9, 0.4]).map((v) => v * 255)); api.buildSound?.(); setTimeout(() => { mixRes = { id: r.strain.id }; render(); }, 650); }
+      };
+      hold.addEventListener('pointerdown', (e) => { e.preventDefault(); if (hold.disabled || holdRaf) return; holdT = performance.now(); try { navigator.vibrate?.(10); } catch { /* egal */ } holdRaf = requestAnimationFrame(tick); });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hold.addEventListener(ev, () => { if (holdRaf) stop(); });
+      hold.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !holdRaf && !hold.disabled) { holdT = performance.now(); holdRaf = requestAnimationFrame(tick); } });
+      hold.addEventListener('keyup', () => { if (holdRaf) stop(); });
+    }
+  }
   function renderLab(s) {
     stopPv();
     const lab = LAB.ensureLab(s), L = lab.level, maxSci = Math.min(LAB.MAX_SCI, L * 2);
     setHead('Untergrund-Labor', 'gem');
     let h = '';
+    if (labMode === 'mix' && L) { setHead('Mischkessel', 'gem'); body.scrollTop = 0; renderMix(s); body.insertAdjacentHTML('afterbegin', '<button class="btn ghost small" data-labmode="overview" style="margin-bottom:8px">← Labor</button>'); body.querySelector('[data-labmode]').addEventListener('click', () => { labMode = 'overview'; mixRes = null; render(); }); return; }
     if (labMode === 'dna' && L) {
       if (!dna.base || !s.strains.includes(dna.base)) dna.base = s.strains[0];
       const d = LAB.design(s, dna.base, dna.genes, dna.color), st = d.st, chance = Math.round(d.stability);
@@ -348,12 +419,12 @@ export function createUI(api) {
           : next ? `<button class="btn wide" style="margin-top:8px" data-labact="room" data-cost="${R.cost}">Bauen für ${dh(R.cost)}</button>` : `<p class="small muted" style="margin:6px 0 0">Erst die Räume davor bauen.</p>`}</div>`;
     }
     if (!L) {
-      h += `<div class="lab-hero"><b>Grab einen Bunker unter deinen Hof</b><span>Ein geheimes Labor, das die Polizei nicht sieht. Dort entwirfst du eigene Sorten.</span></div>
+      h += `<div class="lab-hero"><b>Grab einen Bunker unter deinen Hof</b><span>Ein geheimes Labor, das die Polizei nicht sieht. Im Mischkessel wirfst du Sorten zusammen und lässt dich überraschen.</span></div>
         <button class="btn wide" data-labact="room" data-cost="${LAB.ROOMS[1].cost}">Bunker bauen · ${dh(LAB.ROOMS[1].cost)}</button>`;
     } else {
       h += `${lab.job ? `<div class="lage timed"><div class="top"><b>Synthese: ${esc(lab.job.name)}</b><span>Erfolgschance ${Math.round(lab.job.stability)} %</span></div><div class="bar"><i data-w="labjob" style="background:var(--accent)"></i></div><div class="foot"><span data-v="labjobT"></span></div></div>` : ''}
-        <button class="btn wide" style="margin-top:8px" data-labmode="dna" ${lab.job ? 'disabled' : ''}>${lab.job ? 'Synthese läuft …' : 'Neue Sorte entwerfen'}</button>
-        <p class="small muted">Räume ${L} von 4 · ${lab.sci} Wissenschaftler · Kosten ${dh(L * 120 + lab.sci * LAB.SCI_WAGE)} pro Tag. Tippe oben auf einen Raum, um ihn zu bauen oder Leute einzustellen.</p>`;
+        <button class="btn wide" style="margin-top:8px" data-labmode="mix">Mischkessel öffnen</button>
+        <p class="small muted">Räume ${L} von 4 · ${lab.sci} Wissenschaftler (machen den Kessel schneller bereit) · Kessel kühlt ${LAB.mixCooldown(s)} h nach jeder Mischung · Kosten ${dh(L * 120 + lab.sci * LAB.SCI_WAGE)} pro Tag.</p>`;
     }
     body.innerHTML = h; bindLab(s);
   }
@@ -379,7 +450,7 @@ export function createUI(api) {
 
   // ---------- Sortenbuch und Kreuzungslabor ----------
   let book = null, pv = null, labA = null, labB = null, labName = '';
-  const stopPv = () => { pv?.dispose(); pv = null; };
+  const stopPv = () => { pv?.dispose(); pv = null; kes?.dispose(); kes = null; };
   const bar5 = (label, v, lo, hi, invert) => { const p = Math.max(4, Math.min(100, ((v - lo) / (hi - lo)) * 100)); return `<div class="sb"><span>${label}</span><div class="bar"><i style="width:${p}%;background:${invert ? (p > 60 ? 'var(--bad)' : 'var(--good)') : 'var(--accent)'}"></i></div></div>`; };
   function strainBook(s) {
     stopPv();
@@ -394,12 +465,13 @@ export function createUI(api) {
         <div class="sbars">${bar5('Wachstumszeit', st.growth, 0.7, 1.5, true)}${bar5('Ertrag', st.yield, 0.7, 1.6)}${bar5('Preis', st.price, 0.7, 2.0)}${bar5('Auffälligkeit', st.attn, 0.7, 1.4, true)}${bar5('Anspruch', st.care, 10, 80, true)}</div>
         ${strainTags(s, st)}
         <div style="margin-top:10px">${have ? (counts[st.id] === s.fields.length ? '<p class="small good">Wächst auf allen Feldern.</p>' : `<button class="btn wide" data-act="plant" data-arg="all:${st.id}">Auf allen Feldern pflanzen</button>`)
-          : locked ? `<p class="small warnc">Der Saatgut-Händler verkauft erst ab Ruf ${st.rep}.</p>` : `<button class="btn wide" data-act="unlock" data-arg="${st.id}" data-cost="${st.cost}">Saatgut kaufen · ${dh(st.cost)}</button>`}</div>`;
+          : locked ? `<p class="small warnc">Der Saatgut-Händler verkauft erst ab Ruf ${st.rep}.</p>` : `<button class="btn wide" data-act="unlock" data-arg="${st.id}" data-cost="${st.cost}">Saatgut kaufen · ${dh(st.cost)}</button>`}</div>
+        ${(s.custom ?? []).some((c) => c.id === st.id) ? `<button class="btn ghost wide" style="margin-top:8px" data-act="discard" data-arg="${st.id}">Sorte verwerfen</button>` : ''}`;
     }
     const list = allStrains();
     const have = list.filter((x) => s.strains.includes(x.id)).length;
     return `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
-      <button class="stat lab-btn" style="width:100%;margin-bottom:8px" data-open="labor"><span>Untergrund-Labor</span><b>DNA-Editor öffnen →</b></button>
+      <button class="stat lab-btn" style="width:100%;margin-bottom:8px" data-mixopen="1"><span>Untergrund-Labor</span><b>Mischkessel öffnen →</b></button>
       <div class="sgrid">${list.map((st) => {
         const own = s.strains.includes(st.id), locked = !own && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
         return `<button class="scard ${own ? 'own' : ''}" data-book="${st.id}" style="--rc:${rar.color}">${strainIcon(st, 44, locked)}<b>${esc(st.name)}</b><span>${own ? (counts[st.id] ? `${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : 'im Besitz') : locked ? `Ruf ${st.rep}` : dh(st.cost)}</span></button>`;
@@ -420,6 +492,7 @@ export function createUI(api) {
       <button class="btn wide" style="margin-top:10px" id="lab-go" data-cost="${c}">Kreuzen · ${dh(c)}</button>`;
   }
   function bindBook(s) {
+    body.querySelector('[data-mixopen]')?.addEventListener('click', () => { labMode = 'mix'; mixRes = null; openTab('labor'); });
     body.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => { book = b.dataset.book || null; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.open)));
     body.querySelectorAll('[data-lab]').forEach((b) => b.addEventListener('click', () => { const [k, id] = b.dataset.lab.split(':'); if (k === 'a') labA = id; else labB = id; labName = $('lab-name')?.value ?? labName; render(); }));

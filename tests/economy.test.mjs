@@ -306,3 +306,22 @@ test('Spätspiel: 15 Stufen, Marina, Palast-Teile, große Außengelände', async
   assert.ok(E.storageCap(s) > 30000);
   assert.ok(D.prestige(s) > 150);
 });
+
+test('Mischkessel: mischen ohne Kosten, Abkühlung, Mutationen, Fehlschläge, verwerfen', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  const s = E.newGame(88); s.cash = 1e6;
+  assert.equal(LAB.mixStrains(s, ['beldia', 'beldia']).ok, false, 'braucht Labor');
+  LAB.buildRoom(s); s.strains.push('khardala', 'skunk1');
+  const cash = s.cash; let made = 0, junk = 0, muts = 0;
+  for (let i = 0; i < 60; i++) {
+    s.lab.mixReady = 0;
+    const r = LAB.mixStrains(s, ['beldia', 'khardala', 'skunk1', 'beldia']);
+    assert.ok(r.ok, r.why); if (r.junk) junk++; else { made++; if (r.mutation) muts++; }
+    if ((s.custom?.length ?? 0) >= 35) for (const c of [...s.custom]) LAB.discardCustom(s, c.id);
+  }
+  assert.equal(s.cash, cash, 'Mischen kostet nichts');
+  assert.ok(made > 30 && junk > 0 && muts > 0, `made ${made} junk ${junk} muts ${muts}`);
+  s.lab.mixReady = 0; LAB.mixStrains(s, ['beldia', 'khardala']);
+  assert.equal(LAB.mixStrains(s, ['beldia', 'khardala']).ok, false, 'Abkühlung');
+  assert.ok(LAB.mixReadyIn(s) > 0);
+});

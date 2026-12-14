@@ -319,7 +319,7 @@ export const ROLES = ['Feldarbeit', 'Feldarbeit', 'Feldarbeit', 'Ernte', 'Bewäs
 // frost = wie stark die Blüten glitzern. Werte sind reine Spielmechanik.
 export const RARITY = {
   gewoehnlich: { name: 'Gewöhnlich', color: '#9aa6c0' }, selten: { name: 'Selten', color: '#4aa8ff' },
-  episch: { name: 'Episch', color: '#b469ff' }, legendaer: { name: 'Legendär', color: '#f4b23a' }, eigen: { name: 'Eigene Kreuzung', color: '#ff5a3c' },
+  episch: { name: 'Episch', color: '#b469ff' }, legendaer: { name: 'Legendär', color: '#f4b23a' }, mythisch: { name: 'Mythisch', color: '#ff4fd8' }, eigen: { name: 'Eigene Kreuzung', color: '#ff5a3c' },
 };
 const S = (id, name, origin, rarity, [growth, yld, price, attn, care], [cost, rep], tint, bud, late, h, w, frost, text) =>
   ({ id, name, origin, rarity, growth, yield: yld, price, attn, care, cost, rep, tint, bud, late, h, w, frost, text });

@@ -368,7 +368,7 @@ export const crossCost = (s) => 4000 + (s.custom?.length ?? 0) * 2500;
 export function crossStrains(s, aId, bId, name) {
   if (aId === bId) return { ok: false, why: 'Wähle zwei verschiedene Sorten.' };
   if (!s.strains.includes(aId) || !s.strains.includes(bId)) return { ok: false, why: 'Beide Sorten müssen dir gehören.' };
-  if ((s.custom?.length ?? 0) >= 16) return { ok: false, why: 'Dein Sortenbuch hat schon 16 eigene Sorten.' };
+  if ((s.custom?.length ?? 0) >= 40) return { ok: false, why: 'Dein Sortenbuch hat schon 40 eigene Sorten.' };
   const nm = String(name ?? '').trim().slice(0, 24);
   if (nm.length < 2) return { ok: false, why: 'Gib der neuen Sorte einen Namen.' };
   if ([...STRAINS, ...(s.custom ?? [])].some((x) => x.name.toLowerCase() === nm.toLowerCase())) return { ok: false, why: 'Diesen Namen gibt es schon.' };

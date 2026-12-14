@@ -1,15 +1,15 @@
 // Untergrund-Labor: Räume ausbauen, Wissenschaftler einstellen, im DNA-Editor eigene Sorten entwerfen.
 // Jede Gen-Änderung kostet Stabilität; die Synthese dauert und kann scheitern. Reine Spielmechanik.
 
-import { clamp, rand, pay, note, freeCash } from './economy.js';
+import { clamp, rand, pay, note, freeCash, absHour } from './economy.js';
 import { strainOf, setCustom, STRAINS, UPGRADES } from './data.js';
 
 export const ROOMS = [
   { name: 'Kein Labor', cost: 0 },
-  { name: 'Bunker mit Aufzug', cost: 30000, text: 'Ein Schacht unter dem Hof, Aufzug, Lagerraum. Der DNA-Editor wird freigeschaltet.', bonus: 0, edits: 3 },
-  { name: 'Gen-Labor', cost: 60000, text: 'Mikroskope, Sequenzer, Kühlschränke. Mehr Gen-Änderungen pro Entwurf, stabilere Synthesen.', bonus: 8, edits: 5 },
-  { name: 'Klimakammern', cost: 110000, text: 'Gläserne Wachstumskammern mit Speziallicht. Synthesen gehen schneller.', bonus: 14, edits: 6 },
-  { name: 'Hochsicherheits-Labor', cost: 200000, text: 'Zentrifugen, Serverraum, Reinraum. Maximale Stabilität und alle Gene frei.', bonus: 22, edits: 8 },
+  { name: 'Bunker mit Aufzug', cost: 30000, text: 'Ein Schacht unter dem Hof, Aufzug und der Mischkessel. Ab jetzt kannst du Sorten mischen.', bonus: 0, edits: 3 },
+  { name: 'Gen-Labor', cost: 60000, text: 'Mikroskope, Sequenzer, Kühlschränke. Weniger Fehlschläge, öfter Mutationen, kürzere Abkühlung.', bonus: 8, edits: 5 },
+  { name: 'Klimakammern', cost: 110000, text: 'Gläserne Wachstumskammern mit Speziallicht. Noch mehr Mutationen, der Kessel ist schneller bereit.', bonus: 14, edits: 6 },
+  { name: 'Hochsicherheits-Labor', cost: 200000, text: 'Zentrifugen, Serverraum, Reinraum. Die besten Chancen auf mythische Sorten.', bonus: 22, edits: 8 },
 ];
 export const SCI_WAGE = 420;            // DH pro Wissenschaftler und Tag
 export const MAX_SCI = 6;
@@ -124,4 +124,80 @@ export function labHour(s) {
   out.push(note(s, `Neue Sorte synthetisiert: ${j.name}.`, 'good', 'betrieb'));
   out.push({ kind: 'labdone', strain: st.id });
   return out;
+}
+
+// ---------- Mischkessel: Sorten reinwerfen, mischen, überraschen lassen ----------
+export const MAX_CUSTOM = 40, MIX_MAX = 8;
+export const MUTATIONS = {
+  neon:   { name: 'Neonblüte', text: 'Leuchtend grüne Buds, die nachts schimmern.', bud: [0.55, 1, 0.25], tint: [0.15, 0.85, 0.35], fx: { price: 1.15 } },
+  gold:   { name: 'Goldblüte', text: 'Goldene Buds. Händler zahlen deutlich mehr.', bud: [1, 0.8, 0.2], tint: [0.55, 0.5, 0.15], fx: { price: 1.4 } },
+  riese:  { name: 'Riesenwuchs', text: 'Wächst riesig und bringt viel mehr Ertrag.', fx: { h: 1.45, w: 1.25, yield: 1.35, growth: 1.08 } },
+  frost:  { name: 'Frostkönig', text: 'Eisblaue Blätter, dick mit Kristallen besetzt.', bud: [0.9, 1, 1], tint: [0.45, 0.68, 0.8], fx: { frost: 1, care: -10 } },
+  geist:  { name: 'Geisterpflanze', text: 'Dunkel und fast geruchlos – fällt kaum auf.', bud: [0.4, 0.42, 0.45], tint: [0.1, 0.13, 0.12], fx: { attn: 0.55 } },
+  feuer:  { name: 'Feuerblüte', text: 'Glutrote Buds, wächst im Eiltempo.', bud: [1, 0.35, 0.12], tint: [0.45, 0.2, 0.1], fx: { growth: 0.78 } },
+};
+const NAME_A = ['Atlas', 'Rif', 'Sahara', 'Nebel', 'Mond', 'Kasbah', 'Zeder', 'Saphir', 'Sturm', 'Wüsten', 'Taziri', 'Oasen', 'Kristall', 'Dünen', 'Medina', 'Mitternachts', 'Gewitter', 'Safran', 'Kobalt', 'Smaragd'];
+const NAME_B = ['Kush', 'Haze', 'Frost', 'Traum', 'Glut', 'Diesel', 'Blüte', 'Nebel', 'Sorbet', 'Fieber', 'Zauber', 'Krone', 'Funke', 'Wolke', 'Rausch', 'Juwel', 'Sturm', 'Glanz'];
+/** Wann der Kessel wieder bereit ist (absolute Spielstunde) und wie lange eine Abkühlung dauert */
+export const mixCooldown = (s) => Math.max(1, Math.round(8 / (1 + (ensureLab(s).level - 1) * 0.35) / (1 + ensureLab(s).sci * 0.12) / (1 + (UPGRADES.solar.levels[s.upgrades.solar ?? 0].lab ?? 0))));
+export const mixReadyIn = (s) => Math.max(0, (ensureLab(s).mixReady ?? 0) - absHour(s));
+
+/** ids = Sorten im Kessel (Wiederholungen erlaubt). Ergebnis: neue Sorte, Mutation oder Fehlschlag. */
+export function mixStrains(s, ids) {
+  const lab = ensureLab(s);
+  if (!lab.level) return { ok: false, why: 'Erst das Labor bauen.' };
+  if (!ids || ids.length < 2) return { ok: false, why: 'Wirf mindestens zwei Sorten in den Kessel.' };
+  if (ids.length > MIX_MAX) return { ok: false, why: `Höchstens ${MIX_MAX} Sorten passen in den Kessel.` };
+  if (ids.some((id) => !s.strains.includes(id))) return { ok: false, why: 'Nur eigene Sorten können gemischt werden.' };
+  if (mixReadyIn(s) > 0) return { ok: false, why: `Der Kessel kühlt noch ${mixReadyIn(s)} h ab.` };
+  if ((s.custom?.length ?? 0) >= MAX_CUSTOM) return { ok: false, why: `Dein Sortenbuch ist voll (${MAX_CUSTOM} eigene Sorten). Verwirf eine im Sortenbuch.` };
+  lab.mixReady = absHour(s) + mixCooldown(s);
+  const P = ids.map(strainOf), distinct = new Set(ids).size, n = P.length;
+  const avg = (k) => P.reduce((a, p) => a + p[k], 0) / n;
+  const chaos = 0.06 + 0.05 * (distinct - 1) + 0.015 * (n - 2);
+  const jit = () => (rand(s) + rand(s) + rand(s) - 1.5) * 2 * chaos;   // grob normalverteilt, wilder mit mehr Sorten
+  // Fehlschlag?
+  const junk = 0.05 + 0.025 * (distinct - 1) - lab.level * 0.01;
+  if (rand(s) < junk) { lab.fails = (lab.fails ?? 0) + 1; return { ok: true, junk: true, text: ['Grüner Rauch. Riecht nach nassem Teppich.', 'Der Kessel hustet einen braunen Klumpen aus.', 'Blubb. Das war wohl nichts.', 'Eine Stinkwolke zieht durchs Labor.'][Math.floor(rand(s) * 4)] }; }
+  const colMix = (k) => [0, 1, 2].map((c) => clamp(P.reduce((a, p) => a + (p[k] ?? p.tint)[c], 0) / n + (rand(s) - 0.5) * chaos * 0.9, 0, 1));
+  let st = {
+    growth: clamp(avg('growth') * (1 + jit()), 0.6, 1.6), yield: clamp(avg('yield') * (1 + jit()), 0.6, 2.2), price: clamp(avg('price') * (1 + jit() * 1.1), 0.6, 2.8),
+    attn: clamp(avg('attn') * (1 + jit()), 0.4, 1.6), care: Math.round(clamp(avg('care') * (1 + jit() * 0.6), 5, 85)), h: clamp(avg('h') * (1 + jit() * 0.6), 0.6, 1.9), w: clamp(avg('w') * (1 + jit() * 0.5), 0.7, 1.6),
+    frost: clamp(Math.max(...P.map((p) => p.frost)) * (0.85 + rand(s) * 0.35), 0, 1), tint: colMix('tint'), bud: colMix('bud'), late: rand(s) < 0.3 ? P.find((p) => p.late)?.late ?? null : null,
+  };
+  // Mutation?
+  let mut = null;
+  if (rand(s) < 0.1 + 0.02 * distinct + lab.level * 0.02) {
+    const keys = Object.keys(MUTATIONS); mut = keys[Math.floor(rand(s) * keys.length)];
+    const m = MUTATIONS[mut];
+    for (const [k, v] of Object.entries(m.fx)) st[k] = k === 'frost' ? v : k === 'care' ? Math.max(5, st.care + v) : st[k] * v;
+    if (m.tint) st.tint = m.tint; if (m.bud) st.bud = m.bud;
+  }
+  const score = (st.price * st.yield / st.growth) / (P.reduce((a, p) => a + p.price * p.yield / p.growth, 0) / n);
+  const TIERS = ['gewoehnlich', 'selten', 'episch', 'legendaer', 'mythisch'];
+  let tier = score > 1.4 ? 3 : score > 1.22 ? 2 : score > 1.08 ? 1 : 0;
+  if (mut) tier = Math.max(1, tier + 1);
+  if (tier >= 4 && !(mut && score > 1.3)) tier = 3;
+  const rarity = TIERS[Math.min(4, tier)];
+  let name = '';
+  for (let k = 0; k < 30 && (!name || [...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)); k++) name = `${NAME_A[Math.floor(rand(s) * NAME_A.length)]} ${mut ? MUTATIONS[mut].name.replace(/blüte|wuchs|könig|pflanze/i, '') || NAME_B[0] : NAME_B[Math.floor(rand(s) * NAME_B.length)]}`;
+  if ([...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)) name += ` ${lab.made + 2}`;
+  st = { ...st, id: `m${Date.now().toString(36)}${Math.floor(rand(s) * 1e4)}`, name, rarity, mutation: mut, cost: 0, rep: 0,
+    origin: `Mischkessel · ${[...new Set(P.map((p) => p.name))].slice(0, 3).join(' + ')}${distinct > 3 ? ' …' : ''}`,
+    text: mut ? `${MUTATIONS[mut].name}: ${MUTATIONS[mut].text}` : `Aus dem Mischkessel: ${[...new Set(P.map((p) => p.name))].join(', ')}.` };
+  s.custom = [...(s.custom ?? []), st]; setCustom(s.custom); s.strains.push(st.id); lab.made++;
+  note(s, `Mischkessel: ${name} (${({ gewoehnlich: 'Gewöhnlich', selten: 'Selten', episch: 'Episch', legendaer: 'Legendär', mythisch: 'Mythisch' })[rarity]})${mut ? ` – Mutation ${MUTATIONS[mut].name}!` : ''}`, 'good', 'betrieb');
+  return { ok: true, strain: st, mutation: mut };
+}
+export function renameCustom(s, id, name) {
+  const c = (s.custom ?? []).find((x) => x.id === id); const nm = String(name ?? '').replace(/[<>&"]/g, '').trim().slice(0, 24);
+  if (!c || nm.length < 2) return { ok: false, why: 'Mindestens zwei Zeichen.' };
+  if ([...STRAINS, ...s.custom].some((x) => x !== c && x.name.toLowerCase() === nm.toLowerCase())) return { ok: false, why: 'Diesen Namen gibt es schon.' };
+  c.name = nm; setCustom(s.custom); return { ok: true };
+}
+export function discardCustom(s, id) {
+  if (!(s.custom ?? []).some((x) => x.id === id)) return { ok: false };
+  if (s.fields.some((f) => f.strain === id) || Object.values(s.plots ?? {}).some((o) => o.strain === id)) return { ok: false, why: 'Die Sorte wächst gerade noch auf einem Feld.' };
+  s.custom = s.custom.filter((x) => x.id !== id); setCustom(s.custom); s.strains = s.strains.filter((x) => x !== id);
+  return { ok: true };
 }
