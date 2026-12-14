@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -191,6 +191,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.sub.split(':'); sub[n] = k; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
+    body.querySelectorAll('[data-plotfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'plot', id: b.dataset.plotfly }, true)));
     body.querySelectorAll('[data-xb]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); api.select({ kind: 'building', id: b.dataset.xb }, true); }));
     body.querySelectorAll('[data-gosub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.gosub.split(':'); sub[n] = k; openTab(n); }));
     body.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.goto)));
@@ -203,6 +204,8 @@ export function createUI(api) {
     if (a === 'field') r = E.buyField(s);
     else if (a === 'up') r = E.buyUpgrade(s, arg);
     else if (a === 'ext') r = E.buyExtra(s, arg);
+    else if (a === 'plot') r = E.buyPlot(s, arg);
+    else if (a === 'pbuild') { const [id, t] = arg.split(':'); r = E.buildPlot(s, id, t || undefined); }
     else if (a === 'guard') r = E.hireGuard(s);
     else if (a === 'unguard') r = E.fireGuard(s, +arg);
     else if (a === 'arm') r = E.buyArm(s, arg);
@@ -218,7 +221,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -286,6 +289,8 @@ export function createUI(api) {
       </div>
       <div class="sec">Land dazukaufen</div><div class="list">${LAND_ORDER.map((k) => { const L = LAND[k], own = (s.land ?? []).includes(k);
         return `<div class="item" data-landfly="${k}"><div class="ic">${icon('welt', 24)}</div><div class="grow"><div class="t">${L.name} <span class="small muted">· ${L.rects.length} Felder</span></div><div class="s ell">${L.text}</div></div>${own ? '<span class="small good">gekauft</span>' : `<button class="btn small" data-act="land" data-arg="${k}" data-cost="${L.cost}">${dh(L.cost)}</button>`}</div>`; }).join('')}</div>
+      <div class="sec">Außengelände</div><div class="list">${PLOT_ORDER.map((k) => { const P = PLOTS[k], o = s.plots?.[k];
+        return `<div class="item" data-plotfly="${k}"><div class="ic">${icon(o?.type ? PLOT_TYPES[o.type].icon : 'welt', 24)}</div><div class="grow"><div class="t">${P.name}${o?.type ? ` <span class="small muted">· ${PLOT_TYPES[o.type].name} ${dots(o.level, 3)}</span>` : ''}</div><div class="s ell">${o ? (o.type ? P.perk : 'Gekauft – noch nichts gebaut') : P.perk}</div></div>${o ? '<span class="small muted">›</span>' : `<span class="small">${dh(P.cost)}</span>`}</div>`; }).join('')}</div>
       <div class="sec">Geheim</div><div class="list"><div class="item" data-open="labor"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Untergrund-Labor ${dots(s.lab?.level ?? 0, 4)}</div><div class="s">${(s.lab?.level ?? 0) ? LAB.ROOMS[s.lab.level].name + ' · DNA-Editor' : 'Bunker unter dem Hof – eigene Sorten im DNA-Editor'}</div></div><button class="btn small">Öffnen</button></div></div>
       ${UP_GROUPS.map(([t, keys]) => `<div class="sec">${t}</div><div class="list">${keys.filter((k) => UPGRADES[k]).map((k) => upgradeRow(s, k, UPGRADES[k])).join('')}</div>`).join('')}`;
     }
@@ -587,6 +592,21 @@ export function createUI(api) {
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
+    } else if (d.kind === 'plot') {
+      const P = PLOTS[d.id], o = s.plots?.[d.id];
+      setHead(P.name, 'welt');
+      let h = `<p class="muted" style="margin:0 0 8px">${P.text}</p><div class="impact"><div class="full"><span>Vorteil</span><b class="good">${P.perk}</b></div></div>`;
+      if (!o) h += `<button class="btn wide" data-act="plot" data-arg="${d.id}" data-cost="${P.cost}">Kaufen &amp; Straße bauen · ${dh(P.cost)}</button><p class="small muted">Nach dem Kauf führt eine Straße hierher, dann entscheidest du, was gebaut wird.</p>`;
+      else if (!o.type) h += `<div class="sec">Was soll hier entstehen?</div><div class="list">${Object.entries(PLOT_TYPES).map(([t, T]) => `<div class="item"><div class="ic">${icon(T.icon, 24)}</div><div class="grow"><div class="t">${T.name}</div><div class="s">${T.text} Stufe 1: ${T.effect(T.levels[0])}.</div></div><button class="btn small" data-act="pbuild" data-arg="${d.id}:${t}" data-cost="${T.levels[0].cost}">${dh(T.levels[0].cost)}</button></div>`).join('')}</div>`;
+      else {
+        const T = PLOT_TYPES[o.type], next = T.levels[o.level];
+        h += `<div class="impact"><div class="full"><span>Gebäude</span><b>${T.name} ${dots(o.level, T.levels.length)}</b></div><div class="full"><span>Jetzt</span><b>${T.effect(T.levels[o.level - 1])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${T.effect(next)}</b></div>` : ''}
+          ${o.type === 'farm' ? `<div class="full"><span>Lieferung pro Tag</span><b>${Math.round(E.plotFarmKg(s, d.id))} kg</b></div>` : ''}</div>`;
+        if (o.type === 'farm') h += `<div class="sec">Sorte auf der Außenfarm</div><select class="sel" data-pstrain="${d.id}">${[...s.strains, ...(s.custom ?? []).map((c) => c.id)].filter((v, i, a) => a.indexOf(v) === i).map((id) => `<option value="${id}" ${id === o.strain ? 'selected' : ''}>${esc(strainOf(id).name)}</option>`).join('')}</select>`;
+        h += next ? `<button class="btn wide" style="margin-top:10px" data-act="pbuild" data-arg="${d.id}:" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>';
+      }
+      body.innerHTML = h;
+      body.querySelector('[data-pstrain]')?.addEventListener('change', (e) => { E.setPlotStrain(s, d.id, e.target.value); api.changed(); render(); });
     } else {
       const uk = d.id === 'haus' ? 'anwesen' : d.id, u = UPGRADES[uk], info = d.id === 'haus' ? { name: u.levels[s.upgrades.anwesen ?? 0].name, icon: 'immobilien', text: `${BUILD_INFO.haus.text} ${u.text}` } : u;
       setHead(info.name, info.icon);

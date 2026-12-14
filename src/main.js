@@ -15,7 +15,7 @@ import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
-import { fieldRects, LAND } from './sim/data.js';
+import { fieldRects, LAND, PLOTS } from './sim/data.js';
 import { load, save, wipe } from './sim/save.js';
 import { PROPERTIES, strainOf } from './sim/data.js';
 
@@ -85,7 +85,7 @@ const api = {
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
-  showBuild: (id) => { buildSound(); const p = id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
+  showBuild: (id) => { buildSound(); const p = id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);

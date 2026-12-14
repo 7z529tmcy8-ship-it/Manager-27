@@ -244,3 +244,20 @@ test('Wachschutz: Wachen nehmen automatisch die stärkste Waffe', async () => {
   assert.ok(E.estimate(s).costs.loehne < before);
   assert.equal(D.loadout(s)[0].arm, 'pistole', 'übrige Wache rüstet automatisch hoch');
 });
+
+test('Außengelände: kaufen, Typ wählen, ausbauen, Effekte', () => {
+  const s = E.newGame(84); s.cash = 1e6;
+  assert.equal(E.buildPlot(s, 'ost', 'lager').ok, false, 'erst kaufen');
+  assert.ok(E.buyPlot(s, 'ost').ok); assert.equal(E.buyPlot(s, 'ost').ok, false);
+  const cap0 = E.storageCap(s);
+  assert.ok(E.buildPlot(s, 'ost', 'lager').ok);
+  assert.equal(E.storageCap(s), cap0 + Math.round(800 * 1.3));
+  assert.equal(E.buildPlot(s, 'ost', 'farm').ok, false, 'Typ steht fest');
+  assert.ok(E.buildPlot(s, 'ost').ok); assert.equal(s.plots.ost.level, 2);
+  E.buyPlot(s, 'tal'); E.buildPlot(s, 'tal', 'farm');
+  assert.ok(E.plotFarmKg(s, 'tal') > 50);
+  const inv = s.inventory; s.hour = 16; E.tickHour(s);
+  assert.ok(s.inventory > inv, 'Außenfarm liefert');
+  const sc = E.estimate(s).salesCap; E.buyPlot(s, 'hafen'); E.buildPlot(s, 'hafen', 'logistik');
+  assert.ok(E.estimate(s).salesCap > sc * 1.2);
+});

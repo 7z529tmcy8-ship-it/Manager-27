@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
     workers: [], nextWorkerId: 1,
@@ -43,7 +43,46 @@ export const absHour = (s) => s.day * HOURS + s.hour;
 export const lvl = (s, key) => UPGRADES[key].levels[s.upgrades[key]];
 /** Summe eines Effekts aller gekauften Extras */
 export const ext = (s, k) => (s.ext ?? []).reduce((a, id) => a + (EXTRAS[id]?.fx[k] ?? 0), 0);
-export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')));
+export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')) + plotSum(s, 'lager', (L, p) => L.cap * (1 + (p.bonus.lager ?? 0))));
+// ---------- Außengelände ----------
+/** Summe über gebaute Außengelände eines Typs */
+export function plotSum(s, type, f) {
+  let t = 0;
+  for (const [id, o] of Object.entries(s.plots ?? {})) if (o.type === type && o.level > 0) t += f(PLOT_TYPES[type].levels[o.level - 1], PLOTS[id], o);
+  return t;
+}
+const plotPrice = (s) => Object.entries(s.plots ?? {}).reduce((a, [id, o]) => a + (o.type ? (PLOTS[id].bonus.price ?? 0) : 0), 0);
+/** Tagesertrag einer Außenfarm in kg */
+export function plotFarmKg(s, id) {
+  const o = s.plots?.[id]; if (!o || o.type !== 'farm' || !o.level) return 0;
+  const st = strainOf(o.strain ?? 'beldia'), L = PLOT_TYPES.farm.levels[o.level - 1];
+  return L.fields * YIELD_PER_FIELD * st.yield * (0.85 + s.quality / 100 * 0.3) / (CYCLE_DAYS * st.growth) * 0.9 * (1 + (PLOTS[id].bonus.yield ?? 0));
+}
+export function buyPlot(s, id) {
+  const p = PLOTS[id]; s.plots ??= {};
+  if (!p || s.plots[id]) return { ok: false };
+  if (freeCash(s) < p.cost) return { ok: false, why: `Zu wenig freies Geld (${p.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, p.cost, 'kaeufe');
+  s.plots[id] = { type: null, level: 0, strain: 'beldia', since: s.day };
+  note(s, `${p.name} gekauft. Die Straße dorthin ist gebaut – jetzt entscheiden, was entsteht.`, 'good');
+  return { ok: true };
+}
+export function buildPlot(s, id, type) {
+  const o = s.plots?.[id], T = PLOT_TYPES[type ?? o?.type];
+  if (!o || !T) return { ok: false };
+  if (o.type && type && o.type !== type) return { ok: false, why: 'Hier steht schon etwas anderes.' };
+  const next = T.levels[o.level];
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'kaeufe');
+  o.type = type ?? o.type; o.level++;
+  note(s, `${PLOTS[id].name}: ${T.name} ${o.level > 1 ? `auf Stufe ${o.level} ausgebaut` : 'gebaut'}.`, 'good');
+  return { ok: true };
+}
+export function setPlotStrain(s, id, strain) {
+  const o = s.plots?.[id]; if (!o || !s.strains.includes(strain) && !(s.custom ?? []).some((c) => c.id === strain)) return { ok: false };
+  o.strain = strain; return { ok: true };
+}
 export function hireGuard(s) {
   s.sec ??= { guards: [], arms: {}, nid: 1 };
   if (s.sec.guards.length >= guardMax(s)) return { ok: false, why: 'Mehr Wachen brauchen eine bessere Sicherung.' };
@@ -139,17 +178,23 @@ export function estimate(s, sl = s.sliders) {
     const f = s.fields[i], st = strainOf(f.strain), kg = fieldYield(s, f) / (CYCLE_DAYS * st.growth) * effBase * fieldGrow(s, f, rects[i]);
     productionKg += kg; prodValue += kg * st.price * (1 + (LAND[rects[i]?.parcel]?.price ?? 0)); attnFields += st.attn * (f.gh ? 0.85 : 1);
   }
+  // Außenfarmen
+  for (const [id, o] of Object.entries(s.plots ?? {})) {
+    const kg = plotFarmKg(s, id); if (!kg) continue;
+    const st = strainOf(o.strain ?? 'beldia');
+    productionKg += kg; prodValue += kg * st.price; attnFields += PLOT_TYPES.farm.levels[o.level - 1].fields * st.attn * 0.6 * (1 + (PLOTS[id].bonus.attn ?? 0));
+  }
   const mixMult = productionKg > 0 ? prodValue / productionKg : s.invMult;
 
   // Kosten
   const wage = 160 * (0.55 + 0.9 * sl.lohn / 100) * (0.8 + 0.4 * int);
   const sumLv = Object.values(s.upgrades).reduce((a, b) => a + b, 0) - (s.upgrades.solar ?? 0);   // Solar kostet keinen Betrieb
   const costs = {
-    loehne: W * wage + (s.sec?.guards.length ?? 0) * GUARD.wage,
+    loehne: W * wage + (s.sec?.guards.length ?? 0) * GUARD.wage + plotSum(s, 'farm', (L) => L.fields * 150),
     qualitaet: n * 420 * Math.pow(sl.qualitaet / 100, 1.5),
     wartung: (200 + 70 * sumLv + 60 * n) * sl.wartung / 100 * 1.6,
     automation: n * 180 * auto * (s.upgrades.werkstatt > 0 ? 1 : 0.6),
-    betrieb: (200 + 90 * s.upgrades.lager + 45 * (sumLv - s.upgrades.lager) + PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? p.upkeep : 0), 0)) * (1 - lvl(s, 'solar').save),
+    betrieb: (200 + 90 * s.upgrades.lager + 45 * (sumLv - s.upgrades.lager) + PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? p.upkeep : 0), 0)) * (1 - lvl(s, 'solar').save) + Object.values(s.plots ?? {}).reduce((a, o) => a + 60 + o.level * 110, 0),
     zinsen: s.loan * (modSum(s, 'zinsrabatt') > 0 ? 0.004 : 0.006) + s.debt * 0.015,
   };
   const costTotal = Object.values(costs).reduce((a, b) => a + b, 0);
@@ -158,8 +203,8 @@ export function estimate(s, sl = s.sliders) {
   // Verkauf
   const risk = sl.risiko / 100;
   const demand = clamp(s.market.demand + modSum(s, 'demand'), 0.1, 1.5);
-  const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9) * (1 + lvl(s, 'fuhrpark').cap + ext(s, 'sales'));
-  const priceBase = s.market.price * (1 + modSum(s, 'price') + ext(s, 'price')) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
+  const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9) * (1 + lvl(s, 'fuhrpark').cap + ext(s, 'sales') + plotSum(s, 'logistik', (L, p) => L.sales * (1 + (p.bonus.logi ?? 0))));
+  const priceBase = s.market.price * (1 + modSum(s, 'price') + ext(s, 'price') + plotSum(s, 'logistik', (L) => L.price) + plotPrice(s)) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
@@ -392,6 +437,14 @@ export function tickHour(s) {
       out.push({ kind: 'anim', field: i, kg: got, strain: st.id });
     }
   });
+  // Außenfarmen liefern einmal am Tag
+  if (s.hour === 16) for (const [id, o] of Object.entries(s.plots ?? {})) {
+    const kg = plotFarmKg(s, id); if (!kg) continue;
+    const st = strainOf(o.strain ?? 'beldia'), cap = storageCap(s), got = Math.min(Math.max(0, cap - s.inventory), kg);
+    if (got > 0) s.invMult = (s.inventory * s.invMult + got * st.price) / (s.inventory + got);
+    s.inventory += got; s.today.harvestKg += got;
+    out.push(note(s, `${PLOTS[id].name}: ${Math.round(got)} kg ${st.name} angeliefert${got < kg - 0.5 ? ' – Lager voll, Rest verdorben' : ''}.`, got < kg - 0.5 ? 'bad' : 'harvest'));
+  }
   if (s.halted > 0) s.halted--;
 
   // Langsame Anpassung an die Ziele

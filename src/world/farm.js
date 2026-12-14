@@ -3,8 +3,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB, disposeGroup } from './voxel.js';
 import * as M from './models.js';
-import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd } from './map.js';
-import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE } from '../sim/data.js';
+import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES } from '../sim/data.js';
 
 const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
@@ -260,7 +260,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? []]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -494,6 +494,56 @@ export function createFarm(mats, root) {
       b.at(-220, Yp, -54, -Math.PI / 2 + 0.2); M.cargoPlane(b);
       b.at(-214, Yp, -60.5, 0); for (let k = 0; k < 6; k++) b.box((k % 3) * 5, Math.floor(k / 3) * 4, 0, 4.4, 3.6, 4.4, 0xc8a070);
       pickGroup(b, { kind: 'building', id: 'fuhrpark' });
+    }
+    // Außengelände
+    for (const [id, P] of Object.entries(PLOTS)) {
+      const o = s.plots?.[id], b = new VB(), y = P.y, x0 = P.x - P.w / 2, x1 = P.x + P.w / 2, z0 = P.z - P.d / 2, z1 = P.z + P.d / 2;
+      const gate = P.road.at(-1), gz = Math.abs(gate[1] - P.z) > Math.abs(gate[0] - P.x) ? (gate[1] < P.z ? z0 : z1) : null, gx = gz == null ? (gate[0] < P.x ? x0 : x1) : null;
+      if (!o) {
+        // Zu verkaufen: Pflöcke, Absperrband, Schild
+        for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { b.boxM(cx, y, cz, 0.3, 1.6, 0.3, 0xd8c070); b.boxM(cx, y + 1.6, cz, 0.35, 0.3, 0.35, 0xff5a3c); }
+        b.boxM(P.x, y + 1.3, z0, P.w, 0.08, 0.05, 0xff5a3c); b.boxM(P.x, y + 1.3, z1, P.w, 0.08, 0.05, 0xff5a3c); b.boxM(x0, y + 1.3, P.z, 0.05, 0.08, P.d, 0xff5a3c); b.boxM(x1, y + 1.3, P.z, 0.05, 0.08, P.d, 0xff5a3c);
+        b.at(P.x, y, P.z, 0); M.forSaleSign(b);
+        pickGroup(b, { kind: 'plot', id });
+        continue;
+      }
+      // Straße vom Netz bis zum Tor (Kacheln wie die festen Wege)
+      const pts = [...P.road, gz != null ? [P.x, gz] : [gx, P.z]], tiles = new Set();
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az);
+        for (let t = 0; t <= L; t += 0.8) { const px = ax + (bx - ax) * t / L, pz = az + (bz - az) * t / L;
+          for (let dx = -2; dx <= 2; dx += 2) for (let dz = -2; dz <= 2; dz += 2) { const i = Math.floor((px + dx + HALF) / TILE), j = Math.floor((pz + dz + HALF) / TILE); const cx = -HALF + i * TILE + 1, cz = -HALF + j * TILE + 1; if (Math.hypot(cx - px, cz - pz) < 2.3) tiles.add(`${i}:${j}`); } }
+      }
+      for (const key of tiles) { const [i, j] = key.split(':').map(Number), cx = -HALF + i * TILE + 1, cz = -HALF + j * TILE + 1; if (waterAt(cx, cz) || inRegion(cx, cz, { x0, z0, x1, z1 })) continue; b.boxM(cx, heightAt(cx, cz), cz, TILE, 0.06, TILE, C.dirt[(i + j) & 1]); }
+      // Kiesfläche und Zaun
+      b.boxM(P.x, y, P.z, P.w, 0.05, P.d, 0x9a8a6a);
+      for (let x = x0; x <= x1; x += 3) for (const z of [z0, z1]) if (gz !== z || Math.abs(x - P.x) > 3.5) { b.boxM(x, y, z, 0.25, 1.6, 0.25, 0x6a5a44); b.boxM(x + 1.5, y + 1.2, z, 3, 0.12, 0.08, 0x8a7a5a); }
+      for (let z = z0; z <= z1; z += 3) for (const x of [x0, x1]) if (gx !== x || Math.abs(z - P.z) > 3.5) { b.boxM(x, y, z, 0.25, 1.6, 0.25, 0x6a5a44); b.boxM(x, y + 1.2, z + 1.5, 0.08, 0.12, 3, 0x8a7a5a); }
+      const L = o.level;
+      if (!o.type) { b.at(P.x, y, P.z, 0); b.box(0, 0, 0, 10, 0.4, 8, 0x8a6440); for (let k = 0; k < 4; k++) b.box(-3 + k * 2, 0.4, 0, 1.6, 1.6, 6, 0xc8a070); b.at(P.x + 5, y, P.z - 4, 0); M.forSaleSign(b); }
+      else if (o.type === 'farm') {
+        const st = strainOf(o.strain ?? 'beldia'), rgb = (c) => (Array.isArray(c) ? (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255) : c), leafA = rgb(st.tint), leafB = rgb(st.late ?? st.bud ?? st.tint), nf = PLOT_TYPES.farm.levels[L - 1].fields, cols = 3, fw = (P.w - 8) / cols, fd = (P.d - 10) / 3;
+        for (let k = 0; k < nf; k++) { const cx = x0 + 3 + fw / 2 + (k % cols) * fw, cz = z0 + 8 + fd / 2 + Math.floor(k / cols) * fd;
+          b.boxM(cx, y, cz, fw - 1.4, 0.15, fd - 1.4, C.redSoil);
+          for (let r = cz - fd / 2 + 1.4; r < cz + fd / 2 - 1; r += 1.3) b.boxM(cx, y + 0.15, r, fw - 2.4, 0.7 + rnd(cx, r) * 0.3, 0.7, rnd(r, cx) < 0.75 ? leafA : leafB); }
+        b.at(x0 + 7, y, z0 + 3.5, 0); M.adobeHouse(b, 22, 16, 1, 0xd8c59a, 13);
+        b.at(x1 - 5, y, z0 + 3.5, 0); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.box(x, 0, z, 0.8, 12, 0.8, 0x8a6a44); b.box(0, 12, 0, 9, 7, 9, 0x9a7a58);
+        if (L >= 2) { b.at(x1 - 12, y, z0 + 3.5, Math.PI / 2); M.tractor(b, 0x3a7a3a); }
+      } else if (o.type === 'lager') {
+        const w = [44, 64, 84][L - 1], d = [32, 44, 56][L - 1], h = [16, 20, 26][L - 1];
+        b.at(P.x, y, P.z + 1, 0); b.box(0, 0, 0, w + 2, 1, d + 2, 0x8a8478); b.box(0, 1, 0, w, h, d, 0xc2b8a4);
+        for (let x = -w / 2 + 3; x < w / 2; x += 4) b.box(x, 1, d / 2 + 0.15, 0.4, h, 0.3, 0x8a8478);
+        b.box(0, h + 1, 0, w + 2, 1, d + 2, 0x8a8a84, 'c'); for (let k = -1; k <= 1; k += 2) b.box(k * w / 4, 1, d / 2 + 0.3, 10, 11, 0.4, 0x5a5a5a, 'c');
+        for (let k = 0; k < 2 + L * 2; k++) { b.at(x0 + 3 + (k % 2) * 3.2, y + Math.floor(k / 6) * 2.6, z1 - 5 - Math.floor(k / 2) % 3 * 6, 0); b.box(0, 0, 0, 10, 10, 22, [0xb83a2a, 0x2f5fa8, 0x3a7a3a][k % 3]); }
+      } else if (o.type === 'logistik') {
+        const w = [52, 70, 88][L - 1];
+        b.at(P.x, y, z0 + 8, 0); b.box(0, 0, 0, w, 18, 26, 0xe8e4da); b.box(0, 18, 0, w + 2, 1, 28, 0x3a6ab0);
+        const docks = 2 + L; for (let k = 0; k < docks; k++) { const dx = -w / 2 + 6 + k * (w - 12) / Math.max(1, docks - 1); b.box(dx, 2, 13.2, 7, 9, 0.4, 0x3a3a3a); b.box(dx, 0, 15, 8, 2, 4, 0x8a8478); }
+        for (let k = 0; k < Math.min(docks, 4); k++) { b.at(x0 + 6 + k * 8, y, P.z + 5, Math.PI); M.truck(b, [0xd8a040, 0x3a6ab0, 0xc0392b, 0xe8e4da][k], 0x9a9a92); }
+        for (let k = 0; k < L * 3; k++) { b.at(x1 - 4, y + Math.floor(k / 3) * 2.6, z1 - 4 - (k % 3) * 3.2, 0); b.box(0, 0, 0, 22, 10, 10, [0xb83a2a, 0x2f5fa8, 0x3a7a3a, 0xd8a040][k % 4]); }
+        b.at(x1 - 3, y, z0 + 3, 0); b.box(0, 0, 0, 0.6, 26, 0.6, 0xd8d6cc, 'c'); b.box(0, 24, 0, 1.4, 1.4, 1.4, 0xff3a3a, 'e');
+      }
+      pickGroup(b, { kind: 'plot', id });
     }
     // Sichtbare Extras
     const X = new Set(s.ext ?? []);

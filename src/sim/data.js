@@ -156,6 +156,31 @@ export function loadout(s) {
 export const protection = (s) => loadout(s).reduce((a, w) => a + GUARD.base + (w.arm ? ARMS[w.arm].power : 0), 0);
 export const armsAttn = (s) => loadout(s).reduce((a, w) => a + (w.arm ? ARMS[w.arm].attn : 0), 0);
 
+// Außengelände: weit entfernte Grundstücke. Nach dem Kauf wird eine Straße gebaut, dann wählt man, was dort entsteht.
+// x/z = Mitte, w/d = Größe in Metern, y = eingeebnete Höhe, road = Straßenverlauf vom bestehenden Netz zum Tor.
+// bonus: attn (Auffälligkeit der Außenfarm ×), yield (Ertrag +), lager (Lagerplatz +), logi (Logistik +), price (Preis +)
+export const PLOTS = {
+  kueste: { name: 'Küstenhof', x: -255, z: 95, w: 34, d: 26, y: 1.5, cost: 28000, bonus: { logi: 0.2 }, perk: 'Seeweg: Logistikzentrum +20 %',
+    road: [[-182, 94], [-215, 95], [-238, 95]], text: 'Flaches Land am Meer, ganz im Westen. Boote können nachts anlegen.' },
+  ost: { name: 'Ostebene', x: 240, z: -100, w: 40, d: 30, y: 7, cost: 36000, bonus: { lager: 0.3 }, perk: 'Viel Platz: Lager +30 %',
+    road: [[104, -100], [130, -88], [175, -90], [210, -98], [220, -100]], text: 'Weites, trockenes Plateau hinter den Olivenhainen.' },
+  tal: { name: 'Flusstal', x: 62, z: -192, w: 34, d: 26, y: 17.5, cost: 40000, bonus: { yield: 0.15 }, perk: 'Flusswasser: Außenfarm +15 % Ertrag',
+    road: [[24, -182], [36, -188], [45, -192]], text: 'Fruchtbarer Boden am Oberlauf des Flusses, zwischen den Bergen.' },
+  nord: { name: 'Nordhang', x: -110, z: -190, w: 40, d: 30, y: 20, cost: 46000, bonus: { attn: -0.5 }, perk: 'Abgelegen: Außenfarm fällt nur halb so auf',
+    road: [[-104, -104], [-92, -120], [-92, -160], [-100, -176]], text: 'Versteckte Terrasse hoch im Rif. Kaum jemand kommt hier hoch.' },
+  hafen: { name: 'Hafenhügel', x: 160, z: 30, w: 36, d: 26, y: 2, cost: 52000, bonus: { price: 0.04, logi: 0.1 }, perk: 'Nah am Hafen: +4 % Preis',
+    road: [[160, 58], [160, 43]], text: 'Hügel über dem Hafen. Hier sitzt man direkt an den Exportwegen.' },
+};
+export const PLOT_TYPES = {
+  farm: { name: 'Außenfarm', icon: 'plantage', text: 'Eigene Felder mit Pächter-Crew. Liefert jeden Tag Ware ins Lager.',
+    levels: [{ cost: 30000, fields: 4 }, { cost: 48000, fields: 6 }, { cost: 75000, fields: 9 }], effect: (l) => `${l.fields} Felder` },
+  lager: { name: 'Außenlager', icon: 'crate', text: 'Große Halle für Ware. Mehr Platz, weniger verdirbt.',
+    levels: [{ cost: 20000, cap: 800 }, { cost: 38000, cap: 1800 }, { cost: 65000, cap: 3200 }], effect: (l) => `+${l.cap} kg Lager` },
+  logistik: { name: 'Logistikzentrum', icon: 'truck', text: 'Verladerampen, Lkw und Container. Mehr Absatz, bessere Preise.',
+    levels: [{ cost: 35000, sales: 0.3, price: 0.03 }, { cost: 60000, sales: 0.6, price: 0.05 }, { cost: 95000, sales: 1, price: 0.08 }], effect: (l) => `+${Math.round(l.sales * 100)} % Absatz, +${Math.round(l.price * 100)} % Preis` },
+};
+export const PLOT_ORDER = ['kueste', 'ost', 'tal', 'nord', 'hafen'];
+
 // Immobilien in der Welt. income = DH pro Tag (Grundwert), upkeep = DH pro Tag.
 export const PROPERTIES = [
   { id: 'dorfhaus', name: 'Wohnhaus in Taziri', kind: 'Wohnhaus', price: 16000, income: 230, upkeep: 30, minRep: 0,
