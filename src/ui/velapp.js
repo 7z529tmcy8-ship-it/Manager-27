@@ -33,7 +33,7 @@ export function createVelApp(api) {
     <main id="vp-body"></main></div>`;
   document.getElementById('app').appendChild(root);
   const body = $('vp-body');
-  let app = null, view = {}, busy = false, lastHTML = '';
+  let app = null, view = {}, busy = false, lastHTML = '', lastPay = 0;
   const st = { cat: 'Alle', search: '', item: null, q: 'premium', qty: 10, ship: 'standard', gtab: 'katalog', stab: 'uebersicht',
     compose: null, post: null, studio: { type: 'produkt', item: 'perlen', q: 'premium', bg: 0, logo: true, logoPos: 'unten', logoColor: 'gold', text: '', seed: 1, boxColor: '#1d1a17' } };
 
@@ -114,7 +114,7 @@ export function createVelApp(api) {
         <div class="vp-label">Qualität</div><div class="vp-opts">${Object.entries(V.QUALITY).map(([k, q]) => `<button class="${st.q === k ? 'on' : ''}" data-q="${k}"><b>${q.name}</b><span>${eur(V.unitCost(st.item, k))} / Stück</span><small>${q.text} · ${q.stars.toFixed(1).replace('.', ',')}★ · ${Math.round(q.defect * 100)} % Ausschuss</small></button>`).join('')}</div>
         <div class="vp-label">Menge</div><div class="vp-qty"><button data-qty="-10">−10</button><button data-qty="-1">−</button><b>${st.qty}</b><button data-qty="1">+</button><button data-qty="10">+10</button></div>
         <div class="vp-label">Versand</div><div class="vp-opts">${Object.entries(V.SUPPLIER_SHIP).map(([k, sh]) => `<button class="${st.ship === k ? 'on' : ''}" data-ship="${k}"><b>${sh.name}</b><span>${sh.days[0]}–${sh.days[1]} Tage</span><small>${eur(sh.cost)}${sh.perUnit ? ` + ${eur(sh.perUnit)}/Stück` : ''}</small></button>`).join('')}</div>
-        <div class="vp-card vp-row"><div class="vp-grow"><span>Gesamt</span><b class="vp-big">${eur(total)}</b><span>${eur(total / st.qty)} pro Stück inkl. Versand</span></div><button class="vp-btn" data-buy>Bestellen</button></div>
+        <div class="vp-card vp-row"><div class="vp-grow"><span>Gesamt</span><b class="vp-big">${eur(total)}</b><span>${eur(total / st.qty)} pro Stück inkl. Versand</span><span>Wird erst beim Tippen auf „Bestellen“ einmal abgebucht.</span></div><button class="vp-btn" data-buy>Bestellen</button></div>
         <p class="vp-muted">Gelegentlich verzögert sich die Lieferung beim Zoll. Etwas Ausschuss ist bei günstiger Ware normal.</p>`;
     }
     const cats = ['Alle', ...new Set(V.CATALOG.map((c) => c.cat))];
@@ -128,7 +128,7 @@ export function createVelApp(api) {
   function shop(s, v) {
     $('vp-sub').textContent = v.shop.open ? 'veleane.shop' : 'nicht eröffnet';
     if (!v.shop.open) return `<div class="vp-card vp-hero" style="--c:#2fb36a"><h3>Eröffne deinen Online-Shop</h3><p>Eigene Domain, Produktseiten, Bezahlung und Bestellverwaltung. Danach bringen Beiträge mit Shop-Link Besucher.</p>
-      <ul><li>Abo: ${eur(V.PLAN_FEE)} pro Monat (alle 30 Spieltage)</li><li>Zahlungsgebühr: 2,9 % + 0,30 € je Bestellung</li><li>Produkte: alles, was du im Großhandel einkaufst</li></ul>
+      <ul><li>Abo: ${eur(V.PLAN_FEE)} pro Monat (alle 30 Spieltage)</li><li>Zahlungsgebühr: 2,9 % + 3,30 DH je Bestellung</li><li>Produkte: alles, was du im Großhandel einkaufst</li></ul>
       <button class="vp-btn wide" data-open-shop>Shop eröffnen · ${eur(V.PLAN_FEE)}</button></div>`;
     const tabs = `<div class="vp-tabs">${[['uebersicht', 'Übersicht'], ['produkte', 'Produkte'], ['bestellungen', `Bestellungen${v.orders.some((o) => o.status === 'neu') ? ' •' : ''}`], ['einstellungen', 'Versand']].map(([k, l]) => `<button class="${st.stab === k ? 'on' : ''}" data-stab="${k}">${l}</button>`).join('')}</div>`;
     if (st.stab === 'produkte') {
@@ -227,7 +227,7 @@ export function createVelApp(api) {
   // ---------- Finanzen ----------
   function finanzen(s, v) {
     $('vp-sub').textContent = 'Spielgeld (DH)';
-    const L = v.ledger, cats = [['einkauf', 'Wareneinkauf'], ['lieferkosten', 'Lieferkosten Einkauf'], ['shopgebuehr', 'Shop-Abo'], ['zahlungsgebuehr', 'Zahlungsgebühren'], ['verpackung', 'Verpackung'], ['porto', 'Porto'], ['werbung', 'Werbung'], ['erstattung', 'Erstattungen']];
+    const L = v.ledger, cats = [['einkauf', 'Wareneinkauf inkl. Lieferung'], ['lieferkosten', 'Lieferkosten (ältere Bestellungen)'], ['shopgebuehr', 'Shop-Abo'], ['zahlungsgebuehr', 'Zahlungsgebühren'], ['verpackung', 'Verpackung'], ['porto', 'Porto'], ['werbung', 'Werbung'], ['erstattung', 'Erstattungen']];
     const costs = cats.reduce((a, [k]) => a + -(L[k] ?? 0), 0), rev = L.umsatz ?? 0, profit = rev - costs;
     return `<div class="vp-kpis"><div class="vp-kpi"><span>Kontostand</span><b>${eur(s.cash)}</b></div><div class="vp-kpi"><span>Gewinn gesamt</span><b class="${profit >= 0 ? 'pos' : 'neg'}">${eur(profit)}</b></div>
         <div class="vp-kpi"><span>Umsatz</span><b>${eur(rev)}</b></div><div class="vp-kpi"><span>Marge</span><b>${rev ? `${Math.round(profit / rev * 100)} %` : '–'}</b></div></div>
@@ -251,6 +251,8 @@ export function createVelApp(api) {
   // ---------- Eingaben ----------
   function bind(s, v) {
     const on = (sel, fn, ev = 'click') => body.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
+    // Schutz vor doppeltem Antippen bei allem, was Geld kostet
+    const once = (fn) => (el, e) => { if (Date.now() - lastPay < 1200) return; lastPay = Date.now(); el.disabled = true; fn(el, e); };
     const redo = () => { api.changed(); render(); };
     // Großhandel
     on('[data-gtab]', (b) => { st.gtab = b.dataset.gtab; st.item = null; render(); });
@@ -260,9 +262,9 @@ export function createVelApp(api) {
     on('[data-q]', (b) => { st.q = b.dataset.q; render(); });
     on('[data-qty]', (b) => { st.qty = Math.max(1, Math.min(500, st.qty + +b.dataset.qty)); render(); });
     on('[data-ship]', (b) => { st.ship = b.dataset.ship; render(); });
-    on('[data-buy]', () => { const r = V.buySupplies(s, st.item, st.q, st.qty, st.ship); if (!r.ok) return api.toast(r.why, 'bad'); api.toast(`Bestellt: ${st.qty}× ${V.itemOf(st.item).name} – Lieferung in ca. ${r.days} Tagen.`, 'good'); st.item = null; st.gtab = 'bestellungen'; redo(); });
+    on('[data-buy]', once(() => { const r = V.buySupplies(s, st.item, st.q, st.qty, st.ship); if (!r.ok) return api.toast(r.why, 'bad'); api.toast(`Bestellt: ${st.qty}× ${V.itemOf(st.item).name} – Lieferung in ca. ${r.days} Tagen.`, 'good'); st.item = null; st.gtab = 'bestellungen'; redo(); }));
     // Shop
-    on('[data-open-shop]', () => { const r = V.openStore(s); if (!r.ok) return api.toast(r.why, 'bad'); api.buildSound?.(); redo(); });
+    on('[data-open-shop]', once(() => { const r = V.openStore(s); if (!r.ok) return api.toast(r.why, 'bad'); api.buildSound?.(); redo(); }));
     on('[data-stab]', (b) => { st.stab = b.dataset.stab; if (st.stab === 'bestellungen') v.unseen = 0; body.scrollTop = 0; render(); });
     on('[data-list]', (c) => { v.products[c.dataset.list].listed = c.checked; redo(); }, 'change');
     on('[data-price]', (i) => { const x = parseFloat(String(i.value).replace(',', '.')); if (x > 0) { v.products[i.dataset.price].price = Math.round(x * 100) / 100; redo(); } }, 'change');
@@ -270,8 +272,8 @@ export function createVelApp(api) {
     on('[data-pimg]', (b) => { const [sku, id] = b.dataset.pimg.split(/:(?=\d+$)/); v.products[sku].image = +id; redo(); });
     on('[data-restock]', (b) => { const [id, q] = b.dataset.restock.split(':'); app = 'grosshandel'; st.gtab = 'katalog'; st.item = id; st.q = q; render(); });
     on('[data-auto]', (c) => { v.shop.auto = c.checked; redo(); }, 'change');
-    on('[data-pack]', (b) => { const r = V.packOrder(s, +b.dataset.pack); if (!r.ok && r.why) api.toast(r.why, 'bad'); redo(); });
-    on('[data-send]', (b) => { const r = V.shipOrder(s, +b.dataset.send); if (!r.ok && r.why) api.toast(r.why, 'bad'); else api.ship?.(); redo(); });
+    on('[data-pack]', once((b) => { const r = V.packOrder(s, +b.dataset.pack); if (!r.ok && r.why) api.toast(r.why, 'bad'); redo(); }));
+    on('[data-send]', once((b) => { const r = V.shipOrder(s, +b.dataset.send); if (!r.ok && r.why) api.toast(r.why, 'bad'); else api.ship?.(); redo(); }));
     on('[data-packopt]', (b) => { v.shop.pack = b.dataset.packopt; redo(); });
     on('[data-postopt]', (b) => { v.shop.post = b.dataset.postopt; redo(); });
     // Social
@@ -285,11 +287,11 @@ export function createVelApp(api) {
     on('[data-link]', (c) => { st.compose.link = c.checked; render(); }, 'change');
     on('[data-boost]', (r) => { st.compose.boost = +r.value; render(); }, 'change');
     on('[data-boost]', (r) => { r.style.setProperty('--p', `${r.value / 5.5}%`); r.closest('main').querySelector('.vp-row b:last-child').textContent = eur(+r.value); }, 'input');
-    on('[data-publish]', () => {
+    on('[data-publish]', once(() => {
       const c = st.compose; c.caption = $('vp-cap')?.value ?? c.caption;
       const r = V.publish(s, { app, ...c }); if (!r.ok) return api.toast(r.why, 'bad');
       api.toast('Beitrag veröffentlicht. Die Aufrufe kommen in den nächsten Stunden.', 'good'); st.compose = null; st.post = r.post.id; redo();
-    });
+    }));
     // Studio
     const S = st.studio, re = () => { render(); };
     on('[data-itype]', (b) => { S.type = b.dataset.itype; re(); });

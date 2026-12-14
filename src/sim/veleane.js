@@ -82,7 +82,7 @@ export function buySupplies(s, id, q, qty, ship) {
   const cost = unitCost(id, q) * qty + S.cost + (S.perUnit ?? 0) * qty;
   if (cashOf(s) < cost) return { ok: false, why: `Zu wenig freies Geld (${eur(cost)}).` };
   const days = S.days[0] + Math.floor(rand(s) * (S.days[1] - S.days[0] + 1));
-  book(s, 'einkauf', -unitCost(id, q) * qty); book(s, 'lieferkosten', -(S.cost + (S.perUnit ?? 0) * qty));
+  book(s, 'einkauf', -cost);   // eine einzige Abbuchung: Ware + Lieferung
   v.inbound.unshift(inboundOrder(s, id, q, qty, ship, days, cost));
   v.products[`${id}:${q}`] ??= { listed: false, price: Math.round(fairPrice(`${id}:${q}`) * 1.05 / 10) * 10 - 1, desc: '', image: null };
   return { ok: true, cost, days };
