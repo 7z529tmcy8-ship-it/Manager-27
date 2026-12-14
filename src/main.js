@@ -14,7 +14,7 @@ import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
-import { FIELD_RECTS } from './world/map.js';
+import { fieldRects, LAND } from './sim/data.js';
 import { load, save, wipe } from './sim/save.js';
 import { PROPERTIES, strainOf } from './sim/data.js';
 
@@ -79,8 +79,8 @@ const api = {
   newGame: () => { wipe(); s = E.newGame(); shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => { const g = checkGoals(s); if (g) { ui.toast(s.log[0].text, 'goal', 'star', 4200); save(s); } ui.updateGoal(); },
-  hintField: () => { const r = FIELD_RECTS[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
-  showBuild: (id) => { buildSound(); const p = id === 'feld' ? FIELD_RECTS[Math.max(0, s.fields.length - 1)] : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
+  hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
+  showBuild: (id) => { buildSound(); const p = id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);
@@ -99,10 +99,15 @@ function applyOpts() {
 }
 
 // ---------- Kamera (isometrisch, weich) ----------
-const FARM_C = { x: -68, z: -10 };
-const farmDist = () => 105 + s.fields.length * 6 + Object.values(s.upgrades).reduce((a, b) => a + b, 0) * 2;
-const cam = { x: FARM_C.x, z: FARM_C.z, dist: farmDist(), yaw: 0.7, tx: FARM_C.x, tz: FARM_C.z, tdist: farmDist(), tyaw: 0.7 };
-function flyFarm() { flyTo(FARM_C.x, FARM_C.z, farmDist()); }
+function farmCenter() {
+  const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region)];
+  const x0 = Math.min(...regs.map((r) => r.x0)), x1 = Math.max(...regs.map((r) => r.x1)), z0 = Math.min(...regs.map((r) => r.z0)), z1 = Math.max(...regs.map((r) => r.z1));
+  return { x: (x0 + x1) / 2 + 2, z: (z0 + z1) / 2, span: Math.max(x1 - x0, z1 - z0) };
+}
+const farmDist = () => Math.min(220, 70 + farmCenter().span * 0.45 + s.fields.length * 3 + Object.values(s.upgrades).reduce((a, b) => a + b, 0) * 1.5);
+const C0 = farmCenter();
+const cam = { x: C0.x, z: C0.z, dist: farmDist(), yaw: 0.7, tx: C0.x, tz: C0.z, tdist: farmDist(), tyaw: 0.7 };
+function flyFarm() { const c = farmCenter(); flyTo(c.x, c.z, farmDist()); }
 let hintUntil = 0;
 const farmBtn = document.getElementById('farm-btn');
 farmBtn.addEventListener('click', () => { ui.closeSheet(); flyFarm(); });
@@ -219,7 +224,7 @@ function selectPick(pick, fly, obj) {
 }
 const proj = new THREE.Vector3();
 function updateMarker() {
-  farmBtn.classList.toggle('hidden', Math.hypot(cam.tx - FARM_C.x, cam.tz - FARM_C.z) < 50);
+  { const c = farmCenter(); farmBtn.classList.toggle('hidden', Math.hypot(cam.tx - c.x, cam.tz - c.z) < 50 + c.span * 0.3); }
   if (!selected || (!ui.detail && performance.now() > hintUntil)) { marker.style.display = 'none'; return; }
   proj.copy(selected).project(camera);
   if (proj.z > 1) { marker.style.display = 'none'; return; }
@@ -229,7 +234,7 @@ function updateMarker() {
 
 // ---------- Schwebende Zahlen (Ernte, Verkauf) ----------
 const labels = [];
-const nearFarm = () => Math.hypot(cam.x - FARM_C.x, cam.z - FARM_C.z) < 90 && cam.dist < 200;
+const nearFarm = () => { const c = farmCenter(); return Math.hypot(cam.x - c.x, cam.z - c.z) < 90 + c.span * 0.4 && cam.dist < 210; };
 const soundVol = () => Math.max(0.35, Math.min(1, 140 / cam.dist));
 function floatLabel(x, y, z, text, kind, delay) {
   const el = document.createElement('div'); el.className = `float-label ${kind}`; el.textContent = text;

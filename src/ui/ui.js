@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -139,7 +139,7 @@ export function createUI(api) {
 
   function values(s, e) {
     const cap = E.storageCap(s);
-    const nextCost = s.fields.length < FIELD_SLOTS ? fieldCost(s.fields.length) : 0;
+    const nextCost = s.fields.length < maxFields(s) ? fieldCost(s.fields.length) : 0;
     const V = {
       quality: `${Math.round(s.quality)}${trendArrow(s.quality, e.qualityTarget)}`, qualityW: s.quality,
       equip: `${Math.round(s.equipment)}${trendArrow(0, e.equipPerDay * 3)}`, equipW: s.equipment,
@@ -188,6 +188,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
     body.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.goto)));
+    body.querySelectorAll('[data-landfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'land', id: b.dataset.landfly }, true)));
   }
 
   function act(a, arg) {
@@ -199,11 +200,13 @@ export function createUI(api) {
     else if (a === 'buyp') r = E.buyProperty(s, arg);
     else if (a === 'sellp') { if (!confirm('Immobilie wirklich verkaufen? Du bekommst 92 % des Werts.')) return; r = E.sellProperty(s, arg); }
     else if (a === 'unlock') r = E.unlockStrain(s, arg);
+    else if (a === 'land') r = E.buyLand(s, arg);
+    else if (a === 'gh') r = E.buildGreenhouse(s, +arg);
     else if (a === 'plant') { const [i, id] = arg.split(':'); r = E.plantStrain(s, i === 'all' ? 'all' : +i, id); }
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'field') api.showBuild('feld'); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -264,10 +267,15 @@ export function createUI(api) {
         ${slider('qualitaet')}${slider('wartung')}${slider('automation')}
         <p class="small muted">Regler ändern die Schätzung sofort. Qualität, Ausrüstung und Stimmung folgen erst über die nächsten Tage.</p>`;
     } else {
-      const n = s.fields.length, fc = fieldCost(n);
-      h += `<div class="list">
-        <div class="item"><div class="ic">${icon('plantage', 24)}</div><div class="grow"><div class="t">Parzelle ${dots(n, FIELD_SLOTS)}</div><div class="s">${n < FIELD_SLOTS ? `+${Math.round(100 * 0.85 + 30 * s.quality / 100 * 1)} kg pro Ernte, braucht 2 Leute` : 'Gelände voll ausgebaut'}</div></div>
-          ${n < FIELD_SLOTS ? `<button class="btn" data-act="field" data-cost="${fc}">${dh(fc)}</button>` : ''}</div>
+      const n = s.fields.length, fc = fieldCost(n), mx = maxFields(s), gh = s.fields.filter((f) => f.gh).length;
+      h += `<div class="sec">Felder</div><div class="list">
+        <div class="item"><div class="ic">${icon('plantage', 24)}</div><div class="grow"><div class="t">Parzellen <span class="small muted">${n} / ${mx}</span></div><div class="s">${n < mx ? '+1 Feld, braucht 2 Leute' : 'Alles bepflanzt – kaufe mehr Land'}</div></div>
+          ${n < mx ? `<button class="btn" data-act="field" data-cost="${fc}">${dh(fc)}</button>` : ''}</div>
+        <div class="item"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Gewächshäuser <span class="small muted">${gh} / ${n}</span></div><div class="s">Feld antippen → Gewächshaus bauen. Schneller, mehr Ertrag, wetterfest.</div></div></div>
+      </div>
+      <div class="sec">Land dazukaufen</div><div class="list">${LAND_ORDER.map((k) => { const L = LAND[k], own = (s.land ?? []).includes(k);
+        return `<div class="item" data-landfly="${k}"><div class="ic">${icon('welt', 24)}</div><div class="grow"><div class="t">${L.name} <span class="small muted">· ${L.rects.length} Felder</span></div><div class="s ell">${L.text}</div></div>${own ? '<span class="small good">gekauft</span>' : `<button class="btn small" data-act="land" data-arg="${k}" data-cost="${L.cost}">${dh(L.cost)}</button>`}</div>`; }).join('')}</div>
+      <div class="sec">Gebäude</div><div class="list">
         ${Object.entries(UPGRADES).filter(([, u]) => !u.luxus).map(([k, u]) => upgradeRow(s, k, u)).join('')}
       </div>`;
     }
@@ -445,6 +453,13 @@ export function createUI(api) {
         <div class="split"><div class="stat"><span>${o ? 'Aktueller Wert' : 'Kaufpreis'}</span><b>${dh(o ? o.value : p.price)}</b></div><div class="stat"><span>Netto pro Tag</span><b class="good">${sign(E.propertyIncome(s, p) - p.upkeep)} DH</b></div>
         <div class="stat"><span>Art</span><b>${p.kind}</b></div><div class="stat"><span>${o ? 'Bisher verdient' : 'Benötigter Ruf'}</span><b>${o ? dh(o.earned) : p.minRep}</b></div></div>
         <div style="margin-top:10px">${o ? `<button class="btn ghost wide" data-act="sellp" data-arg="${p.id}">Verkaufen für ${dh(o.value * 0.92)}</button>` : `<button class="btn wide" data-act="buyp" data-arg="${p.id}" data-cost="${p.price}" data-rep="${p.minRep}">Kaufen für ${dh(p.price)}</button>`}</div>`;
+    } else if (d.kind === 'land') {
+      const L = LAND[d.id], own = (s.land ?? []).includes(d.id);
+      setHead(L.name, 'welt');
+      body.innerHTML = `<p class="muted" style="margin:0 0 10px">${L.text}</p>
+        <div class="split"><div class="stat"><span>Neue Felder</span><b>${L.rects.length}</b></div><div class="stat"><span>Preis</span><b>${dh(L.cost)}</b></div></div>
+        <p class="small muted">Nach dem Kauf verschwindet der Wildwuchs, Zaun oder Mauer wachsen mit, und du kannst dort Parzellen bepflanzen.</p>
+        ${own ? '<p class="small good">Gehört dir.</p>' : `<button class="btn wide" data-act="land" data-arg="${d.id}" data-cost="${L.cost}">Land kaufen für ${dh(L.cost)}</button>`}`;
     } else if (d.kind === 'field' || d.kind === 'buyfield') {
       if (d.kind === 'buyfield' || d.idx >= s.fields.length) {
         const c = fieldCost(s.fields.length);
@@ -459,7 +474,10 @@ export function createUI(api) {
           <div class="strain-pick">${s.strains.map((id) => { const x = strainOf(id); return `<button class="${id === f.strain ? 'on' : ''}" data-act="plant" data-arg="${d.idx}:${id}">${strainIcon(x, 24)}${x.name}</button>`; }).join('')}</div>
           <div class="split"><div class="stat"><span>Wachstum</span><b data-v="fStage"></b></div><div class="stat"><span>Ernte in etwa</span><b data-v="fLeft"></b></div>
           <div class="stat"><span>Qualität</span><b data-v="quality"></b></div><div class="stat"><span>Effizienz</span><b data-v="eff"></b></div></div>
-          <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es unter Plantage → Sorten.</p>`;
+          <div class="sec">Gewächshaus</div>
+          <div class="item"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">${GREENHOUSE[f.gh ?? 0].name} ${dots(f.gh ?? 0, 3)}</div><div class="s">${(f.gh ?? 0) ? `+${Math.round(GREENHOUSE[f.gh].grow * 100)} % Wachstum, +${Math.round(GREENHOUSE[f.gh].yield * 100)} % Ertrag, wetterfest` : 'Unter freiem Himmel – Hitze und Mehltau treffen dieses Feld.'}</div></div>
+            ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
+          <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
     } else {
       const uk = d.id === 'haus' ? 'anwesen' : d.id, u = UPGRADES[uk], info = d.id === 'haus' ? { name: u.levels[s.upgrades.anwesen ?? 0].name, icon: 'immobilien', text: `${BUILD_INFO.haus.text} ${u.text}` } : u;

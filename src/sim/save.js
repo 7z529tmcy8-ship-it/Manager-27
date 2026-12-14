@@ -20,7 +20,7 @@ export function load(storage = globalThis.localStorage) {
     s.lagen ??= []; s.flags ??= {};
     s.nid ??= 0; for (const n of s.log) { if (!n.id) n.id = ++s.nid; n.cat ??= 'betrieb'; }
     s.readId ??= s.nid;
-    s.custom ??= []; setCustom(s.custom);
+    s.custom ??= []; setCustom(s.custom); s.land ??= [];
     s.lagen = s.lagen.filter((l) => l.id !== 'pruefung');
     return s;
   } catch { return null; }

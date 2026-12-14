@@ -3,8 +3,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB, disposeGroup } from './voxel.js';
 import * as M from './models.js';
-import { FIELD_RECTS, FARM, C } from './map.js';
-import { FIELD_SLOTS, strainOf } from '../sim/data.js';
+import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd } from './map.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE } from '../sim/data.js';
 
 const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
@@ -25,24 +25,23 @@ export function createFarm(mats, root) {
   pb.box(0, 0.25, 0, 0.9, 0.35, 0.9, 0xb8b8b8); pb.box(0, 0.55, 0, 0.7, 0.35, 0.7, 0xd8d8d8); pb.box(0, 0.85, 0, 0.45, 0.35, 0.45, 0xf0f0f0);
   pb.box(0, 1.15, 0, 0.22, 0.25, 0.22, 0xffffff);
   // Blätter mit Fingern an den Seiten (gefächert)
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; pb.box(Math.sin(a) * 0.5, 0.5, Math.cos(a) * 0.5, 0.12, 0.05, 0.42, 0xc8c8c8, 'm', { tilt: 0.35, yaw: a }); pb.box(Math.sin(a + 0.35) * 0.42, 0.48, Math.cos(a + 0.35) * 0.42, 0.08, 0.05, 0.32, 0xc0c0c0, 'm', { tilt: 0.35, yaw: a + 0.35 }); pb.box(Math.sin(a - 0.35) * 0.42, 0.48, Math.cos(a - 0.35) * 0.42, 0.08, 0.05, 0.32, 0xc0c0c0, 'm', { tilt: 0.35, yaw: a - 0.35 }); }
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; pb.box(Math.sin(a) * 0.5, 0.5, Math.cos(a) * 0.5, 0.3, 0.05, 0.42, 0xc8c8c8, 'm', { tilt: 0.35, yaw: a }); }
   const plantGeo = pb.geometry();
   const bb = new VB(); bb.at(0, 0, 0, 0, 1);
   bb.box(0, 1.0, 0, 0.32, 0.55, 0.32, 0xffffff); bb.box(0, 1.5, 0, 0.2, 0.18, 0.2, 0xf4f4f4);
-  for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) bb.box(x, 0.68, z, 0.2, 0.26, 0.2, 0xf0f0f0);
-  for (const [x, z] of [[0.24, 0.24], [-0.24, 0.24], [0.24, -0.24], [-0.24, -0.24]]) bb.box(x, 0.4, z, 0.15, 0.2, 0.15, 0xe8e8e8);
+  bb.box(0, 0.68, 0, 0.8, 0.24, 0.16, 0xf0f0f0); bb.box(0, 0.62, 0, 0.16, 0.24, 0.8, 0xf0f0f0);
   const budGeo = bb.geometry();
   const hb = new VB(); hb.at(0, 0, 0, 0, 1);
-  for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.17, 1.12, -0.06], [0.05, 1.4, 0.17], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [-0.08, 0.8, -0.33], [0.1, 1.55, 0.02]]) hb.box(x, y, z, 0.07, 0.07, 0.07, 0xff8a3a);
+  for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [0.1, 1.55, 0.02]]) hb.box(x, y, z, 0.07, 0.07, 0.07, 0xff8a3a);
   const hairGeo = hb.geometry();
   const plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const budMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
   const hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   const plantsPerField = [], offset = [];
   let total = 0;
-  for (const r of FIELD_RECTS) {
+  for (const r of ALL_RECTS) {
     const pts = [];
-    for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.5) for (let x = r.x - r.w / 2 + 1; x < r.x + r.w / 2 - 0.5; x += 1.1) pts.push([x + ((z * 7) % 1) * 0.2, z, (x - (r.x - r.w / 2)) / r.w, (z - (r.z - r.d / 2)) / r.d]);
+    for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.7) for (let x = r.x - r.w / 2 + 1; x < r.x + r.w / 2 - 0.5; x += 1.3) pts.push([x + ((z * 7) % 1) * 0.2, z, (x - (r.x - r.w / 2)) / r.w, (z - (r.z - r.d / 2)) / r.d]);
     plantsPerField.push(pts); offset.push(total); total += pts.length;
   }
   const mk = (geo, mat, shadow) => { const m = new THREE.InstancedMesh(geo, mat, total); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
@@ -59,16 +58,32 @@ export function createFarm(mats, root) {
   const anims = [];         // laufende Ernte-Wellen je Feld
   let lastS = null;
   /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */
-  function drawField(s, f, time, ov) {
+  // Feld-Index ↔ Rechteck (die Reihenfolge der Felder hängt davon ab, welches Land zuerst gekauft wurde)
+  let rmapKey = '', rToField = new Map(), fToR = [];
+  const dynOff = new Int32Array(ALL_RECTS.length).fill(-1);
+  function maps(s) {
+    const key = `${(s.land ?? []).join(',')}|${s.fields.length}`;
+    if (key === rmapKey) return;
+    rmapKey = key; const fr = fieldRects(s); rToField = new Map(fr.map((r, i) => [r.key, i])); fToR = fr.map((r) => ALL_RECTS.findIndex((a) => a.key === r.key));
+    // Nur bepflanzte Felder bekommen Instanzen – der Rest wird gar nicht gezeichnet
+    dynOff.fill(-1); let n = 0;
+    for (let f = 0; f < s.fields.length; f++) { const ri = fToR[f]; if (ri >= 0) { dynOff[ri] = n; n += plantsPerField[ri].length; } }
+    for (const m of [plants, buds, hairs]) m.count = n;
+  }
+  const riOf = (s, f) => { maps(s); return fToR[f]; };
+  function drawField(s, ri, time, ov) {
+    maps(s);
+    const fi = rToField.get(ALL_RECTS[ri].key), f = fi ?? 1e9, Y = ALL_RECTS[ri].y;
     const owned = f < s.fields.length;
-    const pts = plantsPerField[f], o = offset[f];
+    if (!owned || dynOff[ri] < 0) return;
+    const pts = plantsPerField[ri], o = dynOff[ri];
     for (let i = 0; i < pts.length; i++) {
       const k = o + i, v = ((i * 2654435761) >>> 0) % 1000 / 1000;
       let stage = owned ? s.fields[f].stage : 0, look = strainOf(owned ? s.fields[f].strain : 'beldia'), pop = 1;
       if (ov) {
         const reach = ov.t / ov.dur * 1.15 - (pts[i][2] * 0.82 + pts[i][3] * 0.18);
         if (reach < 0) { stage = 1; look = strainOf(ov.strain); }
-        else if (reach < 0.07) { stage = 1; look = strainOf(ov.strain); pop = 1 + Math.sin(reach / 0.07 * Math.PI) * 0.25 - reach / 0.07; if (!ov.popped[i]) { ov.popped[i] = 1; spawnPlantBurst(pts[i][0], pts[i][1], look, i % 3 === 0); } }
+        else if (reach < 0.07) { stage = 1; look = strainOf(ov.strain); pop = 1 + Math.sin(reach / 0.07 * Math.PI) * 0.25 - reach / 0.07; if (!ov.popped[i]) { ov.popped[i] = 1; spawnPlantBurst(pts[i][0], pts[i][1], look, i % 3 === 0, Y); } }
       }
       const g = owned ? (0.12 + Math.min(1, stage * 1.05) * (1.15 + v * 0.45)) * Math.max(0, pop) : 0;
       const w = (0.55 + g * 0.55) * look.w, show = owned && g > 0.01;
@@ -96,14 +111,14 @@ export function createFarm(mats, root) {
   }
   function updatePlants(s, time = 0) {
     lastS = s;
-    for (let f = 0; f < FIELD_SLOTS; f++) if (!anims[f]) drawField(s, f, time);
+    for (let ri = 0; ri < ALL_RECTS.length; ri++) if (!anims[ri]) drawField(s, ri, time);
     flush();
     // Frost: zufällige Funkelpunkte über reifen Blüten
     let n = 0;
     for (let f = 0; f < s.fields.length && n < NF; f++) {
       const st = s.fields[f].stage, look = strainOf(s.fields[f].strain);
       if (st < 0.75) continue;
-      const pts = plantsPerField[f], want = Math.floor(pts.length * look.frost * 0.35 * smooth(0.75, 1, st));
+      const ri = riOf(s, f), pts = plantsPerField[ri], Y = ALL_RECTS[ri].y, want = Math.floor(pts.length * look.frost * 0.35 * smooth(0.75, 1, st));
       for (let q = 0; q < want && n < NF; q++) {
         const p = pts[Math.floor(Math.random() * pts.length)], h = (0.12 + Math.min(1, st) * 1.4) * look.h;
         fpos[n * 3] = p[0] + (Math.random() - 0.5) * 0.4; fpos[n * 3 + 1] = Y + h * (0.75 + Math.random() * 0.4); fpos[n * 3 + 2] = p[1] + (Math.random() - 0.5) * 0.4; n++;
@@ -123,9 +138,9 @@ export function createFarm(mats, root) {
   for (let k = 0; k < NP; k++) { tmp.position.set(0, -50, 0); tmp.scale.setScalar(0.001); tmp.updateMatrix(); parts.setMatrixAt(k, tmp.matrix); parts.setColorAt(k, pc.set(0xffffff)); }
   function spawn(o) { const k = pi, p = P[k]; pi = (pi + 1) % NP; Object.assign(p, { t: 0, delay: 0, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 10 }, o); pc.setRGB(...o.col).convertSRGBToLinear(); parts.setColorAt(k, pc); parts.instanceColor.needsUpdate = true; }
   let target = { x: SPOTS.lager.x, z: SPOTS.lager.z };
-  function spawnPlantBurst(x, z, look, fly) {
-    const top = Y + 1.3 * look.h;
-    for (let q = 0; q < 2; q++) spawn({ mode: 0, x, y: top - 0.3, z, vx: (Math.random() - 0.5) * 2.4, vy: 2.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 2.4, life: 0.9 + Math.random() * 0.4, size: 0.16 + Math.random() * 0.08, col: look.tint });
+  function spawnPlantBurst(x, z, look, fly, gy = Y) {
+    const top = gy + 1.3 * look.h;
+    for (let q = 0; q < 2; q++) spawn({ mode: 0, gy, x, y: top - 0.3, z, vx: (Math.random() - 0.5) * 2.4, vy: 2.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 2.4, life: 0.9 + Math.random() * 0.4, size: 0.16 + Math.random() * 0.08, col: look.tint });
     if (fly) spawn({ mode: 1, x, y: top, z, sx: x, sy: top, sz: z, life: 1.1 + Math.random() * 0.5, size: 0.22, col: look.bud, delay: Math.random() * 0.25 });
   }
   function updateParticles(dt) {
@@ -138,7 +153,7 @@ export function createFarm(mats, root) {
       let sc = p.size;
       if (p.mode === 0) {
         p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-        if (p.y < Y + 0.05) { p.y = Y + 0.05; p.vx *= 0.5; p.vz *= 0.5; p.vy = 0; }
+        if (p.y < (p.gy ?? Y) + 0.05) { p.y = (p.gy ?? Y) + 0.05; p.vx *= 0.5; p.vz *= 0.5; p.vy = 0; }
         sc *= Math.min(1, (p.life - p.t) * 3);
       } else if (p.mode === 1) {
         // Bogen zum Trockenhaus / Lager
@@ -185,29 +200,66 @@ export function createFarm(mats, root) {
 
   /** Ernte-Animation starten (die Ernte selbst ist schon passiert) */
   function harvestFx(f, strain) {
-    if (f >= FIELD_SLOTS) return;
-    anims[f] = { t: 0, dur: 2.6, strain, popped: new Uint8Array(plantsPerField[f].length) };
+    if (!lastS) return;
+    const ri = riOf(lastS, f); if (ri == null || ri < 0) return;
+    anims[ri] = { t: 0, dur: 2.6, strain, popped: new Uint8Array(plantsPerField[ri].length) };
   }
   /** Jedes Bild: Wellen, Partikel, Lagerstapel. Gibt zurück, wie viele Blüten gerade angekommen sind (für Ton). */
   function update(dt, time, s) {
     target = s.upgrades.trockner > 0 ? { x: SPOTS.trockner.x + 2, z: SPOTS.trockner.z } : { x: SPOTS.lager.x + 5, z: SPOTS.lager.z };
     let any = false;
-    for (let f = 0; f < FIELD_SLOTS; f++) {
-      const a = anims[f]; if (!a) continue;
+    for (let ri = 0; ri < ALL_RECTS.length; ri++) {
+      const a = anims[ri]; if (!a) continue;
       a.t += dt; any = true;
-      drawField(s, f, time, a.t < a.dur * 1.25 ? a : null);
-      if (a.t >= a.dur * 1.25) anims[f] = null;
+      drawField(s, ri, time, a.t < a.dur * 1.25 ? a : null);
+      if (a.t >= a.dur * 1.25) anims[ri] = null;
     }
     if (any) flush();
     updateStock(s, dt);
     return updateParticles(dt);
   }
-  const fieldCenter = (f) => FIELD_RECTS[f];
+  const fieldCenter = (f) => (lastS ? fieldRects(lastS)[f] : ALL_RECTS[0]) ?? ALL_RECTS[0];
+
+  /** Gewächshaus über einem Feld: 1 Folientunnel, 2 Glashaus, 3 Hightech-Halle mit Pflanzenlicht */
+  function greenhouse(b, r, L) {
+    if (!L) return;
+    const Yr = r.y, x0 = r.x - r.w / 2 - 0.3, x1 = r.x + r.w / 2 + 0.3, z0 = r.z - r.d / 2 - 0.3, z1 = r.z + r.d / 2 + 0.3, W = x1 - x0, D = z1 - z0;
+    if (L === 1) {
+      const h = 3.4;
+      for (let x = x0; x <= x1 + 0.01; x += 2.5) {
+        b.boxM(x, Yr, z0 + 0.1, 0.12, h * 0.75, 0.12, 0xdadada, 'c'); b.boxM(x, Yr, z1 - 0.1, 0.12, h * 0.75, 0.12, 0xdadada, 'c');
+        b.boxM(x, Yr + h, r.z, 0.12, 0.12, D * 0.62, 0xdadada, 'c');
+      }
+      b.at(r.x, Yr + h * 0.72, z0 + D * 0.12, 0, 1); b.box(0, 0, 0, W, 0.06, D * 0.32, 0xf2f6f8, 'g', { tilt: 0.55 });
+      b.at(r.x, Yr + h * 0.72, z1 - D * 0.12, 0, 1); b.box(0, 0, 0, W, 0.06, D * 0.32, 0xf2f6f8, 'g', { tilt: -0.55 });
+      b.at(0, 0, 0, 0, 1);
+      b.boxM(r.x, Yr + h - 0.05, r.z, W, 0.06, D * 0.42, 0xf2f6f8, 'g');
+      b.boxM(r.x, Yr, z0 + 0.05, W, h * 0.75, 0.05, 0xf2f6f8, 'g'); b.boxM(r.x, Yr, z1 - 0.05, W, h * 0.75, 0.05, 0xf2f6f8, 'g');
+      return;
+    }
+    const h = L === 2 ? 3.2 : 4.6;
+    for (let x = x0; x <= x1 + 0.01; x += 3) for (const z of [z0, z1]) b.boxM(x, Yr, z, 0.18, h, 0.18, L === 3 ? 0x2a2f3a : 0xe8e8e8, 'c');
+    for (let z = z0; z <= z1 + 0.01; z += 3) for (const x of [x0, x1]) b.boxM(x, Yr, z, 0.18, h, 0.18, L === 3 ? 0x2a2f3a : 0xe8e8e8, 'c');
+    b.boxM(r.x, Yr, z0, W, h, 0.06, 0xbfe4ee, 'g'); b.boxM(r.x, Yr, z1, W, h, 0.06, 0xbfe4ee, 'g');
+    b.boxM(x0, Yr, r.z, 0.06, h, D, 0xbfe4ee, 'g'); b.boxM(x1, Yr, r.z, 0.06, h, D, 0xbfe4ee, 'g');
+    if (L === 2) {
+      b.at(r.x, Yr + h, z0 + D * 0.25, 0, 1); b.box(0, 0, 0, W, 0.06, D * 0.56, 0xbfe4ee, 'g', { tilt: 0.38 });
+      b.at(r.x, Yr + h, z1 - D * 0.25, 0, 1); b.box(0, 0, 0, W, 0.06, D * 0.56, 0xbfe4ee, 'g', { tilt: -0.38 });
+      b.at(0, 0, 0, 0, 1);
+      b.boxM(r.x, Yr + h + D * 0.2, r.z, W + 0.2, 0.18, 0.18, 0xe8e8e8, 'c');
+    } else {
+      b.boxM(r.x, Yr + h, r.z, W + 0.2, 0.12, D + 0.2, 0xbfe4ee, 'g');
+      for (let x = x0 + 1.5; x < x1; x += 3) b.boxM(x, Yr + h - 0.05, r.z, 0.12, 0.1, D, 0x2a2f3a, 'c');
+      for (let z = z0 + 2; z < z1 - 1; z += 2.5) b.boxM(r.x, Yr + h - 0.45, z, W - 1.5, 0.12, 0.22, 0xff4fd8, 'e');
+      b.boxM(x1 + 0.6, Yr + 1, r.z - 2, 1, 1.6, 1.6, 0x5a5a5a, 'c'); b.boxM(x1 + 0.6, Yr + 1, r.z + 2, 1, 1.6, 1.6, 0x5a5a5a, 'c');
+      b.boxM(x1 + 1.15, Yr + 1.8, r.z - 2, 0.1, 1.1, 1.1, 0x2a2a2a); b.boxM(x1 + 1.15, Yr + 1.8, r.z + 2, 0.1, 1.1, 1.1, 0x2a2a2a);
+    }
+  }
 
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0)]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -216,22 +268,37 @@ export function createFarm(mats, root) {
     const u = s.upgrades;
     const st = new VB();
 
-    // Felder: Beete + Bewässerungsrinnen / freie Parzelle mit Schild
-    FIELD_RECTS.forEach((r, i) => {
-      const b = new VB();
+    // Felder: Beete, Bewässerung, Gewächshäuser / freie Parzelle mit Schild / gepflügte Reserve
+    const rects = fieldRects(s);
+    rects.forEach((r, i) => {
+      const b = new VB(), Yr = r.y;
       if (i < s.fields.length) {
-        for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.5) b.boxM(r.x, Y, z, r.w - 1, 0.18, 1.0, 0x6a4428);
-        // Holzpfosten an den Ecken
-        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(r.x + dx * (r.w / 2), Y, r.z + dz * (r.d / 2), 0.25, 1.1, 0.25, 0x7a5a3a);
-        if (u.bewaesserung > 0) { b.boxM(r.x, Y + 0.05, r.z - r.d / 2 + 0.2, r.w, 0.25, 0.25, 0x5a5a5a, 'c'); for (let x = r.x - r.w / 2 + 2; x < r.x + r.w / 2; x += 4) b.boxM(x, Y, r.z - r.d / 2 + 0.2, 0.2, 0.5, 0.2, 0x3a6ab0); }
+        for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.7) b.boxM(r.x, Yr, z, r.w - 1, 0.18, 1.1, 0x6a4428);
+        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(r.x + dx * (r.w / 2), Yr, r.z + dz * (r.d / 2), 0.25, 1.1, 0.25, 0x7a5a3a);
+        if (u.bewaesserung > 0) { b.boxM(r.x, Yr + 0.05, r.z - r.d / 2 + 0.2, r.w, 0.25, 0.25, 0x5a5a5a, 'c'); for (let x = r.x - r.w / 2 + 2; x < r.x + r.w / 2; x += 4) b.boxM(x, Yr, r.z - r.d / 2 + 0.2, 0.2, 0.5, 0.2, 0x3a6ab0); }
+        greenhouse(b, r, s.fields[i].gh ?? 0);
         pickGroup(b, { kind: 'field', idx: i });
-      } else if (i === s.fields.length && i < FIELD_SLOTS) {
-        for (let z = r.z - r.d / 2 + 1; z < r.z + r.d / 2; z += 3) b.boxM(r.x, Y, z, r.w - 2, 0.12, 0.5, 0x7a5032);
-        b.at(r.x + r.w / 2 - 2, Y, r.z + r.d / 2 - 1, 0.2); M.forSaleSign(b);
-        pickGroup(b, { kind: 'buyfield', idx: i });
+      } else {
+        for (let z = r.z - r.d / 2 + 1; z < r.z + r.d / 2; z += 3) b.boxM(r.x, Yr, z, r.w - 2, 0.12, 0.5, 0x7a5032);
+        if (i === s.fields.length) { b.at(r.x + r.w / 2 - 2, Yr, r.z + r.d / 2 - 1, 0.2); M.forSaleSign(b); pickGroup(b, { kind: 'buyfield', idx: i }); }
+        else built.add(b.build(mats));
       }
     });
-
+    // Unverkauftes Land: Wildwuchs, Grenzpflöcke, Verkaufsschild
+    for (const k of LAND_ORDER) {
+      if ((s.land ?? []).includes(k)) continue;
+      const L = LAND[k], R0 = L.region, b = new VB();
+      for (let q = 0; q < 70; q++) {
+        const x = R0.x0 + 2 + rnd(q, k.length * 7) * (R0.x1 - R0.x0 - 4), z = R0.z0 + 2 + rnd(k.length * 3, q * 1.7) * (R0.z1 - R0.z0 - 4), y = heightAt(x, z), r = rnd(x, z);
+        b.at(x, y, z, r * 6);
+        if (r < 0.45) M.bush(b, r * 50); else if (r < 0.6) M.rock(b, r * 30); else if (r < 0.75) M.agave(b, r * 9);
+        else { b.box(0, 0, 0, 0.6, 2 + r * 2, 0.6, 0x8a9a52); b.box(0.8, 0, 0.4, 0.5, 1.5 + r, 0.5, 0x9aa860); }
+      }
+      for (const [x, z] of [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]]) { const y = heightAt(x, z); b.boxM(x, y, z, 0.25, 1.4, 0.25, 0xeeeeee); b.boxM(x, y + 1, z, 0.3, 0.3, 0.3, 0xd02020); }
+      const cx = (R0.x0 + R0.x1) / 2, cz = (R0.z0 + R0.z1) / 2;
+      b.at(cx, heightAt(cx, cz), cz, 0.3); b.box(0, 0, 0, 1, 14, 1, 0x7a5a3a); b.box(0, 9, 0.8, 16, 6, 0.6, 0xff5a3c); b.box(0, 11, 1.15, 12, 1, 0.2, 0xffffff); b.box(0, 13, 1.15, 8, 1, 0.2, 0xffffff);
+      pickGroup(b, { kind: 'land', id: k });
+    }
     // Wohnhaus (immer)
     { const b = new VB(), p = SPOTS.haus, A = u.anwesen ?? 0;
       if (A === 0) { b.at(p.x, Y, p.z, Math.PI / 2); M.adobeHouse(b, 36, 26, 2, 0xd4bd90, 101); b.at(p.x + 6, Y, p.z + 6, 0); M.pickup(b, 0xe8e4da); }
@@ -365,28 +432,58 @@ export function createFarm(mats, root) {
     }
     // Paletten unter dem Lagerbestand
     { const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } built.add(b.build(mats)); }
-    // Sicherung: Mauer, Tor, Wachtürme
+    // Sicherung: Zaun oder Mauer entlang der Außenkanten von Hof und gekauftem Land, Tor im Osten, Wachtürme an den Ecken
     {
-      const b = new VB(), L = u.sicherung;
-      const { x0, z0, x1, z1, gate } = FARM;
-      if (L === 0) {
-        for (let x = x0; x <= x1; x += 4) { b.boxM(x, Y, z0, 0.25, 1.3, 0.25, 0x7a5a3a); b.boxM(x, Y, z1, 0.25, 1.3, 0.25, 0x7a5a3a); }
-        for (let z = z0; z <= z1; z += 4) { b.boxM(x0, Y, z, 0.25, 1.3, 0.25, 0x7a5a3a); if (Math.abs(z - gate.z) > 5) b.boxM(x1, Y, z, 0.25, 1.3, 0.25, 0x7a5a3a); }
-        b.boxM((x0 + x1) / 2, Y + 1, z0, x1 - x0, 0.08, 0.08, 0x5a4a34); b.boxM((x0 + x1) / 2, Y + 1, z1, x1 - x0, 0.08, 0.08, 0x5a4a34); b.boxM(x0, Y + 1, (z0 + z1) / 2, 0.08, 0.08, z1 - z0, 0x5a4a34);
-      } else {
-        const hh = L === 1 ? 2.2 : 3, col = 0xc2a06a;
-        b.boxM((x0 + x1) / 2, Y, z0, x1 - x0, hh, 0.6, col); b.boxM((x0 + x1) / 2, Y, z1, x1 - x0, hh, 0.6, col);
-        b.boxM(x0, Y, (z0 + z1) / 2, 0.6, hh, z1 - z0, col);
-        b.boxM(x1, Y, (z0 + gate.z - 5) / 2, 0.6, hh, gate.z - 5 - z0, col); b.boxM(x1, Y, (gate.z + 5 + z1) / 2, 0.6, hh, z1 - gate.z - 5, col);
+      const b = new VB(), L = u.sicherung, gate = FARM.gate;
+      const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region)];
+      const hh = L === 0 ? 1.3 : L === 1 ? 2.2 : 3, col = 0xc2a06a;
+      regs.forEach((R0, ri) => {
+        const edges = [[R0.x0, R0.z0, R0.x1, R0.z0, 0, -1], [R0.x0, R0.z1, R0.x1, R0.z1, 0, 1], [R0.x0, R0.z0, R0.x0, R0.z1, -1, 0], [R0.x1, R0.z0, R0.x1, R0.z1, 1, 0]];
+        for (const [ax, az, bx, bz, nx, nz] of edges) {
+          const len = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.round(len / 2));
+          for (let q = 0; q < steps; q++) {
+            const t = (q + 0.5) / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+            if (regs.some((o, oi) => oi !== ri && inRegion(x + nx * 1.2, z + nz * 1.2, o))) continue;      // gemeinsame Kante
+            if (ri === 0 && nx === 1 && Math.abs(z - gate.z) < 5) continue;                                // Tor
+            const y = Math.min(heightAt(x, z), R0 === LAND.hof.region ? Y : 99), along = nz !== 0;
+            if (L === 0) { if (q % 2 === 0) b.boxM(x, y, z, 0.25, hh, 0.25, 0x7a5a3a); b.boxM(x, y + 1, z, along ? len / steps : 0.08, 0.08, along ? 0.08 : len / steps, 0x5a4a34); }
+            else b.boxM(x, y, z, along ? len / steps + 0.05 : 0.6, hh, along ? 0.6 : len / steps + 0.05, col);
+          }
+        }
+        if (L === 2) for (const [x, z] of [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]]) {
+          if (regs.some((o, oi) => oi !== ri && inRegion(x, z, o, -0.5))) continue;
+          const y = heightAt(x, z);
+          for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);
+          b.boxM(x, y + 7, z, 3, 0.3, 3, 0x8a6440); b.boxM(x, y + 7.3, z, 3, 1, 0.2, 0x8a6440); b.boxM(x, y + 8.6, z, 3.4, 0.3, 3.4, 0x7a5a3a);
+          b.boxM(x, y + 8.2, z + 1.5, 0.3, 0.3, 0.3, 0xfff0b0, 'e');
+        }
+      });
+      if (L > 0) {
+        const x1 = FARM.x1;
         b.boxM(x1, Y, gate.z - 5.4, 1.2, hh + 1.2, 1.2, 0xd4bd90); b.boxM(x1, Y, gate.z + 5.4, 1.2, hh + 1.2, 1.2, 0xd4bd90);
         b.boxM(x1 + 0.3, Y, gate.z - 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e); b.boxM(x1 + 0.3, Y, gate.z + 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e);
-        if (L === 2) for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
-          for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, Y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);
-          b.boxM(x, Y + 7, z, 3, 0.3, 3, 0x8a6440); b.boxM(x, Y + 7.3, z, 3, 1, 0.2, 0x8a6440); b.boxM(x, Y + 8.6, z, 3.4, 0.3, 3.4, 0x7a5a3a);
-          b.boxM(x, Y + 8.2, z + 1.5, 0.3, 0.3, 0.3, 0xfff0b0, 'e');
-        }
       }
       pickGroup(b, { kind: 'building', id: 'sicherung' });
+    }
+    // Der Hof wächst mit: Steinwege und Laternen, Arbeiterlager vor dem Tor, Fahrzeuge und Fahnen
+    {
+      const n = s.fields.length, b = new VB();
+      if (n >= 5) {
+        for (let z = -30; z <= 38; z += 2.2) b.boxM(-46, Y + 0.02, z, 5, 0.08, 2, (Math.round(z / 2.2) & 1) ? 0xd8c8a8 : 0xcbb894);
+        for (let z = -28; z <= 34; z += 9) for (const x of [-49, -43]) { b.boxM(x, Y, z, 0.2, 2.6, 0.2, 0x2a2a2a); b.boxM(x, Y + 2.6, z, 0.45, 0.45, 0.45, 0xfff0b0, 'e'); }
+      }
+      if (n >= 9) {
+        const cx = -24, cz = -22;
+        for (let k = 0; k < 3; k++) { b.at(cx + k * 5 - 5, Y, cz - (k % 2) * 3, 0.2 * k); b.box(0, 0, 0, 12, 0.4, 16, 0x8a6440); b.box(-3, 0.4, 0, 0.5, 9, 16, [0xd8c8a0, 0x6a8a5a, 0xc0a070][k], 'm', { tilt: 0 }); b.box(0, 7, 0, 13, 0.6, 16.4, [0xd8c8a0, 0x6a8a5a, 0xc0a070][k]); b.box(0, 0.4, 0, 11, 7, 15, [0xe8d8b0, 0x7a9a6a, 0xd0b080][k]); }
+        b.at(cx, Y, cz + 9, 0); b.box(0, 0, 0, 4, 1, 4, 0x5a5a5a); b.box(0, 1, 0, 2, 1.2, 2, 0xff8a2a, 'e');
+        for (let k = 0; k < 2; k++) { b.at(cx + 10, Y, cz - 6 + k * 6, 0); b.box(0, 0, 0, 1, 6, 1, 0x8a6440); b.box(0, 6, 0, 9, 9, 9, 0xe8e8e8, 'c'); b.box(0, 15, 0, 7, 1, 7, 0x3a6ab0); }
+      }
+      if (n >= 16) {
+        b.at(-20, Y, -40, Math.PI / 2); M.truck(b, 0x3a6ab0, 0x8a6440); b.at(-20, Y, -47, Math.PI / 2); M.truck(b, 0xd8a040, 0x9a7a58);
+        for (const z of [-12, -16]) { b.boxM(-28, Y, z, 0.25, 9, 0.25, 0xd8d6cc, 'c'); b.boxM(-27, Y + 7, z, 1.8, 1.2, 0.08, 0xff5a3c); }
+      }
+      if (n >= 22) { b.at(-27, Y, -40, 0.4); M.sportsCar(b, 0x1a1a1a); b.at(-27, Y, -34, -0.3); M.pickup(b, 0x22252c); }
+      if (!b.empty) built.add(b.build(mats));
     }
     // Firmenschild am Tor
     if (s.company) {

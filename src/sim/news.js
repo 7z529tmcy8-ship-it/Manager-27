@@ -44,11 +44,11 @@ export const LAGEN = {
   },
   mehltau: {
     cat: 'betrieb', title: 'Mehltau auf den Feldern', tab: 'plantage', bar: 'Befall',
-    hint: 'Wartungsbudget auf mindestens 50 % und Qualitätsinvestition auf mindestens 35 % stellen.',
+    hint: 'Wartungsbudget auf mindestens 50 % und Qualitätsinvestition auf mindestens 35 % stellen. Gewächshäuser sind geschützt.',
     chance: (s) => (s.equipment < 45 || s.sliders.qualitaet < 30 ? 0.12 : 0.01),
     start: (s, l) => { l.progress = 30; addMod(s, 'growth', -0.2, 24 * 30, 'Mehltau'); return 'Weißer Belag auf den Blättern. Die Pflanzen wachsen langsamer.'; },
     hour: (s) => (s.sliders.wartung >= 50 && s.sliders.qualitaet >= 35 ? -1.4 : 0.5),
-    full: (s) => { s.fields.forEach((f) => (f.stage *= 0.5)); removeMod(s, 'Mehltau'); return { text: 'Der Mehltau hat die Felder stark geschädigt – halbe Ernte verloren.', kind: 'bad' }; },
+    full: (s) => { s.fields.forEach((f) => { if (!f.gh) f.stage *= 0.5; }); removeMod(s, 'Mehltau'); return { text: 'Der Mehltau hat die Felder stark geschädigt – halbe Ernte verloren.', kind: 'bad' }; },
     empty: (s) => { removeMod(s, 'Mehltau'); return { text: 'Der Mehltau ist besiegt. Die Felder wachsen wieder normal.', kind: 'good' }; },
   },
   preiskampf: {
@@ -81,7 +81,7 @@ export const LAGEN = {
   },
   hitze: {
     cat: 'betrieb', title: 'Hitzewelle', tab: 'plantage', days: 4,
-    hint: 'Bewässerung ausbauen – sie halbiert den Schaden.',
+    hint: 'Bewässerung ausbauen – sie halbiert den Schaden. Gewächshäuser sind geschützt.',
     chance: () => 0.04,
     start: (s) => { const g = s.upgrades.bewaesserung ? -0.15 : -0.35; addMod(s, 'growth', g, 24 * 4, 'Hitzewelle'); return `Über 40 Grad im Rif. Die Pflanzen wachsen ${Math.round(-g * 100)} % langsamer.`; },
     end: () => ({ text: 'Die Hitzewelle ist vorbei.', kind: 'info' }),

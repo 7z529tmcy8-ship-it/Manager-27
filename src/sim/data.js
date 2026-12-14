@@ -1,13 +1,41 @@
 // Spieldaten: Ausbaustufen, Immobilien, Namen. Alle Personen, Orte und Firmen sind erfunden.
 
 export const HOURS = 24;
-export const FIELD_SLOTS = 8;          // so viele Parzellen passen auf das Gelände
+export const FIELD_SLOTS = 8;          // Parzellen auf dem Start-Hof (mit Landkauf bis zu 30)
 export const CYCLE_DAYS = 5;           // Tage von Aussaat bis Ernte (bei voller Effizienz)
 export const YIELD_PER_FIELD = 100;     // kg pro Ernte und Parzelle (bei mittlerer Qualität)
 export const BASE_PRICE = 70;          // DH pro kg, Mittelwert des Marktes
 
 /** Kosten der nächsten Parzelle (n = Anzahl vorhandener Parzellen) */
-export const fieldCost = (n) => Math.round(9000 * Math.pow(1.38, Math.max(0, n - 2)) / 100) * 100;
+export const fieldCost = (n) => Math.round(9000 * (1 + Math.max(0, n - 2) * 0.45) / 100) * 100;
+
+// ---------- Land: Hof + kaufbare Landstücke (Meter, Weltkoordinaten) ----------
+const R = (x, z, w, d, y = 2) => ({ x, z, w, d, y });
+export const LAND = {
+  hof: { id: 'hof', name: 'Hof', region: { x0: -118, z0: -56, x1: -30, z1: 36 }, cost: 0,
+    rects: [[1, 1], [1, 2], [0, 1], [0, 2], [1, 0], [1, 3], [0, 0], [0, 3]].map(([c, r]) => R(-101 + c * 25, -40 + r * 19, 22, 15)) },
+  fluss: { id: 'fluss', name: 'Flussufer', region: { x0: -30, z0: 2, x1: 14, z1: 38 }, cost: 25000, grow: 0.1,
+    text: 'Fruchtbarer Boden am Fluss. Pflanzen hier wachsen 10 % schneller.', rects: [R(-17, 12, 20, 14), R(2, 12, 16, 14), R(-17, 28, 20, 14), R(2, 28, 16, 14)] },
+  west: { id: 'west', name: 'Westebene', region: { x0: -172, z0: -56, x1: -118, z1: 12 }, cost: 40000,
+    text: 'Weite, ebene Fläche westlich vom Hof. Viel Platz für sechs Felder.', rects: [R(-133, -21, 22, 15), R(-133, -2, 22, 15), R(-158, -21, 22, 15), R(-158, -2, 22, 15), R(-133, -40, 22, 15), R(-158, -40, 22, 15)] },
+  sued: { id: 'sued', name: 'Südwiese', region: { x0: -118, z0: 36, x1: -50, z1: 74 }, cost: 55000,
+    text: 'Sonnige Wiese Richtung Küste. Sechs Felder mit Meeresbrise.', rects: [R(-62, 46, 20, 13), R(-84, 46, 20, 13), R(-106, 46, 20, 13), R(-62, 63, 20, 13), R(-84, 63, 20, 13), R(-106, 63, 20, 13)] },
+  nord: { id: 'nord', name: 'Bergterrasse', region: { x0: -66, z0: -110, x1: -30, z1: -56 }, cost: 80000, price: 0.12,
+    text: 'Terrassen am Hang. Die Höhenlage macht die Ernte 12 % wertvoller.', rects: [R(-57, -68, 14, 13, 3), R(-40, -68, 14, 13, 3), R(-57, -84, 14, 13, 4.5), R(-40, -84, 14, 13, 4.5), R(-57, -100, 14, 13, 6), R(-40, -100, 14, 13, 6)] },
+};
+export const LAND_ORDER = ['fluss', 'west', 'sued', 'nord'];
+/** Felder in Kauf-Reihenfolge: erst der Hof, dann die Landstücke in der Reihenfolge, in der sie gekauft wurden */
+export const fieldRects = (s) => ['hof', ...(s.land ?? [])].flatMap((k) => LAND[k].rects.map((r, i) => ({ ...r, parcel: k, key: `${k}:${i}` })));
+export const maxFields = (s) => fieldRects(s).length;
+export const ALL_RECTS = ['hof', ...LAND_ORDER].flatMap((k) => LAND[k].rects.map((r, i) => ({ ...r, parcel: k, key: `${k}:${i}` })));
+
+// Gewächshäuser pro Feld
+export const GREENHOUSE = [
+  { name: 'Freiland', cost: 0, grow: 0, yield: 0 },
+  { name: 'Folientunnel', cost: 6000, grow: 0.1, yield: 0.05 },
+  { name: 'Glashaus', cost: 14000, grow: 0.2, yield: 0.1 },
+  { name: 'Hightech-Halle', cost: 30000, grow: 0.35, yield: 0.18 },
+];
 
 export const SLIDERS = {
   lohn:       { name: 'Löhne', low: 'Mindestlohn', high: 'Großzügig', tab: 'personal' },
@@ -24,7 +52,7 @@ export const UPGRADES = {
   lager: {
     name: 'Lagerhalle', icon: 'crate',
     text: 'Mehr Lagerplatz. Was nicht ins Lager passt, verdirbt nach der Ernte.',
-    levels: [{ cost: 0, cap: 240 }, { cost: 8500, cap: 480 }, { cost: 21000, cap: 850 }, { cost: 46000, cap: 1400 }],
+    levels: [{ cost: 0, cap: 240 }, { cost: 8500, cap: 480 }, { cost: 21000, cap: 850 }, { cost: 46000, cap: 1400 }, { cost: 85000, cap: 2200 }, { cost: 150000, cap: 3400 }],
     effect: (l) => `${l.cap} kg Lager`,
   },
   bewaesserung: {
@@ -48,7 +76,7 @@ export const UPGRADES = {
   unterkunft: {
     name: 'Unterkünfte', icon: 'house',
     text: 'Betten und Küche für die Belegschaft. Mehr Platz, bessere Stimmung.',
-    levels: [{ cost: 0, beds: 6, sat: 0 }, { cost: 7500, beds: 11, sat: 5 }, { cost: 19000, beds: 18, sat: 10 }],
+    levels: [{ cost: 0, beds: 6, sat: 0 }, { cost: 7500, beds: 11, sat: 5 }, { cost: 19000, beds: 18, sat: 10 }, { cost: 42000, beds: 30, sat: 12 }, { cost: 80000, beds: 46, sat: 15 }],
     effect: (l) => `${l.beds} Betten, +${l.sat} Stimmung`,
   },
   anwesen: {

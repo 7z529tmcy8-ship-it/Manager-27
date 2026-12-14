@@ -24,10 +24,12 @@ export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 
 export const riverHalf = (z) => 3.6 + Math.max(0, z + 60) / 180 * 2.6;
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
+import { LAND, LAND_ORDER } from '../sim/data.js';
 export const FARM = { x0: -118, z0: -56, x1: -30, z1: 36, gate: { x: -30, z: -4 } };
-// Reihenfolge: erst nah am Hof (rechte Spalte, Mitte), dann nach außen
-export const FIELD_RECTS = [[1, 1], [1, 2], [0, 1], [0, 2], [1, 0], [1, 3], [0, 0], [0, 3]]
-  .map(([c, r]) => ({ x: -101 + c * 25, z: -40 + r * 19, w: 22, d: 15 }));
+export const inRegion = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
+/** Liegt der Punkt auf Hof oder einem (kaufbaren) Landstück? */
+export const inParcel = (x, z, pad = 0) => LAND_ORDER.some((k) => inRegion(x, z, LAND[k].region, pad));
+export const FIELD_RECTS = LAND.hof.rects;
 
 export const PLACES = {
   plantage: { name: 'Deine Plantage', x: -66, z: -8 },
@@ -45,6 +47,12 @@ const FLATS = [
   [62, 50, 140, 98, 0.5],         // Hafenort
   [-146, -148, -96, -96, 5.5],    // Gut El Mansouri
   [92, -126, 128, -92, 4],        // Gehöft am Olivenhain
+  [-30, 2, 14, 38, 2.0, 6],        // Flussufer
+  [-172, -56, -118, 12, 2.0, 10],  // Westebene
+  [-118, 36, -50, 74, 2.0, 10],    // Südwiese
+  [-66, -76, -30, -56, 3.0, 1.5],  // Bergterrassen (Stufen)
+  [-66, -92, -30, -76, 4.5, 1.5],
+  [-66, -112, -30, -92, 6.0, 4],
 ];
 
 // Straßen: Punkte in Metern, Typ dirt (rot) oder mud (Lehm)
@@ -57,7 +65,6 @@ export const ROADS = [
   { t: 'mud', p: [[-72, -56], [-84, -82], [-104, -104], [-118, -116]] },
   { t: 'mud', p: [[-182, 94], [-130, 97], [-70, 99], [-20, 101], [8, 100], [36, 96], [62, 88], [84, 76], [100, 70]] },
   { t: 'mud', p: [[-44, 36], [-42, 64], [-40, 98]] },
-  { t: 'mud', p: [[-118, -10], [-150, -14], [-182, -20]] },
 ];
 
 function segDist(px, pz, ax, az, bx, bz) {
@@ -89,9 +96,9 @@ export function heightAt(x, z) {
   h = lerp(0.5, h, smooth(4, 48, d));
   const dr = Math.abs(x - riverX(z));
   h = lerp(0.5, h, smooth(riverHalf(z) + 1, riverHalf(z) + 14, dr));
-  for (const [x0, z0, x1, z1, fh] of FLATS) {
+  for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) {
     const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1);
-    const w = 1 - smooth(0, 14, Math.hypot(ex, ez));
+    const w = 1 - smooth(0, fe, Math.hypot(ex, ez));
     if (w > 0) h = lerp(h, fh, w);
   }
   return Math.max(0.5, Math.round(h * 2) / 2);
@@ -114,9 +121,9 @@ export const C = {
 export const GREEN_FIELDS = [
   { x: -150, z: -132, w: 30, d: 22 }, { x: -150, z: -104, w: 30, d: 18 }, { x: -118, z: -150, w: 26, d: 16 },
   { x: 92, z: -32, w: 26, d: 18 }, { x: 118, z: -34, w: 22, d: 18 }, { x: 100, z: 12, w: 28, d: 20 },
-  { x: -150, z: 46, w: 26, d: 20 }, { x: -120, z: 60, w: 24, d: 16 },
+  { x: -150, z: 50, w: 26, d: 20 },
 ];
-export const OLIVE_GROVES = [{ x: 140, z: -120, w: 50, d: 50 }, { x: 70, z: -128, w: 34, d: 38 }, { x: 150, z: -64, w: 40, d: 30 }, { x: -60, z: 66, w: 30, d: 24 }];
+export const OLIVE_GROVES = [{ x: 140, z: -120, w: 50, d: 50 }, { x: 70, z: -128, w: 34, d: 38 }, { x: 150, z: -64, w: 40, d: 30 }, { x: -22, z: 62, w: 24, d: 20 }];
 export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, d: 12 }];
 
 export function groundColor(x, z, h) {

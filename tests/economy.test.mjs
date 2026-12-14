@@ -167,3 +167,24 @@ test('Online-Shop: Tarn-Modus ist unauffälliger, teure Preise senken die Bestel
   assert.ok(SH.shopEstimate(b).attn < SH.shopEstimate(a).attn);
   const before = SH.shopEstimate(a).orders; SH.productOf(a, 'beldia').price = 1.8; assert.ok(SH.shopEstimate(a).orders < before);
 });
+
+import { maxFields, fieldRects, LAND } from '../src/sim/data.js';
+test('Land: kaufen erweitert die Felder bis 30, Reihenfolge nach Kauf', () => {
+  const s = E.newGame(60); s.cash = 5e6;
+  for (let i = 0; i < 6; i++) E.buyField(s);
+  assert.equal(E.buyField(s).ok, false); assert.equal(maxFields(s), 8);
+  assert.ok(E.buyLand(s, 'nord').ok); assert.equal(maxFields(s), 14); assert.equal(fieldRects(s)[8].parcel, 'nord');
+  for (const k of ['fluss', 'west', 'sued']) assert.ok(E.buyLand(s, k).ok);
+  assert.equal(maxFields(s), 30); assert.equal(E.buyLand(s, 'west').ok, false);
+  while (E.buyField(s).ok);
+  assert.equal(s.fields.length, 30);
+  for (let h = 0; h < 48; h++) E.tickHour(s);
+  assert.ok(s.fields.every((f) => f.stage >= 0));
+});
+test('Gewächshaus: schneller, wetterfest', () => {
+  const s = E.newGame(61); s.cash = 1e5;
+  assert.ok(E.buildGreenhouse(s, 0).ok); assert.ok(E.buildGreenhouse(s, 0).ok); assert.equal(s.fields[0].gh, 2);
+  E.addMod(s, 'growth', -0.35, 100, 'Hitzewelle');
+  const r = fieldRects(s);
+  assert.ok(E.fieldGrow(s, s.fields[0], r[0]) > 1.1); assert.ok(E.fieldGrow(s, s.fields[1], r[1]) < 0.7);
+});

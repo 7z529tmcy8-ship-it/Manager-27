@@ -4,7 +4,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
-import { ROADS, FIELD_RECTS, FARM, PLACES, coastZ } from './map.js';
+import { ROADS, FARM, PLACES, coastZ } from './map.js';
+import { fieldRects } from '../sim/data.js';
 import { SPOTS } from './farm.js';
 
 const FY = 2.0;
@@ -56,7 +57,7 @@ export function createLife(mats, scene, world) {
   function pickWorkerTarget(p, s) {
     const n = s.fields.length;
     if (Math.random() < 0.72 && n > 0) {
-      const r = FIELD_RECTS[Math.floor(Math.random() * n)];
+      const r = fieldRects(s)[Math.floor(Math.random() * n)];
       const row = Math.floor(rr(0, (r.d - 2) / 1.5));
       p.tx = r.x + rr(-r.w / 2 + 1, r.w / 2 - 1); p.tz = r.z - r.d / 2 + 1.2 + row * 1.5 + 0.75; p.next = 'work';
     } else {
@@ -119,7 +120,10 @@ export function createLife(mats, scene, world) {
   const lb = new VB(); lb.box(-1.2, 7, -0.5, 2, 0.8, 1.4, 0x3a6aff, 'e'); const lightBlue = lb.build(mats); police.g.add(lightBlue);
   const lr = new VB(); lr.box(1.2, 7, -0.5, 2, 0.8, 1.4, 0xff3030, 'e'); const lightRed = lr.build(mats); police.g.add(lightRed);
   // Traktor (Automatisierung)
-  const tractorB = new VB(); M.tractor(tractorB); const tractor = { g: tractorB.build(mats), t: 0, field: 0 }; tractor.g.visible = false; root.add(tractor.g);
+  const tractors = [0, 1, 2, 3, 4].map((k) => { const tb = new VB(); M.tractor(tb, [0xb83a2a, 0x3a7a3a, 0x2f5fa8, 0xd8a040, 0xb83a2a][k]); const g = tb.build(mats); g.visible = false; root.add(g); return { g, t: k * 0.37 }; });
+  const dogB = new VB(); dogB.box(0, 1.6, 0, 1.2, 1.4, 3.2, 0x5a3a22); dogB.box(0, 2.6, 1.8, 1, 1.2, 1.2, 0x5a3a22); dogB.box(0, 2.6, 2.6, 0.6, 0.5, 0.6, 0x2a1a10); dogB.box(0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18); dogB.box(-0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18);
+  for (const [x, z] of [[-0.4, -1.2], [0.4, -1.2], [-0.4, 1.1], [0.4, 1.1]]) dogB.box(x, 0, z, 0.35, 1.7, 0.35, 0x4a2a18); dogB.box(0, 2.6, -1.9, 0.3, 0.3, 1.2, 0x5a3a22, 'm', { tilt: -0.6 });
+  const dog = { g: dogB.build(mats), x: -46, z: -10, tx: -46, tz: -10, wait: 1 }; dog.g.visible = false; root.add(dog.g);
 
   // ---------- Boote ----------
   const boats = world.harborBoats.map((h) => {
@@ -180,7 +184,7 @@ export function createLife(mats, scene, world) {
         u.hip.rotation.x = strike ? 0 : 0.45 + Math.sin(time * 4 + u.phase) * 0.12;
         if (p.t <= 0) { u.hip.rotation.x = 0; p.state = 'idle'; p.t = rr(0.3, 1.5); }
       }
-      p.g.position.set(p.x, FY, p.z);
+      p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
     }
     // Spielfigur
     setPlayer(s.player);
@@ -191,7 +195,7 @@ export function createLife(mats, scene, world) {
         p.t -= sdt; animateWalk(p, false, dt, 1);
         if (p.t <= 0) {
           const r = Math.random(), n = s.fields.length;
-          if (r < 0.5 && n) { const f = FIELD_RECTS[Math.floor(Math.random() * n)]; p.tx = f.x + f.w / 2 + 1; p.tz = f.z + rr(-f.d / 2, f.d / 2); }
+          if (r < 0.5 && n) { const f = fieldRects(s)[Math.floor(Math.random() * n)]; p.tx = f.x + f.w / 2 + 1; p.tz = f.z + rr(-f.d / 2, f.d / 2); }
           else { const sp = [SPOTS.haus, SPOTS.lager, SPOTS.trockner, SPOTS.werkstatt][Math.floor(Math.random() * 4)]; p.tx = sp.x + 6; p.tz = sp.z + rr(-2, 2); }
           p.state = 'walk';
         }
@@ -200,7 +204,7 @@ export function createLife(mats, scene, world) {
         if (d < 0.2) { p.state = 'idle'; p.t = rr(3, 8); }
         else { p.x += (dx / d) * Math.min(v, d); p.z += (dz / d) * Math.min(v, d); p.g.rotation.y = Math.atan2(dx, dz); animateWalk(p, true, sdt, 1.3); }
       }
-      p.g.position.set(p.x, FY, p.z);
+      p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
     }
     // Passanten
     for (const p of walkers) { const moved = speed > 0 && follow(p, sdt); animateWalk(p, moved && p.pause <= 0, sdt, p.speed); }
@@ -211,14 +215,25 @@ export function createLife(mats, scene, world) {
     if (police.g.visible && speed > 0) follow(police, sdt * 1.2);
     const blink = Math.floor(time * 4) % 2;
     lightBlue.visible = !!blink; lightRed.visible = !blink;
-    // Traktor
-    tractor.g.visible = s.upgrades.werkstatt > 0 && s.sliders.automation >= 30 && s.fields.length > 0;
-    if (tractor.g.visible && speed > 0) {
-      tractor.t += sdt * 0.05;
-      const f = FIELD_RECTS[Math.floor(tractor.t) % s.fields.length], u = tractor.t % 1;
+    // Traktoren: mehr Felder = mehr Traktoren (mit Werkstatt und Automatisierung)
+    const nT = s.upgrades.werkstatt > 0 && s.sliders.automation >= 30 ? Math.min(tractors.length, Math.ceil(s.fields.length / 7)) : 0;
+    const rects = fieldRects(s);
+    tractors.forEach((tr, k) => {
+      tr.g.visible = k < nT && s.fields.length > 0;
+      if (!tr.g.visible || speed === 0) return;
+      tr.t += sdt * 0.05;
+      const f = rects[(Math.floor(tr.t) + k * 3) % s.fields.length], u = tr.t % 1;
       const row = Math.floor(u * 4), along = (u * 4) % 1, dir = row % 2 ? -1 : 1;
       const x = f.x + (along - 0.5) * (f.w - 4) * dir, z = f.z - f.d / 2 + 2 + row * ((f.d - 4) / 3);
-      tractor.g.position.set(x, FY, z); tractor.g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      tr.g.position.set(x, f.y, z); tr.g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    });
+    // Wachhund im Hof
+    dog.g.visible = s.upgrades.sicherung > 0 || s.fields.length >= 10;
+    if (dog.g.visible && speed > 0) {
+      const dx = dog.tx - dog.x, dz = dog.tz - dog.z, d = Math.hypot(dx, dz);
+      if (d < 0.3) { dog.wait -= sdt; if (dog.wait <= 0) { dog.tx = rr(-62, -34); dog.tz = rr(-30, 30); dog.wait = rr(1, 5); } }
+      else { const v = 2.6 * sdt; dog.x += dx / d * Math.min(v, d); dog.z += dz / d * Math.min(v, d); dog.g.rotation.y = Math.atan2(dx, dz); }
+      dog.g.position.set(dog.x, FY + (d > 0.3 ? Math.abs(Math.sin(time * 14)) * 0.08 : 0), dog.z);
     }
     // Boote
     for (const b of boats) {
