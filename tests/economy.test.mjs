@@ -202,3 +202,24 @@ test('Untergrund-Labor: bauen, Gene ändern, Synthese mit Stabilität', () => {
   assert.equal(s.lab.job, null);
   assert.ok(s.custom.some((c) => c.name === 'Rif Amethyst') || s.log.some((n) => n.text.includes('instabil')));
 });
+
+import * as VEL from '../src/sim/veleane.js';
+test('VELEANE: Startbedingungen, Lieferung nach 3 Wochen, Shop, Beiträge, Bestellungen, Finanzen', () => {
+  const s = E.newGame(80); const v = VEL.ensureVel(s);
+  assert.equal(v.followers.clips, 300); assert.equal(v.shop.open, false);
+  assert.equal(v.inbound[0].qty, 6); assert.equal(Math.round((v.inbound[0].arrive - v.inbound[0].placed) / 24), 21);
+  assert.equal(v.products['perlen:premium'].price, 29.9);
+  for (let h = 0; h < 24 * 22; h++) simHour(s);
+  assert.equal(v.stock['perlen:premium'] >= 5, true, 'Ware ist da');
+  assert.ok(VEL.openStore(s).ok); v.shop.auto = true;
+  const img = VEL.saveImage(s, { type: 'lifestyle', item: 'perlen', q: 'premium', logo: true }).img;
+  v.products['perlen:premium'].image = img.id; v.products['perlen:premium'].desc = 'Zarte Perlen-Creolen aus Edelstahl, 18K vergoldet, hypoallergen und wasserfest.';
+  let views = 0;
+  for (let k = 0; k < 8; k++) { s.hour = 19; const r = VEL.publish(s, { app: k % 2 ? 'feed' : 'clips', kind: 'slides', images: [img.id], caption: 'Unsere Perlen-Creolen sind endlich da – jetzt im Shop!', tags: ['#schmuck', '#ohrringe', '#perlen'], link: true, boost: 0 }); assert.ok(r.ok); for (let h = 0; h < 48; h++) simHour(s); views += r.post.views; }
+  assert.ok(views > 4000, `Aufrufe ${views}`);
+  assert.ok(v.orders.length >= 1, `Bestellungen ${v.orders.length}`);
+  assert.ok((v.ledger.umsatz ?? 0) > 0 && (v.ledger.shopgebuehr ?? 0) < 0 && (v.ledger.porto ?? 0) < 0);
+  assert.ok(v.followers.clips > 300);
+  const b = VEL.buySupplies(s, 'herzkette', 'standard', 20, 'express'); assert.ok(b.ok || b.why);
+  const t = VEL.transfer(s, 50); assert.ok(t.ok);
+});
