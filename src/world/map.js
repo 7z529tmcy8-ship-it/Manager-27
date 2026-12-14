@@ -2,7 +2,7 @@
 // Olivenhaine, Straßen. Rauschen sorgt nur für sanfte Unebenheiten, nicht für die Anordnung.
 
 export const TILE = 2;            // Meter pro Bodenkachel
-export const N = 180;             // Kacheln je Seite → 360 m
+export const N = 280;             // Kacheln je Seite → 560 m
 export const HALF = (N * TILE) / 2;
 
 // ---------- Rauschen ----------
@@ -97,6 +97,12 @@ export function heightAt(x, z) {
   h += Math.max(0, -z - 30) / 150 * 10;
   h += 4 * Math.exp(-((x + 160) ** 2 + (z - 10) ** 2) / (2 * 28 * 28));
   h += 3 * Math.exp(-((x - 150) ** 2 + (z + 20) ** 2) / (2 * 26 * 26));
+  // Rif-Gebirge im Norden: einzelne Gipfel hinter den Hügeln
+  for (const [px, pz, ph, pr] of [[-150, -235, 16, 42], [-30, -255, 20, 50], [110, -230, 14, 40], [230, -180, 10, 36], [-240, -150, 11, 38]]) h += ph * Math.exp(-((x - px) ** 2 + (z - pz) ** 2) / (2 * pr * pr));
+  h += 4 * Math.max(0, fbm(x / 34, z / 34, 2)) * Math.min(1, Math.max(0, -z - 150) / 60);
+  // Zum Kartenrand hin sanft auslaufen
+  const edge = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 40);
+  if (edge > 0) h = lerp(h, 1.5, Math.min(1, edge / 36));
   const d = coastZ(x) - z;
   h = lerp(0.5, h, smooth(4, 48, d));
   const dr = Math.abs(x - riverX(z));
@@ -127,8 +133,13 @@ export const GREEN_FIELDS = [
   { x: -150, z: -132, w: 30, d: 22 }, { x: -150, z: -104, w: 30, d: 18 }, { x: -118, z: -150, w: 26, d: 16 },
   { x: 92, z: -32, w: 26, d: 18 }, { x: 118, z: -34, w: 22, d: 18 }, { x: 100, z: 12, w: 28, d: 20 },
   { x: -150, z: 50, w: 26, d: 20 },
+  // Weite Felder im Umland
+  { x: -220, z: 40, w: 34, d: 22 }, { x: -220, z: 66, w: 34, d: 20 }, { x: -250, z: -20, w: 28, d: 30 },
+  { x: 200, z: 10, w: 36, d: 24 }, { x: 236, z: 10, w: 28, d: 24 }, { x: 214, z: -50, w: 40, d: 22 },
+  { x: -60, z: -150, w: 30, d: 18 }, { x: 20, z: -170, w: 34, d: 20 },
 ];
-export const OLIVE_GROVES = [{ x: 140, z: -120, w: 50, d: 50 }, { x: 70, z: -128, w: 34, d: 38 }, { x: 150, z: -64, w: 40, d: 30 }, { x: -22, z: 62, w: 24, d: 20 }];
+export const OLIVE_GROVES = [{ x: 140, z: -120, w: 50, d: 50 }, { x: 70, z: -128, w: 34, d: 38 }, { x: 150, z: -64, w: 40, d: 30 }, { x: -22, z: 62, w: 24, d: 20 },
+  { x: -230, z: -90, w: 40, d: 44 }, { x: 220, z: 70, w: 40, d: 30 }, { x: -200, z: 120, w: 36, d: 26 }];
 export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, d: 12 }];
 
 export function groundColor(x, z, h) {

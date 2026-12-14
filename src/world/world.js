@@ -38,7 +38,7 @@ export function buildWorld(mats, scene) {
         let col = W[k] === 1 ? C.ocean : W[k] === 2 ? C.shallow : C.river;
         // Gischt-Saum an der Küste
         if (W[k] === 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !W[(j + b) * N + i + a] && i + a >= 0 && i + a < N && j + b >= 0 && j + b < N)) col = 0x6cc8c8;
-        if (W[k] === 1) { const dz = z - coastZ(x); if (dz > 40) col = 0x187a9c; }
+        if (W[k] === 1 && z - coastZ(x) > 40) continue;   // Tiefsee: eine große Fläche (unten)
         const s = TILE / 2;
         water.quad([[x - s, SEA, z + s], [x + s, SEA, z + s], [x + s, SEA, z - s], [x - s, SEA, z - s]], [0, 1, 0], col);
         continue;
@@ -57,6 +57,15 @@ export function buildWorld(mats, scene) {
     lg.children.forEach((m) => { m.receiveShadow = true; });
     root.add(lg);
     if (!water.empty) { const wg = water.build({ m: waterMat }, { shadow: false }); root.add(wg); }
+  }
+
+  // Tiefsee bis zum Horizont
+  { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: 0x187a9c, roughness: 0.25, metalness: 0.05 }));
+    deep.rotation.x = -Math.PI / 2; deep.position.set(0, SEA - 0.03, 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
+  // Hinterland jenseits des Kartenrands (flach, im Dunst)
+  for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + 110) / 2, 2000, HALF + 110], [HALF + 1000, (-HALF + 110) / 2, 2000, HALF + 110]]) {
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x7da84a, roughness: 1 }));
+    far.rotation.x = -Math.PI / 2; far.position.set(x, 1.4, z); root.add(far);
   }
 
   // ---------- Statische Objekte, nach Stücken gesammelt ----------
@@ -150,10 +159,6 @@ export function buildWorld(mats, scene) {
 
   cluster(46, -26, 36, 28, 11, true, 3);
   cluster(100, 74, 26, 14, 23, true, 2);
-  cluster(-160, -74, 12, 4, 37, true, 1);
-  cluster(-104, 88, 14, 5, 41, true, 1);
-  cluster(150, 44, 16, 6, 53, true, 2);
-  cluster(12, 58, 12, 4, 61, false, 1);
 
   // Souk: Marktstände um den Platz
   const awn = [0xc0392b, 0x2f5fa8, 0xe8c04a, 0x3a8a5a, 0xd8584a, 0x8a4ab0];

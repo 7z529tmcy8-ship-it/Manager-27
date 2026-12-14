@@ -31,7 +31,7 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd4ec);
-scene.fog = new THREE.Fog(0x9fd4ec, 190, 400);
+scene.fog = new THREE.Fog(0x9fd4ec, 260, 640);
 const hemi = new THREE.HemisphereLight(0xcfeefb, 0x7a8a50, 1.15); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.15);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
@@ -51,7 +51,7 @@ const mats = makeMaterials();
   mats.c.envMap = env; mats.g.envMap = env; mats.c.envMapIntensity = 1.1;
 }
 
-const camera = new THREE.PerspectiveCamera(30, 1, 1, 900);
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
 
 // ---------- Welt ----------
 const world = buildWorld(mats, scene);
@@ -125,6 +125,7 @@ function updateCamera(dt) {
   const p = pitchOf(cam.dist), y = world.ground(cam.x, cam.z);
   camera.position.set(cam.x + Math.sin(cam.yaw) * Math.cos(p) * cam.dist, y + Math.sin(p) * cam.dist, cam.z + Math.cos(cam.yaw) * Math.cos(p) * cam.dist);
   camera.lookAt(cam.x, y, cam.z);
+  scene.fog.near = 120 + cam.dist * 1.2; scene.fog.far = 360 + cam.dist * 2.2;
   // Schatten folgt dem Blickpunkt
   const span = Math.min(150, 40 + cam.dist * 0.7);
   const sc = sun.shadow.camera;
@@ -138,7 +139,7 @@ function panBy(dx, dy) {
   cam.tx += (-dx * cy - dy * sy) * f; cam.tz += (dx * sy - dy * cy) * f;
   cam.tx = Math.max(-HALF + 10, Math.min(HALF - 10, cam.tx)); cam.tz = Math.max(-HALF + 10, Math.min(HALF - 10, cam.tz));
 }
-const zoomBy = (f) => { cam.tdist = Math.max(28, Math.min(220, cam.tdist * f)); };
+const zoomBy = (f) => { cam.tdist = Math.max(28, Math.min(650, cam.tdist * f)); };
 
 // ---------- Eingabe ----------
 const ptrs = new Map();
