@@ -319,7 +319,8 @@ export function createUI(api) {
   function labRoom(r) { labRoomSel = r; labMode = 'overview'; if (tab !== 'labor') openTab('labor'); else render(); }
   // ---------- Mischkessel ----------
   let mixIds = [], mixRes = null, kes = null, holdT = 0, holdRaf = 0;
-  const budRGB = (id) => (strainOf(id).bud ?? [0.5, 0.8, 0.4]).map((v) => Math.round(v * 255));
+  const budRGB = (id) => (LAB.isItem(id) ? LAB.itemOf(id).col : strainOf(id).bud ?? [0.5, 0.8, 0.4]).map((v) => Math.round(v * 255));
+  const mixOk = () => mixIds.length >= 2 && mixIds.some((id) => !LAB.isItem(id));
   function renderMix(s) {
     const lab = LAB.ensureLab(s), wait = LAB.mixReadyIn(s);
     mixIds = mixIds.filter((id) => s.strains.includes(id));
@@ -340,8 +341,10 @@ export function createUI(api) {
       const counts = {}; mixIds.forEach((id) => (counts[id] = (counts[id] ?? 0) + 1));
       body.innerHTML = `<div class="kessel-wrap"><canvas id="kessel"></canvas><span class="k-count" id="k-count">${mixIds.length} / ${LAB.MIX_MAX}</span></div>
         <div class="mix-chips">${[...new Set(s.strains)].map((id) => { const x = strainOf(id); return `<button class="chip-s" data-mixadd="${id}">${strainIcon(x, 26)}<span>${esc(x.name)}</span><i class="${counts[id] ? '' : 'hidden'}" data-mixn="${id}">${counts[id] ?? 0}</i></button>`; }).join('')}</div>
-        <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost small" data-mixact="clear">Leeren</button><button class="btn grow hold" id="mix-hold" ${mixIds.length < 2 || wait > 0 ? 'disabled' : ''}><span>${wait > 0 ? `Kessel kühlt ab · ${wait} h` : mixIds.length < 2 ? 'Wirf mindestens 2 Sorten rein' : 'Gedrückt halten zum Mischen'}</span></button></div>
-        <p class="small muted">Tippe Sorten an, so oft du willst. Je mehr verschiedene drin sind, desto wilder das Ergebnis – manchmal mit Mutation, manchmal nur Rauch. Mischen kostet nichts.</p>`;
+        <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Zeug aus der Kiste <button class="btn ghost small" data-mixrand>Zufallsgriff</button></div>
+        <div class="mix-chips items">${Object.entries(LAB.ITEMS).map(([k, x]) => { const id = `it:${k}`, c = x.col.map((v) => Math.round(v * 255)).join(','); return `<button class="chip-s item ${x.wild ? 'wild' : ''}" data-mixadd="${id}"><em style="background:rgb(${c});box-shadow:0 0 10px rgba(${c},.7)"></em><span>${x.name}</span><i class="${counts[id] ? '' : 'hidden'}" data-mixn="${id}">${counts[id] ?? 0}</i></button>`; }).join('')}</div>
+        <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost small" data-mixact="clear">Leeren</button><button class="btn grow hold" id="mix-hold" ${!mixOk() || wait > 0 ? 'disabled' : ''}><span>${wait > 0 ? `Kessel kühlt ab · ${wait} h` : !mixOk() ? 'Mindestens 1 Sorte + noch etwas' : 'Gedrückt halten zum Mischen'}</span></button></div>
+        <p class="small muted">Tippe Sorten und Zeug an, so oft du willst. Je mehr verschiedene Sachen drin sind, desto wilder das Ergebnis. Die rot umrandeten Sachen sind besonders riskant: große Chancen, aber oft nur Rauch. Alles kostet nichts.</p>`;
       kes = createKessel($('kessel')); kes.setColors(mixIds.map(budRGB));
     }
     body.querySelectorAll('[data-mixadd]').forEach((b) => b.addEventListener('click', () => {
@@ -349,7 +352,7 @@ export function createUI(api) {
       const id = b.dataset.mixadd; mixIds.push(id); kes?.setColors(mixIds.map(budRGB));
       const n = mixIds.filter((x) => x === id).length, badge = body.querySelector(`[data-mixn="${id}"]`); if (badge) { badge.textContent = n; badge.classList.remove('hidden'); }
       $('k-count').textContent = `${mixIds.length} / ${LAB.MIX_MAX}`;
-      const hold = $('mix-hold'); if (hold && LAB.mixReadyIn(s) <= 0) { hold.disabled = mixIds.length < 2; hold.firstChild.textContent = mixIds.length < 2 ? 'Wirf mindestens 2 Sorten rein' : 'Gedrückt halten zum Mischen'; }
+      const hold = $('mix-hold'); if (hold && LAB.mixReadyIn(s) <= 0) { hold.disabled = !mixOk(); hold.firstChild.textContent = !mixOk() ? 'Mindestens 1 Sorte + noch etwas' : 'Gedrückt halten zum Mischen'; }
       // Leuchtkugel fliegt in den Kessel
       const from = b.getBoundingClientRect(), to = $('kessel').getBoundingClientRect(), orb = document.createElement('i'), c = budRGB(id);
       orb.className = 'orb'; orb.style.cssText = `left:${from.left + from.width / 2}px;top:${from.top + from.height / 2}px;background:rgb(${c});box-shadow:0 0 14px rgb(${c})`;
@@ -357,6 +360,7 @@ export function createUI(api) {
       setTimeout(() => orb.remove(), 520);
       try { navigator.vibrate?.(8); } catch { /* egal */ }
     }));
+    body.querySelector('[data-mixrand]')?.addEventListener('click', () => { const keys = Object.keys(LAB.ITEMS); body.querySelector(`[data-mixadd="it:${keys[Math.floor(Math.random() * keys.length)]}"]`)?.click(); });
     body.querySelectorAll('[data-mixact]').forEach((b) => b.addEventListener('click', () => {
       const a = b.dataset.mixact;
       if (a === 'clear') { mixIds = []; render(); }

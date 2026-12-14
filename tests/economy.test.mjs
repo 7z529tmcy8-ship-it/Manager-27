@@ -338,3 +338,12 @@ test('Online-Shop: eigener Server spart Gebühren, Stammkunden-Programm, Versand
   for (let i = 0; i < 9; i++) assert.ok(SH.upgradePacking(s).ok); assert.equal(SH.upgradePacking(s).ok, false);
   assert.ok(SH.capacity(s) >= cap0 + 330);
 });
+
+test('Mischkessel: Zeug aus der Kiste ist gratis und braucht mindestens eine Sorte', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  const s = E.newGame(90); s.cash = 1e6; LAB.buildRoom(s);
+  assert.equal(LAB.mixStrains(s, ['it:honig', 'it:chili']).ok, false, 'nur Zeug geht nicht');
+  const cash = s.cash; let ok = 0;
+  for (let i = 0; i < 40; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, ['beldia', 'it:kristalle', 'it:pillen']); assert.ok(r.ok, r.why); if (!r.junk) ok++; if (s.custom.length > 30) s.custom.length = 0; }
+  assert.equal(s.cash, cash); assert.ok(ok > 10);
+});

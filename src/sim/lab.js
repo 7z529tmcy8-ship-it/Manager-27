@@ -143,32 +143,61 @@ export const mixCooldown = (s) => Math.max(1, Math.round(8 / (1 + (ensureLab(s).
 export const mixReadyIn = (s) => Math.max(0, (ensureLab(s).mixReady ?? 0) - absHour(s));
 
 /** ids = Sorten im Kessel (Wiederholungen erlaubt). Ergebnis: neue Sorte, Mutation oder Fehlschlag. */
+// Zeug aus der Kiste: liegt immer gratis bereit. Spielnamen, alles erfunden.
+// col = Farbe in der Brühe, fx = Multiplikator (frost/care werden addiert), chaos/junk/mut = mehr Wildheit, Fehlschläge, Mutationen, pref = bevorzugte Mutation
+export const ITEMS = {
+  minze:     { name: 'Minze', col: [0.55, 0.95, 0.7], fx: { frost: 0.15 }, pref: 'frost' },
+  honig:     { name: 'Honig', col: [1, 0.75, 0.2], fx: { price: 1.05 }, pref: 'gold' },
+  kaffee:    { name: 'Kaffeebohnen', col: [0.35, 0.2, 0.1], fx: { growth: 0.94 } },
+  chili:     { name: 'Chili', col: [1, 0.15, 0.1], fx: { price: 1.04, attn: 1.08 }, pref: 'feuer' },
+  rose:      { name: 'Rosenblätter', col: [1, 0.45, 0.65], fx: { attn: 0.95 } },
+  salz:      { name: 'Meersalz', col: [0.92, 0.96, 1], fx: { frost: 0.2 } },
+  orange:    { name: 'Orangenschale', col: [1, 0.55, 0.1], fx: { yield: 1.05 } },
+  safran:    { name: 'Safran', col: [0.95, 0.6, 0.1], fx: { price: 1.06 }, pref: 'gold' },
+  knoblauch: { name: 'Knoblauch', col: [0.95, 0.93, 0.85], fx: { yield: 1.03, attn: 1.1 } },
+  glitzer:   { name: 'Glitzerstaub', col: [0.7, 1, 0.4], mut: 0.06, pref: 'neon' },
+  gummi:     { name: 'Gummibärchen', col: [1, 0.3, 0.4], chaos: 0.05 },
+  altoel:    { name: 'Altöl', col: [0.15, 0.12, 0.08], chaos: 0.04, junk: 0.12 },
+  kristalle: { name: 'Blaue Kristalle', col: [0.3, 0.75, 1], fx: { price: 1.07, attn: 1.2 }, chaos: 0.18, junk: 0.08, mut: 0.06, wild: true },
+  pulver:    { name: 'Weißes Pulver', col: [1, 1, 1], fx: { price: 1.05, attn: 1.25 }, chaos: 0.12, junk: 0.05, mut: 0.03, wild: true },
+  pillen:    { name: 'Rote Pillen', col: [1, 0.2, 0.3], chaos: 0.1, junk: 0.06, mut: 0.1, wild: true },
+  schleim:   { name: 'Grüner Schleim', col: [0.4, 1, 0.2], chaos: 0.1, junk: 0.04, pref: 'neon', wild: true },
+};
+export const isItem = (id) => typeof id === 'string' && id.startsWith('it:');
+export const itemOf = (id) => ITEMS[String(id).slice(3)];
+
+/** ids = Sorten und Zeug im Kessel (Wiederholungen erlaubt). Ergebnis: neue Sorte, Mutation oder Fehlschlag. */
 export function mixStrains(s, ids) {
   const lab = ensureLab(s);
   if (!lab.level) return { ok: false, why: 'Erst das Labor bauen.' };
-  if (!ids || ids.length < 2) return { ok: false, why: 'Wirf mindestens zwei Sorten in den Kessel.' };
-  if (ids.length > MIX_MAX) return { ok: false, why: `Höchstens ${MIX_MAX} Sorten passen in den Kessel.` };
-  if (ids.some((id) => !s.strains.includes(id))) return { ok: false, why: 'Nur eigene Sorten können gemischt werden.' };
+  const sIds = (ids ?? []).filter((id) => !isItem(id)), its = (ids ?? []).filter(isItem).map(itemOf);
+  if (!sIds.length || ids.length < 2) return { ok: false, why: 'Mindestens eine Sorte und noch etwas dazu.' };
+  if (ids.length > MIX_MAX) return { ok: false, why: `Höchstens ${MIX_MAX} Sachen passen in den Kessel.` };
+  if (its.some((x) => !x)) return { ok: false, why: 'Unbekanntes Zeug.' };
+  if (sIds.some((id) => !s.strains.includes(id))) return { ok: false, why: 'Nur eigene Sorten können gemischt werden.' };
   if (mixReadyIn(s) > 0) return { ok: false, why: `Der Kessel kühlt noch ${mixReadyIn(s)} h ab.` };
   if ((s.custom?.length ?? 0) >= MAX_CUSTOM) return { ok: false, why: `Dein Sortenbuch ist voll (${MAX_CUSTOM} eigene Sorten). Verwirf eine im Sortenbuch.` };
   lab.mixReady = absHour(s) + mixCooldown(s);
-  const P = ids.map(strainOf), distinct = new Set(ids).size, n = P.length;
+  const P = sIds.map(strainOf), distinct = new Set(ids).size, n = P.length;
+  const sum = (k) => its.reduce((a, x) => a + (x[k] ?? 0), 0);
   const avg = (k) => P.reduce((a, p) => a + p[k], 0) / n;
-  const chaos = 0.06 + 0.05 * (distinct - 1) + 0.015 * (n - 2);
-  const jit = () => (rand(s) + rand(s) + rand(s) - 1.5) * 2 * chaos;   // grob normalverteilt, wilder mit mehr Sorten
+  const chaos = 0.06 + 0.05 * (distinct - 1) + 0.015 * (ids.length - 2) + sum('chaos');
+  const jit = () => (rand(s) + rand(s) + rand(s) - 1.5) * 2 * chaos;   // grob normalverteilt, wilder mit mehr Zeug
   // Fehlschlag?
-  const junk = 0.05 + 0.025 * (distinct - 1) - lab.level * 0.01;
-  if (rand(s) < junk) { lab.fails = (lab.fails ?? 0) + 1; return { ok: true, junk: true, text: ['Grüner Rauch. Riecht nach nassem Teppich.', 'Der Kessel hustet einen braunen Klumpen aus.', 'Blubb. Das war wohl nichts.', 'Eine Stinkwolke zieht durchs Labor.'][Math.floor(rand(s) * 4)] }; }
-  const colMix = (k) => [0, 1, 2].map((c) => clamp(P.reduce((a, p) => a + (p[k] ?? p.tint)[c], 0) / n + (rand(s) - 0.5) * chaos * 0.9, 0, 1));
+  const junk = 0.05 + 0.025 * (distinct - 1) - lab.level * 0.01 + sum('junk');
+  if (rand(s) < junk) { lab.fails = (lab.fails ?? 0) + 1; return { ok: true, junk: true, text: ['Grüner Rauch. Riecht nach nassem Teppich.', 'Der Kessel hustet einen braunen Klumpen aus.', 'Blubb. Das war wohl nichts.', 'Eine Stinkwolke zieht durchs Labor.', 'Es zischt, es knallt – übrig bleibt eine schwarze Pfütze.'][Math.floor(rand(s) * 5)] }; }
+  const colMix = (k) => [0, 1, 2].map((c) => clamp((P.reduce((a, p) => a + (p[k] ?? p.tint)[c], 0) + its.reduce((a, x) => a + x.col[c] * (k === 'bud' ? 1 : 0.5), 0)) / (n + its.length * (k === 'bud' ? 1 : 0.5)) + (rand(s) - 0.5) * Math.min(0.5, chaos) * 0.9, 0, 1));
   let st = {
     growth: clamp(avg('growth') * (1 + jit()), 0.6, 1.6), yield: clamp(avg('yield') * (1 + jit()), 0.6, 2.2), price: clamp(avg('price') * (1 + jit() * 1.1), 0.6, 2.8),
     attn: clamp(avg('attn') * (1 + jit()), 0.4, 1.6), care: Math.round(clamp(avg('care') * (1 + jit() * 0.6), 5, 85)), h: clamp(avg('h') * (1 + jit() * 0.6), 0.6, 1.9), w: clamp(avg('w') * (1 + jit() * 0.5), 0.7, 1.6),
     frost: clamp(Math.max(...P.map((p) => p.frost)) * (0.85 + rand(s) * 0.35), 0, 1), tint: colMix('tint'), bud: colMix('bud'), late: rand(s) < 0.3 ? P.find((p) => p.late)?.late ?? null : null,
   };
+  for (const x of its) for (const [k, v] of Object.entries(x.fx ?? {})) st[k] = k === 'frost' ? clamp(st.frost + v, 0, 1) : k === 'care' ? st.care + v : st[k] * v;
   // Mutation?
   let mut = null;
-  if (rand(s) < 0.1 + 0.02 * distinct + lab.level * 0.02) {
-    const keys = Object.keys(MUTATIONS); mut = keys[Math.floor(rand(s) * keys.length)];
+  if (rand(s) < 0.1 + 0.02 * Math.min(8, distinct) + lab.level * 0.02 + sum('mut')) {
+    const keys = Object.keys(MUTATIONS), prefs = its.map((x) => x.pref).filter(Boolean);
+    mut = prefs.length && rand(s) < 0.6 ? prefs[Math.floor(rand(s) * prefs.length)] : keys[Math.floor(rand(s) * keys.length)];
     const m = MUTATIONS[mut];
     for (const [k, v] of Object.entries(m.fx)) st[k] = k === 'frost' ? v : k === 'care' ? Math.max(5, st.care + v) : st[k] * v;
     if (m.tint) st.tint = m.tint; if (m.bud) st.bud = m.bud;
@@ -183,8 +212,8 @@ export function mixStrains(s, ids) {
   for (let k = 0; k < 30 && (!name || [...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)); k++) name = `${NAME_A[Math.floor(rand(s) * NAME_A.length)]} ${mut ? MUTATIONS[mut].name.replace(/blüte|wuchs|könig|pflanze/i, '') || NAME_B[0] : NAME_B[Math.floor(rand(s) * NAME_B.length)]}`;
   if ([...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)) name += ` ${lab.made + 2}`;
   st = { ...st, id: `m${Date.now().toString(36)}${Math.floor(rand(s) * 1e4)}`, name, rarity, mutation: mut, cost: 0, rep: 0,
-    origin: `Mischkessel · ${[...new Set(P.map((p) => p.name))].slice(0, 3).join(' + ')}${distinct > 3 ? ' …' : ''}`,
-    text: mut ? `${MUTATIONS[mut].name}: ${MUTATIONS[mut].text}` : `Aus dem Mischkessel: ${[...new Set(P.map((p) => p.name))].join(', ')}.` };
+    origin: `Mischkessel · ${[...new Set([...P.map((p) => p.name), ...its.map((x) => x.name)])].slice(0, 3).join(' + ')}${distinct > 3 ? ' …' : ''}`,
+    text: mut ? `${MUTATIONS[mut].name}: ${MUTATIONS[mut].text}` : `Aus dem Mischkessel: ${[...new Set([...P.map((p) => p.name), ...its.map((x) => x.name)])].join(', ')}.` };
   s.custom = [...(s.custom ?? []), st]; setCustom(s.custom); s.strains.push(st.id); lab.made++;
   note(s, `Mischkessel: ${name} (${({ gewoehnlich: 'Gewöhnlich', selten: 'Selten', episch: 'Episch', legendaer: 'Legendär', mythisch: 'Mythisch' })[rarity]})${mut ? ` – Mutation ${MUTATIONS[mut].name}!` : ''}`, 'good', 'betrieb');
   return { ok: true, strain: st, mutation: mut };
