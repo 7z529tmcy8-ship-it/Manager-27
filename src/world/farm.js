@@ -10,7 +10,7 @@ const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
 export const SPOTS = {
   haus: { x: -46, z: -36 }, lager: { x: -48, z: -10 }, trockner: { x: -47, z: 14 }, werkstatt: { x: -38, z: 28 },
-  unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 }, versand: { x: -57, z: 30 },
+  unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 }, versand: { x: -57, z: 30 }, labor: { x: -60, z: -17 },
 };
 
 export function createFarm(mats, root) {
@@ -259,7 +259,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0)]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -344,7 +344,7 @@ export function createFarm(mats, root) {
     // Lagerhalle: wächst mit der Stufe
     {
       const b = new VB(), p = SPOTS.lager, L = u.lager;
-      const w = [24, 32, 40, 48][L], d = [20, 26, 32, 40][L], h = [12, 14, 16, 20][L];
+      const w = [24, 32, 40, 48, 56, 64][L], d = [20, 26, 32, 40, 44, 48][L], h = [12, 14, 16, 20, 22, 24][L];
       b.at(p.x, Y, p.z, Math.PI / 2);
       b.box(0, 0, 0, w + 1, 1, d + 1, 0x8a6a44);
       b.box(0, 0, 0, w, h, d, L >= 2 ? 0xc2a06a : M.K.trunk2);
@@ -429,6 +429,18 @@ export function createFarm(mats, root) {
       for (let k = 0; k < 6 + L * 3; k++) b.box(-9 + (k % 4) * 2.2, 3 + Math.floor(k / 4) * 1.6, 11 + (k % 2) * 1.2 - 0.6, 1.8, 1.5, 1.8, k % 3 ? 0xc8a070 : 0xb89060);
       if (L >= 1) { b.at(p.x + 7, Y, p.z - 3, Math.PI / 2); M.pickup(b, 0xf2f2f2); }
       pickGroup(b, { kind: 'shop' });
+    }
+    // Eingang zum Untergrund-Labor: Betonhäuschen mit Stahltür, Lüftung, Antenne
+    if ((s.lab?.level ?? 0) > 0) {
+      const b = new VB(), p = SPOTS.labor, L = s.lab.level;
+      b.at(p.x, Y, p.z, Math.PI / 2);
+      b.box(0, 0, 0, 16, 1, 14, 0x7a7a72); b.box(0, 1, -1, 12, 10, 10, 0x9a9a92); b.box(0, 11, -1, 13, 0.8, 11, 0x6a6a64);
+      b.box(0, 1, 4.1, 6, 8, 0.4, 0x5a5a5a, 'c'); b.box(0, 9.4, 4.2, 6.4, 0.6, 0.3, 0xe8c04a);
+      for (let k = 0; k < 5; k++) b.box(-2.5 + k * 1.25, 9.4, 4.35, 0.6, 0.6, 0.1, k % 2 ? 0x1d2433 : 0xe8c04a);
+      b.box(-6, 1, 5, 2.4, 3 + L, 2.4, 0x8a8a84, 'c'); b.box(-6, 4 + L, 5, 3, 0.6, 3, 0x5a5a5a);
+      b.box(4, 11.8, -3, 0.4, 8 + L * 2, 0.4, 0xc0c0c0, 'c'); b.box(4, 19.8 + L * 2, -3, 1.4, 0.4, 1.4, 0xff3a3a, 'e');
+      b.box(3.6, 1, 4.3, 0.6, 0.6, 0.1, 0x3cff7a, 'e');
+      pickGroup(b, { kind: 'building', id: 'labor' });
     }
     // Paletten unter dem Lagerbestand
     { const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } built.add(b.build(mats)); }

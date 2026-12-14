@@ -366,3 +366,28 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 .chip.shop { position: relative; } .chip.shop .vi { width: 20px; height: 20px; }
 .chip.shop em { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #3ccf7a; color: #0c1220; font-style: normal; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; }
 .sa-alert { background: #fff4e5; border-color: #ffd8a8; display: flex; flex-direction: column; gap: 3px; } .sa-alert b { color: #a14d00; } .sa-alert span { font-size: 12px; color: #6b4a1e; }
+
+/* Untergrund-Labor und DNA-Editor */
+.lab-hero { background: linear-gradient(160deg, #13203a, #1d1033); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+.lab-hero b { font-size: 15px; } .lab-hero span { font-size: 12.5px; color: #c8d0e2; }
+.helix { display: flex; gap: 5px; height: 34px; align-items: center; margin-bottom: 4px; }
+.helix i { width: 7px; height: 7px; border-radius: 2px; background: #7fdcff; animation: helix 1.6s ease-in-out infinite; }
+.helix i:nth-child(2n) { background: #ff5adc; animation-direction: reverse; }
+.helix i:nth-child(1) { animation-delay: -0.0s } .helix i:nth-child(2) { animation-delay: -0.12s } .helix i:nth-child(3) { animation-delay: -0.24s } .helix i:nth-child(4) { animation-delay: -0.36s } .helix i:nth-child(5) { animation-delay: -0.48s }
+.helix i:nth-child(6) { animation-delay: -0.6s } .helix i:nth-child(7) { animation-delay: -0.72s } .helix i:nth-child(8) { animation-delay: -0.84s } .helix i:nth-child(9) { animation-delay: -0.96s } .helix i:nth-child(10) { animation-delay: -1.08s }
+.helix i:nth-child(11) { animation-delay: -1.2s } .helix i:nth-child(12) { animation-delay: -1.32s } .helix i:nth-child(13) { animation-delay: -1.44s } .helix i:nth-child(14) { animation-delay: -1.56s }
+@keyframes helix { 50% { transform: translateY(14px); } 0%, 100% { transform: translateY(-14px); } }
+.helix.small { height: 22px; } .helix.small i { width: 5px; height: 5px; }
+.dna-top { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: center; margin-bottom: 6px; }
+.dna-top canvas { width: 120px; height: 150px; border-radius: 13px; background: #101a2e; }
+.dna-sum { display: flex; flex-direction: column; gap: 3px; } .dna-sum b { font-size: 24px; font-variant-numeric: tabular-nums; } .dna-sum .bar { height: 6px; }
+.genes { display: flex; flex-direction: column; gap: 6px; }
+.gene { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card); border-radius: 11px; padding: 7px 8px 7px 11px; }
+.gn { display: flex; flex-direction: column; min-width: 0; } .gn b { font-size: 13px; } .gn span { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.gsel { display: flex; gap: 3px; flex: none; }
+.gsel button { width: 30px; height: 28px; border-radius: 8px; background: var(--card2); font-size: 12px; font-weight: 700; color: var(--muted); }
+.gsel button.on { color: #fff; background: #3a4560; } .gsel button.on.pos { background: #2f9a55; } .gsel button.on.neg { background: #a8493a; }
+.gcolors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.gcolors button { background: var(--card); border-radius: 10px; padding: 6px 2px; font-size: 10.5px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); }
+.gcolors button i { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--outline); }
+.gcolors button.on { outline: 2px solid var(--accent); color: var(--text); }

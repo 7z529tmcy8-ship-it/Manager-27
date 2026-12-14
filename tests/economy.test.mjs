@@ -188,3 +188,17 @@ test('Gewächshaus: schneller, wetterfest', () => {
   const r = fieldRects(s);
   assert.ok(E.fieldGrow(s, s.fields[0], r[0]) > 1.1); assert.ok(E.fieldGrow(s, s.fields[1], r[1]) < 0.7);
 });
+
+import * as LAB from '../src/sim/lab.js';
+test('Untergrund-Labor: bauen, Gene ändern, Synthese mit Stabilität', () => {
+  const s = E.newGame(70); s.cash = 1e6;
+  assert.equal(LAB.startSynthesis(s, 'beldia', { ertrag: 1 }, 'basis', 'Test').ok, false, 'ohne Labor');
+  assert.ok(LAB.buildRoom(s).ok); assert.ok(LAB.buildRoom(s).ok); LAB.hireScientist(s, 2);
+  const soft = LAB.design(s, 'beldia', { ertrag: 1 }, 'basis'), hard = LAB.design(s, 'beldia', { ertrag: 2, potenz: 2 }, 'gold');
+  assert.ok(soft.stability > hard.stability); assert.ok(hard.st.price > soft.st.price); assert.deepEqual(hard.st.bud, LAB.COLORS.find((c) => c.id === 'gold').bud);
+  assert.ok(LAB.startSynthesis(s, 'beldia', { ertrag: 1, geruch: -1 }, 'amethyst', 'Rif Amethyst').ok);
+  assert.equal(LAB.startSynthesis(s, 'beldia', { ertrag: 1 }, 'basis', 'Zwei').ok, false, 'nur eine gleichzeitig');
+  for (let h = 0; h < 24 * 5 && s.lab.job; h++) simHour(s);
+  assert.equal(s.lab.job, null);
+  assert.ok(s.custom.some((c) => c.name === 'Rif Amethyst') || s.log.some((n) => n.text.includes('instabil')));
+});

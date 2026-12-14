@@ -9,6 +9,7 @@ import { PLACES, HALF } from './world/map.js';
 import { createUI } from './ui/ui.js';
 import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
+import { createLab3d } from './world/lab3d.js';
 import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
@@ -55,6 +56,8 @@ const camera = new THREE.PerspectiveCamera(30, 1, 1, 900);
 // ---------- Welt ----------
 const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
+const lab3d = createLab3d(mats);
+let labView = false;
 const life = createLife(mats, scene, world);
 
 // ---------- Spielstand ----------
@@ -77,6 +80,8 @@ const api = {
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
   newGame: () => { wipe(); s = E.newGame(); shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
+  buildSound: () => buildSound(),
+  labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.tdist = 52; } },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
@@ -149,14 +154,15 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   if (ptrs.size === 1) {
     moved += Math.abs(dx) + Math.abs(dy);
-    if (p.b === 2 || e.shiftKey) { cam.tyaw -= dx * 0.006; }
+    if (labView) { lab3d.view.tyaw = Math.max(-0.95, Math.min(0.95, lab3d.view.tyaw - dx * 0.006)); }
+    else if (p.b === 2 || e.shiftKey) { cam.tyaw -= dx * 0.006; }
     else panBy(dx, dy);
   } else if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()];
     const before = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x) };
     p.x = e.clientX; p.y = e.clientY;
     const after = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x) };
-    if (before.d > 10) zoomBy(before.d / after.d);
+    if (before.d > 10) { if (labView) lab3d.view.tdist = Math.max(26, Math.min(90, lab3d.view.tdist * before.d / after.d)); else zoomBy(before.d / after.d); }
 
     // Kein Drehen beim Zoomen mit zwei Fingern (Wunsch des Spielers)
     panBy(after.cx - before.cx, after.cy - before.cy);
@@ -168,12 +174,12 @@ canvas.addEventListener('pointermove', (e) => {
 function endPtr(e) {
   const p = ptrs.get(e.pointerId); if (!p) return;
   ptrs.delete(e.pointerId);
-  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) pickAt(e.clientX, e.clientY);
+  if (!labView && ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) pickAt(e.clientX, e.clientY);
 }
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (labView) lab3d.view.tdist = Math.max(26, Math.min(90, lab3d.view.tdist * Math.exp(e.deltaY * 0.0012))); else zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input')) return;
@@ -208,6 +214,7 @@ function pickAt(x, y) {
   else if (ui.detail) ui.closeSheet();
 }
 function selectPick(pick, fly, obj) {
+  if (pick.kind === 'building' && pick.id === 'labor') { ui.openTab('labor'); return; }
   if (pick.kind === 'shop') { ui.closeSheet(); shopApp.open(); return; }
   let target = obj;
   if (!target) target = [...world.pickables, ...farm.pickables].find((g) => { const p = g.userData.pick; return p && p.kind === pick.kind && p.id === pick.id && p.idx === pick.idx; });
@@ -224,6 +231,7 @@ function selectPick(pick, fly, obj) {
 }
 const proj = new THREE.Vector3();
 function updateMarker() {
+  if (labView) { marker.style.display = 'none'; farmBtn.classList.add('hidden'); return; }
   { const c = farmCenter(); farmBtn.classList.toggle('hidden', Math.hypot(cam.tx - c.x, cam.tz - c.z) < 50 + c.span * 0.3); }
   if (!selected || (!ui.detail && performance.now() > hintUntil)) { marker.style.display = 'none'; return; }
   proj.copy(selected).project(camera);
@@ -245,7 +253,7 @@ function updateLabels(dt) {
   for (let i = labels.length - 1; i >= 0; i--) {
     const L = labels[i]; L.t += dt;
     if (L.t >= L.dur) { L.el.remove(); labels.splice(i, 1); continue; }
-    if (L.t < 0) { L.el.style.opacity = 0; continue; }
+    if (L.t < 0 || labView) { L.el.style.opacity = 0; continue; }
     proj.copy(L.p); proj.y += L.t * 2.2; proj.project(camera);
     const u = L.t / L.dur;
     L.el.style.opacity = u < 0.15 ? u / 0.15 : u > 0.7 ? (1 - u) / 0.3 : 1;
@@ -292,6 +300,7 @@ function step(now) {
         if (n.kind === 'bad' || n.kind === 'warn') ui.toast(n.text, n.kind, undefined, 3000);
         if (n.kind === 'anim') { farm.harvestFx(n.field, n.strain); const r = farm.fieldCenter(n.field); floatLabel(r.x, 5, r.z, `+${Math.round(n.kg)} kg ${strainOf(n.strain).name}`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); }
         if (n.kind === 'ship') life.ship?.(n.ship);
+        if (n.kind === 'labdone') { buildSound(); ui.toast(s.log.find((l) => l.text.startsWith('Neue Sorte synthetisiert'))?.text ?? 'Neue Sorte synthetisiert.', 'good', 'leaf', 4000); }
         if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); }
       }
       api.goalCheck();
@@ -312,7 +321,8 @@ function step(now) {
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
-  renderer.render(scene, camera);
+  if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, document.getElementById('app').classList.contains('sheet-open')); renderer.render(lab3d.scene, lab3d.camera); }
+  else renderer.render(scene, camera);
   requestAnimationFrame(step);
 }
 

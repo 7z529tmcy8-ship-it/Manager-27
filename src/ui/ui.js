@@ -6,6 +6,7 @@ import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainO
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
+import * as LAB from '../sim/lab.js';
 import { PLACES } from '../world/map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,7 +24,7 @@ export function createUI(api) {
   // Icons in statisches HTML einsetzen
   document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = icon(el.dataset.icon, el.closest('#nav') ? 26 : 20); });
 
-  let tab = null, sub = { plantage: 'steuerung', finanzen: 'uebersicht' }, detail = null;
+  let tab = null, sub = { plantage: 'steuerung', finanzen: 'uebersicht', labor: 'uebersicht' }, detail = null;
   const sheet = $('sheet'), body = $('sheet-body');
 
   // ---------- Topbar ----------
@@ -96,17 +97,17 @@ export function createUI(api) {
   new ResizeObserver(() => app.style.setProperty('--sheetH', `${sheet.offsetHeight}px`)).observe(sheet);
   function showSheet() { sheet.classList.remove('closed'); app.classList.add('sheet-open'); $('goal-why').classList.add('hidden'); }
   function openTab(t) {
-    tab = t; detail = null; api.clearSelection?.();
+    tab = t; detail = null; api.clearSelection?.(); api.labView?.(t === 'labor');
     document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     render(); showSheet();
   }
   function closeSheet() {
-    stopPv();
+    stopPv(); api.labView?.(false);
     sheet.classList.add('closed'); app.classList.remove('sheet-open'); tab = null; detail = null; api.clearSelection?.();
     document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('on'));
   }
   function openDetail(pick) {
-    detail = pick; tab = null;
+    detail = pick; tab = null; api.labView?.(false);
     if (pick.kind === 'field') { api.s.flags.tFeld = true; api.goalCheck(); }
     document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('on'));
     render(); showSheet();
@@ -117,7 +118,7 @@ export function createUI(api) {
     if (!(tab === 'plantage' && sub.plantage === 'sorten' && book && book !== 'lab')) stopPv?.();
     const s = api.s;
     if (detail) return renderDetail(s);
-    const T = { welt: renderWelt, plantage: renderPlantage, finanzen: renderFinanzen, immobilien: renderImmo, personal: renderPersonal, news: renderNews }[tab];
+    const T = { welt: renderWelt, plantage: renderPlantage, finanzen: renderFinanzen, immobilien: renderImmo, personal: renderPersonal, news: renderNews, labor: renderLab }[tab];
     if (T) { const top = body.scrollTop; T(s); body.scrollTop = top; bind(); refresh(); }
   }
 
@@ -162,6 +163,7 @@ export function createUI(api) {
     };
     s.fields.forEach((f, i) => { V[`f${i}`] = pct(f.stage * 100); V[`f${i}W`] = f.stage * 100; });
     for (const l of s.lagen) { V[`lage_${l.id}`] = l.progress; V[`lage_${l.id}t`] = pct(l.progress); }
+    const job = s.lab?.job; V.labjob = job ? job.progress / job.hours * 100 : 0; V.labjobT = job ? `${Math.round(job.progress / job.hours * 100)} % · noch ${Math.max(1, Math.ceil((job.hours - job.progress)))} h` : '';
     if (detail?.kind === 'field') { const f = s.fields[detail.idx]; if (f) { const left = (1 - f.stage) * CYCLE_DAYS * strainOf(f.strain).growth / Math.max(1e-6, e.efficiency); V.fStage = pct(f.stage * 100); V.fLeft = e.efficiency > 0 ? `${left.toFixed(1).replace('.', ',')} Tage` : 'Stillstand'; } }
     return V;
   }
@@ -188,6 +190,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
     body.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.goto)));
+    body.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.open)));
     body.querySelectorAll('[data-landfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'land', id: b.dataset.landfly }, true)));
   }
 
@@ -275,6 +278,7 @@ export function createUI(api) {
       </div>
       <div class="sec">Land dazukaufen</div><div class="list">${LAND_ORDER.map((k) => { const L = LAND[k], own = (s.land ?? []).includes(k);
         return `<div class="item" data-landfly="${k}"><div class="ic">${icon('welt', 24)}</div><div class="grow"><div class="t">${L.name} <span class="small muted">· ${L.rects.length} Felder</span></div><div class="s ell">${L.text}</div></div>${own ? '<span class="small good">gekauft</span>' : `<button class="btn small" data-act="land" data-arg="${k}" data-cost="${L.cost}">${dh(L.cost)}</button>`}</div>`; }).join('')}</div>
+      <div class="sec">Geheim</div><div class="list"><div class="item" data-open="labor"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Untergrund-Labor ${dots(s.lab?.level ?? 0, 4)}</div><div class="s">${(s.lab?.level ?? 0) ? LAB.ROOMS[s.lab.level].name + ' · DNA-Editor' : 'Bunker unter dem Hof – eigene Sorten im DNA-Editor'}</div></div><button class="btn small">Öffnen</button></div></div>
       <div class="sec">Gebäude</div><div class="list">
         ${Object.entries(UPGRADES).filter(([, u]) => !u.luxus).map(([k, u]) => upgradeRow(s, k, u)).join('')}
       </div>`;
@@ -286,6 +290,65 @@ export function createUI(api) {
     const t = (v, label) => `<span class="${v > 1.04 ? 'g' : v < 0.96 ? 'b' : ''}">${label} ${Math.round(v * 100)} %</span>`;
     return `<div class="tags"><span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span></div>`;
   }
+  // ---------- Untergrund-Labor und DNA-Editor ----------
+  const dna = { base: null, genes: {}, color: 'basis', name: '' };
+  function renderLab(s) {
+    stopPv();
+    const lab = LAB.ensureLab(s), L = lab.level;
+    setHead('Untergrund-Labor', 'gem');
+    let h = seg('labor', [['uebersicht', 'Übersicht'], ['dna', 'DNA-Editor']]);
+    if (!sub.labor) sub.labor = 'uebersicht';
+    if (sub.labor === 'uebersicht' || !L) {
+      if (!L) h += `<div class="lab-hero"><div class="helix">${'<i></i>'.repeat(14)}</div><b>Grab einen Bunker unter deinen Hof</b><span>Ein geheimes Labor, das die Polizei nicht sieht. Dort entwirfst du im DNA-Editor eigene Sorten – Gen für Gen.</span></div>`;
+      h += `<div class="sec">Räume</div><div class="list">${LAB.ROOMS.slice(1).map((r, i) => { const lv = i + 1, done = L >= lv, next = L + 1 === lv;
+        return `<div class="item"><div class="ic">${icon(done ? 'gem' : 'crate', 22)}</div><div class="grow"><div class="t">${r.name}</div><div class="s">${r.text}</div></div>${done ? '<span class="small good">fertig</span>' : next ? `<button class="btn small" data-labact="room" data-cost="${r.cost}">${dh(r.cost)}</button>` : '<span class="small muted">später</span>'}</div>`; }).join('')}</div>`;
+      if (L) {
+        h += `<div class="sec">Wissenschaftler</div><div class="item"><div class="ic">${icon('personal', 22)}</div><div class="grow"><div class="t">${lab.sci} von ${Math.min(LAB.MAX_SCI, L * 2)}</div><div class="s">${dh(LAB.SCI_WAGE)} pro Kopf und Tag · machen Synthesen schneller und stabiler</div></div><button class="btn ghost small" data-labact="sci-">−</button><button class="btn small" data-labact="sci+">+</button></div>
+          <div class="sec">Synthese</div>${lab.job ? `<div class="lage timed"><div class="top"><b>${esc(lab.job.name)}</b><span>Stabilität ${Math.round(lab.job.stability)} %</span></div><div class="bar"><i data-w="labjob" style="background:var(--accent)"></i></div><div class="foot"><span data-v="labjobT"></span><span>Basis ${esc(strainOf(lab.job.base).name)}</span></div></div>`
+            : `<div class="item"><div class="grow"><div class="t">Keine Synthese aktiv</div><div class="s">Entwirf eine neue Sorte im DNA-Editor.</div></div><button class="btn small" data-labsub="dna">DNA-Editor</button></div>`}
+          <p class="small muted">Laufende Kosten: ${dh(L * 120 + lab.sci * LAB.SCI_WAGE)} pro Tag. Das Labor liegt unter der Erde – es erzeugt keine Aufmerksamkeit.</p>`;
+      }
+      body.innerHTML = h; bindLab(s); return;
+    }
+    // DNA-Editor
+    if (!dna.base || !s.strains.includes(dna.base)) dna.base = s.strains[0];
+    const d = LAB.design(s, dna.base, dna.genes, dna.color), st = d.st;
+    const stabCol = d.stability >= 75 ? 'var(--good)' : d.stability >= 50 ? 'var(--warn)' : 'var(--bad)';
+    h += `<div class="dna-top"><canvas id="dna-cv"></canvas><div class="dna-sum">
+        <div class="helix small">${'<i></i>'.repeat(10)}</div>
+        <span class="muted small">Stabilität = Erfolgschance</span><b style="color:${stabCol}">${Math.round(d.stability)} %</b><div class="bar"><i style="width:${d.stability}%;background:${stabCol}"></i></div>
+        <span class="small muted">Änderungen ${d.changes} / ${d.maxEdits} · ${dh(d.cost)} · ${d.days.toFixed(1).replace('.', ',')} Tage</span></div></div>
+      ${strainTags(s, st)}
+      <div class="sec">Basis-Sorte</div><div class="strain-pick">${s.strains.map((id) => { const x = strainOf(id); return `<button class="${id === dna.base ? 'on' : ''}" data-dnabase="${id}">${strainIcon(x, 24)}${esc(x.name)}</button>`; }).join('')}</div>
+      <div class="sec">Gene</div><div class="genes">${LAB.GENES.map((G) => { const v = dna.genes[G.id] ?? 0;
+        return `<div class="gene"><div class="gn"><b>${G.name}</b><span>${G.low} ↔ ${G.high}</span></div><div class="gsel">${[-2, -1, 0, 1, 2].map((k) => `<button class="${k === v ? 'on' : ''} ${k < 0 ? 'neg' : k > 0 ? 'pos' : ''}" data-gene="${G.id}:${k}">${k > 0 ? '+' + k : k === 0 ? '•' : k}</button>`).join('')}</div></div>`; }).join('')}</div>
+      <div class="sec">Farb-Gen</div><div class="gcolors">${LAB.COLORS.map((c) => { const b2 = c.bud ?? strainOf(dna.base).bud, l2 = c.leaf ?? strainOf(dna.base).tint, rgb = (a) => `rgb(${a.map((v) => Math.round(v * 255)).join(',')})`;
+        return `<button class="${dna.color === c.id ? 'on' : ''}" data-dnacol="${c.id}"><i style="background:linear-gradient(135deg, ${rgb(l2)} 50%, ${rgb(b2)} 50%)"></i>${c.name}</button>`; }).join('')}</div>
+      <input class="field-in" id="dna-name" maxlength="24" placeholder="Name der neuen Sorte" value="${esc(dna.name)}" autocomplete="off" style="margin-top:12px">
+      <button class="btn wide" style="margin-top:10px" data-labact="start" data-cost="${d.cost}" ${lab.job ? 'disabled' : ''}>${lab.job ? 'Es läuft schon eine Synthese' : `Synthese starten · ${dh(d.cost)}`}</button>
+      <p class="small muted">Jede Verbesserung macht die Sorte instabiler. Abschwächen kostet kaum Stabilität. Scheitert die Synthese, sind Geld und Proben weg. Mehr Räume und Wissenschaftler machen sie stabiler.</p>`;
+    body.innerHTML = h; bindLab(s);
+    const cv = $('dna-cv'); if (cv) { pv = api.preview(cv); pv?.setPlant(st); }
+  }
+  function bindLab(s) {
+    body.querySelectorAll('[data-labsub]').forEach((b) => b.addEventListener('click', () => { sub.labor = b.dataset.labsub; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-dnabase]').forEach((b) => b.addEventListener('click', () => { dna.base = b.dataset.dnabase; render(); }));
+    body.querySelectorAll('[data-gene]').forEach((b) => b.addEventListener('click', () => { const [g, k] = b.dataset.gene.split(':'); dna.genes[g] = +k; render(); }));
+    body.querySelectorAll('[data-dnacol]').forEach((b) => b.addEventListener('click', () => { dna.color = b.dataset.dnacol; render(); }));
+    $('dna-name')?.addEventListener('input', (e) => { dna.name = e.target.value; });
+    body.querySelectorAll('[data-labact]').forEach((b) => b.addEventListener('click', () => {
+      const a = b.dataset.labact; let r;
+      if (a === 'room') r = LAB.buildRoom(s);
+      else if (a === 'sci+') r = LAB.hireScientist(s, 1);
+      else if (a === 'sci-') r = LAB.hireScientist(s, -1);
+      else if (a === 'start') { r = LAB.startSynthesis(s, dna.base, dna.genes, dna.color, $('dna-name').value); if (r.ok) { dna.genes = {}; dna.color = 'basis'; dna.name = ''; sub.labor = 'uebersicht'; } }
+      if (r && !r.ok && r.why) toast(r.why, 'bad');
+      if (r?.ok) { api.changed(); if (a === 'room') api.buildSound?.(); }
+      render(); updateTop();
+    }));
+    refresh();
+  }
+
   // ---------- Sortenbuch und Kreuzungslabor ----------
   let book = null, pv = null, labA = null, labB = null, labName = '';
   const stopPv = () => { pv?.dispose(); pv = null; };
@@ -308,6 +371,7 @@ export function createUI(api) {
     const list = allStrains();
     const have = list.filter((x) => s.strains.includes(x.id)).length;
     return `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
+      <button class="stat lab-btn" style="width:100%;margin-bottom:8px" data-open="labor"><span>Untergrund-Labor</span><b>DNA-Editor öffnen →</b></button>
       <div class="sgrid">${list.map((st) => {
         const own = s.strains.includes(st.id), locked = !own && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
         return `<button class="scard ${own ? 'own' : ''}" data-book="${st.id}" style="--rc:${rar.color}">${strainIcon(st, 44, locked)}<b>${esc(st.name)}</b><span>${own ? (counts[st.id] ? `${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : 'im Besitz') : locked ? `Ruf ${st.rep}` : dh(st.cost)}</span></button>`;
@@ -329,6 +393,7 @@ export function createUI(api) {
   }
   function bindBook(s) {
     body.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => { book = b.dataset.book || null; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.open)));
     body.querySelectorAll('[data-lab]').forEach((b) => b.addEventListener('click', () => { const [k, id] = b.dataset.lab.split(':'); if (k === 'a') labA = id; else labB = id; labName = $('lab-name')?.value ?? labName; render(); }));
     $('lab-name')?.addEventListener('input', (e) => { labName = e.target.value; });
     const go = $('lab-go');
