@@ -6,7 +6,7 @@ import * as M from './models.js';
 import { buildResidenz } from './residenz.js';
 import { buildMilestones } from './milestones.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
-import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES } from '../sim/data.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS } from '../sim/data.js';
 
 const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
@@ -596,39 +596,83 @@ export function createFarm(mats, root) {
     }
     // Paletten unter dem Lagerbestand
     { const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } built.add(b.build(mats)); }
-    // Sicherung: Zaun oder Mauer entlang der Außenkanten von Hof und gekauftem Land, Tor im Osten, Wachtürme an den Ecken
+    // Sicherung: EINE gemeinsame Außenmauer um Hof, gekauftes Land und Residenz – innere Mauern entfallen, Tore wo Wege hinausführen
     {
-      const b = new VB(), L = Math.min(2, u.sicherung), LS = u.sicherung, gate = FARM.gate;
-      const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region)];
-      const hh = L === 0 ? 1.3 : L === 1 ? 2.2 : LS >= 12 ? 4.4 : 3, col = LS >= 3 ? 0xc8b48a : 0xc2a06a;
+      const b = new VB(), L = Math.min(2, u.sicherung), LS = u.sicherung, gate = FARM.gate, estate = !!s.res?.owned;
+      const resReg = { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1 };
+      const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region), ...(estate ? [resReg] : [])];
+      const Lw = estate ? Math.max(1, L) : L;
+      const hh = Lw === 0 ? 1.3 : Lw === 1 ? (estate ? 2.6 : 2.2) : LS >= 12 ? 4.4 : 3, col = estate || LS >= 3 ? 0xc8b48a : 0xc2a06a;
+      const capC = estate ? RES_COLORS.accent[s.res.colors?.accent ?? 0][1] : col;
+      const westX = Math.min(...regs.filter((r) => r.z0 <= -50 && r.z1 >= -50).map((r) => r.x0));
+      // Öffnungen: [Mitte, halbe Breite, Seite]
+      const gates = [];
+      gates.push({ x: FARM.x1, z: gate.z, w: 5, side: 'e' });
+      if (estate) { gates.push({ x: RES.gate.x, z: RES.z1, w: 4.4, side: 's' }); gates.push({ x: RES.service.x, z: RES.z1, w: 2, side: 's' }); }
+      if ((u.brunnen ?? 0) > 0 || (u.solar ?? 0) > 0) gates.push({ x: -100, z: FARM.z0, w: 2.6, side: 'n', posts: true });
+      if ((u.fuhrpark ?? 0) >= 4) gates.push({ x: westX, z: -50, w: 2.8, side: 'w', posts: true });
+      const isGate = (x, z, nx, nz) => gates.some((g) => (g.side === 'e' && nx === 1 || g.side === 'w' && nx === -1 ? Math.abs(x - g.x) < 0.5 && Math.abs(z - g.z) < g.w : (g.side === 's' && nz === 1 || g.side === 'n' && nz === -1) && Math.abs(z - g.z) < 0.5 && Math.abs(x - g.x) < g.w));
+      const groundY = (x, z) => (inRegion(x, z, resReg, 0.5) && estate ? RES.y : Math.min(heightAt(x, z), inRegion(x, z, LAND.hof.region, 0.5) ? Y : 99));
       regs.forEach((R0, ri) => {
         const edges = [[R0.x0, R0.z0, R0.x1, R0.z0, 0, -1], [R0.x0, R0.z1, R0.x1, R0.z1, 0, 1], [R0.x0, R0.z0, R0.x0, R0.z1, -1, 0], [R0.x1, R0.z0, R0.x1, R0.z1, 1, 0]];
         for (const [ax, az, bx, bz, nx, nz] of edges) {
           const len = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.round(len / 2));
           for (let q = 0; q < steps; q++) {
             const t = (q + 0.5) / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-            if (regs.some((o, oi) => oi !== ri && inRegion(x + nx * 1.2, z + nz * 1.2, o))) continue;      // gemeinsame Kante
-            if (ri === 0 && nx === 1 && Math.abs(z - gate.z) < 5) continue;                                // Tor
-            const y = Math.min(heightAt(x, z), R0 === LAND.hof.region ? Y : 99), along = nz !== 0;
-            if (L === 0) { if (q % 2 === 0) b.boxM(x, y, z, 0.25, hh, 0.25, 0x7a5a3a); b.boxM(x, y + 1, z, along ? len / steps : 0.08, 0.08, along ? 0.08 : len / steps, 0x5a4a34); }
-            else { b.boxM(x, y, z, along ? len / steps + 0.05 : (LS >= 12 ? 1.2 : 0.6), hh, along ? (LS >= 12 ? 1.2 : 0.6) : len / steps + 0.05, col); if (LS >= 3 && q % 2 === 0) b.boxM(x, y + hh, z, along ? 0.9 : (LS >= 12 ? 1.3 : 0.7), 0.6, along ? (LS >= 12 ? 1.3 : 0.7) : 0.9, col); }
+            if (regs.some((o, oi) => oi !== ri && inRegion(x + nx * 1.2, z + nz * 1.2, o))) continue;      // gemeinsame Kante: keine innere Mauer
+            if (isGate(x, z, nx, nz)) continue;
+            const y = groundY(x - nx * 0.5, z - nz * 0.5), along = nz !== 0;
+            if (Lw === 0) { if (q % 2 === 0) b.boxM(x, y, z, 0.25, hh, 0.25, 0x7a5a3a); b.boxM(x, y + 1, z, along ? len / steps : 0.08, 0.08, along ? 0.08 : len / steps, 0x5a4a34); }
+            else {
+              const th = LS >= 12 ? 1.2 : 0.6;
+              b.boxM(x, y, z, along ? len / steps + 0.05 : th, hh, along ? th : len / steps + 0.05, col);
+              if (estate) b.boxM(x, y + hh, z, along ? len / steps + 0.1 : th + 0.15, 0.2, along ? th + 0.15 : len / steps + 0.1, capC);
+              if (LS >= 3 && q % 2 === 0) b.boxM(x, y + hh + (estate ? 0.2 : 0), z, along ? 0.9 : th + 0.1, 0.6, along ? th + 0.1 : 0.9, col);
+            }
           }
         }
         if (L === 2) for (const [x, z] of [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]]) {
-          if (regs.some((o, oi) => oi !== ri && inRegion(x, z, o, -0.5))) continue;
-          const y = heightAt(x, z);
+          const inside = [[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([dx, dz]) => regs.some((o) => inRegion(x + dx, z + dz, o))).length;
+          if (inside !== 1 && inside !== 3) continue;                                   // nur echte Außenecken
+          if (regs.slice(0, ri).some((o) => [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]].length && Math.abs(o.x0 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x0 - x) + Math.abs(o.z1 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z1 - z) < 0.1)) continue;   // Ecke schon gebaut
+          const y = groundY(x, z);
           if (LS >= 9) { b.boxM(x, y, z, 3.4, 8, 3.4, col); for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3], [0, -1.3], [0, 1.3], [-1.3, 0], [1.3, 0]]) b.boxM(x + dx, y + 8, z + dz, 0.7, 0.8, 0.7, col); b.boxM(x, y + 5.5, z + 1.75, 0.6, 1, 0.1, 0x2a2420); }
           else { for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);
           b.boxM(x, y + 7, z, 3, 0.3, 3, 0x8a6440); b.boxM(x, y + 7.3, z, 3, 1, 0.2, 0x8a6440); b.boxM(x, y + 8.6, z, 3.4, 0.3, 3.4, 0x7a5a3a); }
           b.boxM(x, y + 8.2, z + 1.5, 0.3, 0.3, 0.3, 0xfff0b0, 'e');
         }
       });
-      if (L > 0) {
+      // Torpfeiler mit Laternen
+      if (Lw > 0) {
         const x1 = FARM.x1;
         b.boxM(x1, Y, gate.z - 5.4, 1.2, hh + 1.2, 1.2, 0xd4bd90); b.boxM(x1, Y, gate.z + 5.4, 1.2, hh + 1.2, 1.2, 0xd4bd90);
         b.boxM(x1 + 0.3, Y, gate.z - 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e); b.boxM(x1 + 0.3, Y, gate.z + 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e);
+        for (const g of gates) {
+          if (!g.posts && !(g.x === RES.service.x) && !(g.x === RES.gate.x && !s.res.parts.includes('tor'))) continue;
+          const alongX = g.side === 'n' || g.side === 's';
+          for (const sg of [-1, 1]) { const px = alongX ? g.x + sg * (g.w + 0.6) : g.x, pz = alongX ? g.z : g.z + sg * (g.w + 0.6), y = groundY(px - (g.side === 'w' ? -0.6 : 0), pz - (g.side === 's' ? 0.6 : g.side === 'n' ? -0.6 : 0));
+            b.boxM(px, y, pz, 1.1, hh + 1, 1.1, 0xd4bd90); b.boxM(px, y + hh + 1, pz, 1.3, 0.25, 1.3, capC); b.boxM(px, y + hh + 1.25, pz, 0.45, 0.45, 0.45, 0xfff0b0, 'e'); }
+        }
       }
       pickGroup(b, { kind: 'building', id: 'sicherung' });
+    }
+    // Private Wege zwischen den Teilen des Anwesens (Asphalt mit Laternen)
+    {
+      const b = new VB(), estate = !!s.res?.owned;
+      const path = (pts, w, col, lamps) => {
+        for (let k = 0; k < pts.length - 1; k++) {
+          const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 1.6);
+          for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, y = inRegion(x, z, LAND.hof.region, 0.5) ? Y : estate && inRegion(x, z, { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1 }, 0.5) ? RES.y : heightAt(x, z);
+            const ux = Math.abs(bx - ax) > Math.abs(bz - az);
+            b.boxM(x, y + 0.03, z, ux ? 1.8 : w, 0.07, ux ? w : 1.8, (i & 1) ? col : col - 0x060606);
+            if (lamps && i % 6 === 3) { const lx = ux ? x : x + w / 2 + 0.5, lz = ux ? z + w / 2 + 0.5 : z; b.boxM(lx, y, lz, 0.18, 2.6, 0.18, 0x2a2a2a); b.boxM(lx, y + 2.6, lz, 0.4, 0.4, 0.4, 0xfff0b0, 'e'); }
+          }
+        }
+      };
+      if (estate) path([[RES.x1 + 0.5, 31], [-66, 31]], 3, 0x5a5a5c, true);                         // Residenz ↔ Hof
+      if ((u.brunnen ?? 0) > 0 || (u.solar ?? 0) > 0) path([[-100, -50], [-100, -64], [-112, -66]], 2.6, 0x9a8a6a, false);   // Hof ↔ Technik
+      if ((u.fuhrpark ?? 0) >= 4) { const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region)]; const wx = Math.min(...regs.filter((r) => r.z0 <= -50 && r.z1 >= -50).map((r) => r.x0)); path([[-106, -50], [wx, -50], [-186, -50], [-198, -54]], 3.2, 0x5a5a5c, true); }
+      if (!b.empty) built.add(b.build(mats));
     }
     // Der Hof wächst mit: Steinwege und Laternen, Arbeiterlager vor dem Tor, Fahrzeuge und Fahnen
     {

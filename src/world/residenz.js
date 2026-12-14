@@ -84,11 +84,9 @@ export function buildResidenz(b, s) {
   const st = r.style, cx = (RES.x0 + RES.x1) / 2, gz = RES.z1;
   // Rasen und Mauer
   b.boxM(cx, Y, (RES.z0 + RES.z1) / 2, RES.x1 - RES.x0, 0.04, RES.z1 - RES.z0, 0x6aa040);
-  const wallC = st === 'modern' ? 0xd8d6cc : C.wall;
-  for (const [x, z, w, d] of [[cx, RES.z0, RES.x1 - RES.x0, 0.6], [RES.x0, (RES.z0 + RES.z1) / 2, 0.6, RES.z1 - RES.z0], [RES.x1, (RES.z0 + RES.z1) / 2, 0.6, RES.z1 - RES.z0],
-    [(RES.x0 + RES.gate.x - 4) / 2, gz, RES.gate.x - 4 - RES.x0, 0.6], [(RES.x1 + RES.gate.x + 4) / 2, gz, RES.x1 - RES.gate.x - 4, 0.6]]) {
-    b.boxM(x, Y, z, w, 2.4, d, wallC); b.boxM(x, Y + 2.4, z, w + 0.2, 0.2, d + 0.2, C.acc);
-  }
+  // Die Außenmauer ist gemeinsam mit der Farm (farm.js). Hier: Privatstraße am Ostrand mit Laternen
+  for (let z = RES.z1 - 1; z >= RES.z0; z -= 2) b.boxM(RES.service.x, Y + 0.03, z, 3, 0.06, 2, (z & 2) ? 0x5a5a5c : 0x545456);
+  for (let z = RES.z1 - 4; z >= RES.z0 + 2; z -= 8) { b.boxM(RES.x1 - 0.6, Y, z, 0.2, 2.6, 0.2, 0x2a2a2a); b.boxM(RES.x1 - 0.6, Y + 2.6, z, 0.45, 0.45, 0.45, 0xfff0b0, 'e'); }
   if (has('haus')) {
     const top = block(b, st, -154, 50, 22, 14, 2, C, { domes: [-5, 5], arcade: true });
     b.boxM(-154, Y, 57.6, 3, 0.3, 1.6, 0xe8e4da); b.boxM(-154, Y, 57.05, 2.2, 3, 0.1, st === 'modern' ? 0x2a2f3a : 0x5a3a22);

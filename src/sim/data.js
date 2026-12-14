@@ -215,7 +215,7 @@ export const PLOT_TYPES = {
 export const PLOT_ORDER = ['kueste', 'ost', 'tal', 'nord', 'hafen'];
 
 // ---------- Residenz: eigenes Prunk-Anwesen mit Meerblick (Baukasten) ----------
-export const RES = { cost: 400000, x0: -186, z0: 28, x1: -122, z1: 90, y: 3, gate: { x: -154, z: 90 } };
+export const RES = { cost: 400000, x0: -186, z0: 28, x1: -118, z1: 90, y: 3, gate: { x: -154, z: 90 }, service: { x: -120.5, z: 90 } };
 export const RES_STYLES = {
   palast:   { name: 'Maurischer Palast', text: 'Bögen, Kuppeln, Mosaik und Zinnen.', colors: { wall: 0, roof: 4, accent: 0, pool: 0 } },
   hacienda: { name: 'Hacienda', text: 'Rote Ziegel, Arkaden und ein schattiger Innenhof.', colors: { wall: 1, roof: 0, accent: 2, pool: 1 } },
