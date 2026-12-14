@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -21,8 +21,9 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     v: 1, seed, rng: seed | 0, day: 1, hour: 7,
     cash: 30000, loan: 0, debt: 0, overLimitDays: 0,
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
-    fields: [{ stage: 0.35 }, { stage: 0.72 }],
-    inventory: 60,
+    fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
+    inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
+    company: '', player: null, goal: 0,
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0 },
     workers: [], nextWorkerId: 1,
@@ -81,8 +82,13 @@ export function estimate(s, sl = s.sliders) {
   const equipFactor = 1 - (1 - s.equipment / 100) * (0.3 + 0.5 * autoEff);
   const growBonus = 1 + lvl(s, 'bewaesserung').grow + modSum(s, 'growth');
   const efficiency = Math.max(0, coverage * equipFactor * growBonus * (s.halted > 0 ? 0 : 1));
-  const yieldKg = YIELD_PER_FIELD * (0.85 + s.quality / 100 * 0.3);
-  const productionKg = n * yieldKg / CYCLE_DAYS * efficiency;
+  // Pro Feld: Sorte bestimmt Dauer, Ertrag, Preis und Auffälligkeit
+  let productionKg = 0, prodValue = 0, attnFields = 0;
+  for (const f of s.fields) {
+    const st = strainOf(f.strain), kg = fieldYield(s, f) / (CYCLE_DAYS * st.growth) * efficiency;
+    productionKg += kg; prodValue += kg * st.price; attnFields += st.attn;
+  }
+  const mixMult = productionKg > 0 ? prodValue / productionKg : s.invMult;
 
   // Kosten
   const wage = 160 * (0.55 + 0.9 * sl.lohn / 100) * (0.8 + 0.4 * int);
@@ -102,7 +108,8 @@ export function estimate(s, sl = s.sliders) {
   const risk = sl.risiko / 100;
   const demand = clamp(s.market.demand + modSum(s, 'demand'), 0.1, 1.5);
   const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9);
-  const price = s.market.price * (1 + modSum(s, 'price')) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
+  const priceBase = s.market.price * (1 + modSum(s, 'price')) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
+  const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25);
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
   const income = salesKg * price + propIncome;
@@ -114,13 +121,40 @@ export function estimate(s, sl = s.sliders) {
   const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int)) * HOURS;
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
-  const attnBase = (0.012 * n + 0.006 * W) * HOURS * (1 + modSum(s, 'attention'));
+  const attnBase = (0.012 * attnFields + 0.006 * W) * HOURS * (1 + modSum(s, 'attention'));
   const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm) * (1 + legal * 0.08);
   const attnSales = 0.03 * (0.4 + risk);
   const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;
 
-  return { costs, costTotal, invest, income, salesIncome: salesKg * price, propIncome, profit: income - costTotal, salesKg, salesCap, price,
+  return { costs, costTotal, invest, income, salesIncome: salesKg * price, propIncome, profit: income - costTotal, salesKg, salesCap, price, priceBase,
     productionKg, efficiency, coverage, equipFactor, autoEff, laborNeed, labor, wage, satTarget, qualityTarget, equipPerDay, attnPerDay, attnBase, attnDecay, attnSales, demand };
+}
+
+/** Ertrag einer Ernte (kg): Sorte × Qualität; anspruchsvolle Sorten verlieren unter ihrer Pflegestufe */
+export function fieldYield(s, f) {
+  const st = strainOf(f.strain);
+  const care = s.quality >= st.care ? 1 : Math.max(0.45, 1 - (st.care - s.quality) * 0.02);
+  return YIELD_PER_FIELD * st.yield * (0.85 + s.quality / 100 * 0.3) * care;
+}
+
+export function unlockStrain(s, id) {
+  const st = STRAINS.find((x) => x.id === id);
+  if (!st || s.strains.includes(id)) return { ok: false };
+  if (s.reputation < st.rep) return { ok: false, why: `Der Saatgut-Händler verlangt Ruf ${st.rep}.` };
+  if (freeCash(s) < st.cost) return { ok: false, why: `Zu wenig freies Geld (${st.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, st.cost, 'kaeufe'); s.strains.push(id);
+  note(s, `Saatgut „${st.name}“ gekauft – jetzt auf deinen Feldern pflanzbar.`, 'good');
+  return { ok: true };
+}
+/** Sorte auf einem Feld (oder allen) wechseln: Feld wird neu bepflanzt, Wachstum beginnt von vorn */
+export function plantStrain(s, idx, id) {
+  if (!s.strains.includes(id)) return { ok: false, why: 'Diese Sorte hast du noch nicht.' };
+  const list = idx === 'all' ? s.fields : [s.fields[idx]].filter(Boolean);
+  let n = 0;
+  for (const f of list) if (f.strain !== id) { f.strain = id; f.stage = 0; n++; }
+  if (!n) return { ok: false, why: 'Dort wächst diese Sorte schon.' };
+  note(s, `${n === 1 ? 'Ein Feld' : `${n} Felder`} neu mit ${strainOf(id).name} bepflanzt.`, 'good');
+  return { ok: true };
 }
 
 // ---------- Aktionen ----------
@@ -164,7 +198,7 @@ export function buyField(s) {
   const c = fieldCost(s.fields.length);
   if (freeCash(s) < c) return { ok: false, why: `Zu wenig freies Geld (${c.toLocaleString('de-DE')} DH).` };
   pay(s, c, 'kaeufe');
-  s.fields.push({ stage: 0 });
+  s.fields.push({ stage: 0, strain: s.fields.at(-1)?.strain ?? 'beldia' });
   note(s, `Neue Parzelle angelegt – jetzt ${s.fields.length} Felder.`, 'good');
   return { ok: true };
 }
@@ -227,15 +261,17 @@ export function tickHour(s) {
 
   // Wachstum und Ernte
   const grow = e.efficiency / (CYCLE_DAYS * HOURS);
-  const yieldKg = YIELD_PER_FIELD * (0.85 + s.quality / 100 * 0.3);
   s.fields.forEach((f, i) => {
-    f.stage += grow * (0.92 + 0.16 * ((i * 37) % 10) / 10);
+    const st = strainOf(f.strain);
+    f.stage += grow / st.growth * (0.92 + 0.16 * ((i * 37) % 10) / 10);
     if (f.stage >= 1) {
       f.stage = 0;
+      const yieldKg = fieldYield(s, f);
       const cap = storageCap(s), room = Math.max(0, cap - s.inventory), got = Math.min(room, yieldKg);
+      if (got > 0) s.invMult = (s.inventory * s.invMult + got * st.price) / (s.inventory + got);
       s.inventory += got; s.today.harvestKg += got; s.stats.harvests++;
       if (got < yieldKg - 0.5) out.push(note(s, `Lager voll: ${Math.round(yieldKg - got)} kg Ernte verdorben.`, 'bad'));
-      else out.push(note(s, `Feld ${i + 1} geerntet: ${Math.round(got)} kg ins Lager.`, 'good'));
+      else out.push(note(s, `Feld ${i + 1} geerntet: ${Math.round(got)} kg ${st.name} ins Lager.`, 'harvest'));
     }
   });
   if (s.halted > 0) s.halted--;
@@ -253,7 +289,7 @@ export function tickHour(s) {
       s.inventory -= kg; s.today.soldKg += kg; s.stats.soldKg += kg;
       gain(s, kg * e.price, 'verkauf');
       s.attention = clamp(s.attention + kg * e.attnSales);
-      out.push(note(s, `${Math.round(kg)} kg an Händler verkauft – ${Math.round(kg * e.price).toLocaleString('de-DE')} DH.`, 'money'));
+      out.push(note(s, `${Math.round(kg)} kg an Händler verkauft – ${Math.round(kg * e.price).toLocaleString('de-DE')} DH.`, 'sale'));
     }
   }
 
@@ -298,7 +334,7 @@ export function endOfDay(s) {
   if (s.cash < 0) { s.debt += -s.cash; s.cash = 0; out.push(note(s, `Konto im Minus – Dispo jetzt ${Math.round(s.debt).toLocaleString('de-DE')} DH (1,5 % pro Tag).`, 'bad')); }
   // Ausbau-Fonds baut automatisch neue Parzellen
   if (s.fields.length < FIELD_SLOTS && s.fund >= fieldCost(s.fields.length)) {
-    s.fund -= fieldCost(s.fields.length); s.fields.push({ stage: 0 });
+    s.fund -= fieldCost(s.fields.length); s.fields.push({ stage: 0, strain: s.fields.at(-1)?.strain ?? 'beldia' });
     out.push(note(s, `Ausbau-Fonds: neue Parzelle angelegt (${s.fields.length} Felder).`, 'good'));
   }
   // Pleite?
@@ -309,6 +345,7 @@ export function endOfDay(s) {
   } else s.overLimitDays = 0;
   // Verlauf
   const inc = Object.values(s.today.income).reduce((a, b) => a + b, 0), exp = Object.values(s.today.exp).reduce((a, b) => a + b, 0);
+  out.push(note(s, `Tag ${s.day} abgeschlossen: ${inc - exp >= 0 ? '+' : '−'}${Math.round(Math.abs(inc - exp)).toLocaleString('de-DE')} DH · ${Math.round(s.today.harvestKg)} kg geerntet · ${Math.round(s.today.soldKg)} kg verkauft`, 'day'));
   s.history.push({ day: s.day, income: Math.round(inc), expenses: Math.round(exp), profit: Math.round(inc - exp), cash: Math.round(s.cash), worth: netWorth(s), d: s.today });
   if (s.history.length > 30) s.history.shift();
   s.today = emptyDay();

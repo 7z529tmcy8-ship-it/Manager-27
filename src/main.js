@@ -7,8 +7,12 @@ import { createFarm } from './world/farm.js';
 import { createLife } from './world/life.js';
 import { PLACES, HALF } from './world/map.js';
 import { createUI } from './ui/ui.js';
+import { createPreview } from './world/preview.js';
 import * as E from './sim/economy.js';
 import { maybeEvent } from './sim/events.js';
+import { checkGoals } from './sim/goals.js';
+import { SPOTS } from './world/farm.js';
+import { FIELD_RECTS } from './world/map.js';
 import { load, save, wipe } from './sim/save.js';
 import { PROPERTIES } from './sim/data.js';
 
@@ -67,10 +71,14 @@ const api = {
   pauseFor(k, on) { if (on) pauses.add(k); else pauses.delete(k); ui.updateTop(); },
   save: () => save(s),
   changed: () => { dirty = true; save(s); },
-  fly: (k) => { const p = PLACES[k]; if (p) flyTo(p.x, p.z, k === 'plantage' ? 150 : 110); },
+  fly: (k) => { if (k === 'plantage') return flyFarm(); const p = PLACES[k]; if (p) flyTo(p.x, p.z, 110); },
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
-  newGame: () => { wipe(); s = E.newGame(); dirty = true; speed = 1; save(s); ui.closeSheet(); flyTo(PLACES.plantage.x, PLACES.plantage.z, 150); ui.updateTop(); ui.toast('Neues Spiel – willkommen in Marsa Taziri!', 'good'); },
+  newGame: () => { wipe(); s = E.newGame(); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
+  preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
+  goalCheck: () => { const g = checkGoals(s); if (g) { ui.toast(s.log[0].text, 'goal', 'star', 4200); save(s); } ui.updateGoal(); },
+  hintField: () => { const r = FIELD_RECTS[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
+  showBuild: (id) => { const p = id === 'feld' ? FIELD_RECTS[Math.max(0, s.fields.length - 1)] : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);
@@ -84,7 +92,13 @@ function applyOpts() {
 }
 
 // ---------- Kamera (isometrisch, weich) ----------
-const cam = { x: PLACES.plantage.x + 10, z: PLACES.plantage.z, dist: 150, yaw: 0.7, tx: PLACES.plantage.x + 10, tz: PLACES.plantage.z, tdist: 150, tyaw: 0.7 };
+const FARM_C = { x: -68, z: -10 };
+const farmDist = () => 105 + s.fields.length * 6 + Object.values(s.upgrades).reduce((a, b) => a + b, 0) * 2;
+const cam = { x: FARM_C.x, z: FARM_C.z, dist: farmDist(), yaw: 0.7, tx: FARM_C.x, tz: FARM_C.z, tdist: farmDist(), tyaw: 0.7 };
+function flyFarm() { flyTo(FARM_C.x, FARM_C.z, farmDist()); }
+let hintUntil = 0;
+const farmBtn = document.getElementById('farm-btn');
+farmBtn.addEventListener('click', () => { ui.closeSheet(); flyFarm(); });
 const pitchOf = (d) => 0.7 + Math.min(1, Math.max(0, (d - 30) / 260)) * 0.32;
 function flyTo(x, z, dist) { cam.tx = x; cam.tz = z; if (dist) cam.tdist = dist; }
 function updateCamera(dt) {
@@ -197,7 +211,8 @@ function selectPick(pick, fly, obj) {
 }
 const proj = new THREE.Vector3();
 function updateMarker() {
-  if (!selected || !ui.detail) { marker.style.display = 'none'; return; }
+  farmBtn.classList.toggle('hidden', Math.hypot(cam.tx - FARM_C.x, cam.tz - FARM_C.z) < 50);
+  if (!selected || (!ui.detail && performance.now() > hintUntil)) { marker.style.display = 'none'; return; }
   proj.copy(selected).project(camera);
   if (proj.z > 1) { marker.style.display = 'none'; return; }
   marker.style.display = 'block';
@@ -237,7 +252,8 @@ function step(now) {
     while (acc >= HOUR_SEC) {
       acc -= HOUR_SEC;
       const notes = E.tickHour(s);
-      for (const n of notes) if (n.kind !== 'info') ui.toast(n.text, n.kind);
+      for (const n of notes) if (['bad', 'good', 'day'].includes(n.kind)) ui.toast(n.text, n.kind, undefined, n.kind === 'day' ? 4200 : 3400);
+      api.goalCheck();
       dirty = true;
       if (s.bankrupt) { save(s); ui.showBankrupt(s); break; }
       if (maybeEvent(s)) { acc = 0; openEvent(); break; }
@@ -271,8 +287,11 @@ updateCamera(1);
 ui.updateTop();
 document.getElementById('loading').classList.add('done');
 pauses.add('intro');
-ui.showIntro(hadSave, () => { pauses.delete('intro'); if (hadSave) api.newGame(); else { save(s); ui.toast('Tippe auf Gebäude und Felder, um sie zu verwalten.', 'info', 'plantage', 5000); } },
-  () => { pauses.delete('intro'); if (s.event) openEvent(); else if (s.bankrupt) ui.showBankrupt(s); });
+ui.updateGoal();
+const startTip = () => ui.toast('Oben steht dein nächstes Ziel – tippe darauf für einen Hinweis.', 'info', 'star', 5000);
+ui.showIntro(hadSave,
+  () => { pauses.delete('intro'); if (hadSave) api.newGame(); else ui.showCreator(true, () => { save(s); startTip(); }); },
+  () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.event) openEvent(); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__rif = { get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) E.tickHour(s); dirty = true; } };

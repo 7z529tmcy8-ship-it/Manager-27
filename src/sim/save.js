@@ -14,6 +14,7 @@ export function load(storage = globalThis.localStorage) {
     for (const k in base) if (!(k in s)) s[k] = base[k];
     for (const k in base.sliders) if (!(k in s.sliders)) s.sliders[k] = base.sliders[k];
     for (const k in base.upgrades) if (!(k in s.upgrades)) s.upgrades[k] = 0;
+    for (const f of s.fields) f.strain ??= 'beldia';
     return s;
   } catch { return null; }
 }

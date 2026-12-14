@@ -33,7 +33,7 @@ function render(vox, size = 24) {
   }
   const pad = 0.35, w = maxX - minX + pad * 2, h = maxY - minY + pad * 2, m = Math.max(w, h);
   const vx = minX - pad - (m - w) / 2, vy = minY - pad - (m - h) / 2;
-  return `<svg class="vi" viewBox="${vx.toFixed(2)} ${vy.toFixed(2)} ${m.toFixed(2)} ${m.toFixed(2)}" width="${size}" height="${size}" aria-hidden="true"><g stroke="${OUT}" stroke-width="${(m / 26).toFixed(3)}" stroke-linejoin="round">${polys.join('')}</g></svg>`;
+  return `<svg class="vi" viewBox="${vx.toFixed(2)} ${vy.toFixed(2)} ${m.toFixed(2)} ${m.toFixed(2)}" width="${size}" height="${size}" aria-hidden="true"><g stroke="${OUT}" stroke-width="${Math.min(m / 26, 0.09 + m * 0.006).toFixed(3)}" stroke-linejoin="round">${polys.join('')}</g></svg>`;
 }
 
 const box = (x0, y0, z0, x1, y1, z1, c) => { const v = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) v.push([x, y, z, c]); return v; };
@@ -75,3 +75,38 @@ export function icon(name, size = 24) {
   return cache.get(k);
 }
 export const ICON_NAMES = Object.keys(MODELS);
+
+const hx = (n) => '#' + n.toString(16).padStart(6, '0');
+/** Pflanzen-Icon in der Farbe einer Sorte (tint 0–1) */
+export function plantIcon(tint, size = 24, tall = 1) {
+  const k = `plant:${tint.join(',')}:${tall}:${size}`;
+  if (cache.has(k)) return cache.get(k);
+  const c = (f) => '#' + tint.map((v) => Math.min(255, Math.round(v * 255 * f)).toString(16).padStart(2, '0')).join('');
+  const v = [...box(0, 0, 0, 2, 0, 2, '#8a5a38'), [1, 1, 1, '#4a6a2a']];
+  const H = tall > 1.15 ? 5 : tall < 0.9 ? 3 : 4;
+  for (let y = 2; y <= H; y++) { v.push([1, y, 1, c(1 + y * 0.06)]); if (y < H) { v.push([0, y, 1, c(0.95)], [2, y, 1, c(0.95)], [1, y, 0, c(0.9)], [1, y, 2, c(1.05)]); } }
+  v.push([1, H + 1, 1, c(1.35)]);
+  const svg = render(v, size); cache.set(k, svg); return svg;
+}
+
+/** Vorschau der eigenen Figur als Voxel-Bild */
+export function personIcon(a, LOOK, size = 120) {
+  const skin = hx(LOOK.skins[a.skin]), col = hx(LOOK.colors[a.color]), pants = hx(a.outfit === 1 || a.outfit === 3 ? LOOK.colors[a.color] : LOOK.colors[a.pants]);
+  const top = a.outfit === 2 ? '#22252c' : col, hair = '#2a2018', v = [];
+  for (let z = 0; z < 2; z++) {
+    for (let y = 0; y < 3; y++) { v.push([1, y, z, a.outfit === 1 ? col : pants], [2, y, z, a.outfit === 1 ? col : pants]); if (a.outfit === 1) v.push([0, y, z, col], [3, y, z, col]); }
+    for (let y = 3; y < 6; y++) { v.push([1, y, z, top], [2, y, z, top], [0, y, z, y === 3 ? skin : top], [3, y, z, y === 3 ? skin : top]); }
+    for (let y = 6; y < 8; y++) v.push([1, y, z, skin], [2, y, z, skin]);
+  }
+  if (a.outfit === 2) v.push([1, 5, 2, '#eeeeee'], [2, 5, 2, col]);
+  if (a.beard === 1) v.push([1, 6, 2, hair], [2, 6, 2, hair]);
+  if (a.beard === 2) v.push([1, 6, 2, hair]);
+  v.push([1, 7, 2, '#1a1a1a'], [2, 7, 2, '#1a1a1a']);
+  const H = 8;
+  if (a.hat === 1) v.push([1, H, 0, col], [2, H, 0, col], [1, H, 1, col], [2, H, 1, col], [1, H, 2, col], [2, H, 2, col]);
+  else if (a.hat === 2) v.push([1, H, 0, '#b8392b'], [2, H, 0, '#b8392b'], [1, H, 1, '#b8392b'], [2, H, 1, '#b8392b']);
+  else if (a.hat === 3) { for (let x = 0; x < 4; x++) for (let z = -1; z < 3; z++) v.push([x, H, z, '#d8c070']); v.push([1, H + 1, 0, '#d8c070'], [2, H + 1, 0, '#d8c070'], [1, H + 1, 1, '#d8c070'], [2, H + 1, 1, '#d8c070']); }
+  else if (a.hat === 4 || a.outfit === 1) { const hc = a.outfit === 1 ? col : '#5a5a64'; v.push([1, H, 0, hc], [2, H, 0, hc], [1, H, 1, hc], [2, H, 1, hc], [0, 7, 0, hc], [3, 7, 0, hc], [1, H + 1, 0, hc]); }
+  else v.push([1, H, 0, hair], [2, H, 0, hair], [1, H, 1, hair], [2, H, 1, hair]);
+  return render(v, size);
+}

@@ -109,6 +109,6 @@ export class VB {
 }
 
 export function disposeGroup(g) {
-  g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } });
   g.removeFromParent();
 }

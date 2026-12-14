@@ -4,7 +4,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB, disposeGroup } from './voxel.js';
 import * as M from './models.js';
 import { FIELD_RECTS, FARM, C } from './map.js';
-import { FIELD_SLOTS } from '../sim/data.js';
+import { FIELD_SLOTS, strainOf } from '../sim/data.js';
 
 const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
@@ -20,9 +20,10 @@ export function createFarm(mats, root) {
 
   // Pflanzen-Instanzen: eine Geometrie, Höhe per Skalierung
   const pb = new VB(); pb.at(0, 0, 0, 0, 1);
-  pb.box(0, 0, 0, 0.18, 0.5, 0.18, 0x4a6a2a);
-  pb.box(0, 0.25, 0, 0.9, 0.35, 0.9, 0x3f8a2a); pb.box(0, 0.55, 0, 0.7, 0.35, 0.7, 0x4f9a33); pb.box(0, 0.85, 0, 0.45, 0.35, 0.45, 0x5fae3e);
-  pb.box(0, 1.15, 0, 0.22, 0.25, 0.22, 0x7cba4c);
+  // Graustufen – die Farbe kommt pro Sorte als Instanzfarbe dazu
+  pb.box(0, 0, 0, 0.18, 0.5, 0.18, 0x9a9a8a);
+  pb.box(0, 0.25, 0, 0.9, 0.35, 0.9, 0xb8b8b8); pb.box(0, 0.55, 0, 0.7, 0.35, 0.7, 0xd8d8d8); pb.box(0, 0.85, 0, 0.45, 0.35, 0.45, 0xf0f0f0);
+  pb.box(0, 1.15, 0, 0.22, 0.25, 0.22, 0xffffff);
   const plantGeo = pb.geometry();
   const plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const perRow = [], plantsPerField = [];
@@ -38,22 +39,26 @@ export function createFarm(mats, root) {
   group.add(plants);
   const tmp = new THREE.Object3D(), tint = new THREE.Color();
 
+  const colored = [];
   function updatePlants(s, time = 0) {
     let k = 0;
     for (let f = 0; f < FIELD_SLOTS; f++) {
       const owned = f < s.fields.length, st = owned ? s.fields[f].stage : 0;
+      const look = strainOf(owned ? s.fields[f].strain : 'beldia');
+      const recolor = colored[f] !== look.id;
+      colored[f] = look.id;
       const pts = plantsPerField[f];
       for (let i = 0; i < pts.length; i++, k++) {
         const v = ((i * 2654435761) >>> 0) % 1000 / 1000;
         const g = owned ? 0.12 + Math.min(1, st * 1.05) * (1.15 + v * 0.45) : 0;
+        const w = (0.55 + g * 0.55) * look.w;
         tmp.position.set(pts[i][0], Y, pts[i][1]);
         tmp.rotation.set(0, v * 6, Math.sin(time * 1.4 + pts[i][0] * 0.4) * 0.04 * g);
-        tmp.scale.set(owned ? 0.55 + g * 0.55 : 0.001, owned ? g : 0.001, owned ? 0.55 + g * 0.55 : 0.001);
+        tmp.scale.set(owned ? w : 0.001, owned ? g * look.h : 0.001, owned ? w : 0.001);
         tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix);
-        if (!updatePlants.colored) { tint.setHSL(0.27 + v * 0.05, 0.55, 0.85 + v * 0.3); plants.setColorAt(k, tint); }
+        if (recolor) { const j = 0.9 + v * 0.2; tint.setRGB(look.tint[0] * j, look.tint[1] * j, look.tint[2] * j).convertSRGBToLinear(); plants.setColorAt(k, tint); }
       }
     }
-    updatePlants.colored = true;
     plants.instanceMatrix.needsUpdate = true;
     if (plants.instanceColor) plants.instanceColor.needsUpdate = true;
   }
@@ -61,7 +66,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.workers.length > 8]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -175,6 +180,25 @@ export function createFarm(mats, root) {
         }
       }
       pickGroup(b, { kind: 'building', id: 'sicherung' });
+    }
+    // Firmenschild am Tor
+    if (s.company) {
+      const sb = new VB(), gx = FARM.x1 + 1.2, gz = FARM.gate.z - 7.6;
+      sb.boxM(gx, Y, gz - 2.2, 0.3, 4.2, 0.3, 0x5a4a34); sb.boxM(gx, Y, gz + 2.2, 0.3, 4.2, 0.3, 0x5a4a34);
+      sb.boxM(gx, Y + 2.4, gz, 0.2, 1.7, 5, 0x1d2433);
+      built.add(sb.build(mats));
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 170;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#192338'; g.fillRect(0, 0, 512, 170);
+      g.fillStyle = '#ff5a3c'; g.fillRect(0, 150, 512, 20);
+      g.fillStyle = '#eef2fb'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let fs = 74; g.font = `800 ${fs}px system-ui, sans-serif`;
+      while (g.measureText(s.company).width > 470 && fs > 30) { fs -= 4; g.font = `800 ${fs}px system-ui, sans-serif`; }
+      g.fillText(s.company, 256, 76);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.6), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      plane.position.set(gx + 0.12, Y + 3.25, gz); plane.rotation.y = Math.PI / 2;
+      built.add(plane);
     }
     // Hofplatz, Wege, Kleinkram
     st.boxM(-46, Y, 4, 6, 0.06, 72, 0xb08a5a);

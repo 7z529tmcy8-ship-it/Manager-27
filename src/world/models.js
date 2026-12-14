@@ -178,3 +178,39 @@ export function personBody(b, shirt, skin, robe = false, hat = 0) {
   if (hat === 3) b.box(0, 6.3, -0.15, 1.5, 1.2, 1.4, shirt);
 }
 export function personLeg(b, color) { b.box(0, -3, 0, 0.85, 3, 0.9, color); }
+
+// ---------- Eigene Spielfigur ----------
+export const LOOK = {
+  skins: [0xe8bf96, 0xc89064, 0xa06c48, 0x6e4a32],
+  colors: [0xe8e4da, 0x2f5fa8, 0xc0392b, 0x3a7a5a, 0x22252c, 0xd8a040, 0x8a5aa0, 0xff5a3c],
+  outfits: ['Hemd', 'Djellaba', 'Anzug', 'Trainingsanzug'],
+  hats: ['Keine', 'Kappe', 'Fes', 'Strohhut', 'Kapuze'],
+  beards: ['Kein Bart', 'Vollbart', 'Schnurrbart'],
+};
+export const DEFAULT_LOOK = { name: 'Samir', skin: 1, outfit: 0, color: 1, pants: 4, hat: 0, beard: 1 };
+
+/** Körper der eigenen Figur (Füße bei y=0, Beine extra über personLeg) */
+export function playerBody(b, a) {
+  const skin = LOOK.skins[a.skin] ?? LOOK.skins[1], c = LOOK.colors[a.color] ?? LOOK.colors[1], pc = LOOK.colors[a.pants] ?? LOOK.colors[4];
+  if (a.outfit === 1) { // Djellaba: langes Gewand mit Spitzkapuze
+    b.box(0, 0.2, 0, 2.3, 5.2, 1.7, c); b.box(1.4, 3.2, 0, 0.8, 2.6, 0.9, c); b.box(-1.4, 3.2, 0, 0.8, 2.6, 0.9, c);
+    b.box(0, 3.4, 0.86, 0.3, 2, 0.1, darker(c, 0.75));
+  } else {
+    const top = a.outfit === 2 ? 0x22252c : c;
+    b.box(0, 3, 0, 2, 2.8, 1.2, top); b.box(1.35, 3.2, 0, 0.7, 2.6, 0.7, top); b.box(-1.35, 3.2, 0, 0.7, 2.6, 0.7, top);
+    if (a.outfit === 2) { b.box(0, 4.2, 0.62, 0.7, 1.6, 0.1, 0xeeeeee); b.box(0, 4.4, 0.66, 0.3, 1.3, 0.1, c); }
+    if (a.outfit === 3) { b.box(0.7, 3, 0.62, 0.15, 2.8, 0.1, 0xeeeeee); b.box(-0.7, 3, 0.62, 0.15, 2.8, 0.1, 0xeeeeee); }
+    b.box(0, 2.8, 0, 2.05, 0.4, 1.25, a.outfit === 3 ? c : pc);
+  }
+  b.box(1.35, 3.0, 0, 0.6, 0.5, 0.6, skin); b.box(-1.35, 3.0, 0, 0.6, 0.5, 0.6, skin);
+  b.box(0, 5.8, 0, 1.4, 1.4, 1.4, skin);
+  b.box(0.35, 6.55, 0.71, 0.25, 0.25, 0.05, 0x1a1a1a); b.box(-0.35, 6.55, 0.71, 0.25, 0.25, 0.05, 0x1a1a1a);
+  if (a.beard === 1) { b.box(0, 5.75, 0.62, 1.45, 0.6, 0.3, 0x2a2018); b.box(0, 5.75, 0, 1.45, 0.8, 1.2, 0x2a2018); }
+  if (a.beard === 2) b.box(0, 6.15, 0.72, 0.8, 0.2, 0.1, 0x2a2018);
+  if (a.hat === 0 || a.hat === 3) b.box(0, 7.0, -0.1, 1.45, 0.35, 1.3, 0x2a2018);
+  if (a.hat === 1) { b.box(0, 7.0, 0, 1.5, 0.6, 1.5, c); b.box(0, 7.0, 1.0, 1.4, 0.2, 0.8, c); }
+  if (a.hat === 2) { b.box(0, 7.1, 0, 1.2, 1.0, 1.2, 0xb8392b); b.box(0.5, 7.6, -0.4, 0.15, 0.8, 0.15, 0x1a1a1a); }
+  if (a.hat === 3) { b.box(0, 7.1, 0, 3.4, 0.25, 3.4, 0xd8c070); b.box(0, 7.3, 0, 1.6, 0.8, 1.6, 0xd8c070); }
+  if (a.hat === 4 || a.outfit === 1) { b.box(0, 6.0, -0.2, 1.7, 1.6, 1.4, a.outfit === 1 ? c : 0x5a5a64); b.box(0, 7.4, -0.5, 0.9, 0.9, 0.9, a.outfit === 1 ? c : 0x5a5a64); }
+}
+export const playerPants = (a) => (a.outfit === 1 ? (LOOK.colors[a.color] ?? 0x8a7a5a) : a.outfit === 3 ? (LOOK.colors[a.color]) : (LOOK.colors[a.pants] ?? 0x22252c));

@@ -82,3 +82,36 @@ export const FIRST_NAMES = ['Youssef', 'Hamza', 'Amine', 'Rachid', 'Saïd', 'Kar
   'Malika', 'Jamal', 'Tarik', 'Hicham', 'Yassine', 'Imane', 'Rida', 'Salah', 'Houda', 'Adil', 'Najat', 'Othmane'];
 export const LAST_INITIALS = 'ABBEFHKLMNORSTZ';
 export const ROLES = ['Feldarbeit', 'Feldarbeit', 'Feldarbeit', 'Ernte', 'Bewässerung', 'Lager', 'Technik'];
+
+// Sorten: growth = Dauer (1 = 5 Tage), yield = Ertrag, price = Preis, attn = Auffälligkeit, care = nötige Qualität für vollen Ertrag.
+// Aussehen: tint = Farbton der Pflanze (RGB 0–1), h = Höhe, w = Breite. Werte sind reine Spielmechanik.
+export const STRAINS = [
+  { id: 'beldia', name: 'Beldia', origin: 'Marokkanische Landsorte', growth: 1.0, yield: 1.0, price: 0.9, attn: 0.8, care: 20, cost: 0, rep: 0, tint: [0.38, 0.66, 0.22], h: 1.0, w: 1.0,
+    text: 'Die alte Sorte des Rif. Genügsam, unauffällig, solider Preis.' },
+  { id: 'khardala', name: 'Khardala', origin: 'Rif-Hybride', growth: 0.85, yield: 1.35, price: 0.75, attn: 1.15, care: 15, cost: 0, rep: 0, tint: [0.47, 0.74, 0.2], h: 1.1, w: 1.15,
+    text: 'Wächst schnell und üppig, bringt aber pro Kilo wenig.' },
+  { id: 'skunk1', name: 'Skunk #1', origin: 'Klassiker', growth: 0.9, yield: 1.15, price: 1.0, attn: 1.3, care: 30, cost: 0, rep: 0, tint: [0.3, 0.56, 0.2], h: 0.95, w: 1.1,
+    text: 'Zuverlässig und ertragreich – fällt aber auf.' },
+  { id: 'northern', name: 'Northern Lights', origin: 'Indica', growth: 0.8, yield: 1.0, price: 1.1, attn: 0.9, care: 35, cost: 4500, rep: 0, tint: [0.2, 0.48, 0.27], h: 0.8, w: 1.25,
+    text: 'Kompakt und schnell. Ideal, um mehr Ernten pro Monat zu schaffen.' },
+  { id: 'critical', name: 'Critical', origin: 'Hybride', growth: 0.85, yield: 1.4, price: 0.95, attn: 1.2, care: 35, cost: 6500, rep: 10, tint: [0.42, 0.7, 0.16], h: 0.95, w: 1.2,
+    text: 'Massenware mit Riesenertrag. Braucht viel Lagerplatz.' },
+  { id: 'widow', name: 'White Widow', origin: 'Hybride', growth: 1.0, yield: 1.1, price: 1.25, attn: 1.0, care: 45, cost: 8000, rep: 25, tint: [0.66, 0.84, 0.62], h: 1.0, w: 1.05,
+    text: 'Weiß überzuckerte Spitzen. Bei Händlern sehr gefragt.' },
+  { id: 'lemon', name: 'Lemon Haze', origin: 'Sativa', growth: 1.2, yield: 1.1, price: 1.42, attn: 1.05, care: 50, cost: 12000, rep: 30, tint: [0.66, 0.8, 0.14], h: 1.3, w: 0.85,
+    text: 'Hoch, hell und zitronengelb. Langsamer, aber teuer.' },
+  { id: 'amnesia', name: 'Amnesia Haze', origin: 'Sativa', growth: 1.35, yield: 1.25, price: 1.45, attn: 1.1, care: 55, cost: 13500, rep: 35, tint: [0.4, 0.7, 0.24], h: 1.45, w: 0.8,
+    text: 'Riesige Pflanzen, langer Zyklus, Spitzenpreise.' },
+  { id: 'purple', name: 'Purple Haze', origin: 'Sativa', growth: 1.3, yield: 0.9, price: 1.6, attn: 1.0, care: 55, cost: 15000, rep: 40, tint: [0.46, 0.24, 0.62], h: 1.25, w: 0.9,
+    text: 'Violette Blätter, kleiner Ertrag, Liebhaberpreise.' },
+  { id: 'ogkush', name: 'OG Kush', origin: 'Hybride', growth: 1.1, yield: 1.0, price: 1.55, attn: 1.0, care: 60, cost: 16500, rep: 40, tint: [0.16, 0.4, 0.19], h: 0.9, w: 1.2,
+    text: 'Dunkelgrün und dicht. Verlangt viel Pflege.' },
+  { id: 'bluedream', name: 'Blue Dream', origin: 'Hybride', growth: 1.1, yield: 1.25, price: 1.35, attn: 1.0, care: 50, cost: 17000, rep: 45, tint: [0.22, 0.5, 0.56], h: 1.15, w: 1.0,
+    text: 'Bläulich schimmernd. Guter Ertrag bei gutem Preis.' },
+  { id: 'jack', name: 'Jack Herer', origin: 'Sativa', growth: 1.25, yield: 1.15, price: 1.5, attn: 1.0, care: 60, cost: 19000, rep: 45, tint: [0.5, 0.74, 0.3], h: 1.35, w: 0.9,
+    text: 'Eine Legende unter den Sorten. Hoher Anspruch.' },
+  { id: 'gelato', name: 'Gelato', origin: 'Hybride', growth: 1.15, yield: 0.95, price: 1.8, attn: 1.1, care: 70, cost: 26000, rep: 55, tint: [0.56, 0.34, 0.54], h: 0.95, w: 1.1,
+    text: 'Die teuerste Sorte im Rif. Nur mit Top-Qualität rentabel.' },
+];
+export const START_STRAINS = ['beldia', 'khardala', 'skunk1'];
+export const strainOf = (id) => STRAINS.find((x) => x.id === id) ?? STRAINS[0];

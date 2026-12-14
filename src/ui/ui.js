@@ -1,8 +1,10 @@
 // Bedienoberfläche: Topbar, Status, Meldungen, Navigation, Bottom-Sheets mit Reglern, Ereigniskarten, Menü.
 
-import { icon } from './icons.js';
+import { icon, plantIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, HOURS } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS } from '../sim/data.js';
+import { GOALS, currentGoal } from '../sim/goals.js';
+import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { getEvent, CHARACTERS, resolveEvent } from '../sim/events.js';
 import { PLACES } from '../world/map.js';
 
@@ -55,35 +57,49 @@ export function createUI(api) {
     $('heat-val').textContent = Math.round(a);
     $('chip-heat').classList.toggle('hot', a > 70);
     const cap = E.storageCap(s);
-    $('store-val').textContent = `${fmt(s.inventory)}/${fmt(cap)} kg`;
+    $('store-val').textContent = `${fmt(s.inventory)}/${fmt(cap)}`;
     $('store-val').className = s.inventory > cap * 0.9 ? 'bad' : '';
   }
 
   // ---------- Meldungen ----------
-  const ICON_FOR = { good: 'leaf', bad: 'warn', money: 'geld', event: 'star', info: 'clock', warn: 'warn' };
-  function toast(text, kind = 'info', ic, ms = 3800) {
-    const box = $('toasts');
-    while (box.children.length >= 3) box.firstChild.remove();
-    const el = document.createElement('div'); el.className = `toast ${kind}`;
-    el.innerHTML = `${icon(ic ?? ICON_FOR[kind] ?? 'clock', 18)}<span>${esc(text)}</span>`;
+  const ICON_FOR = { good: 'leaf', bad: 'warn', money: 'geld', event: 'star', info: 'clock', warn: 'warn', goal: 'star', day: 'finanzen' };
+  // Höchstens eine Meldung gleichzeitig; weitere warten (max. 3 in der Schlange, Wichtiges zuerst)
+  const queue = []; let showing = false;
+  function toast(text, kind = 'info', ic, ms = 3200) {
+    if (queue.some((q) => q.text === text)) return;
+    const item = { text, kind, ic, ms };
+    if (kind === 'bad' || kind === 'goal') queue.unshift(item); else queue.push(item);
+    if (queue.length > 3) queue.length = 3;
+    if (!showing) nextToast();
+  }
+  function nextToast() {
+    const it = queue.shift(); if (!it) { showing = false; return; }
+    showing = true;
+    const box = $('toasts'); box.innerHTML = '';
+    const el = document.createElement('div'); el.className = `toast ${it.kind}`;
+    el.innerHTML = `${icon(it.ic ?? ICON_FOR[it.kind] ?? 'clock', 18)}<span>${esc(it.text)}</span>`;
     box.appendChild(el);
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, ms);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); nextToast(); }, 300); }, it.ms);
   }
 
   // ---------- Sheet ----------
+  const app = $('app');
+  new ResizeObserver(() => app.style.setProperty('--sheetH', `${sheet.offsetHeight}px`)).observe(sheet);
+  function showSheet() { sheet.classList.remove('closed'); app.classList.add('sheet-open'); $('goal-why').classList.add('hidden'); }
   function openTab(t) {
     tab = t; detail = null; api.clearSelection?.();
     document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
-    render(); sheet.classList.remove('closed');
+    render(); showSheet();
   }
   function closeSheet() {
-    sheet.classList.add('closed'); tab = null; detail = null; api.clearSelection?.();
+    sheet.classList.add('closed'); app.classList.remove('sheet-open'); tab = null; detail = null; api.clearSelection?.();
     document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('on'));
   }
   function openDetail(pick) {
     detail = pick; tab = null;
+    if (pick.kind === 'field') { api.s.flags.tFeld = true; api.goalCheck(); }
     document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('on'));
-    render(); sheet.classList.remove('closed');
+    render(); showSheet();
   }
   function setHead(title, ic) { $('sheet-h').textContent = title; $('sheet-icon').innerHTML = icon(ic, 24); }
 
@@ -134,7 +150,7 @@ export function createUI(api) {
       propInc: dh(e.propIncome), costQ: dh(e.costs.qualitaet), costW: dh(e.costs.wartung), costA: dh(e.costs.automation), costL: dh(e.costs.loehne),
     };
     s.fields.forEach((f, i) => { V[`f${i}`] = pct(f.stage * 100); V[`f${i}W`] = f.stage * 100; });
-    if (detail?.kind === 'field') { const f = s.fields[detail.idx]; if (f) { const left = (1 - f.stage) / Math.max(1e-6, e.efficiency / 5); V.fStage = pct(f.stage * 100); V.fLeft = e.efficiency > 0 ? `${left.toFixed(1).replace('.', ',')} Tage` : 'Stillstand'; } }
+    if (detail?.kind === 'field') { const f = s.fields[detail.idx]; if (f) { const left = (1 - f.stage) * CYCLE_DAYS * strainOf(f.strain).growth / Math.max(1e-6, e.efficiency); V.fStage = pct(f.stage * 100); V.fLeft = e.efficiency > 0 ? `${left.toFixed(1).replace('.', ',')} Tage` : 'Stillstand'; } }
     return V;
   }
 
@@ -149,6 +165,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-slider]').forEach((inp) => {
       inp.addEventListener('input', () => {
         const k = inp.dataset.slider; api.s.sliders[k] = +inp.value;
+        if (!api.s.flags.tRegler) { api.s.flags.tRegler = true; api.goalCheck(); }
         inp.style.setProperty('--p', `${inp.value}%`);
         body.querySelector(`[data-sv="${k}"]`).textContent = `${inp.value} %`;
         refresh(); updateTop();
@@ -168,16 +185,18 @@ export function createUI(api) {
     else if (a === 'fire') r = E.fireWorker(s, +arg);
     else if (a === 'buyp') r = E.buyProperty(s, arg);
     else if (a === 'sellp') { if (!confirm('Immobilie wirklich verkaufen? Du bekommst 92 % des Werts.')) return; r = E.sellProperty(s, arg); }
+    else if (a === 'unlock') r = E.unlockStrain(s, arg);
+    else if (a === 'plant') { const [i, id] = arg.split(':'); r = E.plantStrain(s, i === 'all' ? 'all' : +i, id); }
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'field') api.showBuild('feld'); api.goalCheck(); }
     render(); updateTop();
   }
 
   // ---------- Reiter ----------
   function renderWelt(s) {
-    setHead('Marsa Taziri', 'welt');
+    setHead(s.company || 'Marsa Taziri', 'welt');
     body.innerHTML = `
       <div class="places">${Object.entries(PLACES).map(([k, p]) => `<button data-fly="${k}">${p.name}</button>`).join('')}</div>
       <div class="kpis">
@@ -190,9 +209,10 @@ export function createUI(api) {
 
   function renderPlantage(s) {
     setHead('Plantage', 'plantage');
-    let h = seg('plantage', [['steuerung', 'Steuerung'], ['ausbau', 'Ausbau']]);
+    let h = seg('plantage', [['steuerung', 'Steuerung'], ['sorten', 'Sorten'], ['ausbau', 'Ausbau']]);
+    if (sub.plantage === 'sorten') { body.innerHTML = h + strainList(s); return; }
     if (sub.plantage === 'steuerung') {
-      h += `<div class="fields">${s.fields.map((f, i) => `<div>Feld ${i + 1}<b data-v="f${i}"></b><div class="bar"><i data-w="f${i}W"></i></div></div>`).join('')}</div>
+      h += `<div class="fields">${s.fields.map((f, i) => `<div>Feld ${i + 1} · ${strainOf(f.strain).name}<b data-v="f${i}"></b><div class="bar"><i data-w="f${i}W"></i></div></div>`).join('')}</div>
         <div class="impact">${imp('Produktion/Tag', 'prod')}${imp('Effizienz', 'eff')}${imp('Qualität → Ziel', 'qTarget')}${imp('Ausrüstung', 'equipDay')}
         ${imp('Kosten Qualität', 'costQ')}${imp('Kosten Wartung', 'costW')}${imp('Kosten Maschinen', 'costA')}${imp('Automatisierung wirkt', 'autoEff')}</div>
         ${slider('qualitaet')}${slider('wartung')}${slider('automation')}
@@ -206,6 +226,21 @@ export function createUI(api) {
       </div>`;
     }
     body.innerHTML = h;
+  }
+  function strainTags(s, st) {
+    const days = (CYCLE_DAYS * st.growth).toFixed(1).replace('.', ',');
+    const t = (v, label) => `<span class="${v > 1.04 ? 'g' : v < 0.96 ? 'b' : ''}">${label} ${Math.round(v * 100)} %</span>`;
+    return `<div class="tags"><span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span></div>`;
+  }
+  function strainList(s) {
+    const counts = {}; s.fields.forEach((f) => (counts[f.strain] = (counts[f.strain] ?? 0) + 1));
+    return `<p class="small muted" style="margin:0 0 8px">Jede Sorte wächst anders schnell, bringt anderen Ertrag und Preis. Anspruchsvolle Sorten verlieren Ertrag, wenn deine Qualität unter ihrer Stufe liegt. Umpflanzen startet das Wachstum neu.</p>
+      <div class="list">${STRAINS.map((st) => {
+        const have = s.strains.includes(st.id), locked = s.reputation < st.rep;
+        const btn = have ? (counts[st.id] === s.fields.length ? '<span class="small good">überall</span>' : `<button class="btn ghost small" data-act="plant" data-arg="all:${st.id}">Alle Felder</button>`)
+          : locked ? `<span class="small warnc">Ruf ${st.rep}</span>` : `<button class="btn small" data-act="unlock" data-arg="${st.id}" data-cost="${st.cost}">${dh(st.cost)}</button>`;
+        return `<div class="item"><div class="ic">${plantIcon(st.tint, 26, st.h)}</div><div class="grow"><div class="t ell">${st.name} <span class="small muted">· ${st.origin}${counts[st.id] ? ` · ${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : ''}</span></div>${strainTags(s, st)}</div>${btn}</div>`;
+      }).join('')}</div>`;
   }
   function upgradeRow(s, k, u) {
     const L = s.upgrades[k], next = u.levels[L + 1];
@@ -314,10 +349,14 @@ export function createUI(api) {
         body.innerHTML = `<p class="muted" style="margin:0 0 10px">Brachliegendes Land innerhalb deines Zauns. Eine neue Parzelle bringt etwa ${Math.round(100 / 5)} kg pro Tag mehr – und braucht zwei weitere Leute.</p>
           <button class="btn wide" data-act="field" data-cost="${c}">Bepflanzen für ${dh(c)}</button>`;
       } else {
-        setHead(`Feld ${d.idx + 1}`, 'plantage');
-        body.innerHTML = `<div class="split"><div class="stat"><span>Wachstum</span><b data-v="fStage"></b></div><div class="stat"><span>Ernte in etwa</span><b data-v="fLeft"></b></div>
+        const f = s.fields[d.idx], st = strainOf(f.strain);
+        setHead(`Feld ${d.idx + 1} · ${st.name}`, 'plantage');
+        body.innerHTML = `<p class="small muted" style="margin:0 0 6px">${st.text}</p>${strainTags(s, st)}
+          <div class="sec">Sorte wechseln</div>
+          <div class="strain-pick">${s.strains.map((id) => { const x = strainOf(id); return `<button class="${id === f.strain ? 'on' : ''}" data-act="plant" data-arg="${d.idx}:${id}">${plantIcon(x.tint, 24, x.h)}${x.name}</button>`; }).join('')}</div>
+          <div class="split"><div class="stat"><span>Wachstum</span><b data-v="fStage"></b></div><div class="stat"><span>Ernte in etwa</span><b data-v="fLeft"></b></div>
           <div class="stat"><span>Qualität</span><b data-v="quality"></b></div><div class="stat"><span>Effizienz</span><b data-v="eff"></b></div></div>
-          <p class="small muted">Wachstum hängt von genug Arbeitskräften, Ausrüstung und Bewässerung ab. Geerntet wird automatisch, sobald das Feld reif ist.</p>`;
+          <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es unter Plantage → Sorten.</p>`;
       }
     } else {
       const u = UPGRADES[d.id], info = u ?? BUILD_INFO[d.id];
@@ -362,10 +401,11 @@ export function createUI(api) {
   function showMenu() {
     const s = api.s;
     api.pauseFor('menu', true);
-    modalHTML(`<div class="title-big">RIF <i>EMPIRE</i></div><p class="muted" style="margin:0">Tag ${s.day} · Vermögen ${dh(E.netWorth(s))}</p>
+    modalHTML(`<div class="title-big">RIF <i>EMPIRE</i></div><p class="muted" style="margin:0">${esc(s.company || 'Deine Firma')} · ${esc(s.player?.name ?? '')} · Tag ${s.day} · Vermögen ${dh(E.netWorth(s))}</p>
       <div class="menu-list">
         <div class="toggle"><span>Schatten</span><button class="sw ${api.opts.shadows ? 'on' : ''}" id="m-sh" aria-label="Schatten"></button></div>
         <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
+        <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
         <button class="btn ghost wide" id="m-new">Neues Spiel</button>
         <button class="btn wide" id="m-close">Weiterspielen</button>
@@ -373,6 +413,7 @@ export function createUI(api) {
     $('m-sh').onclick = (e) => { api.opts.shadows = !api.opts.shadows; e.target.classList.toggle('on', api.opts.shadows); api.applyOpts(); };
     $('m-hr').onclick = (e) => { api.opts.hires = !api.opts.hires; e.target.classList.toggle('on', api.opts.hires); api.applyOpts(); };
     $('m-help').onclick = showHelp;
+    $('m-me').onclick = () => { hideModal(); api.pauseFor('menu', false); showCreator(false); };
     $('m-new').onclick = () => { if (confirm('Neues Spiel starten? Der aktuelle Spielstand geht verloren.')) { hideModal(); api.pauseFor('menu', false); api.newGame(); } };
     $('m-close').onclick = () => { hideModal(); api.pauseFor('menu', false); };
   }
@@ -403,5 +444,78 @@ export function createUI(api) {
     $('b-new').onclick = () => { hideModal(); api.newGame(); };
   }
 
-  return { updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showEvent, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
+  // ---------- Ziele ----------
+  const goalEl = $('goal'), whyEl = $('goal-why');
+  let lastGoal = -1;
+  function updateGoal() {
+    const s = api.s, g = currentGoal(s);
+    if (s.goal !== lastGoal) {
+      if (lastGoal >= 0) { goalEl.classList.remove('done'); void goalEl.offsetWidth; goalEl.classList.add('done'); }
+      lastGoal = s.goal;
+      $('goal-n').textContent = g ? (s.goal < 3 ? `Einstieg ${s.goal + 1}/3` : `Ziel ${s.goal - 2}/${GOALS.length - 3}${g.reward ? ` · +${fmt(g.reward)} DH` : ''}`) : 'Alle Ziele erreicht';
+      $('goal-text').textContent = g ? g.title : 'Baue dein Imperium weiter aus';
+      if (g && s.goal < 3 && sheet.classList.contains('closed')) showWhy(g);
+    }
+  }
+  function showWhy(g) {
+    whyEl.innerHTML = `<b>${esc(g.title)}</b>${esc(g.why)}`;
+    whyEl.classList.remove('hidden');
+    clearTimeout(showWhy.t); showWhy.t = setTimeout(() => whyEl.classList.add('hidden'), 6500);
+  }
+  function pulse(el) { if (!el) return; el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 5200); }
+  goalEl.addEventListener('click', () => {
+    const g = currentGoal(api.s); if (!g) return;
+    showWhy(g);
+    const navBtn = (t) => document.querySelector(`#nav button[data-tab="${t}"]`);
+    if (g.hint === 'feld') { closeSheet(); api.fly('plantage'); api.hintField(); }
+    else if (g.hint === 'speed') { closeSheet(); pulse(document.querySelector('.tb-speed')); }
+    else if (g.hint === 'ausbau' || g.hint === 'sorten') { sub.plantage = g.hint; openTab('plantage'); setTimeout(() => pulse(body.querySelector('.btn:not(:disabled)')), 50); }
+    else { openTab(g.hint); pulse(navBtn(g.hint)); }
+  });
+
+  // ---------- Firma und Figur ----------
+  const SUGG = ['Rif Gold Holding', 'Taziri Agrar', 'Atlas Green', 'Ketama Trading', 'Marsa Ventures', 'Familie Benali & Söhne'];
+  function showCreator(first, onDone) {
+    const s = api.s;
+    let name = s.company || '', look = { ...DEFAULT_LOOK, ...(s.player ?? {}) }, step = 1;
+    api.pauseFor('creator', true);
+    const draw = () => {
+      if (step === 1) {
+        modalHTML(`<div class="steps"><i class="on"></i><i></i></div><h3 class="ev-title">Wie heißt deine Firma?</h3>
+          <p class="muted small" style="margin:0 0 10px">Der Name steht auf dem Schild an deinem Hoftor und in deinen Büchern.</p>
+          <input class="field-in" id="c-name" maxlength="28" placeholder="Firmenname" value="${esc(name)}" autocomplete="off">
+          <div class="sugg">${SUGG.map((x) => `<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+          <button class="btn wide" id="c-next">Weiter</button>`);
+        const inp = $('c-name');
+        inp.addEventListener('input', () => { name = inp.value; });
+        $('modal-card').querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { name = b.dataset.s; inp.value = name; }));
+        $('c-next').onclick = () => { name = (inp.value || '').trim(); if (name.length < 2) { inp.focus(); toast('Gib deiner Firma einen Namen (mindestens 2 Zeichen).', 'bad'); return; } step = 2; draw(); };
+        if (!first || name) setTimeout(() => inp.focus(), 50);
+        return;
+      }
+      const row = (key, opts, label) => `<div class="opt"><span>${label}</span><div class="choices-row">${opts.map((o, i) => `<button class="${look[key] === i ? 'on' : ''}" data-k="${key}" data-i="${i}">${o}</button>`).join('')}</div></div>`;
+      const sw = (key, list, label) => `<div class="opt"><span>${label}</span><div class="choices-row">${list.map((c, i) => `<button class="sw8 ${look[key] === i ? 'on' : ''}" style="background:#${c.toString(16).padStart(6, '0')}" data-k="${key}" data-i="${i}" aria-label="${label} ${i + 1}"></button>`).join('')}</div></div>`;
+      const opts = () => `${sw('skin', LOOK.skins, 'Hautton')}${row('outfit', LOOK.outfits, 'Kleidung')}${sw('color', LOOK.colors, 'Farbe')}
+          ${look.outfit === 0 || look.outfit === 2 ? sw('pants', LOOK.colors, 'Hose') : ''}${row('hat', LOOK.hats, 'Kopf')}${row('beard', LOOK.beards, 'Bart')}`;
+      modalHTML(`<div class="steps"><i class="on"></i><i class="on"></i></div><h3 class="ev-title">Deine Figur</h3>
+        <div class="creator"><div class="pv"><canvas id="c-cv" style="width:110px;height:150px"></canvas></div>
+          <div><div class="opt"><span>Name</span><input class="field-in" id="c-pn" maxlength="18" value="${esc(look.name)}" style="height:36px;font-size:14px"></div>
+          <div id="c-opts">${opts()}</div></div></div>
+        <div class="row" style="margin-top:6px"><button class="btn ghost" id="c-back">Zurück</button><button class="btn grow" id="c-ok">${first ? 'Los geht’s' : 'Speichern'}</button></div>`);
+      const pv = api.preview($('c-cv'));
+      pv?.set(look);
+      const close = () => pv?.dispose();
+      const bindOpts = () => $('c-opts').querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => { look[b.dataset.k] = +b.dataset.i; $('c-opts').innerHTML = opts(); bindOpts(); pv?.set(look); }));
+      bindOpts();
+      $('c-pn').addEventListener('input', (e) => { look.name = e.target.value; });
+      $('c-back').onclick = () => { look.name = $('c-pn').value; close(); step = 1; draw(); };
+      $('c-ok').onclick = () => {
+        look.name = ($('c-pn').value || '').trim() || DEFAULT_LOOK.name;
+        close(); s.company = name; s.player = look; hideModal(); api.pauseFor('creator', false); api.changed(); onDone?.();
+      };
+    };
+    draw();
+  }
+
+  return { updateGoal, showCreator, updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showEvent, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
 }

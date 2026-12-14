@@ -89,3 +89,25 @@ test('Speichern und Laden', () => {
   const s = E.newGame(14); days(s, 3); save(s, st);
   const t = load(st); assert.equal(t.day, s.day); assert.equal(Math.round(t.cash), Math.round(s.cash)); assert.equal(t.workers.length, s.workers.length);
 });
+
+import { STRAINS } from '../src/sim/data.js';
+import { checkGoals, GOALS } from '../src/sim/goals.js';
+
+test('Sorten: freischalten, pflanzen, unterschiedliche Erträge', () => {
+  const s = E.newGame(20); s.cash = 100000; s.reputation = 100;
+  assert.equal(E.unlockStrain(s, 'gelato').ok, true);
+  assert.equal(E.plantStrain(s, 0, 'gelato').ok, true); assert.equal(s.fields[0].stage, 0);
+  assert.equal(E.plantStrain(s, 1, 'amnesia').ok, false, 'noch nicht gekauft');
+  s.quality = 30; const low = E.fieldYield(s, s.fields[0]); s.quality = 80; const high = E.fieldYield(s, s.fields[0]);
+  assert.ok(high > low * 1.3, 'anspruchsvolle Sorte braucht Qualität');
+  assert.ok(STRAINS.length >= 12);
+});
+
+test('Ziele: Einstieg und Belohnung', () => {
+  const s = E.newGame(21);
+  assert.equal(checkGoals(s), null);
+  s.flags.tFeld = true; assert.equal(checkGoals(s).id, 'feld');
+  s.flags.tRegler = true; checkGoals(s); s.stats.soldKg = 5; checkGoals(s);
+  const c = s.cash; s.cash += 1e5; E.buyField(s); const g = checkGoals(s);
+  assert.equal(g.id, 'parzelle3'); assert.equal(s.goal, 4); assert.ok(GOALS.length > 10);
+});

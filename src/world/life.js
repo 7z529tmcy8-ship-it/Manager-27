@@ -26,11 +26,11 @@ export function createLife(mats, scene, world) {
   function makePerson(variant) {
     const g = new THREE.Group();
     const robe = variant >= 10;
-    const body = new THREE.Mesh(bodyGeos[variant], pmat); body.castShadow = true; body.scale.setScalar(0.25);
+    const body = new THREE.Mesh(bodyGeos[variant], pmat); body.castShadow = true;
     const hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
     body.position.y = -0.75 + (robe ? 0 : 0); hip.add(body);
     const legs = [];
-    if (!robe) for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.scale.setScalar(0.25); l.position.set(sx, 0, 0); l.castShadow = true; hip.add(l); legs.push(l); }
+    if (!robe) for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.set(sx, 0, 0); l.castShadow = true; hip.add(l); legs.push(l); }
     body.position.y = -0.75;
     g.userData = { hip, legs, phase: Math.random() * 6 };
     root.add(g);
@@ -64,6 +64,28 @@ export function createLife(mats, scene, world) {
       p.tx = spot.x + 7 + rr(-1, 1); p.tz = spot.z + rr(-3, 3); p.next = 'carry';
     }
     p.state = 'walk';
+  }
+
+  // Eigene Spielfigur: läuft zwischen Haus, Feldern und Lager
+  const player = { g: null, sig: '', x: SPOTS.haus.x + 6, z: SPOTS.haus.z + 8, tx: 0, tz: 0, state: 'idle', t: 2 };
+  function setPlayer(look) {
+    const sig = JSON.stringify(look);
+    if (sig === player.sig) return;
+    player.sig = sig;
+    if (player.g) player.g.removeFromParent();
+    if (!look) { player.g = null; return; }
+    const bb = new VB(); M.playerBody(bb, look);
+    const lb = new VB(); M.personLeg(lb, M.playerPants(look));
+    const g = new THREE.Group(), hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
+    const body = new THREE.Mesh(bb.geometry(), pmat); body.position.y = -0.75; body.castShadow = true; hip.add(body);
+    const lg = lb.geometry(), legs = [];
+    for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(lg, pmat); l.position.x = sx; l.castShadow = true; hip.add(l); legs.push(l); }
+    const ring = new VB(); ring.at(0, 0.05, 0);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ring.box(Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2, 1.4, 0.15, 1.4, 0xff5a3c, 'e', { yaw: -a }); }
+    g.add(ring.build({ e: mats.e }, { shadow: false }));
+    g.scale.setScalar(1.08);
+    g.userData = { hip, legs, phase: 0 };
+    root.add(g); player.g = g;
   }
 
   // Passanten (folgen Straßen und Plätzen)
@@ -160,6 +182,26 @@ export function createLife(mats, scene, world) {
       }
       p.g.position.set(p.x, FY, p.z);
     }
+    // Spielfigur
+    setPlayer(s.player);
+    if (player.g) {
+      const p = player;
+      if (speed === 0) animateWalk(p, false, dt, 1);
+      else if (p.state === 'idle') {
+        p.t -= sdt; animateWalk(p, false, dt, 1);
+        if (p.t <= 0) {
+          const r = Math.random(), n = s.fields.length;
+          if (r < 0.5 && n) { const f = FIELD_RECTS[Math.floor(Math.random() * n)]; p.tx = f.x + f.w / 2 + 1; p.tz = f.z + rr(-f.d / 2, f.d / 2); }
+          else { const sp = [SPOTS.haus, SPOTS.lager, SPOTS.trockner, SPOTS.werkstatt][Math.floor(Math.random() * 4)]; p.tx = sp.x + 6; p.tz = sp.z + rr(-2, 2); }
+          p.state = 'walk';
+        }
+      } else {
+        const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), v = 1.3 * sdt;
+        if (d < 0.2) { p.state = 'idle'; p.t = rr(3, 8); }
+        else { p.x += (dx / d) * Math.min(v, d); p.z += (dz / d) * Math.min(v, d); p.g.rotation.y = Math.atan2(dx, dz); animateWalk(p, true, sdt, 1.3); }
+      }
+      p.g.position.set(p.x, FY, p.z);
+    }
     // Passanten
     for (const p of walkers) { const moved = speed > 0 && follow(p, sdt); animateWalk(p, moved && p.pause <= 0, sdt, p.speed); }
     // Fahrzeuge
@@ -195,5 +237,5 @@ export function createLife(mats, scene, world) {
     dgeo.attributes.position.needsUpdate = true;
     dust.position.set(camTarget.x, 0, camTarget.z);
   }
-  return { update, root };
+  return { update, root, player };
 }
