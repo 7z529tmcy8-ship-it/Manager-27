@@ -152,8 +152,8 @@ canvas.addEventListener('pointermove', (e) => {
     p.x = e.clientX; p.y = e.clientY;
     const after = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x) };
     if (before.d > 10) zoomBy(before.d / after.d);
-    let da = after.ang - before.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    cam.tyaw -= da;
+
+    // Kein Drehen beim Zoomen mit zwei Fingern (Wunsch des Spielers)
     panBy(after.cx - before.cx, after.cy - before.cy);
     moved += 99;
     return;
