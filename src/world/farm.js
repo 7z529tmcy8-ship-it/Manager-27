@@ -429,12 +429,20 @@ export function createFarm(mats, root) {
     if (s.shop?.open) {
       const b = new VB(), p = SPOTS.versand, L = s.shop.capacity ?? 0;
       const acc = parseInt((['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433'][s.shop.color] ?? '#ff5a3c').slice(1), 16);
+      const fl = L >= 6 ? 3 : L >= 2 ? 2 : 1, top = Y + fl * 3;
       b.at(p.x, Y, p.z, Math.PI);
-      M.adobeHouse(b, 22 + L * 4, 16, L >= 2 ? 2 : 1, 0xe8dcc0, 77);
+      M.adobeHouse(b, 22 + Math.min(3, L) * 4, 16, fl, 0xe8dcc0, 77);
       b.box(0, 0, 8.2, 8, 8, 0.4, 0x2a2f3a); b.box(0, 9, 8.4, 14, 2.4, 0.4, acc);
       b.box(-6, 0, 11, 8, 3, 5, 0x8a6440);
       for (let k = 0; k < 6 + L * 3; k++) b.box(-9 + (k % 4) * 2.2, 3 + Math.floor(k / 4) * 1.6, 11 + (k % 2) * 1.2 - 0.6, 1.8, 1.5, 1.8, k % 3 ? 0xc8a070 : 0xb89060);
       if (L >= 1) { b.at(p.x + 7, Y, p.z - 3, Math.PI / 2); M.pickup(b, 0xf2f2f2); }
+      // Ausbaustufen 4–9
+      if (L >= 4) { b.boxM(p.x - 6.5, Y, p.z, 3, 3.2, 4, 0xd8ccb0); b.boxM(p.x - 6.5, Y + 3.2, p.z, 3.3, 0.25, 4.3, 0x8a6440);
+        b.boxM(p.x - 1, Y + 0.7, p.z - 3.2, 11, 0.25, 0.9, 0x3a3a3a); for (let x = p.x - 6; x <= p.x + 4; x += 2) { b.boxM(x, Y, p.z - 3.2, 0.15, 0.7, 0.8, 0x9a9a92, 'c'); b.boxM(x + 0.8, Y + 0.95, p.z - 3.2, 0.6, 0.45, 0.6, 0xc8a070); } }
+      if (L >= 5) { b.boxM(p.x, Y + 2.8, p.z - 2.9, 9, 0.2, 2, acc); for (const x of [p.x - 4.3, p.x + 4.3]) b.boxM(x, Y, p.z - 3.8, 0.15, 2.8, 0.15, 0x2a2a2a); b.at(p.x + 9.5, Y, p.z + 3, Math.PI / 2); M.pickup(b, acc); }
+      if (L >= 7) { for (const x of [p.x - 2.5, p.x + 2]) { b.boxM(x, top + 0.5, p.z, 2, 1.6, 2, 0x9a9a92, 'c'); b.boxM(x, top + 2.1, p.z, 0.6, 1, 0.6, 0x5a5a5a, 'c'); } b.boxM(p.x - 5, top - 1.5, p.z - 1.5, 1, 0.8, 3, 0x9a9a92, 'c', { tilt: 0.5 }); }
+      if (L >= 8) for (const x of [p.x - 3, p.x + 0.5, p.x + 3.4]) { b.boxM(x, top + 0.5, p.z + 1.1, 2.2, 0.1, 2.2, 0x2a2f3a); b.boxM(x, top + 0.6, p.z + 1.1, 1.6, 0.04, 0.3, 0xffffff); b.boxM(x, top + 0.6, p.z + 1.1, 0.3, 0.04, 1.6, 0xffffff); b.boxM(x, top + 0.7, p.z + 1.1, 0.8, 0.25, 0.8, 0x1d2433); b.boxM(x, top + 0.95, p.z + 1.1, 0.25, 0.12, 0.25, 0x3ccf7a, 'e'); }
+      if (L >= 9) { b.boxM(p.x, top - 1.1, p.z - 2.15, 7, 0.9, 0.12, 0x1d2433); b.boxM(p.x, top - 0.95, p.z - 2.25, 6.4, 0.6, 0.06, acc, 'e'); for (const z of [p.z - 2.1, p.z + 2.1]) b.boxM(p.x, top + 0.45, z, 8.6, 0.1, 0.1, 0xfff0b0, 'e'); }
       pickGroup(b, { kind: 'shop' });
     }
     // Tiefbrunnen mit Wasserbecken (Technik-Platz nördlich der Mauer)

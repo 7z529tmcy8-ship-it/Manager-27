@@ -153,11 +153,15 @@ export function createShopApp(api) {
         <label class="sa-lab">Design</label><div class="sa-themes">${Object.entries(SH.THEMES).map(([k, t]) => `<button class="sa-theme ${sh.theme === k ? 'on' : ''}" data-theme="${k}" style="background:${t.bg};color:${t.text}"><i style="background:${t.card}"></i><i style="background:${t.card}"></i>${t.name}</button>`).join('')}</div>
         <label class="sa-lab">Markenfarbe</label><div class="sa-colors">${SH.COLORS.map((c, i) => `<button class="${sh.color === i ? 'on' : ''}" data-col="${i}" style="background:${c}" aria-label="Farbe ${i + 1}"></button>`).join('')}</div></section>
       <section class="sa-card"><b>Versand</b><div class="sa-ships">${Object.entries(SH.SHIPPING).map(([k, v]) => `<button class="sa-opt ${sh.ship === k ? 'on' : ''}" data-ship="${k}"><b>${v.name}</b><span>${v.text}</span><em>${dh(v.cost)} pro Paket · ${v.days ? `${v.days} Tag${v.days > 1 ? 'e' : ''}` : 'selber Tag'}</em></button>`).join('')}</div></section>
-      <section class="sa-card"><b>Sicherheit</b>${tog('crypto', 'Krypto-Zahlung', 'Weniger Spuren, 3 % Gebühren')}${tog('vpn', 'Verschlüsselung', 'Weniger Spuren, 180 DH pro Tag')}</section>
+      <section class="sa-card"><b>Sicherheit</b>${tog('crypto', 'Krypto-Zahlung', 'Weniger Spuren, 3 % Gebühren')}${sh.server ? '<div class="sa-row sa-toggle"><div><b>Verschlüsselung</b><span class="sa-muted">Läuft über deinen eigenen Server – kostenlos</span></div><span class="sa-ok">Aktiv</span></div>' : tog('vpn', 'Verschlüsselung', 'Weniger Spuren, 180 DH pro Tag')}
+        <div class="sa-row" style="margin-top:8px"><div><b>Eigener Server</b><span class="sa-muted">${sh.server ? 'Läuft im Keller. Keine Grundgebühr, Verschlüsselung gratis.' : 'Einmal kaufen: Grundgebühr (60 DH/Tag) und Verschlüsselung (180 DH/Tag) fallen weg.'}</span></div>${sh.server ? '<span class="sa-ok">Gekauft</span>' : `<button class="sa-btn" data-server>${dh(SH.SERVER_COST)}</button>`}</div></section>
+      <section class="sa-card"><div class="sa-row"><div><b>Stammkunden-Programm</b><span class="sa-muted">${(sh.loyalty ?? 0) ? `${SH.LOYALTY[sh.loyalty].name} · ${sh.regulars ?? 0} Stammkunden` : 'Treue Kunden kommen öfter wieder und kaufen mehr.'}</span></div>${SH.LOYALTY[(sh.loyalty ?? 0) + 1] ? `<button class="sa-btn" data-loyal>${SH.LOYALTY[(sh.loyalty ?? 0) + 1].name} · ${dh(SH.LOYALTY[(sh.loyalty ?? 0) + 1].cost)}</button>` : '<span class="sa-ok">Max.</span>'}</div>
+        <div class="sa-tiers">${SH.LOYALTY.slice(1).map((l, i) => `<div class="${(sh.loyalty ?? 0) > i ? 'on' : ''}"><b>${l.name}</b><span>+${Math.round(l.rep * 100)} % Wiederkehrer · +${Math.round(l.conv * 100)} % Käufe · Stammkunden kaufen ${l.big >= 0.75 ? 'doppelt' : l.big >= 0.5 ? '1,5×' : 'etwas'} so viel</span></div>`).join('')}</div></section>
       <section class="sa-card"><div class="sa-row"><b>Lager-Reserve für den Shop</b><b>${sh.stockPct ?? 25} %</b></div>
         <input type="range" min="0" max="80" step="5" value="${sh.stockPct ?? 25}" data-stock style="--p:${(sh.stockPct ?? 25) / 0.8}%">
         <p class="sa-note">So viel vom Lager bekommen die Händler nicht – es bleibt für Online-Bestellungen.</p></section>
-      <section class="sa-card"><div class="sa-row"><div><b>Versandhaus</b><span class="sa-muted">Stufe ${sh.capacity ?? 0} · ${SH.capacity(s)} Pakete pro Tag</span></div>${next ? `<button class="sa-btn" data-pack>Ausbauen · ${dh(next.cost)}</button>` : '<span class="sa-muted">Max.</span>'}</div></section>`;
+      <section class="sa-card"><div class="sa-row"><div><b>Versandhaus</b><span class="sa-muted">Stufe ${sh.capacity ?? 0} von ${SH.PACK_UP.length - 1} · ${SH.capacity(s)} Pakete pro Tag</span></div>${next ? `<button class="sa-btn" data-pack>Ausbauen · ${dh(next.cost)}</button>` : '<span class="sa-ok">Max.</span>'}</div>
+        ${next ? `<p class="sa-note">Nächste Stufe: <b>${next.name}</b> · +${next.cap - (SH.PACK_UP[sh.capacity ?? 0].cap ?? 0)} Pakete pro Tag</p>` : '<p class="sa-note">Dein Logistik-Zentrum ist voll ausgebaut.</p>'}</section>`;
   }
 
   // ---------- Vorschau (Kundensicht) ----------
@@ -207,6 +211,8 @@ export function createShopApp(api) {
     body.querySelectorAll('[data-tg]').forEach((c) => c.addEventListener('change', () => { sh[c.dataset.tg] = c.checked; act(); }));
     const st = body.querySelector('[data-stock]');
     st?.addEventListener('input', () => { sh.stockPct = +st.value; st.style.setProperty('--p', `${st.value / 0.8}%`); st.closest('.sa-card').querySelector('.sa-row b:last-child').textContent = `${st.value} %`; });
+    body.querySelector('[data-server]')?.addEventListener('click', () => { const r = SH.buyServer(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
+    body.querySelector('[data-loyal]')?.addEventListener('click', () => { const r = SH.buyLoyalty(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
     body.querySelector('[data-pack]')?.addEventListener('click', () => { const r = SH.upgradePacking(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
   }
 

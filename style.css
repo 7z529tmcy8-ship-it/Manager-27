@@ -432,3 +432,8 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 @keyframes rv-shine { to { background-position: 300% 0; } }
 @media (prefers-reduced-motion: reduce) { .reveal, .reveal.r-mythisch .rv-name { animation: none; } }
 #sheet.tall { max-height: min(74vh, 660px); }
+.sa-ok { font-size: 12.5px; font-weight: 800; color: #2fb36a; white-space: nowrap; }
+.sa-tiers { display: grid; gap: 6px; margin-top: 10px; }
+.sa-tiers div { padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(127,127,127,.25); opacity: .6; }
+.sa-tiers div.on { opacity: 1; border-color: var(--sa-acc); }
+.sa-tiers b { display: block; font-size: 13px; } .sa-tiers span { font-size: 11.5px; color: #6b7280; }

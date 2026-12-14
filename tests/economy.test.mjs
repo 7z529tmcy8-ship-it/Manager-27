@@ -325,3 +325,16 @@ test('Mischkessel: mischen ohne Kosten, Abkühlung, Mutationen, Fehlschläge, ve
   assert.equal(LAB.mixStrains(s, ['beldia', 'khardala']).ok, false, 'Abkühlung');
   assert.ok(LAB.mixReadyIn(s) > 0);
 });
+
+test('Online-Shop: eigener Server spart Gebühren, Stammkunden-Programm, Versandhaus bis Stufe 9', async () => {
+  const SH = await import('../src/sim/shop.js');
+  const s = E.newGame(89); s.cash = 1e7;
+  SH.openShop(s, { name: 'Test', mode: 'darknet', vpn: true });
+  const c0 = SH.shopEstimate(s).costs;
+  assert.ok(SH.buyServer(s).ok); assert.equal(SH.buyServer(s).ok, false);
+  assert.ok(SH.shopEstimate(s).costs <= c0 - 240 + 0.01, 'Server spart 240 DH pro Tag');
+  for (let i = 0; i < 3; i++) assert.ok(SH.buyLoyalty(s).ok); assert.equal(SH.buyLoyalty(s).ok, false);
+  const cap0 = SH.capacity(s);
+  for (let i = 0; i < 9; i++) assert.ok(SH.upgradePacking(s).ok); assert.equal(SH.upgradePacking(s).ok, false);
+  assert.ok(SH.capacity(s) >= cap0 + 330);
+});

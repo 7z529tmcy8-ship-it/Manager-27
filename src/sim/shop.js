@@ -56,7 +56,7 @@ export function refPrice(s, id) {
 }
 export const salePrice = (s, id) => { const p = productOf(s, id); return refPrice(s, id) * p.price * (1 - p.discount / 100) * (1 - (ensureShop(s).code?.pct ?? 0) / 100); };
 /** Pack-/Versandkapazität pro Tag */
-export const capacity = (s) => 12 + s.workers.length * 3 + (ensureShop(s).capacity ?? 0) * 15;
+export const capacity = (s) => 12 + s.workers.length * 3 + (PACK_UP[ensureShop(s).capacity ?? 0]?.cap ?? 0);
 
 /** Kennzahlen für die Übersicht (Schätzung pro Tag) */
 export function shopEstimate(s) {
@@ -70,11 +70,12 @@ export function shopEstimate(s) {
     conv += 0.06 * attract * (p.badge ? 1.08 : 1); avgPrice += salePrice(s, id);
   }
   if (live.length) { conv = Math.min(0.32, conv / live.length * (0.6 + sh.rating / 5 * 0.6) * (sh.ship === 'drohne' ? 1.25 : sh.ship === 'box' ? 0.9 : 1)); avgPrice /= live.length; }
-  const orders = visitors * conv, packs = orders * 4.2;
+  conv *= 1 + (loyal(sh).conv ?? 0);
+  const orders = visitors * conv, packs = orders * 4.2 * (1 + (loyal(sh).big ?? 0) * Math.min(0.5, (sh.regulars ?? 0) / Math.max(1, sh.customers ?? 1)));
   const ship = SHIPPING[sh.ship];
-  const costs = sh.open ? sh.ads * 14 + (sh.vpn ? 180 : 0) + orders * ship.cost + 60 : 0;
+  const costs = sh.open ? sh.ads * 14 + (sh.vpn && !sh.server ? 180 : 0) + orders * ship.cost + (sh.server ? 0 : 60) : 0;
   const revenue = packs * avgPrice * (sh.crypto ? 0.97 : 1);
-  const risk = m.risk * ship.risk * (sh.crypto ? 0.7 : 1) * (sh.vpn ? 0.65 : 1);
+  const risk = m.risk * ship.risk * (sh.crypto ? 0.7 : 1) * (sh.vpn || sh.server ? 0.65 : 1);
   return { visitors, conv, orders, packs, kg: packs / 10, revenue, costs, profit: revenue - costs, attn: orders * 0.09 * risk, capacity: capacity(s), avgPrice, live: live.length };
 }
 
@@ -101,7 +102,7 @@ export function shopHour(s) {
   if (!sh.open) return out;
   const e = shopEstimate(s);
   // Kosten laufen stündlich
-  const fixed = (sh.ads * 14 + (sh.vpn ? 180 : 0) + 60) / 24;
+  const fixed = (sh.ads * 14 + (sh.vpn && !sh.server ? 180 : 0) + (sh.server ? 0 : 60)) / 24;
   pay(s, fixed, 'shop');
   // Tageskurve: abends mehr Besucher
   const curve = [0.3, 0.2, 0.15, 0.1, 0.1, 0.2, 0.4, 0.6, 0.8, 0.9, 1, 1.1, 1.2, 1.1, 1, 1, 1.1, 1.3, 1.5, 1.7, 1.8, 1.6, 1.1, 0.6][s.hour];
@@ -115,8 +116,8 @@ export function shopHour(s) {
     let r = rand(s) * weights.reduce((a, b) => a + b, 0), id = live[0];
     for (let q = 0; q < live.length; q++) { r -= weights[q]; if (r <= 0) { id = live[q]; break; } }
     const pack = PACKS[rand(s) < 0.45 ? 0 : rand(s) < 0.75 ? 1 : 2], qty = 1 + Math.floor(rand(s) * (pack === 500 ? 1.5 : 3));
-    const grams = pack * qty, price = salePrice(s, id) * grams / 100 * (sh.crypto ? 0.97 : 1);
-    const repeat = sh.customers > 5 && rand(s) < Math.min(0.45, sh.regulars / Math.max(1, sh.customers) + 0.1);
+    const repeat = sh.customers > 5 && rand(s) < Math.min(0.7, sh.regulars / Math.max(1, sh.customers) + 0.1 + (loyal(sh).rep ?? 0));
+    const grams = pack * qty * (repeat && loyal(sh).big ? 1 + Math.round(loyal(sh).big * 2) / 2 : 1), price = salePrice(s, id) * grams / 100 * (sh.crypto ? 0.97 : 1);
     const o = { id: sh.nextOrder++, who: customer(s), product: id, grams, total: Math.round(price), status: 'neu', t: s.day * 24 + s.hour, ship: sh.ship, repeat };
     sh.orders.unshift(o); if (sh.orders.length > 60) sh.orders.length = 60;
     gain(s, price, 'online');
@@ -172,7 +173,30 @@ export function startCode(s, pct) {
   note(s, `Rabattaktion gestartet: Code RIF${pct} (−${pct} %) für 3 Tage.`, 'good', 'markt');
   return { ok: true };
 }
-export const PACK_UP = [{ cost: 0 }, { cost: 6000 }, { cost: 15000 }, { cost: 32000 }];
+// Versandhaus: 10 Stufen. name = was neu dazukommt, cap = zusätzliche Pakete pro Tag
+export const PACK_UP = [{ cost: 0, cap: 0, name: 'Kein Ausbau' }, { cost: 6000, cap: 15, name: 'Packtisch und Lieferwagen' }, { cost: 15000, cap: 30, name: 'Zweites Stockwerk' }, { cost: 32000, cap: 45, name: 'Laderampe' },
+  { cost: 70000, cap: 70, name: 'Anbau mit Förderband' }, { cost: 150000, cap: 100, name: 'Zweiter Lieferwagen und Vordach' }, { cost: 320000, cap: 140, name: 'Packhalle' },
+  { cost: 650000, cap: 190, name: 'Sortieranlage' }, { cost: 1300000, cap: 250, name: 'Drohnen-Dach' }, { cost: 2600000, cap: 330, name: 'Logistik-Zentrum mit Leuchtschrift' }];
+export const SERVER_COST = 40000;
+// Stammkunden-Programm: rep = zusätzliche Chance auf Wiederkehrer, conv = mehr Kauflust, big = Wiederkehrer kaufen mehr
+export const LOYALTY = [{ name: 'Kein Programm' }, { name: 'Bronze-Karte', cost: 15000, rep: 0.1, conv: 0.05, big: 0.25 }, { name: 'Silber-Club', cost: 45000, rep: 0.18, conv: 0.1, big: 0.5 }, { name: 'Gold-VIP', cost: 120000, rep: 0.26, conv: 0.16, big: 0.8 }];
+export function buyServer(s) {
+  const sh = ensureShop(s);
+  if (sh.server) return { ok: false };
+  if (freeCash(s) < SERVER_COST) return { ok: false, why: `Zu wenig freies Geld (${SERVER_COST.toLocaleString('de-DE')} DH).` };
+  pay(s, SERVER_COST, 'kaeufe'); sh.server = true; sh.vpn = true;
+  note(s, 'Eigener Server läuft: Verschlüsselung und Grundgebühr kosten nichts mehr.', 'good', 'markt');
+  return { ok: true };
+}
+export function buyLoyalty(s) {
+  const sh = ensureShop(s), next = LOYALTY[(sh.loyalty ?? 0) + 1];
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'kaeufe'); sh.loyalty = (sh.loyalty ?? 0) + 1;
+  note(s, `Stammkunden-Programm: ${next.name} gestartet.`, 'good', 'markt');
+  return { ok: true };
+}
+const loyal = (sh) => LOYALTY[sh.loyalty ?? 0] ?? LOYALTY[0];
 export function upgradePacking(s) {
   const sh = ensureShop(s), next = PACK_UP[(sh.capacity ?? 0) + 1];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
