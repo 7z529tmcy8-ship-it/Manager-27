@@ -347,3 +347,12 @@ test('Mischkessel: Zeug aus der Kiste ist gratis und braucht mindestens eine Sor
   for (let i = 0; i < 40; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, ['beldia', 'it:kristalle', 'it:pillen']); assert.ok(r.ok, r.why); if (!r.junk) ok++; if (s.custom.length > 30) s.custom.length = 0; }
   assert.equal(s.cash, cash); assert.ok(ok > 10);
 });
+
+test('Eigene Sorten: verwerfen und rückgängig machen', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  const s = E.newGame(91); s.cash = 1e6; LAB.buildRoom(s);
+  const made = []; for (let i = 0; i < 12 && made.length < 3; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, ['beldia', 'khardala']); if (r.strain) made.push(r.strain); }
+  const st = made[0]; assert.ok(LAB.discardCustom(s, st.id).ok); assert.ok(!s.strains.includes(st.id));
+  LAB.restoreCustom(s, [st]); assert.ok(s.strains.includes(st.id) && s.custom.some((c) => c.id === st.id));
+  s.fields[0].strain = st.id; assert.equal(LAB.discardCustom(s, st.id).ok, false, 'wachsende Sorte bleibt');
+});

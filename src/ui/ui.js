@@ -207,7 +207,7 @@ export function createUI(api) {
     else if (a === 'up') r = E.buyUpgrade(s, arg);
     else if (a === 'ext') r = E.buyExtra(s, arg);
     else if (a === 'marina') r = E.buildMarina(s);
-    else if (a === 'discard') { if (!confirm('Diese Sorte endgültig verwerfen?')) return; r = LAB.discardCustom(s, arg); if (r.ok) { book = null; toast('Sorte verworfen.', 'info'); } }
+    else if (a === 'discard') { const st = (s.custom ?? []).find((x) => x.id === arg); r = LAB.discardCustom(s, arg); if (r.ok) { book = null; bookFilter = 'eigene'; undoList = [st]; } }
     else if (a === 'clubbuild') r = E.buildClub(s);
     else if (a === 'clubpool') r = E.buildClubPool(s);
     else if (a === 'resbuy') r = E.buyResidenz(s);
@@ -453,7 +453,7 @@ export function createUI(api) {
   }
 
   // ---------- Sortenbuch und Kreuzungslabor ----------
-  let book = null, pv = null, labA = null, labB = null, labName = '';
+  let book = null, pv = null, labA = null, labB = null, labName = '', bookFilter = null, undoList = null;
   const stopPv = () => { pv?.dispose(); pv = null; kes?.dispose(); kes = null; };
   const bar5 = (label, v, lo, hi, invert) => { const p = Math.max(4, Math.min(100, ((v - lo) / (hi - lo)) * 100)); return `<div class="sb"><span>${label}</span><div class="bar"><i style="width:${p}%;background:${invert ? (p > 60 ? 'var(--bad)' : 'var(--good)') : 'var(--accent)'}"></i></div></div>`; };
   function strainBook(s) {
@@ -474,7 +474,21 @@ export function createUI(api) {
     }
     const list = allStrains();
     const have = list.filter((x) => s.strains.includes(x.id)).length;
-    return `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
+    const mine = s.custom ?? [];
+    const bf = bookFilter ?? (mine.length ? 'eigene' : 'alle');
+    const tabsH = `<div class="seg" style="margin-bottom:8px"><button data-bf="eigene" class="${bf === 'eigene' ? 'on' : ''}">Eigene · ${mine.length}</button><button data-bf="alle" class="${bf === 'alle' ? 'on' : ''}">Alle Sorten</button></div>`;
+    const undoH = undoList?.length ? `<div class="undo"><span>${undoList.length === 1 ? `„${esc(undoList[0].name)}“ verworfen` : `${undoList.length} Sorten verworfen`}</span><button data-undo>Rückgängig</button></div>` : '';
+    if (bf === 'eigene') {
+      const TIER = { mythisch: 5, legendaer: 4, episch: 3, selten: 2, gewoehnlich: 1, eigen: 0 };
+      const rows = [...mine].sort((a, b) => (TIER[b.rarity] ?? 0) - (TIER[a.rarity] ?? 0) || b.price * b.yield / b.growth - a.price * a.yield / a.growth);
+      const junkable = mine.filter((c) => (c.rarity === 'gewoehnlich' || c.rarity === 'eigen') && !LAB.isPlanted(s, c.id)).length;
+      return tabsH + undoH + `<div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost small grow" data-mixopen="1">Mischkessel öffnen</button>${junkable ? `<button class="btn ghost small" data-cleanup>Gewöhnliche weg · ${junkable}</button>` : ''}</div>
+        ${rows.length ? `<div class="mylist">${rows.map((st) => { const rar = RARITY[st.rarity] ?? RARITY.gewoehnlich, planted = LAB.isPlanted(s, st.id), n = counts[st.id] ?? 0;
+          return `<div class="myrow" style="--rc:${rar.color}"><button class="mymain" data-book="${st.id}">${strainIcon(st, 30)}<div><b>${esc(st.name)}</b><span><i style="color:${rar.color}">${rar.name}</i>${st.mutation ? ` · ${LAB.MUTATIONS[st.mutation]?.name ?? ''}` : ''} · Preis ${Math.round(st.price * 100)} % · Ertrag ${Math.round(st.yield * 100)} %${n ? ` · ${n} Feld${n > 1 ? 'er' : ''}` : ''}</span></div></button>
+            ${n === s.fields.length ? '' : `<button class="myplant" data-act="plant" data-arg="all:${st.id}" title="Auf allen Feldern pflanzen">Pflanzen</button>`}
+            <button class="mydel" data-del="${st.id}" ${planted ? 'disabled title="Wächst gerade"' : 'title="Verwerfen"'} aria-label="Verwerfen">×</button></div>`; }).join('')}</div>` : '<p class="small muted">Noch keine eigenen Sorten. Wirf im Mischkessel ein paar Sorten zusammen.</p>'}`;
+    }
+    return tabsH + undoH + `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
       <button class="stat lab-btn" style="width:100%;margin-bottom:8px" data-mixopen="1"><span>Untergrund-Labor</span><b>Mischkessel öffnen →</b></button>
       <div class="sgrid">${list.map((st) => {
         const own = s.strains.includes(st.id), locked = !own && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
@@ -496,8 +510,12 @@ export function createUI(api) {
       <button class="btn wide" style="margin-top:10px" id="lab-go" data-cost="${c}">Kreuzen · ${dh(c)}</button>`;
   }
   function bindBook(s) {
+    body.querySelectorAll('[data-bf]').forEach((b) => b.addEventListener('click', () => { bookFilter = b.dataset.bf; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const st = (s.custom ?? []).find((x) => x.id === b.dataset.del); const r = LAB.discardCustom(s, b.dataset.del); if (!r.ok) { if (r.why) toast(r.why, 'bad'); return; } undoList = [st]; api.changed(); render(); }));
+    body.querySelector('[data-cleanup]')?.addEventListener('click', () => { const gone = (s.custom ?? []).filter((c) => (c.rarity === 'gewoehnlich' || c.rarity === 'eigen') && !LAB.isPlanted(s, c.id)); gone.forEach((c) => LAB.discardCustom(s, c.id)); undoList = gone; api.changed(); render(); });
+    body.querySelector('[data-undo]')?.addEventListener('click', () => { LAB.restoreCustom(s, undoList); undoList = null; api.changed(); render(); });
     body.querySelector('[data-mixopen]')?.addEventListener('click', () => { labMode = 'mix'; mixRes = null; openTab('labor'); });
-    body.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => { book = b.dataset.book || null; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => { undoList = null; book = b.dataset.book || null; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.open)));
     body.querySelectorAll('[data-lab]').forEach((b) => b.addEventListener('click', () => { const [k, id] = b.dataset.lab.split(':'); if (k === 'a') labA = id; else labB = id; labName = $('lab-name')?.value ?? labName; render(); }));
     $('lab-name')?.addEventListener('input', (e) => { labName = e.target.value; });

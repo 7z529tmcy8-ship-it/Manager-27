@@ -224,6 +224,12 @@ export function renameCustom(s, id, name) {
   if ([...STRAINS, ...s.custom].some((x) => x !== c && x.name.toLowerCase() === nm.toLowerCase())) return { ok: false, why: 'Diesen Namen gibt es schon.' };
   c.name = nm; setCustom(s.custom); return { ok: true };
 }
+/** Verworfene Sorten wiederherstellen (für „Rückgängig“) */
+export function restoreCustom(s, list) {
+  for (const st of list ?? []) { if ((s.custom ?? []).some((x) => x.id === st.id)) continue; s.custom = [...(s.custom ?? []), st]; if (!s.strains.includes(st.id)) s.strains.push(st.id); }
+  setCustom(s.custom); return { ok: true };
+}
+export const isPlanted = (s, id) => s.fields.some((f) => f.strain === id) || Object.values(s.plots ?? {}).some((o) => o.strain === id);
 export function discardCustom(s, id) {
   if (!(s.custom ?? []).some((x) => x.id === id)) return { ok: false };
   if (s.fields.some((f) => f.strain === id) || Object.values(s.plots ?? {}).some((o) => o.strain === id)) return { ok: false, why: 'Die Sorte wächst gerade noch auf einem Feld.' };
