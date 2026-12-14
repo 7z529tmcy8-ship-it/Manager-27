@@ -290,58 +290,67 @@ export function createUI(api) {
     const t = (v, label) => `<span class="${v > 1.04 ? 'g' : v < 0.96 ? 'b' : ''}">${label} ${Math.round(v * 100)} %</span>`;
     return `<div class="tags"><span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span></div>`;
   }
-  // ---------- Untergrund-Labor und DNA-Editor ----------
+  // ---------- Untergrund-Labor (vereinfacht): Räume antippen, ein Knopf zum Entwerfen ----------
   const dna = { base: null, genes: {}, color: 'basis', name: '' };
+  let labRoomSel = 0, labMode = 'overview';
+  const SIMPLE_GENES = [['ertrag', 'Ertrag'], ['potenz', 'Potenz (Preis)'], ['tempo', 'Wachstumstempo']];
+  function labRoom(r) { labRoomSel = r; labMode = 'overview'; if (tab !== 'labor') openTab('labor'); else render(); }
   function renderLab(s) {
     stopPv();
-    const lab = LAB.ensureLab(s), L = lab.level;
+    const lab = LAB.ensureLab(s), L = lab.level, maxSci = Math.min(LAB.MAX_SCI, L * 2);
     setHead('Untergrund-Labor', 'gem');
-    let h = seg('labor', [['uebersicht', 'Übersicht'], ['dna', 'DNA-Editor']]);
-    if (!sub.labor) sub.labor = 'uebersicht';
-    if (sub.labor === 'uebersicht' || !L) {
-      if (!L) h += `<div class="lab-hero"><div class="helix">${'<i></i>'.repeat(14)}</div><b>Grab einen Bunker unter deinen Hof</b><span>Ein geheimes Labor, das die Polizei nicht sieht. Dort entwirfst du im DNA-Editor eigene Sorten – Gen für Gen.</span></div>`;
-      h += `<div class="sec">Räume</div><div class="list">${LAB.ROOMS.slice(1).map((r, i) => { const lv = i + 1, done = L >= lv, next = L + 1 === lv;
-        return `<div class="item"><div class="ic">${icon(done ? 'gem' : 'crate', 22)}</div><div class="grow"><div class="t">${r.name}</div><div class="s">${r.text}</div></div>${done ? '<span class="small good">fertig</span>' : next ? `<button class="btn small" data-labact="room" data-cost="${r.cost}">${dh(r.cost)}</button>` : '<span class="small muted">später</span>'}</div>`; }).join('')}</div>`;
-      if (L) {
-        h += `<div class="sec">Wissenschaftler</div><div class="item"><div class="ic">${icon('personal', 22)}</div><div class="grow"><div class="t">${lab.sci} von ${Math.min(LAB.MAX_SCI, L * 2)}</div><div class="s">${dh(LAB.SCI_WAGE)} pro Kopf und Tag · machen Synthesen schneller und stabiler</div></div><button class="btn ghost small" data-labact="sci-">−</button><button class="btn small" data-labact="sci+">+</button></div>
-          <div class="sec">Synthese</div>${lab.job ? `<div class="lage timed"><div class="top"><b>${esc(lab.job.name)}</b><span>Stabilität ${Math.round(lab.job.stability)} %</span></div><div class="bar"><i data-w="labjob" style="background:var(--accent)"></i></div><div class="foot"><span data-v="labjobT"></span><span>Basis ${esc(strainOf(lab.job.base).name)}</span></div></div>`
-            : `<div class="item"><div class="grow"><div class="t">Keine Synthese aktiv</div><div class="s">Entwirf eine neue Sorte im DNA-Editor.</div></div><button class="btn small" data-labsub="dna">DNA-Editor</button></div>`}
-          <p class="small muted">Laufende Kosten: ${dh(L * 120 + lab.sci * LAB.SCI_WAGE)} pro Tag. Das Labor liegt unter der Erde – es erzeugt keine Aufmerksamkeit.</p>`;
-      }
-      body.innerHTML = h; bindLab(s); return;
+    let h = '';
+    if (labMode === 'dna' && L) {
+      if (!dna.base || !s.strains.includes(dna.base)) dna.base = s.strains[0];
+      const d = LAB.design(s, dna.base, dna.genes, dna.color), st = d.st, chance = Math.round(d.stability);
+      const col = chance >= 75 ? 'var(--good)' : chance >= 50 ? 'var(--warn)' : 'var(--bad)';
+      h += `<button class="btn ghost small" data-labmode="overview">← Labor</button>
+        <div class="dna-top" style="margin-top:8px"><canvas id="dna-cv"></canvas><div class="dna-sum"><span class="muted small">Erfolgschance</span><b style="color:${col};font-size:30px">${chance} %</b>
+          <div class="bar"><i style="width:${chance}%;background:${col}"></i></div><span class="small muted">${dh(d.cost)} · ${d.days.toFixed(1).replace('.', ',')} Tage</span></div></div>
+        ${strainTags(s, st)}
+        <div class="sec">1. Basis-Sorte</div><div class="strain-pick">${s.strains.map((id) => { const x = strainOf(id); return `<button class="${id === dna.base ? 'on' : ''}" data-dnabase="${id}">${strainIcon(x, 24)}${esc(x.name)}</button>`; }).join('')}</div>
+        <div class="sec">2. Eigenschaften</div><div class="genes">${SIMPLE_GENES.map(([id, name]) => { const v = dna.genes[id] ?? 0;
+          return `<div class="gene"><div class="gn"><b>${name}</b><span>${v > 0 ? 'mehr' : v < 0 ? 'weniger' : 'wie Basis'}</span></div><div class="gsel">${[-2, -1, 0, 1, 2].map((k) => `<button class="${k === v ? 'on' : ''} ${k < 0 ? 'neg' : k > 0 ? 'pos' : ''}" data-gene="${id}:${k}">${k > 0 ? '+' + k : k === 0 ? '•' : k}</button>`).join('')}</div></div>`; }).join('')}</div>
+        <div class="sec">3. Farbe</div><div class="gcolors">${LAB.COLORS.map((c) => { const b2 = c.bud ?? strainOf(dna.base).bud, l2 = c.leaf ?? strainOf(dna.base).tint, rgb = (a) => `rgb(${a.map((v) => Math.round(v * 255)).join(',')})`;
+          return `<button class="${dna.color === c.id ? 'on' : ''}" data-dnacol="${c.id}"><i style="background:linear-gradient(135deg, ${rgb(l2)} 50%, ${rgb(b2)} 50%)"></i>${c.name}</button>`; }).join('')}</div>
+        <div class="sec">4. Name</div><input class="field-in" id="dna-name" maxlength="24" placeholder="Name der neuen Sorte" value="${esc(dna.name)}" autocomplete="off">
+        <button class="btn wide" style="margin-top:10px" data-labact="start" data-cost="${d.cost}" ${lab.job ? 'disabled' : ''}>${lab.job ? 'Es läuft schon eine Synthese' : `Synthese starten · ${dh(d.cost)}`}</button>
+        <p class="small muted">Je mehr du verbesserst, desto kleiner die Erfolgschance. Mehr Räume und Wissenschaftler erhöhen sie.</p>`;
+      body.innerHTML = h; bindLab(s);
+      const cv = $('dna-cv'); if (cv) { pv = api.preview(cv); pv?.setPlant(st); }
+      return;
     }
-    // DNA-Editor
-    if (!dna.base || !s.strains.includes(dna.base)) dna.base = s.strains[0];
-    const d = LAB.design(s, dna.base, dna.genes, dna.color), st = d.st;
-    const stabCol = d.stability >= 75 ? 'var(--good)' : d.stability >= 50 ? 'var(--warn)' : 'var(--bad)';
-    h += `<div class="dna-top"><canvas id="dna-cv"></canvas><div class="dna-sum">
-        <div class="helix small">${'<i></i>'.repeat(10)}</div>
-        <span class="muted small">Stabilität = Erfolgschance</span><b style="color:${stabCol}">${Math.round(d.stability)} %</b><div class="bar"><i style="width:${d.stability}%;background:${stabCol}"></i></div>
-        <span class="small muted">Änderungen ${d.changes} / ${d.maxEdits} · ${dh(d.cost)} · ${d.days.toFixed(1).replace('.', ',')} Tage</span></div></div>
-      ${strainTags(s, st)}
-      <div class="sec">Basis-Sorte</div><div class="strain-pick">${s.strains.map((id) => { const x = strainOf(id); return `<button class="${id === dna.base ? 'on' : ''}" data-dnabase="${id}">${strainIcon(x, 24)}${esc(x.name)}</button>`; }).join('')}</div>
-      <div class="sec">Gene</div><div class="genes">${LAB.GENES.map((G) => { const v = dna.genes[G.id] ?? 0;
-        return `<div class="gene"><div class="gn"><b>${G.name}</b><span>${G.low} ↔ ${G.high}</span></div><div class="gsel">${[-2, -1, 0, 1, 2].map((k) => `<button class="${k === v ? 'on' : ''} ${k < 0 ? 'neg' : k > 0 ? 'pos' : ''}" data-gene="${G.id}:${k}">${k > 0 ? '+' + k : k === 0 ? '•' : k}</button>`).join('')}</div></div>`; }).join('')}</div>
-      <div class="sec">Farb-Gen</div><div class="gcolors">${LAB.COLORS.map((c) => { const b2 = c.bud ?? strainOf(dna.base).bud, l2 = c.leaf ?? strainOf(dna.base).tint, rgb = (a) => `rgb(${a.map((v) => Math.round(v * 255)).join(',')})`;
-        return `<button class="${dna.color === c.id ? 'on' : ''}" data-dnacol="${c.id}"><i style="background:linear-gradient(135deg, ${rgb(l2)} 50%, ${rgb(b2)} 50%)"></i>${c.name}</button>`; }).join('')}</div>
-      <input class="field-in" id="dna-name" maxlength="24" placeholder="Name der neuen Sorte" value="${esc(dna.name)}" autocomplete="off" style="margin-top:12px">
-      <button class="btn wide" style="margin-top:10px" data-labact="start" data-cost="${d.cost}" ${lab.job ? 'disabled' : ''}>${lab.job ? 'Es läuft schon eine Synthese' : `Synthese starten · ${dh(d.cost)}`}</button>
-      <p class="small muted">Jede Verbesserung macht die Sorte instabiler. Abschwächen kostet kaum Stabilität. Scheitert die Synthese, sind Geld und Proben weg. Mehr Räume und Wissenschaftler machen sie stabiler.</p>`;
+    // Ausgewählter Raum
+    const R = labRoomSel ? LAB.ROOMS[labRoomSel] : null;
+    if (R) {
+      const done = L >= labRoomSel, next = L + 1 === labRoomSel;
+      h += `<div class="lab-room ${done ? 'done' : next ? 'next' : ''}"><div class="row"><b class="grow">${R.name}</b><button class="x" data-labroom="0" aria-label="Schließen">×</button></div><span>${R.text}</span>
+        ${done ? `<div class="row" style="margin-top:8px"><div class="grow small">Wissenschaftler im Labor: <b>${lab.sci}</b> von ${maxSci}<br><span class="muted">${dh(LAB.SCI_WAGE)} pro Kopf und Tag</span></div><button class="btn ghost small" data-labact="sci-">−</button><button class="btn small" data-labact="sci+">+</button></div>`
+          : next ? `<button class="btn wide" style="margin-top:8px" data-labact="room" data-cost="${R.cost}">Bauen für ${dh(R.cost)}</button>` : `<p class="small muted" style="margin:6px 0 0">Erst die Räume davor bauen.</p>`}</div>`;
+    }
+    if (!L) {
+      h += `<div class="lab-hero"><b>Grab einen Bunker unter deinen Hof</b><span>Ein geheimes Labor, das die Polizei nicht sieht. Dort entwirfst du eigene Sorten.</span></div>
+        <button class="btn wide" data-labact="room" data-cost="${LAB.ROOMS[1].cost}">Bunker bauen · ${dh(LAB.ROOMS[1].cost)}</button>`;
+    } else {
+      h += `${lab.job ? `<div class="lage timed"><div class="top"><b>Synthese: ${esc(lab.job.name)}</b><span>Erfolgschance ${Math.round(lab.job.stability)} %</span></div><div class="bar"><i data-w="labjob" style="background:var(--accent)"></i></div><div class="foot"><span data-v="labjobT"></span></div></div>` : ''}
+        <button class="btn wide" style="margin-top:8px" data-labmode="dna" ${lab.job ? 'disabled' : ''}>${lab.job ? 'Synthese läuft …' : 'Neue Sorte entwerfen'}</button>
+        <p class="small muted">Räume ${L} von 4 · ${lab.sci} Wissenschaftler · Kosten ${dh(L * 120 + lab.sci * LAB.SCI_WAGE)} pro Tag. Tippe oben auf einen Raum, um ihn zu bauen oder Leute einzustellen.</p>`;
+    }
     body.innerHTML = h; bindLab(s);
-    const cv = $('dna-cv'); if (cv) { pv = api.preview(cv); pv?.setPlant(st); }
   }
   function bindLab(s) {
-    body.querySelectorAll('[data-labsub]').forEach((b) => b.addEventListener('click', () => { sub.labor = b.dataset.labsub; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-labmode]').forEach((b) => b.addEventListener('click', () => { labMode = b.dataset.labmode; labRoomSel = 0; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-labroom]').forEach((b) => b.addEventListener('click', () => { labRoomSel = +b.dataset.labroom; render(); }));
     body.querySelectorAll('[data-dnabase]').forEach((b) => b.addEventListener('click', () => { dna.base = b.dataset.dnabase; render(); }));
     body.querySelectorAll('[data-gene]').forEach((b) => b.addEventListener('click', () => { const [g, k] = b.dataset.gene.split(':'); dna.genes[g] = +k; render(); }));
     body.querySelectorAll('[data-dnacol]').forEach((b) => b.addEventListener('click', () => { dna.color = b.dataset.dnacol; render(); }));
     $('dna-name')?.addEventListener('input', (e) => { dna.name = e.target.value; });
     body.querySelectorAll('[data-labact]').forEach((b) => b.addEventListener('click', () => {
       const a = b.dataset.labact; let r;
-      if (a === 'room') r = LAB.buildRoom(s);
+      if (a === 'room') { r = LAB.buildRoom(s); if (r.ok) labRoomSel = s.lab.level; }
       else if (a === 'sci+') r = LAB.hireScientist(s, 1);
       else if (a === 'sci-') r = LAB.hireScientist(s, -1);
-      else if (a === 'start') { r = LAB.startSynthesis(s, dna.base, dna.genes, dna.color, $('dna-name').value); if (r.ok) { dna.genes = {}; dna.color = 'basis'; dna.name = ''; sub.labor = 'uebersicht'; } }
+      else if (a === 'start') { r = LAB.startSynthesis(s, dna.base, dna.genes, dna.color, $('dna-name').value); if (r.ok) { dna.genes = {}; dna.color = 'basis'; dna.name = ''; labMode = 'overview'; } }
       if (r && !r.ok && r.why) toast(r.why, 'bad');
       if (r?.ok) { api.changed(); if (a === 'room') api.buildSound?.(); }
       render(); updateTop();
@@ -683,5 +692,5 @@ export function createUI(api) {
     draw();
   }
 
-  return { updateGoal, showCreator, updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
+  return { labRoom, updateGoal, showCreator, updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
 }

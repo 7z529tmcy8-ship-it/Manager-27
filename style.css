@@ -494,3 +494,6 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 #vp-chart { width: 100%; height: 120px; display: block; }
 .chip.vel b { font-family: Georgia, serif; font-size: 14px; color: #e6c477; letter-spacing: .05em; }
 .chip.vel { position: relative; } .chip.vel em { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #ff3b30; color: #fff; font-style: normal; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; }
+.lab-room { background: var(--card); border-radius: 14px; padding: 11px 12px; margin-bottom: 8px; border-left: 3px solid #4a5570; display: flex; flex-direction: column; gap: 2px; }
+.lab-room.done { border-left-color: var(--good); } .lab-room.next { border-left-color: #ffb020; }
+.lab-room > span { font-size: 12.5px; color: #c8d0e2; } .lab-room b { font-size: 15px; }

@@ -82,7 +82,7 @@ const api = {
   clearSelection: () => { selected = null; },
   newGame: () => { wipe(); s = E.newGame(); shopApp.close(); velApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
   buildSound: () => buildSound(),
-  labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.tdist = 52; } },
+  labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.scroll = 0; } },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
@@ -157,7 +157,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   if (ptrs.size === 1) {
     moved += Math.abs(dx) + Math.abs(dy);
-    if (labView) { lab3d.view.tyaw = Math.max(-0.95, Math.min(0.95, lab3d.view.tyaw - dx * 0.006)); }
+    if (labView) { lab3d.view.scroll -= dy * lab3d.view.unitsPerPx; }
     else if (p.b === 2 || e.shiftKey) { cam.tyaw -= dx * 0.006; }
     else panBy(dx, dy);
   } else if (ptrs.size === 2) {
@@ -165,7 +165,7 @@ canvas.addEventListener('pointermove', (e) => {
     const before = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x) };
     p.x = e.clientX; p.y = e.clientY;
     const after = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x) };
-    if (before.d > 10) { if (labView) lab3d.view.tdist = Math.max(26, Math.min(90, lab3d.view.tdist * before.d / after.d)); else zoomBy(before.d / after.d); }
+    if (before.d > 10 && !labView) zoomBy(before.d / after.d);
 
     // Kein Drehen beim Zoomen mit zwei Fingern (Wunsch des Spielers)
     panBy(after.cx - before.cx, after.cy - before.cy);
@@ -177,12 +177,12 @@ canvas.addEventListener('pointermove', (e) => {
 function endPtr(e) {
   const p = ptrs.get(e.pointerId); if (!p) return;
   ptrs.delete(e.pointerId);
-  if (!labView && ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) pickAt(e.clientX, e.clientY);
+  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) { if (labView) { const r = lab3d.pick(e.clientX, e.clientY, innerWidth, innerHeight); if (r) ui.labRoom(r); } else pickAt(e.clientX, e.clientY); }
 }
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (labView) lab3d.view.tdist = Math.max(26, Math.min(90, lab3d.view.tdist * Math.exp(e.deltaY * 0.0012))); else zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (labView) lab3d.view.scroll += e.deltaY * lab3d.view.unitsPerPx * 0.6; else zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input')) return;
@@ -324,7 +324,7 @@ function step(now) {
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); velApp.render(); const vn = velApp.newOrders(s), ve = document.getElementById('vel-new'); ve.textContent = vn > 9 ? '9+' : vn; ve.classList.toggle('hidden', !vn); }
   updateMarker();
-  if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, document.getElementById('app').classList.contains('sheet-open')); renderer.render(lab3d.scene, lab3d.camera); }
+  if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, document.getElementById('topbar').offsetHeight + 46, document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0); renderer.render(lab3d.scene, lab3d.camera); }
   else renderer.render(scene, camera);
   requestAnimationFrame(step);
 }

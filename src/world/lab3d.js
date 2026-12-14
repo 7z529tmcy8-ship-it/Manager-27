@@ -14,8 +14,11 @@ export function createLab3d(mats) {
   const key = new THREE.DirectionalLight(0xfff0d0, 1.4); key.position.set(-10, 30, 25); scene.add(key);
   const glow = [];
   for (const [x, y, c] of [[-8, -5, 0xcfe8ff], [9, -5, 0x9fe8ff], [-6, -15, 0xd48cff], [10, -15, 0x7dff9a]]) { const l = new THREE.PointLight(c, 0, 26, 1.6); l.position.set(x, y, 2); scene.add(l); glow.push(l); }
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 300);
-  const view = { yaw: 0, tyaw: 0.18, pitch: 0.2, dist: 62, tdist: 52 };
+  // Feste, gerade Seitenansicht (orthografisch): nur hoch und runter scrollen
+  const camera = new THREE.OrthographicCamera(-20, 20, 10, -10, 0.5, 300);
+  camera.position.set(0, -10, 80); camera.lookAt(0, -10, 0);
+  const view = { scroll: 0, unitsPerPx: 0.05, maxScroll: 0 };
+  const hits = [];
   const root = new THREE.Group(); scene.add(root);
   let built = null, sig = '', t = 0;
   const anim = { cabin: null, screen: [], beam: null, core: null, leds: [], chambers: [], people: [] };
@@ -95,6 +98,21 @@ export function createLab3d(mats) {
       b.boxM(8.5, -19.5, 3.6, 0.1, 5.6, 4, 0xbfe4ee, 'g');
     }
     built.add(b.build(mats));
+    // Große Schilder über den Räumen und unsichtbare Flächen zum Antippen
+    hits.length = 0;
+    const NAMES = ['Bunker', 'Gen-Labor', 'Klimakammern', 'Hochsicherheit'];
+    R.forEach(([x0, x1, y0, y1], i) => {
+      const done = L > i, next = L === i;
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const g = cv.getContext('2d');
+      g.fillStyle = done ? 'rgba(12,18,32,0.88)' : next ? 'rgba(255,176,32,0.95)' : 'rgba(40,32,26,0.8)'; g.fillRect(0, 0, 512, 96);
+      g.fillStyle = done ? '#eef2fb' : next ? '#1d2433' : '#9a8a78'; g.font = '700 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(done ? NAMES[i] : next ? `${NAMES[i]} bauen` : NAMES[i], 256, 50);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const w = Math.min(x1 - x0 - 2, 12), sign = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+      sign.position.set((x0 + x1) / 2, y1 - 1.4, 6.6); built.add(sign);
+      const hit = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0 + 1), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((x0 + x1) / 2, (y0 + y1) / 2, 6.8); hit.userData.room = i + 1; built.add(hit); hits.push(hit);
+    });
     // Bewegte Teile
     const cab = new VB(); cab.boxM(0, 0, 0, 2.4, 2.6, 2.8, 0xe8c04a, 'm'); cab.boxM(0, 0.2, 1.42, 1.8, 2, 0.05, 0x9fd4ec, 'g'); anim.cabin = cab.build(mats); anim.cabin.position.set(-16.6, -9.5, 0); built.add(anim.cabin);
     if (L >= 2) {
@@ -118,16 +136,18 @@ export function createLab3d(mats) {
     glow.forEach((l, i) => (l.intensity = L > i ? 22 : 0));
   }
 
-  function update(dt, s, w, h, sheet) {
+  function update(dt, s, w, h, sheetPx = 0, topPx = 52, sideW = 0) {
     t += dt;
-    const portrait = w < h, want = view.tdist * (portrait ? 1.55 : 1);
-    view.yaw += (view.tyaw - view.yaw) * Math.min(1, dt * 6); view.dist += (want - view.dist) * Math.min(1, dt * 6);
-    // Ist unten ein Fenster offen, rückt der Querschnitt nach oben ins freie Bild
-    view.cy = (view.cy ?? -10) + (((sheet ? (portrait ? -27 : -14) : -10)) - (view.cy ?? -10)) * Math.min(1, dt * 5);
-    const cy = view.cy;
-    camera.position.set(Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, -9 + Math.sin(view.pitch) * view.dist, Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist);
-    camera.lookAt(0, cy, 0);
-    camera.aspect = w / h; camera.fov = portrait ? 44 : 34; camera.updateProjectionMatrix();
+    // Breite passt immer ganz ins Bild; ist der sichtbare Bereich zu klein, kann man hoch/runter scrollen
+    const aspect = w / h, visPx = Math.max(120, h - sheetPx - topPx), blockTop = 5, blockBottom = -25;
+    const F = Math.max(48 * h / Math.max(200, w - sideW), (blockTop - blockBottom + 2) * h / visPx);
+    view.unitsPerPx = F / h;
+    const visUnits = visPx * view.unitsPerPx;
+    view.maxScroll = Math.max(0, (blockTop - blockBottom) - visUnits);
+    view.scroll = Math.max(0, Math.min(view.maxScroll, view.scroll));
+    const top = blockTop + 1 + topPx * view.unitsPerPx - view.scroll;
+    camera.left = -F * aspect / 2; camera.right = F * aspect / 2; camera.top = top + 10; camera.bottom = top + 10 - F;
+    camera.position.set(sideW / 2 * view.unitsPerPx, -10, 80); camera.updateProjectionMatrix();
     const lab = ensureLab(s), job = lab.job;
     if (anim.cabin) anim.cabin.position.y = (lab.level >= 3 ? -14.5 : -6.3) + Math.sin(t * 0.5) * (lab.level >= 3 ? 5.2 : 3) - 1.3;
     anim.screen.forEach((m, k) => { m.position.y = -6 + Math.sin(t * (job ? 3 : 1.2) + k * 0.55) * (k % 2 ? 1 : -1) * 1.2; });
@@ -140,5 +160,8 @@ export function createLab3d(mats) {
       p.g.position.x = p.x; p.g.position.y = p.zone[2] + Math.abs(Math.sin(t * 9 + p.zone[0])) * (Math.abs(p.tx - p.x) > 0.1 ? 0.06 : 0);
     }
   }
-  return { scene, camera, view, rebuild, update };
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  /** Welcher Raum liegt unter dem Finger? (1–4 oder 0) */
+  function pick(x, y, w, h) { ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1); ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(hits)[0]; return hit ? hit.object.userData.room : 0; }
+  return { scene, camera, view, rebuild, update, pick };
 }
