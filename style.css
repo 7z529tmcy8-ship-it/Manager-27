@@ -34,7 +34,7 @@ b { font-weight: 650; }
 .tb-menu svg { width: 16px; height: 16px; fill: var(--text); }
 
 /* ---------- Status-Chips, Meldungen ---------- */
-#status { position: absolute; top: calc(var(--tb) + 8px); left: 10px; right: 10px; display: flex; gap: 6px; z-index: 5; align-items: stretch; }
+#status { position: absolute; top: calc(var(--tb) + 8px); right: 10px; display: flex; gap: 6px; z-index: 5; align-items: stretch; }
 .goal { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 10px 0 7px; border-radius: 13px; background: rgba(12,18,32,0.86); text-align: left; }
 .goal .vi { width: 22px; height: 22px; }
 .goal-t { display: flex; flex-direction: column; min-width: 0; }

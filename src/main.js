@@ -78,7 +78,7 @@ const api = {
   clearSelection: () => { selected = null; },
   newGame: () => { wipe(); s = E.newGame(); shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
-  goalCheck: () => { const g = checkGoals(s); if (g) { ui.toast(s.log[0].text, 'goal', 'star', 4200); save(s); } ui.updateGoal(); },
+  goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
   showBuild: (id) => { buildSound(); const p = id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
@@ -328,7 +328,7 @@ ui.updateTop();
 document.getElementById('loading').classList.add('done');
 pauses.add('intro');
 ui.updateGoal();
-const startTip = () => ui.toast('Oben steht dein nächstes Ziel – tippe darauf für einen Hinweis.', 'info', 'star', 5000);
+const startTip = () => ui.toast('Tippe auf Gebäude und Felder, um sie zu verwalten.', 'info', 'plantage', 4500);
 ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (hadSave) api.newGame(); else ui.showCreator(true, () => { save(s); startTip(); }); },
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });

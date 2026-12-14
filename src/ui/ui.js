@@ -506,7 +506,6 @@ export function createUI(api) {
         <div class="toggle"><span>Schatten</span><button class="sw ${api.opts.shadows ? 'on' : ''}" id="m-sh" aria-label="Schatten"></button></div>
         <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
         <div class="toggle"><span>Ton</span><button class="sw ${api.opts.sound ? 'on' : ''}" id="m-so" aria-label="Ton"></button></div>
-        <div class="toggle"><span>Ziel-Leiste anzeigen</span><button class="sw ${api.opts.goals ? 'on' : ''}" id="m-go" aria-label="Ziel-Leiste"></button></div>
         <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
         <button class="btn ghost wide" id="m-new">Neues Spiel</button>
@@ -516,7 +515,6 @@ export function createUI(api) {
     $('m-hr').onclick = (e) => { api.opts.hires = !api.opts.hires; e.target.classList.toggle('on', api.opts.hires); api.applyOpts(); };
     $('m-help').onclick = showHelp;
     $('m-so').onclick = (e) => { api.opts.sound = !api.opts.sound; e.target.classList.toggle('on', api.opts.sound); api.applyOpts(); };
-    $('m-go').onclick = (e) => { api.opts.goals = !api.opts.goals; e.target.classList.toggle('on', api.opts.goals); api.applyOpts(); };
     $('m-me').onclick = () => { hideModal(); api.pauseFor('menu', false); showCreator(false); };
     $('m-new').onclick = () => { if (confirm('Neues Spiel starten? Der aktuelle Spielstand geht verloren.')) { hideModal(); api.pauseFor('menu', false); api.newGame(); } };
     $('m-close').onclick = () => { hideModal(); api.pauseFor('menu', false); };
@@ -558,7 +556,6 @@ export function createUI(api) {
       lastGoal = s.goal;
       $('goal-n').textContent = g ? (s.goal < 3 ? `Einstieg ${s.goal + 1}/3` : `Ziel ${s.goal - 2}/${GOALS.length - 3}${g.reward ? ` · +${fmt(g.reward)} DH` : ''}`) : 'Alle Ziele erreicht';
       $('goal-text').textContent = g ? g.title : 'Baue dein Imperium weiter aus';
-      if (g && s.goal < 3 && sheet.classList.contains('closed')) showWhy(g);
     }
   }
   function showWhy(g) {
