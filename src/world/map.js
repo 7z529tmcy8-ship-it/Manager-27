@@ -31,7 +31,7 @@ export const inRegion = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad &
 export const inParcel = (x, z, pad = 0) => LAND_ORDER.some((k) => inRegion(x, z, LAND[k].region, pad));
 export const FIELD_RECTS = LAND.hof.rects;
 /** Bauplätze außerhalb der Mauer: Technik (Brunnen, Solar) im Norden, Fuhrpark östlich vom Tor */
-export const PADS = { technik: { x0: -120, z0: -96, x1: -88, z1: -60, y: 3.5 }, fuhrpark: { x0: -31, z0: -58, x1: -14, z1: -31, y: 2.0 } };
+export const PADS = { technik: { x0: -120, z0: -96, x1: -88, z1: -60, y: 3.5 }, fuhrpark: { x0: -31, z0: -58, x1: -14, z1: -31, y: 2.0 }, piste: { x0: -268, z0: -66, x1: -180, z1: -34, y: 2.5 } };
 export const inPad = (x, z, pad = 0) => Object.values(PADS).some((r) => inRegion(x, z, r, pad));
 
 export const PLACES = {
@@ -58,6 +58,7 @@ const FLATS = [
   [-66, -112, -30, -92, 6.0, 4],
   [-120, -96, -88, -60, 3.5, 5],   // Technik-Platz (Brunnen, Solarfeld)
   [-31, -58, -14, -31, 2.0, 3],    // Fuhrpark
+  [-268, -66, -180, -34, 2.5, 10], // Landepiste
 ];
 
 // Straßen: Punkte in Metern, Typ dirt (rot) oder mud (Lehm)

@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [],
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [],
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
     workers: [], nextWorkerId: 1,
@@ -41,7 +41,21 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
 
 export const absHour = (s) => s.day * HOURS + s.hour;
 export const lvl = (s, key) => UPGRADES[key].levels[s.upgrades[key]];
-export const storageCap = (s) => lvl(s, 'lager').cap;
+/** Summe eines Effekts aller gekauften Extras */
+export const ext = (s, k) => (s.ext ?? []).reduce((a, id) => a + (EXTRAS[id]?.fx[k] ?? 0), 0);
+export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')));
+export function buyExtra(s, id) {
+  const x = EXTRAS[id];
+  if (!x) return { ok: false };
+  s.ext ??= [];
+  if (s.ext.includes(id)) return { ok: false, why: 'Schon gebaut.' };
+  if ((s.upgrades[x.b] ?? 0) < x.need) return { ok: false, why: `Braucht ${UPGRADES[x.b].name} Stufe ${x.need}.` };
+  if (freeCash(s) < x.cost) return { ok: false, why: `Zu wenig freies Geld (${x.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, x.cost, 'kaeufe');
+  s.ext.push(id);
+  note(s, `${UPGRADES[x.b].name}: ${x.name} eingebaut.`, 'good');
+  return { ok: true };
+}
 export const beds = (s) => lvl(s, 'unterkunft').beds;
 const modSum = (s, key) => s.mods.reduce((a, m) => a + (m.key === key ? m.value : 0), 0);
 export function addMod(s, key, value, hours, label) { s.mods.push({ key, value, until: absHour(s) + hours, label }); }
@@ -110,8 +124,8 @@ export function estimate(s, sl = s.sliders) {
   // Verkauf
   const risk = sl.risiko / 100;
   const demand = clamp(s.market.demand + modSum(s, 'demand'), 0.1, 1.5);
-  const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9) * (1 + lvl(s, 'fuhrpark').cap);
-  const priceBase = s.market.price * (1 + modSum(s, 'price')) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
+  const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9) * (1 + lvl(s, 'fuhrpark').cap + ext(s, 'sales'));
+  const priceBase = s.market.price * (1 + modSum(s, 'price') + ext(s, 'price')) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
@@ -119,14 +133,14 @@ export function estimate(s, sl = s.sliders) {
 
   // Ziele, auf die sich der Zustand zubewegt
   const crowd = Math.max(0, W - beds(s)) * 6;
-  const satTarget = clamp(50 + (sl.lohn - 50) * 0.75 - (sl.personal - 50) * 0.55 + lvl(s, 'unterkunft').sat - crowd + modSum(s, 'sat'));
-  const qualityTarget = clamp(20 + sl.qualitaet * 0.5 + lvl(s, 'trockner').q + (s.equipment - 50) * 0.15 + (s.satisfaction - 50) * 0.12 + modSum(s, 'quality'));
-  const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int)) * HOURS;
+  const satTarget = clamp(50 + (sl.lohn - 50) * 0.75 - (sl.personal - 50) * 0.55 + lvl(s, 'unterkunft').sat + ext(s, 'sat') - crowd + modSum(s, 'sat'));
+  const qualityTarget = clamp(20 + sl.qualitaet * 0.5 + lvl(s, 'trockner').q + ext(s, 'q') + (s.equipment - 50) * 0.15 + (s.satisfaction - 50) * 0.12 + modSum(s, 'quality'));
+  const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int) * (1 + ext(s, 'equip'))) * HOURS;
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
   const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0)) * HOURS * (1 + modSum(s, 'attention'));
-  const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm) * (1 + legal * 0.08);
-  const attnSales = 0.03 * (0.4 + risk);
+  const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm + ext(s, 'calm')) * (1 + legal * 0.08);
+  const attnSales = (0.03 * (0.4 + risk)) * (1 + ext(s, 'attnSales'));
   const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;
 
   return { effBase, costs, costTotal, invest, income, salesIncome: salesKg * price, propIncome, profit: income - costTotal, salesKg, salesCap, price, priceBase,
@@ -336,7 +350,7 @@ export function tickHour(s) {
       f.stage = 0;
       const yieldKg = fieldYield(s, f);
       const cap = storageCap(s), room = Math.max(0, cap - s.inventory), got = Math.min(room, yieldKg);
-      const press = UPGRADES.presse ? UPGRADES.presse.levels[s.upgrades.presse ?? 0].bonus : 0;
+      const press = (UPGRADES.presse ? UPGRADES.presse.levels[s.upgrades.presse ?? 0].bonus : 0) + ((s.upgrades.presse ?? 0) ? ext(s, 'press') : 0);
       if (got > 0) s.invMult = (s.inventory * s.invMult + got * st.price * (1 + press) * (1 + (LAND[rects[i]?.parcel]?.price ?? 0))) / (s.inventory + got);
       s.inventory += got; s.today.harvestKg += got; s.stats.harvests++;
       if (got < yieldKg - 0.5) out.push(note(s, `Lager voll: ${Math.round(yieldKg - got)} kg Ernte verdorben.`, 'bad'));
@@ -366,7 +380,7 @@ export function tickHour(s) {
   }
 
   // Ausfall bei schlechter Ausrüstung
-  if (s.equipment < 18 && s.halted === 0 && rand(s) < 0.03) {
+  if (s.equipment < 18 && s.halted === 0 && !ext(s, 'noBreak') && rand(s) < 0.03) {
     s.halted = 18;
     out.push(note(s, 'Die Wasserpumpe ist ausgefallen – 18 Stunden kein Wachstum. Mehr Wartung!', 'bad'));
   }

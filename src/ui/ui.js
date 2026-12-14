@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -191,6 +191,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.sub.split(':'); sub[n] = k; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
+    body.querySelectorAll('[data-xb]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); api.select({ kind: 'building', id: b.dataset.xb }, true); }));
     body.querySelectorAll('[data-gosub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.gosub.split(':'); sub[n] = k; openTab(n); }));
     body.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.goto)));
     body.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.open)));
@@ -201,6 +202,7 @@ export function createUI(api) {
     const s = api.s; let r;
     if (a === 'field') r = E.buyField(s);
     else if (a === 'up') r = E.buyUpgrade(s, arg);
+    else if (a === 'ext') r = E.buyExtra(s, arg);
     else if (a === 'hire') r = E.hireWorker(s);
     else if (a === 'fire') r = E.fireWorker(s, +arg);
     else if (a === 'buyp') r = E.buyProperty(s, arg);
@@ -212,7 +214,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -421,9 +423,19 @@ export function createUI(api) {
     const p = api.preview($('ns-cv')); p?.setPlant(st);
     $('ns-ok').onclick = () => { p?.dispose(); hideModal(); };
   }
+  function extrasHTML(s, b) {
+    const list = Object.entries(EXTRAS).filter(([, x]) => x.b === b);
+    if (!list.length) return '';
+    return `<div class="sec">Extras</div><div class="list">${list.map(([id, x]) => {
+      const own = (s.ext ?? []).includes(id), lock = (s.upgrades[b] ?? 0) < x.need;
+      return `<div class="item"><div class="ic">${icon(x.icon, 24)}</div><div class="grow"><div class="t">${x.name}</div><div class="s">${x.text}</div></div>
+        ${own ? '<span class="small good">gebaut</span>' : lock ? `<span class="small muted">ab Stufe ${x.need}</span>` : `<button class="btn small" data-act="ext" data-arg="${id}" data-cost="${x.cost}">${dh(x.cost)}</button>`}</div>`;
+    }).join('')}</div>`;
+  }
   function upgradeRow(s, k, u) {
     const L = s.upgrades[k], next = u.levels[L + 1];
-    return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, u.levels.length - 1)}</div><div class="s ell">${next ? `Nächste Stufe: ${u.effect(next)}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
+    const xs = Object.entries(EXTRAS).filter(([, x]) => x.b === k), xo = xs.filter(([id]) => (s.ext ?? []).includes(id)).length;
+    return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, u.levels.length - 1)}${xs.length ? ` <span class="xchip" data-xb="${k}">Extras ${xo}/${xs.length}</span>` : ''}</div><div class="s ell">${next ? `Nächste Stufe: ${u.effect(next)}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
       ${next ? `<button class="btn" data-act="up" data-arg="${k}" data-cost="${next.cost}">${dh(next.cost)}</button>` : '<span class="small muted">max.</span>'}</div>`;
   }
 
@@ -566,6 +578,7 @@ export function createUI(api) {
         const L = s.upgrades[uk] ?? 0, next = u.levels[L + 1];
         h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${u.levels.length - 1} ${dots(L, u.levels.length - 1)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
           ${next ? `<button class="btn wide" data-act="up" data-arg="${uk}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
+        h += extrasHTML(s, uk);
       }
       body.innerHTML = h;
     }

@@ -396,3 +396,4 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 .lab-room { background: var(--card); border-radius: 14px; padding: 11px 12px; margin-bottom: 8px; border-left: 3px solid #4a5570; display: flex; flex-direction: column; gap: 2px; }
 .lab-room.done { border-left-color: var(--good); } .lab-room.next { border-left-color: #ffb020; }
 .lab-room > span { font-size: 12.5px; color: #c8d0e2; } .lab-room b { font-size: 15px; }
+.xchip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--card2); color: var(--accent); font-size: 11px; font-weight: 700; cursor: pointer; vertical-align: 1px; }

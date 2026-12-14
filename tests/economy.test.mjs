@@ -215,3 +215,17 @@ test('Tiefbrunnen, Solarfeld, Fuhrpark wirken', () => {
   assert.ok(e.salesCap > base.salesCap * 1.2, 'Fuhrpark erhöht Verkauf');
   assert.ok(E.fieldGrow(s, s.fields[0]) > E.fieldGrow(E.newGame(81), E.newGame(81).fields[0]), 'Brunnen gibt Wachstum');
 });
+
+test('Extras: Lagerhalle bekommt Hochregale, Bedingungen und Effekte', () => {
+  const s = E.newGame(82); s.cash = 1e6;
+  assert.equal(E.buyExtra(s, 'hochregal').ok, false, 'braucht Lager Stufe 1');
+  E.buyUpgrade(s, 'lager');
+  const cap0 = E.storageCap(s);
+  assert.ok(E.buyExtra(s, 'hochregal').ok);
+  assert.equal(E.buyExtra(s, 'hochregal').ok, false, 'nur einmal');
+  assert.equal(E.storageCap(s), Math.round(cap0 * 1.25));
+  const p0 = E.estimate(s).price; E.buyUpgrade(s, 'lager'); assert.ok(E.buyExtra(s, 'klima').ok);
+  assert.ok(E.estimate(s).price > p0 * 1.04);
+  for (let i = 0; i < 3; i++) E.buyUpgrade(s, 'fuhrpark');
+  assert.ok(E.buyUpgrade(s, 'fuhrpark').ok, 'Landepiste als 4. Stufe');
+});

@@ -302,7 +302,7 @@ function step(now) {
         if (n.kind === 'anim') { farm.harvestFx(n.field, n.strain); const r = farm.fieldCenter(n.field); floatLabel(r.x, 5, r.z, `+${Math.round(n.kg)} kg ${strainOf(n.strain).name}`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); }
         if (n.kind === 'ship') life.ship?.(n.ship);
         if (n.kind === 'labdone') { buildSound(); ui.toast(s.log.find((l) => l.text.startsWith('Neue Sorte synthetisiert'))?.text ?? 'Neue Sorte synthetisiert.', 'good', 'leaf', 4000); }
-        if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); if (s.upgrades.fuhrpark && Math.random() < 0.5) life.ship?.('lkw', s.upgrades.fuhrpark); }
+        if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); if (s.upgrades.fuhrpark && Math.random() < 0.5) life.ship?.('lkw', Math.min(3, s.upgrades.fuhrpark)); if (s.upgrades.fuhrpark >= 4 && Math.random() < 0.4) life.ship?.('flug'); }
       }
       api.goalCheck();
       dirty = true;
@@ -345,4 +345,4 @@ ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, life, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };

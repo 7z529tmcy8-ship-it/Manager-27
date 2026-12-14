@@ -259,7 +259,14 @@ export function createLife(mats, scene, world) {
   const VAN_ROUTE = [[-57, 26], [-47, 26], [-46, 0], [-30, -4], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
   const truckGeo = (() => { const b = new VB(); M.truck(b, 0xd8a040, 0x9a7a58); return b; })();
   const TRUCK_ROUTE = [[-22, -40], [-22, -12], [-28, -5], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
+  const planeGeo = (() => { const b = new VB(); M.cargoPlane(b, 0x2f5fa8); return b; })();
   function ship(mode, max = 1) {
+    if (mode === 'flug') {
+      if (couriers.some((c) => c.plane)) return;
+      const g = planeGeo.build(mats); root.add(g);
+      couriers.push({ g, plane: true, t: 0, x: -186, v: 0 });
+      return;
+    }
     if (mode === 'lkw') {
       if (couriers.filter((c) => c.truck).length >= max) return;
       const g = truckGeo.build(mats); root.add(g);
@@ -282,6 +289,14 @@ export function createLife(mats, scene, world) {
     for (let i = couriers.length - 1; i >= 0; i--) {
       const c = couriers[i];
       if (speed === 0) continue;
+      if (c.plane) {
+        // Rollt nach Westen an, hebt ab und verschwindet im Dunst
+        c.t += dt; c.v = Math.min(42, c.v + dt * 7); c.x -= c.v * dt;
+        const air = Math.max(0, -200 - c.x), y = 2.6 + air * air * 0.004 + air * 0.12;
+        c.g.position.set(c.x, y, -44); c.g.rotation.set(-Math.min(0.22, air * 0.006), -Math.PI / 2, 0);
+        if (c.t > 26) { c.g.removeFromParent(); couriers.splice(i, 1); }
+        continue;
+      }
       if (c.drone) {
         c.t += dt;
         const up = Math.min(1, c.t / 2.2), y = 2 + up * up * 26;

@@ -106,7 +106,7 @@ export const UPGRADES = {
   fuhrpark: {
     name: 'Fuhrpark', icon: 'truck',
     text: 'Eigene Fahrzeuge vor dem Tor. Mehr Ware kommt pro Tag zu den Abnehmern, volle Lager leeren sich schneller.',
-    levels: [{ cost: 0, cap: 0, name: 'Eselskarren' }, { cost: 10000, cap: 0.25, name: 'Zwei Pick-ups' }, { cost: 26000, cap: 0.5, name: 'Lkw-Flotte' }, { cost: 60000, cap: 0.8, name: 'Lkw-Flotte mit Landepiste' }],
+    levels: [{ cost: 0, cap: 0, name: 'Eselskarren' }, { cost: 10000, cap: 0.25, name: 'Zwei Pick-ups' }, { cost: 26000, cap: 0.5, name: 'Lkw-Flotte' }, { cost: 60000, cap: 0.8, name: 'Große Flotte mit Tankstelle' }, { cost: 130000, cap: 1.2, name: 'Landepiste mit Frachtflieger' }],
     effect: (l) => (l.cap ? `${l.name}: +${Math.round(l.cap * 100)} % Verkauf pro Tag` : l.name),
   },
   sicherung: {
@@ -115,6 +115,26 @@ export const UPGRADES = {
     levels: [{ cost: 0, calm: 0 }, { cost: 9500, calm: 0.4 }, { cost: 23000, calm: 0.8 }],
     effect: (l) => `Aufmerksamkeit sinkt ${Math.round(l.calm * 100)} % schneller`,
   },
+};
+
+// Extras: einmalige Zusatz-Ausbauten für einzelne Gebäude. need = nötige Stufe des Gebäudes.
+// fx: cap (Lagerplatz ×), price (Verkaufspreis ×), sales (Absatz ×), attnSales (Aufmerksamkeit durch Verkauf ×),
+//     q (Qualität +), equip (Verschleiß ×), noBreak (keine Pumpenausfälle), sat (Stimmung +), sabotage (Risiko ×), calm (Abkühlen ×), press (Hasch-Bonus +)
+export const EXTRAS = {
+  hochregal:  { b: 'lager', name: 'Hochregale', icon: 'crate', cost: 6000, need: 1, fx: { cap: 0.25 }, text: 'Stahlregale bis unters Dach. +25 % Lagerplatz.' },
+  stapler:    { b: 'lager', name: 'Gabelstapler', icon: 'truck', cost: 9000, need: 1, fx: { sales: 0.12 }, text: 'Paletten sind schneller verladen. +12 % Absatz pro Tag.' },
+  klima:      { b: 'lager', name: 'Klimaraum', icon: 'drop', cost: 18000, need: 2, fx: { price: 0.06 }, text: 'Kühl und trocken gelagert bleibt die Ware frisch. +6 % Verkaufspreis.' },
+  keller:     { b: 'lager', name: 'Geheimer Keller', icon: 'shield', cost: 26000, need: 3, fx: { attnSales: -0.25, cap: 0.15 }, text: 'Ein Teil der Ware verschwindet unter der Halle. Verkäufe fallen 25 % weniger auf, +15 % Lagerplatz.' },
+  verpackung: { b: 'lager', name: 'Vakuum-Verpackung', icon: 'gem', cost: 34000, need: 4, fx: { price: 0.08 }, text: 'Eingeschweißt, beschriftet, geruchsdicht. +8 % Verkaufspreis.' },
+  ventilator: { b: 'trockner', name: 'Umluft-Ventilatoren', icon: 'leaf', cost: 5500, need: 1, fx: { q: 4 }, text: 'Gleichmäßig getrocknet. +4 Qualität.' },
+  glaeser:    { b: 'trockner', name: 'Curing-Raum', icon: 'gem', cost: 15000, need: 2, fx: { price: 0.05, q: 2 }, text: 'Die Blüten reifen in Gläsern nach. +5 % Preis, +2 Qualität.' },
+  ersatz:     { b: 'werkstatt', name: 'Ersatzteillager', icon: 'gear', cost: 7000, need: 1, fx: { equip: -0.25 }, text: 'Kaputtes ist sofort getauscht. Ausrüstung verschleißt 25 % langsamer.' },
+  notstrom:   { b: 'werkstatt', name: 'Notstrom-Aggregat', icon: 'solar', cost: 12000, need: 2, fx: { noBreak: 1 }, text: 'Die Pumpen laufen immer. Keine Ausfälle mehr.' },
+  kantine:    { b: 'unterkunft', name: 'Kantine', icon: 'cafe', cost: 6500, need: 1, fx: { sat: 5 }, text: 'Warmes Essen für alle. +5 Stimmung.' },
+  hof:        { b: 'unterkunft', name: 'Innenhof mit Schatten', icon: 'leaf', cost: 14000, need: 3, fx: { sat: 4 }, text: 'Sonnensegel, Tee und Musik nach Feierabend. +4 Stimmung.' },
+  kameras:    { b: 'sicherung', name: 'Kameras', icon: 'police', cost: 8000, need: 1, fx: { sabotage: -0.6 }, text: 'Jede Ecke im Blick. Sabotage wird viel seltener.' },
+  hunde:      { b: 'sicherung', name: 'Wachhunde', icon: 'shield', cost: 11000, need: 2, fx: { calm: 0.15, sabotage: -0.3 }, text: 'Niemand kommt nachts unbemerkt rein. Aufmerksamkeit sinkt 15 % schneller.' },
+  siebe:      { b: 'presse', name: 'Feine Siebe', icon: 'gem', cost: 9500, need: 1, fx: { press: 0.1 }, text: 'Reineres Harz. +10 % Wert der Ernte.' },
 };
 
 // Immobilien in der Welt. income = DH pro Tag (Grundwert), upkeep = DH pro Tag.

@@ -225,6 +225,21 @@ export function sportsCar(b, color = 0xc0392b) {
   for (const [x, z] of [[-3.4, 5], [3.4, 5], [-3.4, -5.5], [3.4, -5.5]]) b.box(x, 0, z, 1.2, 2.6, 3, K.dark);
   b.box(2.4, 1.8, 8.55, 1.6, 0.6, 0.2, 0xfff4c0, 'e'); b.box(-2.4, 1.8, 8.55, 1.6, 0.6, 0.2, 0xfff4c0, 'e');
 }
+/** Kleiner zweimotoriger Frachtflieger (eigenes Design), Nase zeigt nach +z */
+export function cargoPlane(b, stripe = 0xc0392b) {
+  b.box(0, 2.5, 0, 9, 9, 52, 0xeeeeea);                 // Rumpf
+  b.box(0, 3.5, 27, 7, 7, 4, 0xeeeeea); b.box(0, 4.5, 30, 5, 5, 2, 0xd8d6cc);
+  b.box(0, 8, 25.2, 7, 2.4, 0.4, 0x2a3550, 'g', { tilt: -0.5 });
+  b.box(4.55, 5, 0, 0.2, 1.6, 50, stripe); b.box(-4.55, 5, 0, 0.2, 1.6, 50, stripe);
+  for (let z = -16; z <= 18; z += 4) { b.box(4.6, 7, z, 0.2, 1.2, 1.6, 0x2a3550, 'g'); b.box(-4.6, 7, z, 0.2, 1.2, 1.6, 0x2a3550, 'g'); }
+  b.box(0, 11, 4, 86, 1.2, 12, 0xe2e2dc);               // Tragflächen
+  b.box(43, 11, 4, 2, 1.2, 12, stripe); b.box(-43, 11, 4, 2, 1.2, 12, stripe);
+  for (const x of [-16, 16]) { b.box(x, 8.5, 9, 5, 5, 14, 0xd8d6cc); b.box(x, 8.5, 16.4, 2, 2, 1, 0x3a3a3a); b.box(x, 11, 17, 0.6, 16, 0.4, 0x2a2a2a); }
+  b.box(0, 5, -27, 7, 6, 4, 0xeeeeea);                  // Heck
+  b.box(0, 7, -29, 30, 1, 7, 0xe2e2dc); b.box(0, 8, -29, 1.2, 14, 8, 0xe2e2dc); b.box(0, 17, -30, 1.3, 4, 6, stripe);
+  b.box(0, 0, 18, 1.2, 2.6, 1.2, 0x3a3a3a); b.box(6, 0, 3, 2, 2.6, 2, 0x2a2a2a); b.box(-6, 0, 3, 2, 2.6, 2, 0x2a2a2a);
+  b.box(42, 11.5, 4, 0.6, 0.6, 0.6, 0x3cff7a, 'e'); b.box(-42, 11.5, 4, 0.6, 0.6, 0.6, 0xff3a3a, 'e');
+}
 export function helicopter(b) {
   b.box(0, 1.6, 2, 6, 6, 12, 0x1d2433);
   b.box(0, 3, 8.2, 5.4, 4, 0.4, 0x8fb4c8, 'g', { tilt: -0.5 });

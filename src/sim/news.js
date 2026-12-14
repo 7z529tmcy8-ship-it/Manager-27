@@ -2,7 +2,7 @@
 // Der Spieler reagiert über Regler, Ausbau und Finanzen. Jede Lage nennt, wo man gegensteuern kann.
 // Alles fiktiv und abstrakt.
 
-import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth } from './economy.js';
+import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth, ext } from './economy.js';
 import { STRAINS, UPGRADES } from './data.js';
 import { shopHour } from './shop.js';
 import { labHour } from './lab.js';
@@ -102,7 +102,7 @@ export const LAGEN = {
 
 // Einmalige Nachrichten (ohne Dauer), täglich geprüft
 const ONCE = [
-  { id: 'sabotage', cat: 'unterwelt', chance: (s) => (s.day >= 8 && s.fields.length ? 0.04 * (1 - s.upgrades.sicherung * 0.4) : 0),
+  { id: 'sabotage', cat: 'unterwelt', chance: (s) => (s.day >= 8 && s.fields.length ? 0.04 * (1 - s.upgrades.sicherung * 0.4) * Math.max(0.1, 1 + ext(s, 'sabotage')) : 0),
     run: (s) => { const i = Math.floor(rand(s) * s.fields.length); s.fields[i].stage *= 0.3; return { text: `Sabotage: Feld ${i + 1} wurde nachts zertrampelt. Mehr Sicherung schützt.`, kind: 'bad' }; } },
   { id: 'unfall', cat: 'personal', chance: (s) => (s.sliders.personal > 65 && s.workers.length ? (s.sliders.personal - 60) / 160 : 0),
     run: (s) => { if (s.sliders.lohn >= 45) { pay(s, 1200, 'loehne'); return { text: 'Arbeitsunfall bei der Ernte. Der Betrieb zahlt die Klinik (1.200 DH). Weniger Überstunden senken das Risiko.', kind: 'info' }; }

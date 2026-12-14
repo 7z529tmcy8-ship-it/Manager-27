@@ -11,7 +11,7 @@ const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 export const SPOTS = {
   haus: { x: -46, z: -36 }, lager: { x: -48, z: -10 }, trockner: { x: -47, z: 14 }, werkstatt: { x: -38, z: 28 },
   unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 }, versand: { x: -57, z: 30 }, labor: { x: -60, z: -17 },
-  brunnen: { x: -111, z: -70 }, solar: { x: -100, z: -82 }, fuhrpark: { x: -22, z: -44 },
+  brunnen: { x: -111, z: -70 }, solar: { x: -100, z: -82 }, fuhrpark: { x: -22, z: -44 }, piste: { x: -222, z: -50 },
 };
 
 export function createFarm(mats, root) {
@@ -260,7 +260,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? []]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -479,6 +479,44 @@ export function createFarm(mats, root) {
         b.at(p.x - 5.5, Y + 0.1, p.z + 3, Math.PI); M.truck(b, 0x2a2f3a, 0x7a7a72);
       }
       pickGroup(b, { kind: 'building', id: 'fuhrpark' });
+    }
+    // Landepiste mit Hangar und Frachtflieger (Fuhrpark Stufe 4)
+    if ((u.fuhrpark ?? 0) >= 4) {
+      const b = new VB(), Yp = 2.5, cz = -44;
+      b.boxM(-224, Yp, cz, 80, 0.12, 11, 0x4a4a4c);
+      for (let x = -260; x <= -190; x += 7) b.boxM(x, Yp + 0.12, cz, 3.5, 0.02, 0.35, 0xf2f2ee);
+      for (const x of [-263, -185]) for (let k = -2; k <= 2; k++) b.boxM(x, Yp + 0.12, cz + k * 1.8, 0.6, 0.02, 1, 0xf2f2ee);
+      for (let x = -262; x <= -186; x += 6) for (const z of [cz - 5.8, cz + 5.8]) { b.boxM(x, Yp, z, 0.3, 0.5, 0.3, 0x3a3a3a); b.boxM(x, Yp + 0.5, z, 0.35, 0.25, 0.35, 0xfff0b0, 'e'); }
+      b.boxM(-205, Yp, -55, 20, 0.1, 9, 0x6a6a68);   // Vorfeld
+      b.at(-196, Yp, -59, 0); b.box(0, 0, 0, 44, 22, 30, 0xb8b4aa); b.box(0, 22, 0, 46, 3, 32, 0x8a8a84, 'c'); b.box(0, 0, 15.2, 34, 18, 0.4, 0x6a6a6a, 'c');
+      b.box(-26, 0, 0, 6, 24, 6, 0xd8d6cc); b.box(-26, 24, 0, 8, 4, 8, 0x2a3550, 'g'); b.box(-26, 28, 0, 0.4, 6, 0.4, 0xc0c0c0, 'c'); b.box(-26, 34, 0, 1.2, 1.2, 1.2, 0xff3a3a, 'e');
+      b.at(-182, Yp, -54, 0); b.box(0, 0, 0, 0.6, 18, 0.6, 0xd8d6cc, 'c'); b.box(-2.5, 16, 0, 5, 1.6, 1.6, 0xff8a2a);
+      b.at(-220, Yp, -54, -Math.PI / 2 + 0.2); M.cargoPlane(b);
+      b.at(-214, Yp, -60.5, 0); for (let k = 0; k < 6; k++) b.box((k % 3) * 5, Math.floor(k / 3) * 4, 0, 4.4, 3.6, 4.4, 0xc8a070);
+      pickGroup(b, { kind: 'building', id: 'fuhrpark' });
+    }
+    // Sichtbare Extras
+    const X = new Set(s.ext ?? []);
+    if (X.size) {
+      const b = new VB(), pl = SPOTS.lager, L = u.lager, hh = [12, 14, 16, 20, 22, 24][L] * 0.25, dd = [20, 26, 32, 40, 44, 48][L] * 0.25 / 2;
+      if (X.has('klima')) for (const z of [-3, 0, 3]) { b.boxM(pl.x + 1, Y + hh + 0.25, pl.z + z, 1.4, 0.9, 1.4, 0xd8d6cc, 'c'); b.boxM(pl.x + 1, Y + hh + 1.15, pl.z + z, 1, 0.1, 1, 0x3a3a3a); }
+      if (X.has('stapler')) { b.at(pl.x + dd + 3, Y, pl.z + 4, Math.PI / 2); b.box(0, 0, 0, 5, 3, 7, 0xf4b23a); b.box(0, 3, -1, 4.6, 4, 0.3, 0x2a2a2a); b.box(-1.8, 0, 4.4, 0.4, 9, 0.6, 0x5a5a5a, 'c'); b.box(1.8, 0, 4.4, 0.4, 9, 0.6, 0x5a5a5a, 'c'); b.box(0, 0.6, 6, 4.4, 0.4, 3, 0x5a5a5a, 'c'); b.box(0, 1, 6, 4, 3, 3, 0xc8a070); }
+      if (X.has('keller')) { b.boxM(pl.x + dd + 2, Y, pl.z - 6, 2.4, 0.25, 2, 0x5a5a5a, 'c'); b.boxM(pl.x + dd + 2, Y + 0.25, pl.z - 6, 0.2, 0.15, 1.6, 0x9a9a92, 'c'); }
+      if (X.has('hochregal')) { b.boxM(pl.x - dd - 2.2, Y, pl.z, 3.6, hh * 0.8, 8, 0xc2a06a); b.boxM(pl.x - dd - 2.2, Y + hh * 0.8, pl.z, 4, 0.3, 8.4, 0x9a9a92, 'c'); }
+      if (X.has('verpackung')) { b.boxM(pl.x + dd + 1, Y, pl.z - 2, 1.2, 1.2, 6, 0x5a5a5a, 'c'); for (let k = 0; k < 4; k++) b.boxM(pl.x + dd + 1, Y + 1.2, pl.z - 4.5 + k * 1.6, 0.8, 0.5, 0.8, 0xe8e4da); }
+      if (X.has('kameras')) for (const [x, z] of [[FARM.x0 + 1, FARM.z0 + 1], [FARM.x1 - 1, FARM.z0 + 1], [FARM.x0 + 1, FARM.z1 - 1], [FARM.x1 - 1, FARM.z1 - 1]]) { b.boxM(x, Y, z, 0.25, 5, 0.25, 0x5a5a5a, 'c'); b.boxM(x, Y + 5, z, 0.7, 0.45, 0.45, 0x2a2a2a); b.boxM(x, Y + 5.1, z + 0.25, 0.12, 0.12, 0.05, 0xff3a3a, 'e'); }
+      if (X.has('hunde')) { const kx = FARM.x1 - 6, kz = FARM.gate.z + 8; b.boxM(kx, Y, kz, 3, 2, 2.4, 0x8a6440); b.boxM(kx, Y + 2, kz, 3.4, 0.3, 2.8, 0x6a4a2e); b.boxM(kx, Y, kz + 1.21, 1, 1.2, 0.05, 0x2a1a10); }
+      const pu = SPOTS.unterkunft;
+      if (X.has('kantine')) { b.boxM(pu.x + 9, Y, pu.z + 7, 7, 3, 5, 0xe8dcc0); b.boxM(pu.x + 9, Y + 3, pu.z + 7, 7.4, 0.3, 5.4, 0xc0392b); for (let k = 0; k < 3; k++) { b.boxM(pu.x + 6.5 + k * 2.5, Y, pu.z + 11, 1.6, 0.8, 1, 0x8a6440); } }
+      if (X.has('hof')) for (let k = 0; k < 3; k++) { const x = pu.x - 8 + k * 4; b.boxM(x, Y, pu.z + 10, 0.2, 3.2, 0.2, 0x8a6440); b.boxM(x + 1.5, Y + 3.2, pu.z + 10.5, 3.6, 0.08, 3, [0xf4cc4a, 0xe8e4da, 0x3a8a5a][k]); }
+      const pw = SPOTS.werkstatt;
+      if (X.has('notstrom')) { b.boxM(pw.x + 6, Y, pw.z - 4, 3, 2, 1.8, 0x3a6a4a); b.boxM(pw.x + 6, Y + 2, pw.z - 4.4, 0.3, 1.2, 0.3, 0x5a5a5a, 'c'); }
+      if (X.has('ersatz')) for (let k = 0; k < 3; k++) b.boxM(pw.x - 7, Y + k * 0.7, pw.z - 4, 2.4, 0.6, 1.4, [0x9a9a92, 0x5a5a5a, 0xb83a2a][k], 'c');
+      const pt = SPOTS.trockner;
+      if (X.has('ventilator')) for (const z of [-3, 3]) { b.boxM(pt.x, Y + 3.6, pt.z + z, 1.2, 0.6, 1.2, 0x9a9a92, 'c'); }
+      if (X.has('glaeser')) for (let k = 0; k < 6; k++) b.boxM(pt.x + 5 + (k % 3) * 0.6, Y + Math.floor(k / 3) * 0.6, pt.z - 4, 0.45, 0.55, 0.45, 0x9ad0c0, 'g');
+      if (X.has('siebe') && (u.presse ?? 0) > 0) { const pp = SPOTS.presse; b.boxM(pp.x - 5, Y, pp.z + 3, 2, 1, 1.4, 0x8a6440); b.boxM(pp.x - 5, Y + 1, pp.z + 3, 1.6, 0.1, 1.2, 0xc0c0b8, 'c'); }
+      if (!b.empty) built.add(b.build(mats));
     }
     // Eingang zum Untergrund-Labor: Betonhäuschen mit Stahltür, Lüftung, Antenne
     if ((s.lab?.level ?? 0) > 0) {
