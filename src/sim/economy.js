@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
     workers: [], nextWorkerId: 1,
@@ -126,6 +126,32 @@ export function sellCar(s, i) {
   r.cars.splice(i, 1); gain(s, RES_CARS[c.type].cost * 0.6, 'sonstiges');
   return { ok: true };
 }
+// ---------- Nachtclub ----------
+const clubOf = (s) => (s.club ??= { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false });
+export const clubIncome = (s) => (s.club?.owned ? CLUB_LEVELS[s.club.level - 1].income * (s.club.pool ? 1.15 : 1) * (0.7 + s.reputation / 100 * 0.6) : 0);
+export function buildClub(s) {
+  const c = clubOf(s), next = CLUB_LEVELS[c.level];
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'kaeufe'); c.owned = true; c.level++;
+  note(s, c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
+  return { ok: true };
+}
+export function buildClubPool(s) {
+  const c = clubOf(s);
+  if (c.level < 4) return { ok: false, why: 'Braucht zuerst die Dachterrasse.' };
+  if (c.pool) return { ok: false };
+  if (freeCash(s) < CLUB.pool) return { ok: false, why: `Zu wenig freies Geld (${CLUB.pool.toLocaleString('de-DE')} DH).` };
+  pay(s, CLUB.pool, 'kaeufe'); c.pool = true; note(s, `${c.name}: Pool auf dem Dach eröffnet.`, 'good', 'luxus');
+  return { ok: true };
+}
+export function setClubLook(s, { name, wall, neon }) {
+  const c = clubOf(s);
+  if (name != null) c.name = String(name).replace(/[<>&"]/g, '').trim().slice(0, 18) || 'Club Taziri';
+  if (wall != null && CLUB_WALL[wall]) c.wall = wall;
+  if (neon != null && CLUB_NEON[neon]) c.neon = neon;
+  return { ok: true };
+}
 export function setPlotStrain(s, id, strain) {
   const o = s.plots?.[id]; if (!o || !s.strains.includes(strain) && !(s.custom ?? []).some((c) => c.id === strain)) return { ok: false };
   o.strain = strain; return { ok: true };
@@ -192,7 +218,8 @@ export function upgradesValue(s) {
 export const propertyValue = (s) => Object.values(s.properties).reduce((a, p) => a + p.value, 0);
 /** Wert des eigenen Hofs (Land, Gebäude, Parzellen) */
 export const farmValue = (s) => Math.round(28000 + s.fields.length * 7500 + upgradesValue(s) * 0.6 + (s.land ?? []).reduce((a, k) => a + LAND[k].cost * 0.8, 0) + s.fields.reduce((a, f) => a + (f.gh ? GREENHOUSE.slice(1, f.gh + 1).reduce((x, g) => x + g.cost, 0) * 0.6 : 0), 0));
-export const netWorth = (s) => Math.round(s.cash + farmValue(s) + propertyValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
+export const clubValue = (s) => (s.club?.owned ? CLUB_LEVELS.slice(0, s.club.level).reduce((a, l) => a + l.cost, 0) * 0.6 + (s.club.pool ? CLUB.pool * 0.6 : 0) : 0);
+export const netWorth = (s) => Math.round(s.cash + farmValue(s) + propertyValue(s) + clubValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
 export const creditLimit = (s) => Math.round(15000 + (farmValue(s) + propertyValue(s)) * 0.4);
 
 /** Tages-Einnahmen aus Immobilien (ohne Zufall – für die Schätzung) */
@@ -255,7 +282,7 @@ export function estimate(s, sl = s.sliders) {
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
-  const income = salesKg * price + propIncome;
+  const income = salesKg * price + propIncome + clubIncome(s);
 
   // Ziele, auf die sich der Zustand zubewegt
   const crowd = Math.max(0, W - beds(s)) * 6;
@@ -264,7 +291,7 @@ export function estimate(s, sl = s.sliders) {
   const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int) * Math.max(0.2, 1 + ext(s, 'equip') - (lvl(s, 'werkstatt').wear ?? 0))) * HOURS;
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
-  const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0) + (armsAttn(s) + prestige(s) * 0.03) / HOURS) * HOURS * (1 + modSum(s, 'attention'));
+  const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0) + (armsAttn(s) + prestige(s) * 0.03 + (s.club?.level ?? 0) * 0.3) / HOURS) * HOURS * (1 + modSum(s, 'attention'));
   const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm + ext(s, 'calm') + (s.res?.parts.includes('torhaus') ? 0.1 : 0)) * (1 + legal * 0.08);
   const attnSales = (0.03 * (0.4 + risk)) * (1 + ext(s, 'attnSales'));
   const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;
@@ -484,6 +511,8 @@ export function tickHour(s) {
       out.push({ kind: 'anim', field: i, kg: got, strain: st.id });
     }
   });
+  // Nachtclub: Einnahmen nur nachts (20–4 Uhr, 9 Stunden)
+  if (s.club?.owned && (s.hour >= 20 || s.hour <= 4)) gain(s, clubIncome(s) / 9, 'club');
   // Außenfarmen liefern einmal am Tag
   if (s.hour === 16) for (const [id, o] of Object.entries(s.plots ?? {})) {
     const kg = plotFarmKg(s, id); if (!kg) continue;

@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -25,7 +25,7 @@ export function createUI(api) {
   // Icons in statisches HTML einsetzen
   document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = icon(el.dataset.icon, el.closest('#nav') ? 26 : 20); });
 
-  let tab = null, sub = { plantage: 'steuerung', finanzen: 'uebersicht', labor: 'uebersicht', res: 'bauen' }, detail = null; let carColor = 0;
+  let tab = null, sub = { plantage: 'steuerung', finanzen: 'uebersicht', labor: 'uebersicht', res: 'bauen', club: 'ausbau' }, detail = null; let carColor = 0;
   const sheet = $('sheet'), body = $('sheet-body');
 
   // ---------- Topbar ----------
@@ -204,6 +204,8 @@ export function createUI(api) {
     if (a === 'field') r = E.buyField(s);
     else if (a === 'up') r = E.buyUpgrade(s, arg);
     else if (a === 'ext') r = E.buyExtra(s, arg);
+    else if (a === 'clubbuild') r = E.buildClub(s);
+    else if (a === 'clubpool') r = E.buildClubPool(s);
     else if (a === 'resbuy') r = E.buyResidenz(s);
     else if (a === 'respart') r = E.buildResPart(s, arg);
     else if (a === 'resstyle') r = E.setResStyle(s, arg);
@@ -226,7 +228,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -473,7 +475,7 @@ export function createUI(api) {
     if (sub.finanzen === 'besitz') { renderImmo(s, h); return; }
     if (sub.finanzen === 'uebersicht') {
       const last = s.history.at(-1);
-      const rows = last ? [['Verkauf', last.d.income.verkauf], ['Online-Shop', last.d.income.online ?? 0], ['Immobilien', last.d.income.immobilien], ['Sonstiges', last.d.income.sonstiges], ['Shop-Kosten', -(last.d.exp.shop ?? 0)], ['Löhne', -last.d.exp.loehne], ['Qualität', -last.d.exp.qualitaet], ['Wartung', -last.d.exp.wartung], ['Maschinen', -last.d.exp.automation], ['Betrieb', -last.d.exp.betrieb], ['Zinsen', -last.d.exp.zinsen], ['Ereignisse', -last.d.exp.ereignisse]].filter(([, v]) => Math.abs(v) >= 1) : [];
+      const rows = last ? [['Verkauf', last.d.income.verkauf], ['Online-Shop', last.d.income.online ?? 0], ['Nachtclub', last.d.income.club ?? 0], ['Immobilien', last.d.income.immobilien], ['Sonstiges', last.d.income.sonstiges], ['Shop-Kosten', -(last.d.exp.shop ?? 0)], ['Löhne', -last.d.exp.loehne], ['Qualität', -last.d.exp.qualitaet], ['Wartung', -last.d.exp.wartung], ['Maschinen', -last.d.exp.automation], ['Betrieb', -last.d.exp.betrieb], ['Zinsen', -last.d.exp.zinsen], ['Ereignisse', -last.d.exp.ereignisse]].filter(([, v]) => Math.abs(v) >= 1) : [];
       h += `<div class="split">
           <div class="stat"><span>Kontostand</span><b data-v="cash"></b></div><div class="stat"><span>Vermögen (netto)</span><b data-v="worth"></b></div>
           <div class="stat"><span>Frei verfügbar</span><b data-v="free"></b></div><div class="stat"><span>Schulden</span><b data-v="debt"></b></div>
@@ -531,7 +533,10 @@ export function createUI(api) {
     const total = owned.reduce((a, p) => a + E.propertyIncome(s, p), 0);
     const A = s.upgrades.anwesen ?? 0, au = UPGRADES.anwesen, an = au.levels[A + 1];
     const R = s.res;
-    body.innerHTML = prefix + `<div class="sec">Residenz am Meer</div>
+    const CB = s.club;
+    body.innerHTML = prefix + `<div class="sec">Nachtclub</div>
+      <div class="item" data-clubopen="1"><div class="ic">${icon('cafe', 26)}</div><div class="grow"><div class="t">${CB?.owned ? esc(CB.name) : 'Grundstück in Taziri'}</div><div class="s">${CB?.owned ? `${CLUB_LEVELS[CB.level - 1].name} · ${dh(E.clubIncome(s))} pro Nacht` : `ab ${dh(CLUB_LEVELS[0].cost)} – Neon, DJ, VIP-Lounge, Dachterrasse`}</div></div><span class="small muted">›</span></div>
+      <div class="sec">Residenz am Meer</div>
       <div class="item" data-resopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${R?.owned ? `${RES_STYLES[R.style].name} · Prestige ${Math.round(prestige(s))}` : 'Grundstück mit Meerblick'}</div><div class="s">${R?.owned ? `${R.parts.length} von ${Object.keys(RES_PARTS).length} Bauteilen · ${R.cars.length} Autos` : `${dh(RES.cost)} – dann Haus, Pools, Garten, Zoo und mehr bauen`}</div></div><span class="small muted">›</span></div>
       <div class="sec">Dein Anwesen</div>
       <div class="anw"><div class="row"><div class="ic" style="width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center">${icon('hotel', 26)}</div><div class="grow"><b>${au.levels[A].name}</b>${dots(A, au.levels.length - 1)}<div class="small muted">${A ? `Ruf +${(A * 0.12).toFixed(2).replace('.', ',')} pro Tag` : 'Noch ein einfaches Bauernhaus'}</div></div><button class="btn ghost small" data-look="haus">Ansehen</button></div>
@@ -542,6 +547,7 @@ export function createUI(api) {
       <div class="list">${PROPERTIES.map((p) => propRow(s, p)).join('')}</div>
       <p class="small muted">Tarnfirmen bringen sauberes Geld und lassen die Aufmerksamkeit schneller sinken. Tippe auf einen Eintrag, um hinzufliegen.</p>`;
     body.querySelectorAll('[data-prop]').forEach((el) => el.addEventListener('click', () => api.select({ kind: 'property', id: el.dataset.prop }, true)));
+    body.querySelector('[data-clubopen]')?.addEventListener('click', () => api.select({ kind: 'club' }, true));
     body.querySelector('[data-resopen]')?.addEventListener('click', () => api.select({ kind: 'res' }, true));
     body.querySelector('[data-look]')?.addEventListener('click', () => api.select({ kind: 'building', id: 'haus' }, true));
   }
@@ -601,6 +607,34 @@ export function createUI(api) {
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
+    } else if (d.kind === 'club') {
+      const c = s.club ?? { owned: false, level: 0 };
+      setHead(c.owned ? c.name : 'Nachtclub', 'cafe');
+      let h = '';
+      const hex = (v) => `#${v.toString(16).padStart(6, '0')}`;
+      if (!c.owned) h = `<p class="muted" style="margin:0 0 10px">Freies Grundstück am Rand von Marsa Taziri, nur ein paar Schritte vom Dorfplatz. Hier entsteht dein Club – von der Bar bis zum Mega-Club mit LED-Wand und Lasern.</p>
+        <div class="impact"><div class="full"><span>Einnahmen</span><b>nur nachts, 20–4 Uhr</b></div><div class="full"><span>Erste Stufe</span><b>${CLUB_LEVELS[0].name} · ${dh(CLUB_LEVELS[0].income)}/Nacht</b></div></div>
+        <button class="btn wide" data-act="clubbuild" data-cost="${CLUB_LEVELS[0].cost}">Club eröffnen · ${dh(CLUB_LEVELS[0].cost)}</button>`;
+      else {
+        h = `<div class="split"><div class="stat"><span>Stufe</span><b>${c.level} / ${CLUB_LEVELS.length}</b></div><div class="stat"><span>Pro Nacht</span><b class="good">${dh(E.clubIncome(s))}</b></div></div>`;
+        h += seg('club', [['ausbau', 'Ausbau'], ['look', 'Gestaltung']]);
+        if (sub.club === 'ausbau') {
+          h += `<div class="list">${CLUB_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· ${dh(l.income)}/Nacht</span></div><div class="s">${l.text}</div></div>${i < c.level ? '<span class="small good">gebaut</span>' : i === c.level ? `<button class="btn small" data-act="clubbuild" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}
+            <div class="item"><div class="grow"><div class="t">Pool auf der Dachterrasse</div><div class="s">Leuchtender Pool mit Liegen. +15 % Einnahmen.</div></div>${c.pool ? '<span class="small good">gebaut</span>' : c.level >= 4 ? `<button class="btn small" data-act="clubpool" data-cost="${CLUB.pool}">${dh(CLUB.pool)}</button>` : '<span class="small muted">ab Stufe 4</span>'}</div></div>
+            <p class="small muted">Der Club ist nachts am schönsten: Neon, Lichtshow, Gäste in der Schlange. Mehr Ruf bringt mehr Gäste.</p>`;
+        } else {
+          h += `<div class="sec">Name</div><div class="row" style="gap:8px"><input class="sel" id="club-name" maxlength="18" value="${esc(c.name)}"><button class="btn small" id="club-name-ok">OK</button></div>
+            <div class="sec">Fassade</div><div class="swatches">${CLUB_WALL.map(([n, v], i) => `<button class="sw-c ${c.wall === i ? 'on' : ''}" data-clubwall="${i}" title="${n}" style="background:${hex(v)}"></button>`).join('')}</div>
+            <div class="sec">Neon</div><div class="swatches">${CLUB_NEON.map(([n, v], i) => `<button class="sw-c ${c.neon === i ? 'on' : ''}" data-clubneon="${i}" title="${n}" style="background:${hex(v)};box-shadow:0 0 10px ${hex(v)}"></button>`).join('')}</div>
+            <p class="small muted">Gestaltung kostet nichts.</p>`;
+        }
+      }
+      body.innerHTML = h;
+      body.querySelectorAll('[data-clubwall]').forEach((el) => el.addEventListener('click', () => { E.setClubLook(s, { wall: +el.dataset.clubwall }); api.changed(); render(); }));
+      body.querySelectorAll('[data-clubneon]').forEach((el) => el.addEventListener('click', () => { E.setClubLook(s, { neon: +el.dataset.clubneon }); api.changed(); render(); }));
+      const nameOk = () => { E.setClubLook(s, { name: $('club-name').value }); api.changed(); render(); };
+      body.querySelector('#club-name-ok')?.addEventListener('click', nameOk);
+      body.querySelector('#club-name')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameOk(); });
     } else if (d.kind === 'res') {
       const R = s.res, P = prestige(s);
       setHead('Residenz', 'hotel');

@@ -24,7 +24,7 @@ export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 
 export const riverHalf = (z) => 3.6 + Math.max(0, z + 60) / 180 * 2.6;
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
-import { LAND, LAND_ORDER, PLOTS, RES } from '../sim/data.js';
+import { LAND, LAND_ORDER, PLOTS, RES, CLUB } from '../sim/data.js';
 export const FARM = { x0: -118, z0: -56, x1: -30, z1: 36, gate: { x: -30, z: -4 } };
 export const inRegion = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
 /** Liegt der Punkt auf Hof oder einem (kaufbaren) Landstück? */
@@ -32,6 +32,7 @@ export const inParcel = (x, z, pad = 0) => LAND_ORDER.some((k) => inRegion(x, z,
 export const FIELD_RECTS = LAND.hof.rects;
 /** Bauplätze außerhalb der Mauer: Technik (Brunnen, Solar) im Norden, Fuhrpark östlich vom Tor */
 export const PADS = { technik: { x0: -150, z0: -98, x1: -88, z1: -58, y: 3.5 }, fuhrpark: { x0: -31, z0: -58, x1: -14, z1: -31, y: 2.0 }, piste: { x0: -268, z0: -66, x1: -180, z1: -34, y: 2.5 } };
+PADS.club = { x0: CLUB.x0, z0: CLUB.z0, x1: CLUB.x1, z1: CLUB.z1, y: CLUB.y };
 PADS.residenz = { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1, y: RES.y };
 for (const [k, p] of Object.entries(PLOTS)) PADS[`plot_${k}`] = { x0: p.x - p.w / 2, z0: p.z - p.d / 2, x1: p.x + p.w / 2, z1: p.z + p.d / 2, y: p.y };
 export const inPad = (x, z, pad = 0) => Object.values(PADS).some((r) => inRegion(x, z, r, pad));
@@ -64,6 +65,7 @@ const FLATS = [
   [-31, -58, -14, -31, 2.0, 3],    // Fuhrpark
   [-268, -66, -180, -34, 2.5, 10], // Landepiste
   [RES.x0, RES.z0, RES.x1, RES.z1, RES.y, 10],     // Residenz
+  [CLUB.x0, CLUB.z0, CLUB.x1, CLUB.z1, CLUB.y, 6], // Nachtclub
   ...Object.values(PLOTS).map((p) => [p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, p.y, 12]),
 ];
 

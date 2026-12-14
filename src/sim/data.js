@@ -258,9 +258,24 @@ export const RES_CARS = {
 export const CAR_COLORS = [['Rot', 0xc0392b], ['Schwarz', 0x1a1a1a], ['Weiß', 0xf2f2f2], ['Gold', 0xd8b04a], ['Blau', 0x2a5fc0], ['Grün', 0x2f8a4a], ['Lila', 0x7a4ab0], ['Orange', 0xf08a2a]];
 /** Prestige der Residenz */
 export function prestige(s) {
-  const r = s.res; if (!r?.owned) return 0;
-  return r.parts.reduce((a, id) => a + (RES_PARTS[id]?.p ?? 0), 0) + r.cars.reduce((a, c) => a + (RES_CARS[c.type]?.p ?? 0), 0);
+  const r = s.res, c = s.club;
+  const club = c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0;
+  if (!r?.owned) return club;
+  return club + r.parts.reduce((a, id) => a + (RES_PARTS[id]?.p ?? 0), 0) + r.cars.reduce((a, c2) => a + (RES_CARS[c2.type]?.p ?? 0), 0);
 }
+
+// ---------- Nachtclub in Marsa Taziri ----------
+// Einnahmen fließen nur nachts (20–4 Uhr). income = DH pro Nacht.
+export const CLUB = { x: 86, z: -10, x0: 72, z0: -22, x1: 100, z1: 2, y: 2, pool: 9000000 };
+export const CLUB_LEVELS = [
+  { name: 'Bar & Lounge', cost: 2500000, income: 9000, p: 4, text: 'Kleine Bar mit Neonschild, Türsteher und ein paar Parkplätzen.' },
+  { name: 'Club mit Tanzfläche', cost: 6000000, income: 22000, p: 7, text: 'Höhere Halle, Glasfront mit Tanzfläche und DJ-Pult, LED-Streifen an der Fassade.' },
+  { name: 'VIP-Club', cost: 15000000, income: 55000, p: 12, text: 'Gläserne VIP-Lounge, roter Teppich und Luxus-Parkplatz mit Sportwagen.' },
+  { name: 'Club mit Dachterrasse', cost: 35000000, income: 120000, p: 20, text: 'Dachterrasse mit Bar, Palmen, Lichterketten und zweitem DJ.' },
+  { name: 'Mega-Club', cost: 80000000, income: 260000, p: 35, text: 'Riesige LED-Wand, Laser über der Stadt, Suchscheinwerfer.' },
+];
+export const CLUB_WALL = [['Schwarz', 0x1a1a22], ['Weiß', 0xf2f2f2], ['Anthrazit', 0x3a3f4a], ['Gold', 0xc8a04a], ['Bordeaux', 0x5a1a2a], ['Marine', 0x1d2a4a]];
+export const CLUB_NEON = [['Pink', 0xff4fd8], ['Cyan', 0x3ae8ff], ['Lila', 0xa05aff], ['Grün', 0x4aff8a], ['Gold', 0xffd24a], ['Rot', 0xff3a4a]];
 
 // Immobilien in der Welt. income = DH pro Tag (Grundwert), upkeep = DH pro Tag.
 export const PROPERTIES = [

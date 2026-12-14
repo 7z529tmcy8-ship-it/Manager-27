@@ -118,6 +118,21 @@ export function createLife(mats, scene, world) {
     }
   }
 
+  // ---------- Clubgäste: nachts viele, tagsüber ein paar; schlendern über den Vorplatz und stehen Schlange ----------
+  const guests = [];
+  function updateGuests(s, dt, sdt, speed) {
+    const c = s.club, night = s.hour >= 20 || s.hour <= 4;
+    const want = c?.owned ? Math.min(32, night ? 6 + c.level * 5 : 1 + c.level) : 0;
+    while (guests.length < want) { const g = makePerson(Math.floor(Math.random() * 10)); const p = { g, x: rr(73, 80), z: rr(-17, -2), tx: 0, tz: 0, t: rr(0, 3), state: 'idle' }; g.position.set(p.x, 2, p.z); guests.push(p); }
+    while (guests.length > want) guests.pop().g.removeFromParent();
+    for (const p of guests) {
+      if (speed === 0) { animateWalk(p, false, dt, 1); continue; }
+      if (p.state === 'idle') { p.t -= sdt; animateWalk(p, false, dt, 1); if (p.t <= 0) { const q = Math.random() < 0.35; p.tx = q ? rr(74.5, 80.5) : rr(73, 81); p.tz = q ? rr(-11.6, -11) : rr(-17.5, -1.5); p.state = 'walk'; } }
+      else { const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), v = 1.1 * sdt; if (d < 0.2) { p.state = 'idle'; p.t = rr(2, 7); } else { p.x += dx / d * Math.min(v, d); p.z += dz / d * Math.min(v, d); p.g.rotation.y = Math.atan2(dx, dz); animateWalk(p, true, sdt, 1.1); } }
+      p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
+    }
+  }
+
   // Eigene Spielfigur: läuft zwischen Haus, Feldern und Lager
   const player = { g: null, sig: '', x: SPOTS.haus.x + 6, z: SPOTS.haus.z + 8, tx: 0, tz: 0, state: 'idle', t: 2 };
   function setPlayer(look) {
@@ -237,6 +252,8 @@ export function createLife(mats, scene, world) {
       }
       p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
     }
+    // Clubgäste
+    updateGuests(s, dt, sdt, speed);
     // Crews an den Gebäuden
     setCrews(s);
     for (const p of crews) {

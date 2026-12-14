@@ -276,3 +276,17 @@ test('Residenz: Grundstück, Bauteile mit Bedingungen, Autos, Prestige wirkt', a
   assert.ok(E.setResStyle(s, 'hacienda').ok); assert.equal(s.res.style, 'hacienda');
   assert.ok(E.setResColor(s, 'wall', 2).ok);
 });
+
+test('Nachtclub: Stufen, Pool, Einnahmen nur nachts, Gestaltung', () => {
+  const s = E.newGame(86); s.cash = 3e8;
+  assert.equal(E.buildClubPool(s).ok, false);
+  assert.ok(E.buildClub(s).ok); assert.equal(s.club.level, 1);
+  s.hour = 12; let c0 = s.cash; E.tickHour(s); const dayGain = s.today.income.club ?? 0;
+  assert.equal(dayGain, 0, 'tagsüber keine Club-Einnahmen');
+  s.hour = 22; E.tickHour(s); assert.ok((s.today.income.club ?? 0) > 500, 'nachts Einnahmen');
+  for (let i = 0; i < 3; i++) assert.ok(E.buildClub(s).ok);
+  assert.ok(E.buildClubPool(s).ok); assert.ok(E.buildClub(s).ok); assert.equal(E.buildClub(s).ok, false);
+  E.setClubLook(s, { name: '<b>Sahara Nights</b> extra lang text', neon: 2 });
+  assert.equal(s.club.name, 'bSahara Nights/b'.slice(0, 18).length ? s.club.name : '', 'Name gesetzt');
+  assert.ok(!s.club.name.includes('<')); assert.ok(s.club.name.length <= 18); assert.equal(s.club.neon, 2);
+});

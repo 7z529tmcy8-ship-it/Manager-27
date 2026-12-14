@@ -5,6 +5,7 @@ import { VB, disposeGroup } from './voxel.js';
 import * as M from './models.js';
 import { buildResidenz } from './residenz.js';
 import { buildMilestones } from './milestones.js';
+import { buildClubModel, buildClubLot } from './club.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS } from '../sim/data.js';
 
@@ -18,7 +19,7 @@ export const SPOTS = {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '';
+  let built = null, sig = '', clubDyn = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -219,6 +220,7 @@ export function createFarm(mats, root) {
     }
     if (any) flush();
     updateStock(s, dt);
+    clubDyn?.tick(time);
     return updateParticles(dt);
   }
   const fieldCenter = (f) => (lastS ? fieldRects(lastS)[f] : ALL_RECTS[0]) ?? ALL_RECTS[0];
@@ -262,10 +264,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
+    clubDyn?.dispose(); clubDyn = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -497,6 +500,9 @@ export function createFarm(mats, root) {
       b.at(-214, Yp, -60.5, 0); for (let k = 0; k < 6; k++) b.box((k % 3) * 5, Math.floor(k / 3) * 4, 0, 4.4, 3.6, 4.4, 0xc8a070);
       pickGroup(b, { kind: 'building', id: 'fuhrpark' });
     }
+    // Nachtclub in Taziri
+    if (s.club?.owned) { clubDyn = buildClubModel(mats, s); const pick = { kind: 'club' }; clubDyn.group.userData.pick = pick; clubDyn.group.traverse((o) => { o.userData.pick = pick; }); built.add(clubDyn.group); pickables.push(clubDyn.group); }
+    else { const b = new VB(); buildClubLot(b); pickGroup(b, { kind: 'club' }); }
     // Residenz
     { const b = new VB();
       if (s.res?.owned) buildResidenz(b, s);
