@@ -290,3 +290,19 @@ test('Nachtclub: Stufen, Pool, Einnahmen nur nachts, Gestaltung', () => {
   assert.equal(s.club.name, 'bSahara Nights/b'.slice(0, 18).length ? s.club.name : '', 'Name gesetzt');
   assert.ok(!s.club.name.includes('<')); assert.ok(s.club.name.length <= 18); assert.equal(s.club.neon, 2);
 });
+
+test('Spätspiel: 15 Stufen, Marina, Palast-Teile, große Außengelände', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(87); s.cash = 2e9;
+  for (const k of Object.keys(D.UPGRADES)) if (k !== 'anwesen') assert.equal(D.UPGRADES[k].levels.length, 16, k);
+  const costs = D.UPGRADES.lager.levels.map((l) => l.cost);
+  for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1], 'Preise steigen');
+  for (let i = 0; i < 15; i++) assert.ok(E.buyUpgrade(s, 'lager').ok);
+  assert.equal(E.buyUpgrade(s, 'lager').ok, false);
+  assert.equal(E.buildMarina(s).ok, false, 'Marina braucht Residenz');
+  E.buyResidenz(s); for (let i = 0; i < 4; i++) assert.ok(E.buildMarina(s).ok); assert.equal(E.buildMarina(s).ok, false);
+  E.buildResPart(s, 'haus'); assert.ok(E.buildResPart(s, 'aufstockung').ok); assert.ok(E.buildResPart(s, 'grosskuppel').ok);
+  E.buyPlot(s, 'ost'); for (let i = 0; i < 6; i++) assert.ok(E.buildPlot(s, 'ost', i ? undefined : 'lager').ok);
+  assert.ok(E.storageCap(s) > 30000);
+  assert.ok(D.prestige(s) > 150);
+});

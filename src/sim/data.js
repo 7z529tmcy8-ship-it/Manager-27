@@ -206,11 +206,11 @@ export const PLOTS = {
 };
 export const PLOT_TYPES = {
   farm: { name: 'Außenfarm', icon: 'plantage', text: 'Eigene Felder mit Pächter-Crew. Liefert jeden Tag Ware ins Lager.',
-    levels: [{ cost: 30000, fields: 4 }, { cost: 48000, fields: 6 }, { cost: 75000, fields: 9 }], effect: (l) => `${l.fields} Felder` },
+    levels: [{ cost: 30000, fields: 4 }, { cost: 48000, fields: 6 }, { cost: 75000, fields: 9 }, { cost: 4000000, fields: 12, look: 'Gewächshaus-Hallen' }, { cost: 15000000, fields: 15, look: 'Glas-Farm mit Kühlhaus' }, { cost: 45000000, fields: 18, look: 'Agrar-Komplex' }], effect: (l) => `${l.fields} Felder` },
   lager: { name: 'Außenlager', icon: 'crate', text: 'Große Halle für Ware. Mehr Platz, weniger verdirbt.',
-    levels: [{ cost: 20000, cap: 800 }, { cost: 38000, cap: 1800 }, { cost: 65000, cap: 3200 }], effect: (l) => `+${l.cap} kg Lager` },
+    levels: [{ cost: 20000, cap: 800 }, { cost: 38000, cap: 1800 }, { cost: 65000, cap: 3200 }, { cost: 6000000, cap: 6500, look: 'Zweite Halle und Portalkran' }, { cost: 20000000, cap: 11000, look: 'Lager-Campus' }, { cost: 55000000, cap: 18000, look: 'Mega-Lagerkomplex' }], effect: (l) => `+${l.cap} kg Lager` },
   logistik: { name: 'Logistikzentrum', icon: 'truck', text: 'Verladerampen, Lkw und Container. Mehr Absatz, bessere Preise.',
-    levels: [{ cost: 35000, sales: 0.3, price: 0.03 }, { cost: 60000, sales: 0.6, price: 0.05 }, { cost: 95000, sales: 1, price: 0.08 }], effect: (l) => `+${Math.round(l.sales * 100)} % Absatz, +${Math.round(l.price * 100)} % Preis` },
+    levels: [{ cost: 35000, sales: 0.3, price: 0.03 }, { cost: 60000, sales: 0.6, price: 0.05 }, { cost: 95000, sales: 1, price: 0.08 }, { cost: 9000000, sales: 1.4, price: 0.1, look: 'Containerkran' }, { cost: 28000000, sales: 1.9, price: 0.12, look: 'Verteilzentrum' }, { cost: 70000000, sales: 2.5, price: 0.15, look: 'Logistik-Drehkreuz' }], effect: (l) => `+${Math.round(l.sales * 100)} % Absatz, +${Math.round(l.price * 100)} % Preis` },
 };
 export const PLOT_ORDER = ['kueste', 'ost', 'tal', 'nord', 'hafen'];
 
@@ -248,6 +248,10 @@ export const RES_PARTS = {
   katzen:    { g: 'Zoo', name: 'Raubkatzen-Gehege', cost: 400000, p: 5, text: 'Zwei Großkatzen hinter Glas und Gitter.' },
   flamingos: { g: 'Zoo', name: 'Flamingo-Teich', cost: 140000, p: 2, text: 'Rosa Vögel am eigenen Teich.' },
   giraffen:  { g: 'Zoo', name: 'Giraffen-Gehege', cost: 450000, p: 5, text: 'Die höchsten Bewohner des Rif.' },
+  aufstockung:{ g: 'Palast', name: 'Palast-Aufstockung', cost: 20000000, p: 15, need: 'haus', text: 'Ein drittes Geschoss mit Galerie für das Haupthaus.' },
+  grosskuppel:{ g: 'Palast', name: 'Große Mittelkuppel', cost: 45000000, p: 25, need: 'aufstockung', text: 'Eine riesige Kuppel über dem Mittelbau, weithin sichtbar.' },
+  goldfassade:{ g: 'Palast', name: 'Goldene Fassade', cost: 60000000, p: 30, need: 'haus', text: 'Goldene Gesimse, Säulen und Fensterrahmen.' },
+  illumination:{ g: 'Palast', name: 'Fassadenbeleuchtung', cost: 12000000, p: 10, need: 'haus', text: 'Strahler, leuchtende Fenster und Lichtkanten – nachts ein Juwel.' },
   tresor:    { g: 'Extras', name: 'Tresorraum', cost: 300000, p: 4, text: 'Glaspavillon über dem Tresor. Die Geldstapel wachsen mit deinem Kontostand.' },
 };
 export const RES_CARS = {
@@ -259,10 +263,19 @@ export const CAR_COLORS = [['Rot', 0xc0392b], ['Schwarz', 0x1a1a1a], ['Weiß', 0
 /** Prestige der Residenz */
 export function prestige(s) {
   const r = s.res, c = s.club;
-  const club = c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0;
+  const club = (c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0) + MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.p, 0);
   if (!r?.owned) return club;
   return club + r.parts.reduce((a, id) => a + (RES_PARTS[id]?.p ?? 0), 0) + r.cars.reduce((a, c2) => a + (RES_CARS[c2.type]?.p ?? 0), 0);
 }
+
+// ---------- Privat-Marina am Strand vor der Residenz (braucht die Residenz) ----------
+export const MARINA = { x: -154, z0: 98, pier: 150 };
+export const MARINA_LEVELS = [
+  { name: 'Bootssteg mit Speedboot', cost: 12000000, p: 10, text: 'Holzsteg ins Meer, ein schnelles Motorboot und ein Weg vom Tor zum Strand.' },
+  { name: 'Bootshaus und Yacht', cost: 35000000, p: 18, text: 'Bootshaus am Strand, längerer Steg, eine weiße Yacht.' },
+  { name: 'Superyacht und Mole', cost: 90000000, p: 30, text: 'Steinmole mit Leuchtfeuer und eine Superyacht mit Hubschrauberdeck.' },
+  { name: 'Yachthafen mit Clubhaus', cost: 200000000, p: 50, text: 'Eigener Hafen mit Clubhaus, zweiter Superyacht, Jetskis und Lichtern.' },
+];
 
 // ---------- Nachtclub in Marsa Taziri ----------
 // Einnahmen fließen nur nachts (20–4 Uhr). income = DH pro Nacht.

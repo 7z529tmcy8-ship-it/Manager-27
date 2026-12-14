@@ -6,6 +6,7 @@ import * as M from './models.js';
 import { buildResidenz } from './residenz.js';
 import { buildMilestones } from './milestones.js';
 import { buildClubModel, buildClubLot } from './club.js';
+import { buildMarina } from './marina.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS } from '../sim/data.js';
 
@@ -264,7 +265,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -513,6 +514,11 @@ export function createFarm(mats, root) {
       }
       b.boxM(RES.gate.x, RES.y - 0.2, RES.gate.z + 3, 6, 0.25, 6, C.dirt[0]);
       pickGroup(b, { kind: 'res' }); }
+    // Privat-Marina (Strand vor der Residenz)
+    if (s.res?.owned) { const b = new VB();
+      if ((s.marina?.level ?? 0) > 0) buildMarina(b, s);
+      else { b.at(-154, heightAt(-154, 106), 106, 0); M.forSaleSign(b); for (const [x, z] of [[-160, 104], [-148, 104], [-160, 116], [-148, 116]]) b.boxM(x, heightAt(x, z), z, 0.3, 1.4, 0.3, 0xd8b04a); }
+      pickGroup(b, { kind: 'marina' }); }
     // Außengelände
     for (const [id, P] of Object.entries(PLOTS)) {
       const o = s.plots?.[id], b = new VB(), y = P.y, x0 = P.x - P.w / 2, x1 = P.x + P.w / 2, z0 = P.z - P.d / 2, z1 = P.z + P.d / 2;
@@ -540,25 +546,43 @@ export function createFarm(mats, root) {
       const L = o.level;
       if (!o.type) { b.at(P.x, y, P.z, 0); b.box(0, 0, 0, 10, 0.4, 8, 0x8a6440); for (let k = 0; k < 4; k++) b.box(-3 + k * 2, 0.4, 0, 1.6, 1.6, 6, 0xc8a070); b.at(P.x + 5, y, P.z - 4, 0); M.forSaleSign(b); }
       else if (o.type === 'farm') {
-        const st = strainOf(o.strain ?? 'beldia'), rgb = (c) => (Array.isArray(c) ? (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255) : c), leafA = rgb(st.tint), leafB = rgb(st.late ?? st.bud ?? st.tint), nf = PLOT_TYPES.farm.levels[L - 1].fields, cols = 3, fw = (P.w - 8) / cols, fd = (P.d - 10) / 3;
+        const st = strainOf(o.strain ?? 'beldia'), rgb = (c) => (Array.isArray(c) ? (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255) : c), leafA = rgb(st.tint), leafB = rgb(st.late ?? st.bud ?? st.tint), nf = Math.min(9, PLOT_TYPES.farm.levels[L - 1].fields), cols = 3, fw = (P.w - 8) / cols, fd = (P.d - 10) / 3;
         for (let k = 0; k < nf; k++) { const cx = x0 + 3 + fw / 2 + (k % cols) * fw, cz = z0 + 8 + fd / 2 + Math.floor(k / cols) * fd;
           b.boxM(cx, y, cz, fw - 1.4, 0.15, fd - 1.4, C.redSoil);
           for (let r = cz - fd / 2 + 1.4; r < cz + fd / 2 - 1; r += 1.3) b.boxM(cx, y + 0.15, r, fw - 2.4, 0.7 + rnd(cx, r) * 0.3, 0.7, rnd(r, cx) < 0.75 ? leafA : leafB); }
         b.at(x0 + 7, y, z0 + 3.5, 0); M.adobeHouse(b, 22, 16, 1, 0xd8c59a, 13);
         b.at(x1 - 5, y, z0 + 3.5, 0); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.box(x, 0, z, 0.8, 12, 0.8, 0x8a6a44); b.box(0, 12, 0, 9, 7, 9, 0x9a7a58);
         if (L >= 2) { b.at(x1 - 12, y, z0 + 3.5, Math.PI / 2); M.tractor(b, 0x3a7a3a); }
+        if (L >= 4) for (let k = 0; k < nf; k++) {   // Glasdächer über allen Feldern
+          const cx = x0 + 3 + fw / 2 + (k % cols) * fw, cz = z0 + 8 + fd / 2 + Math.floor(k / cols) * fd, gw = fw - 1.2, gd = fd - 1.2;
+          for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(cx + px * gw / 2, y, cz + pz * gd / 2, 0.15, 2.6, 0.15, 0xe8e8e8, 'c');
+          b.boxM(cx, y + 2.6, cz, gw, 0.08, gd, 0xd8eef2, 'g'); b.boxM(cx, y + 0.1, cz - gd / 2, gw, 2.5, 0.06, 0xd8eef2, 'g'); b.boxM(cx, y + 0.1, cz + gd / 2, gw, 2.5, 0.06, 0xd8eef2, 'g');
+          if (L >= 6) b.boxM(cx, y + 2.4, cz, gw - 1, 0.1, 0.15, 0xff4fd8, 'e');
+        }
+        if (L >= 5) { b.at(x1 - 5, y, z1 - 4, 0); b.box(0, 0, 0, 30, 14, 22, 0xe8e4da); b.box(0, 14, 0, 31, 1, 23, 0x3a6ab0); for (let k = -1; k <= 1; k++) b.box(k * 9, 15, 0, 4, 3, 4, 0x9a9a92, 'c'); }
+        if (L >= 6) { for (const dz of [0, 4]) { b.at(x0 + 2.5, y, z1 - 3 - dz, 0); b.box(0, 0, 0, 12, 40, 12, 0xd8d6cc, 'c'); b.box(0, 40, 0, 8, 4, 8, 0x9a9a92, 'c'); } b.at(P.x, y, z0 + 0.6, 0); b.box(0, 8, 0, 40, 6, 1, 0x1d2433); b.box(0, 9, 0.6, 36, 4, 0.3, 0x6aff9a, 'e'); for (const dx of [-16, 16]) b.box(dx, 0, 0, 1, 8, 1, 0x5a5a5a, 'c'); }
       } else if (o.type === 'lager') {
-        const w = [44, 64, 84][L - 1], d = [32, 44, 56][L - 1], h = [16, 20, 26][L - 1];
+        const L3 = Math.min(3, L), w = L >= 6 ? Math.round(P.w * 4 - 64) : [44, 64, 84][L3 - 1], d = L >= 6 ? Math.round(P.d * 4 - 50) : [32, 44, 56][L3 - 1], h = L >= 6 ? 40 : [16, 20, 26][L3 - 1];
         b.at(P.x, y, P.z + 1, 0); b.box(0, 0, 0, w + 2, 1, d + 2, 0x8a8478); b.box(0, 1, 0, w, h, d, 0xc2b8a4);
         for (let x = -w / 2 + 3; x < w / 2; x += 4) b.box(x, 1, d / 2 + 0.15, 0.4, h, 0.3, 0x8a8478);
         b.box(0, h + 1, 0, w + 2, 1, d + 2, 0x8a8a84, 'c'); for (let k = -1; k <= 1; k += 2) b.box(k * w / 4, 1, d / 2 + 0.3, 10, 11, 0.4, 0x5a5a5a, 'c');
-        for (let k = 0; k < 2 + L * 2; k++) { b.at(x0 + 3 + (k % 2) * 3.2, y + Math.floor(k / 6) * 2.6, z1 - 5 - Math.floor(k / 2) % 3 * 6, 0); b.box(0, 0, 0, 10, 10, 22, [0xb83a2a, 0x2f5fa8, 0x3a7a3a][k % 3]); }
+        if (L >= 4) {   // zweite Halle hinten, Portalkran über den Containern
+          b.at(P.x, y, z0 + 3.2, 0); b.box(0, 0, 0, P.w * 4 - 40, 18, 20, 0xb8b4aa); b.box(0, 18, 0, P.w * 4 - 38, 1, 22, 0x8a8a84, 'c');
+          for (const dz of [-2, 12]) { b.at(x0 + 4.6, y, z1 - 5 - dz, 0); b.box(-9, 0, 0, 1.6, 40, 1.6, 0xf4b23a); b.box(9, 0, 0, 1.6, 40, 1.6, 0xf4b23a); b.box(0, 40, 0, 20, 2.4, 2, 0xf4b23a); }
+          b.at(x0 + 4.6, y, z1 - 10, 0); b.box(0, 41, 0, 2, 2, 60, 0xf4b23a); b.box(0, 34, -4, 3, 4, 3, 0x2a2a2a);
+        }
+        if (L >= 5) { b.at(x1 - 3.5, y, P.z, 0); b.box(0, 0, 0, 12, 56, 12, 0xd8d6cc); for (let k = 4; k < 56; k += 6) b.box(0, k, 6.1, 10, 3, 0.2, 0x8fc4d8, 'g'); b.box(0, 56, 0, 13, 1, 13, 0x1d2433); }
+        if (L >= 6) { for (const [dx, dz] of [[x0 + 1, z0 + 1], [x1 - 1, z0 + 1], [x0 + 1, z1 - 1], [x1 - 1, z1 - 1]]) { b.boxM(dx, y, dz, 0.3, 12, 0.3, 0x9a9a92, 'c'); b.boxM(dx, y + 12, dz, 1.2, 0.5, 0.5, 0xfff0b0, 'e'); } b.at(P.x, y + h * 0.25 + 1.4, P.z + 1 + d * 0.125 + 0.2, 0); b.box(0, -4, 0, 60, 4, 0.4, 0x1d2433); b.box(0, -3.4, 0.25, 56, 2.8, 0.2, 0xffd24a, 'e'); }
+        for (let k = 0; k < 2 + Math.min(3, L) * 2; k++) { b.at(x0 + 3 + (k % 2) * 3.2, y + Math.floor(k / 6) * 2.6, z1 - 5 - Math.floor(k / 2) % 3 * 6, 0); b.box(0, 0, 0, 10, 10, 22, [0xb83a2a, 0x2f5fa8, 0x3a7a3a][k % 3]); }
       } else if (o.type === 'logistik') {
-        const w = [52, 70, 88][L - 1];
+        const L3 = Math.min(3, L), w = [52, 70, 88][L3 - 1];
         b.at(P.x, y, z0 + 8, 0); b.box(0, 0, 0, w, 18, 26, 0xe8e4da); b.box(0, 18, 0, w + 2, 1, 28, 0x3a6ab0);
-        const docks = 2 + L; for (let k = 0; k < docks; k++) { const dx = -w / 2 + 6 + k * (w - 12) / Math.max(1, docks - 1); b.box(dx, 2, 13.2, 7, 9, 0.4, 0x3a3a3a); b.box(dx, 0, 15, 8, 2, 4, 0x8a8478); }
+        const docks = 2 + L3; for (let k = 0; k < docks; k++) { const dx = -w / 2 + 6 + k * (w - 12) / Math.max(1, docks - 1); b.box(dx, 2, 13.2, 7, 9, 0.4, 0x3a3a3a); b.box(dx, 0, 15, 8, 2, 4, 0x8a8478); }
         for (let k = 0; k < Math.min(docks, 4); k++) { b.at(x0 + 6 + k * 8, y, P.z + 5, Math.PI); M.truck(b, [0xd8a040, 0x3a6ab0, 0xc0392b, 0xe8e4da][k], 0x9a9a92); }
-        for (let k = 0; k < L * 3; k++) { b.at(x1 - 4, y + Math.floor(k / 3) * 2.6, z1 - 4 - (k % 3) * 3.2, 0); b.box(0, 0, 0, 22, 10, 10, [0xb83a2a, 0x2f5fa8, 0x3a7a3a, 0xd8a040][k % 4]); }
+        if (L >= 4) { b.at(x1 - 4, y, z1 - 8, 0); for (const dz of [-14, 14]) { b.box(-12, 0, dz, 2, 50, 2, 0xc0392b); b.box(12, 0, dz, 2, 50, 2, 0xc0392b); } b.box(0, 50, 0, 30, 3, 34, 0xc0392b); b.box(0, 44, 0, 4, 5, 4, 0x2a2a2a); }
+        if (L >= 5) { b.at(P.x - 4, y, z1 - 4, 0); b.box(0, 0, 0, P.w * 4 - 60, 22, 22, 0xd8d6cc); b.box(0, 22, 0, P.w * 4 - 58, 1, 24, 0x3a6ab0); for (let k = 0; k < 5; k++) b.box(-30 + k * 15, 2, -11.2, 8, 10, 0.4, 0x3a3a3a); }
+        if (L >= 6) { b.at(x0 + 3, y, z0 + 3, 0); b.box(0, 0, 0, 8, 60, 8, 0xe8e4da); b.box(0, 60, 0, 14, 8, 14, 0x8fc4d8, 'g'); b.box(0, 68, 0, 15, 1, 15, 0x1d2433); b.box(0, 69, 0, 1, 10, 1, 0xc0c0c0, 'c'); b.box(0, 79, 0, 2, 2, 2, 0xff3a3a, 'e'); for (let k = 0; k < 6; k++) b.box(0, 62, 7.2, 12, 3, 0.2, 0x6ab0ff, 'e'); }
+        for (let k = 0; k < L3 * 3; k++) { b.at(x1 - 4, y + Math.floor(k / 3) * 2.6, z1 - 4 - (k % 3) * 3.2, 0); b.box(0, 0, 0, 22, 10, 10, [0xb83a2a, 0x2f5fa8, 0x3a7a3a, 0xd8a040][k % 4]); }
         b.at(x1 - 3, y, z0 + 3, 0); b.box(0, 0, 0, 0.6, 26, 0.6, 0xd8d6cc, 'c'); b.box(0, 24, 0, 1.4, 1.4, 1.4, 0xff3a3a, 'e');
       }
       pickGroup(b, { kind: 'plot', id });

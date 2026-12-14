@@ -88,7 +88,26 @@ export function buildResidenz(b, s) {
   for (let z = RES.z1 - 1; z >= RES.z0; z -= 2) b.boxM(RES.service.x, Y + 0.03, z, 3, 0.06, 2, (z & 2) ? 0x5a5a5c : 0x545456);
   for (let z = RES.z1 - 4; z >= RES.z0 + 2; z -= 8) { b.boxM(RES.x1 - 0.6, Y, z, 0.2, 2.6, 0.2, 0x2a2a2a); b.boxM(RES.x1 - 0.6, Y + 2.6, z, 0.45, 0.45, 0.45, 0xfff0b0, 'e'); }
   if (has('haus')) {
-    const top = block(b, st, -154, 50, 22, 14, 2, C, { domes: [-5, 5], arcade: true });
+    const floors = has('aufstockung') ? 3 : 2, fh = st === 'modern' ? 3.6 : 4.2;
+    const top = block(b, st, -154, 50, 22, 14, floors, C, { domes: has('grosskuppel') ? [-8, 8] : [-5, 5], arcade: true });
+    if (has('aufstockung')) for (const z of [43, 57]) { b.boxM(-154, Y + 2 * fh, z + (z > 50 ? 0.7 : -0.7), 22.6, 0.25, 1.4, C.acc); for (let x = -164.5; x <= -143.5; x += 1.5) b.boxM(x, Y + 2 * fh + 0.25, z + (z > 50 ? 1.3 : -1.3), 0.15, 1, 0.15, C.acc, 'c'); }
+    if (has('grosskuppel')) {
+      const ty = st === 'hacienda' ? top + 3.2 : top;
+      b.boxM(-154, ty, 50, 9, 2.4, 9, C.wall); for (let k = -4; k <= 4; k += 2) for (const z of [45.45, 54.55]) b.boxM(-154 + k, ty + 0.6, z, 0.8, 1.4, 0.12, 0x2f3a48, 'g');
+      if (st === 'modern') { for (let k = 0; k < 5; k++) { const w = 8.6 * Math.cos(k / 5 * Math.PI / 2); b.boxM(-154, ty + 2.4 + k * 0.9, 50, w, 0.95, w, 0xbfe4ee, 'g'); } }
+      else dome(b, -154, ty + 2.4, 50, 4.3, C.roof, C.acc);
+    }
+    if (has('goldfassade')) {
+      const gold = 0xd8b04a;
+      for (let x = -164.6; x <= -143.4; x += 2.65) b.boxM(x, Y, 57.15, 0.45, floors * fh, 0.3, gold, 'c');
+      for (let f = 1; f <= floors; f++) b.boxM(-154, Y + f * fh - 0.35, 57.2, 22.4, 0.3, 0.4, gold, 'c');
+      b.boxM(-154, Y + 2.8, 57.4, 3.6, 0.5, 0.4, gold, 'c'); b.boxM(-154, Y + 3.3, 57.4, 1.4, 1.4, 0.3, gold, 'c');
+    }
+    if (has('illumination')) {
+      for (let x = -164; x <= -144; x += 2.5) { b.boxM(x, Y, 57.9, 0.5, 0.3, 0.5, 0x2a2a2a); b.boxM(x, Y + 0.3, 57.9, 0.35, 0.12, 0.35, 0xfff0b0, 'e'); }
+      for (let f = 0; f < floors; f++) for (let x = -163; x <= -145; x += 2.75) b.boxM(x, Y + f * fh + 1.5, 57.12, 1, 1.3, 0.05, 0xffd890, 'e');
+      for (const z of [43, 57]) b.boxM(-154, top + 0.05, z, 22, 0.1, 0.1, 0xfff0b0, 'e');
+    }
     b.boxM(-154, Y, 57.6, 3, 0.3, 1.6, 0xe8e4da); b.boxM(-154, Y, 57.05, 2.2, 3, 0.1, st === 'modern' ? 0x2a2f3a : 0x5a3a22);
     if (has('dachbar')) {
       const ty = st === 'hacienda' ? top - 4.2 + 4.2 : top + 0.35;

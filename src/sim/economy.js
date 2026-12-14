@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, marina: { level: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
     workers: [], nextWorkerId: 1,
@@ -137,6 +137,15 @@ export function buildClub(s) {
   note(s, c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
   return { ok: true };
 }
+export function buildMarina(s) {
+  const m = (s.marina ??= { level: 0 }), next = MARINA_LEVELS[m.level];
+  if (!s.res?.owned) return { ok: false, why: 'Erst die Residenz am Meer kaufen.' };
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'kaeufe'); m.level++;
+  note(s, `Privat-Marina: ${next.name} fertig.`, 'good', 'luxus');
+  return { ok: true };
+}
 export function buildClubPool(s) {
   const c = clubOf(s);
   if (c.level < 4) return { ok: false, why: 'Braucht zuerst die Dachterrasse.' };
@@ -218,8 +227,9 @@ export function upgradesValue(s) {
 export const propertyValue = (s) => Object.values(s.properties).reduce((a, p) => a + p.value, 0);
 /** Wert des eigenen Hofs (Land, Gebäude, Parzellen) */
 export const farmValue = (s) => Math.round(28000 + s.fields.length * 7500 + upgradesValue(s) * 0.6 + (s.land ?? []).reduce((a, k) => a + LAND[k].cost * 0.8, 0) + s.fields.reduce((a, f) => a + (f.gh ? GREENHOUSE.slice(1, f.gh + 1).reduce((x, g) => x + g.cost, 0) * 0.6 : 0), 0));
+export const marinaValue = (s) => MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.cost, 0) * 0.6;
 export const clubValue = (s) => (s.club?.owned ? CLUB_LEVELS.slice(0, s.club.level).reduce((a, l) => a + l.cost, 0) * 0.6 + (s.club.pool ? CLUB.pool * 0.6 : 0) : 0);
-export const netWorth = (s) => Math.round(s.cash + farmValue(s) + propertyValue(s) + clubValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
+export const netWorth = (s) => Math.round(s.cash + farmValue(s) + propertyValue(s) + clubValue(s) + marinaValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
 export const creditLimit = (s) => Math.round(15000 + (farmValue(s) + propertyValue(s)) * 0.4);
 
 /** Tages-Einnahmen aus Immobilien (ohne Zufall – für die Schätzung) */
