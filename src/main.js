@@ -8,7 +8,6 @@ import { createLife } from './world/life.js';
 import { PLACES, HALF } from './world/map.js';
 import { createUI } from './ui/ui.js';
 import { createShopApp } from './ui/shopapp.js';
-import { createVelApp } from './ui/velapp.js';
 import { createPreview } from './world/preview.js';
 import { createLab3d } from './world/lab3d.js';
 import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
@@ -80,7 +79,7 @@ const api = {
   fly: (k) => { if (k === 'plantage') return flyFarm(); const p = PLACES[k]; if (p) flyTo(p.x, p.z, 110); },
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
-  newGame: () => { wipe(); s = E.newGame(); shopApp.close(); velApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
+  newGame: () => { wipe(); s = E.newGame(); shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
   buildSound: () => buildSound(),
   labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.scroll = 0; } },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
@@ -93,8 +92,6 @@ const ui = createUI(api);
 const shopApp = createShopApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound });
 shopApp.init(s);
 document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); shopApp.open(); });
-const velApp = createVelApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, ship: () => life.ship?.('kurier') });
-document.getElementById('chip-vel').addEventListener('click', () => { ui.closeSheet(); velApp.open(); });
 
 function applyOpts() {
   try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch { /* egal */ }
@@ -322,7 +319,7 @@ function step(now) {
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
-  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); velApp.render(); const vn = velApp.newOrders(s), ve = document.getElementById('vel-new'); ve.textContent = vn > 9 ? '9+' : vn; ve.classList.toggle('hidden', !vn); }
+  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
   if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, document.getElementById('topbar').offsetHeight + 46, document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0); renderer.render(lab3d.scene, lab3d.camera); }
   else renderer.render(scene, camera);

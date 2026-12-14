@@ -6,7 +6,6 @@ import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour
 import { STRAINS } from './data.js';
 import { shopHour } from './shop.js';
 import { labHour } from './lab.js';
-import { velHour } from './veleane.js';
 
 const dh = (n) => `${Math.round(n).toLocaleString('de-DE')} DH`;
 const legalShield = (s) => Math.min(0.45, reserveAmount(s) / 60000 + Object.keys(s.properties).length * 0.03);
@@ -127,7 +126,6 @@ export function simHour(s) {
   if (s.bankrupt) return out;
   out.push(...shopHour(s));
   out.push(...labHour(s));
-  out.push(...velHour(s));
   const push = (r, cat, title) => { if (r) out.push(note(s, title ? `${title}: ${r.text}` : r.text, r.kind, cat)); };
   // Laufende Lagen
   for (const l of [...s.lagen]) {
