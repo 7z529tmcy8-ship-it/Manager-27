@@ -261,3 +261,18 @@ test('Außengelände: kaufen, Typ wählen, ausbauen, Effekte', () => {
   const sc = E.estimate(s).salesCap; E.buyPlot(s, 'hafen'); E.buildPlot(s, 'hafen', 'logistik');
   assert.ok(E.estimate(s).salesCap > sc * 1.2);
 });
+
+test('Residenz: Grundstück, Bauteile mit Bedingungen, Autos, Prestige wirkt', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(85); s.cash = 9e6;
+  assert.equal(E.buildResPart(s, 'haus').ok, false, 'erst Grundstück');
+  assert.ok(E.buyResidenz(s).ok);
+  assert.equal(E.buildResPart(s, 'ostfluegel').ok, false, 'Flügel braucht Haus');
+  const p0 = E.estimate(s).price;
+  for (const id of ['haus', 'ostfluegel', 'pool', 'infinity', 'garage', 'katzen', 'tresor']) assert.ok(E.buildResPart(s, id).ok, id);
+  assert.equal(E.buyCar(s, 'sport', 3).ok, true);
+  assert.ok(D.prestige(s) > 30);
+  assert.ok(E.estimate(s).price > p0);
+  assert.ok(E.setResStyle(s, 'hacienda').ok); assert.equal(s.res.style, 'hacienda');
+  assert.ok(E.setResColor(s, 'wall', 2).ok);
+});

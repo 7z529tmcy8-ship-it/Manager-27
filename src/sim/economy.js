@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
     workers: [], nextWorkerId: 1,
@@ -77,6 +77,53 @@ export function buildPlot(s, id, type) {
   pay(s, next.cost, 'kaeufe');
   o.type = type ?? o.type; o.level++;
   note(s, `${PLOTS[id].name}: ${T.name} ${o.level > 1 ? `auf Stufe ${o.level} ausgebaut` : 'gebaut'}.`, 'good');
+  return { ok: true };
+}
+// ---------- Residenz ----------
+const resOf = (s) => (s.res ??= { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } });
+export function buyResidenz(s) {
+  const r = resOf(s);
+  if (r.owned) return { ok: false };
+  if (freeCash(s) < RES.cost) return { ok: false, why: `Zu wenig freies Geld (${RES.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, RES.cost, 'kaeufe'); r.owned = true;
+  note(s, 'Grundstück für deine Residenz gekauft – direkt am Meer.', 'good', 'luxus');
+  return { ok: true };
+}
+export function buildResPart(s, id) {
+  const r = resOf(s), P = RES_PARTS[id];
+  if (!r.owned || !P) return { ok: false, why: 'Erst das Grundstück kaufen.' };
+  if (r.parts.includes(id)) return { ok: false, why: 'Schon gebaut.' };
+  if (P.need && !r.parts.includes(P.need)) return { ok: false, why: `Braucht zuerst: ${RES_PARTS[P.need].name}.` };
+  if (freeCash(s) < P.cost) return { ok: false, why: `Zu wenig freies Geld (${P.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, P.cost, 'kaeufe'); r.parts.push(id);
+  note(s, `Residenz: ${P.name} fertig.`, 'good', 'luxus');
+  return { ok: true };
+}
+export function setResStyle(s, style) {
+  const r = resOf(s); if (!RES_STYLES[style] || r.style === style) return { ok: false };
+  const fee = r.parts.includes('haus') ? 150000 : 0;
+  if (fee && freeCash(s) < fee) return { ok: false, why: `Umbau kostet ${fee.toLocaleString('de-DE')} DH.` };
+  if (fee) pay(s, fee, 'kaeufe');
+  r.style = style; r.colors = { ...RES_STYLES[style].colors };
+  return { ok: true };
+}
+export function setResColor(s, key, i) {
+  const r = resOf(s); if (!RES_COLORS[key]?.[i]) return { ok: false };
+  r.colors[key] = i; return { ok: true };
+}
+export function buyCar(s, type, color) {
+  const r = resOf(s), C = RES_CARS[type];
+  if (!C || !CAR_COLORS[color]) return { ok: false };
+  if (!r.parts.includes('garage')) return { ok: false, why: 'Erst die Garage bauen.' };
+  if (r.cars.length >= 8) return { ok: false, why: 'Die Garage ist voll.' };
+  if (freeCash(s) < C.cost) return { ok: false, why: `Zu wenig freies Geld (${C.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, C.cost, 'kaeufe'); r.cars.push({ type, color });
+  note(s, `Neuer ${C.name} in ${CAR_COLORS[color][0]} in der Garage.`, 'good', 'luxus');
+  return { ok: true };
+}
+export function sellCar(s, i) {
+  const r = resOf(s), c = r.cars[i]; if (!c) return { ok: false };
+  r.cars.splice(i, 1); gain(s, RES_CARS[c.type].cost * 0.6, 'sonstiges');
   return { ok: true };
 }
 export function setPlotStrain(s, id, strain) {
@@ -204,7 +251,7 @@ export function estimate(s, sl = s.sliders) {
   const risk = sl.risiko / 100;
   const demand = clamp(s.market.demand + modSum(s, 'demand'), 0.1, 1.5);
   const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9) * (1 + lvl(s, 'fuhrpark').cap + ext(s, 'sales') + plotSum(s, 'logistik', (L, p) => L.sales * (1 + (p.bonus.logi ?? 0))));
-  const priceBase = s.market.price * (1 + modSum(s, 'price') + ext(s, 'price') + plotSum(s, 'logistik', (L) => L.price) + plotPrice(s)) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
+  const priceBase = s.market.price * (1 + modSum(s, 'price') + ext(s, 'price') + plotSum(s, 'logistik', (L) => L.price) + plotPrice(s) + Math.min(0.12, prestige(s) * 0.0015)) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
@@ -217,8 +264,8 @@ export function estimate(s, sl = s.sliders) {
   const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int) * (1 + ext(s, 'equip'))) * HOURS;
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
-  const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0) + armsAttn(s) / HOURS) * HOURS * (1 + modSum(s, 'attention'));
-  const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm + ext(s, 'calm')) * (1 + legal * 0.08);
+  const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0) + (armsAttn(s) + prestige(s) * 0.03) / HOURS) * HOURS * (1 + modSum(s, 'attention'));
+  const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm + ext(s, 'calm') + (s.res?.parts.includes('torhaus') ? 0.1 : 0)) * (1 + legal * 0.08);
   const attnSales = (0.03 * (0.4 + risk)) * (1 + ext(s, 'attnSales'));
   const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;
 
@@ -493,7 +540,7 @@ export function endOfDay(s) {
   m.price = Math.max(30, m.price + (BASE_PRICE - m.price) * 0.08 + m.trend * 4);
   m.demand = clamp(0.66 + 0.2 * Math.sin(s.day / 7 * Math.PI / 2) + (rand(s) - 0.5) * 0.12, 0.25, 1.1);
   // Ruf
-  s.reputation = clamp(s.reputation + (s.quality - 55) * 0.02 + (s.satisfaction - 50) * 0.012 + (s.today.soldKg > 0 ? 0.1 : -0.15) + (s.upgrades.anwesen ?? 0) * 0.12);
+  s.reputation = clamp(s.reputation + (s.quality - 55) * 0.02 + (s.satisfaction - 50) * 0.012 + (s.today.soldKg > 0 ? 0.1 : -0.15) + (s.upgrades.anwesen ?? 0) * 0.12 + Math.min(1.5, prestige(s) * 0.015));
   // Personal: Kündigungen bei schlechter Stimmung
   if (s.workers.length && s.satisfaction < 30 && rand(s) < (30 - s.satisfaction) / 40) {
     const w = s.workers.reduce((a, b) => (workerSat(s, a) <= workerSat(s, b) ? a : b));

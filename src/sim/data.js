@@ -181,6 +181,54 @@ export const PLOT_TYPES = {
 };
 export const PLOT_ORDER = ['kueste', 'ost', 'tal', 'nord', 'hafen'];
 
+// ---------- Residenz: eigenes Prunk-Anwesen mit Meerblick (Baukasten) ----------
+export const RES = { cost: 400000, x0: -186, z0: 28, x1: -122, z1: 90, y: 3, gate: { x: -154, z: 90 } };
+export const RES_STYLES = {
+  palast:   { name: 'Maurischer Palast', text: 'Bögen, Kuppeln, Mosaik und Zinnen.', colors: { wall: 0, roof: 4, accent: 0, pool: 0 } },
+  hacienda: { name: 'Hacienda', text: 'Rote Ziegel, Arkaden und ein schattiger Innenhof.', colors: { wall: 1, roof: 0, accent: 2, pool: 1 } },
+  modern:   { name: 'Glasvilla', text: 'Sichtbeton, riesige Glasfronten, flache Dächer.', colors: { wall: 0, roof: 2, accent: 1, pool: 0 } },
+};
+export const RES_COLORS = {
+  wall: [['Weiß', 0xf2ece0], ['Sand', 0xe0cca0], ['Terrakotta', 0xd88a5a], ['Grau', 0xb8c4cc], ['Rosé', 0xf0d0c8], ['Anthrazit', 0x3a3f4a]],
+  roof: [['Rot', 0xc0392b], ['Blau', 0x2f5fa8], ['Schwarz', 0x22252c], ['Grün', 0x3a7a5a], ['Gold', 0xd8b04a], ['Weiß', 0xe8e4da]],
+  accent: [['Gold', 0xd8b04a], ['Silber', 0xc8c8c8], ['Schwarz', 0x1a1a1a], ['Rot', 0xc0392b], ['Lila', 0x7a4ab0], ['Smaragd', 0x2fb36a]],
+  pool: [['Türkis', 0x3fb6bf], ['Blau', 0x2a6fc0], ['Mint', 0x4ad0a0], ['Nacht', 0x1d3a5a]],
+};
+export const RES_PARTS = {
+  haus:      { g: 'Haus', name: 'Haupthaus', cost: 600000, p: 10, text: 'Zwei Etagen im gewählten Stil. Das Herz der Residenz.' },
+  ostfluegel:{ g: 'Haus', name: 'Ostflügel', cost: 250000, p: 4, need: 'haus', text: 'Gästesuiten und ein Spielzimmer.' },
+  westfluegel:{ g: 'Haus', name: 'Westflügel', cost: 250000, p: 4, need: 'haus', text: 'Büro, Bibliothek und Weinkeller.' },
+  turm:      { g: 'Haus', name: 'Aussichtsturm', cost: 320000, p: 5, need: 'haus', text: 'Vom Turm sieht man das ganze Rif und das Meer.' },
+  dachbar:   { g: 'Haus', name: 'Dachterrasse mit Bar', cost: 120000, p: 3, need: 'haus', text: 'Lounge, Bar und Lichterketten auf dem Dach.' },
+  pool:      { g: 'Wasser', name: 'Pool', cost: 90000, p: 3, text: 'Klassischer Pool mit Liegen.' },
+  infinity:  { g: 'Wasser', name: 'Infinity-Pool mit Wasserfall', cost: 300000, p: 5, need: 'pool', text: 'Der Rand verschwindet Richtung Meer.' },
+  lagune:    { g: 'Wasser', name: 'Lagune mit Insel', cost: 700000, p: 8, need: 'infinity', text: 'Eigene Lagune mit Palmeninsel und Brücke.' },
+  palmen:    { g: 'Garten', name: 'Palmenallee', cost: 50000, p: 1, text: 'Palmen säumen die Auffahrt.' },
+  brunnen:   { g: 'Garten', name: 'Brunnen mit Goldstatue', cost: 180000, p: 3, text: 'Ein Löwe aus Gold speit Wasser.' },
+  labyrinth: { g: 'Garten', name: 'Heckenlabyrinth', cost: 160000, p: 2, text: 'Grüne Gänge für Spaziergänge und Verstecke.' },
+  rosen:     { g: 'Garten', name: 'Rosengarten', cost: 60000, p: 1, text: 'Beete in deiner Akzentfarbe.' },
+  tor:       { g: 'Eingang', name: 'Prunktor mit Wappen', cost: 120000, p: 2, text: 'Schmiedeeisen, Säulen und dein Wappen.' },
+  auffahrt:  { g: 'Eingang', name: 'Gepflasterte Auffahrt', cost: 80000, p: 1, text: 'Marmorplatten vom Tor bis zum Haus.' },
+  torhaus:   { g: 'Eingang', name: 'Torhaus mit Wachen', cost: 200000, p: 3, need: 'tor', text: 'Kontrollpunkt mit Schranke. Weniger Neugierige.' },
+  garage:    { g: 'Extras', name: 'Garage für 8 Autos', cost: 260000, p: 3, text: 'Halle mit Glasfront. Ohne Garage keine Autosammlung.' },
+  helipad:   { g: 'Extras', name: 'Helipad mit Hubschrauber', cost: 350000, p: 4, text: 'Dein Hubschrauber pendelt zwischen Residenz und Farm.' },
+  katzen:    { g: 'Zoo', name: 'Raubkatzen-Gehege', cost: 400000, p: 5, text: 'Zwei Großkatzen hinter Glas und Gitter.' },
+  flamingos: { g: 'Zoo', name: 'Flamingo-Teich', cost: 140000, p: 2, text: 'Rosa Vögel am eigenen Teich.' },
+  giraffen:  { g: 'Zoo', name: 'Giraffen-Gehege', cost: 450000, p: 5, text: 'Die höchsten Bewohner des Rif.' },
+  tresor:    { g: 'Extras', name: 'Tresorraum', cost: 300000, p: 4, text: 'Glaspavillon über dem Tresor. Die Geldstapel wachsen mit deinem Kontostand.' },
+};
+export const RES_CARS = {
+  sport:   { name: 'Sportwagen', cost: 180000, p: 2 },
+  suv:     { name: 'Geländewagen', cost: 90000, p: 1 },
+  pickup:  { name: 'Pick-up', cost: 45000, p: 0.5 },
+};
+export const CAR_COLORS = [['Rot', 0xc0392b], ['Schwarz', 0x1a1a1a], ['Weiß', 0xf2f2f2], ['Gold', 0xd8b04a], ['Blau', 0x2a5fc0], ['Grün', 0x2f8a4a], ['Lila', 0x7a4ab0], ['Orange', 0xf08a2a]];
+/** Prestige der Residenz */
+export function prestige(s) {
+  const r = s.res; if (!r?.owned) return 0;
+  return r.parts.reduce((a, id) => a + (RES_PARTS[id]?.p ?? 0), 0) + r.cars.reduce((a, c) => a + (RES_CARS[c.type]?.p ?? 0), 0);
+}
+
 // Immobilien in der Welt. income = DH pro Tag (Grundwert), upkeep = DH pro Tag.
 export const PROPERTIES = [
   { id: 'dorfhaus', name: 'Wohnhaus in Taziri', kind: 'Wohnhaus', price: 16000, income: 230, upkeep: 30, minRep: 0,

@@ -85,7 +85,7 @@ const api = {
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
-  showBuild: (id) => { buildSound(); const p = id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
+  showBuild: (id) => { buildSound(); const p = id === 'res' ? { x: -154, z: 60 } : id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);
@@ -302,7 +302,7 @@ function step(now) {
         if (n.kind === 'anim') { farm.harvestFx(n.field, n.strain); const r = farm.fieldCenter(n.field); floatLabel(r.x, 5, r.z, `+${Math.round(n.kg)} kg ${strainOf(n.strain).name}`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); }
         if (n.kind === 'ship') life.ship?.(n.ship);
         if (n.kind === 'labdone') { buildSound(); ui.toast(s.log.find((l) => l.text.startsWith('Neue Sorte synthetisiert'))?.text ?? 'Neue Sorte synthetisiert.', 'good', 'leaf', 4000); }
-        if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); if (s.upgrades.fuhrpark && Math.random() < 0.5) life.ship?.('lkw', Math.min(3, s.upgrades.fuhrpark)); if (s.upgrades.fuhrpark >= 4 && Math.random() < 0.4) life.ship?.('flug'); }
+        if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); if (s.upgrades.fuhrpark && Math.random() < 0.5) life.ship?.('lkw', Math.min(3, s.upgrades.fuhrpark)); if (s.upgrades.fuhrpark >= 4 && Math.random() < 0.4) life.ship?.('flug'); if (s.res?.parts.includes('helipad') && Math.random() < 0.3) life.ship?.('heli'); }
       }
       api.goalCheck();
       dirty = true;

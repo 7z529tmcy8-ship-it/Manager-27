@@ -307,6 +307,12 @@ export function createLife(mats, scene, world) {
   const TRUCK_ROUTE = [[-22, -40], [-22, -12], [-28, -5], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
   const planeGeo = (() => { const b = new VB(); M.cargoPlane(b, 0x2f5fa8); return b; })();
   function ship(mode, max = 1) {
+    if (mode === 'heli') {
+      if (couriers.some((c) => c.heli)) return;
+      const hb = new VB(); M.helicopter(hb); const g = hb.build(mats); root.add(g);
+      couriers.push({ heli: true, g, t: 0, a: [-127, 50], b: [SPOTS.haus.x - 12, SPOTS.haus.z + 10] });
+      return;
+    }
     if (mode === 'flug') {
       if (couriers.some((c) => c.plane)) return;
       const g = planeGeo.build(mats); root.add(g);
@@ -335,6 +341,15 @@ export function createLife(mats, scene, world) {
     for (let i = couriers.length - 1; i >= 0; i--) {
       const c = couriers[i];
       if (speed === 0) continue;
+      if (c.heli) {
+        // Steigt auf, fliegt rüber zur Farm, landet kurz, fliegt zurück
+        c.t += dt; const T = 34, u = (c.t % T) / T, go = u < 0.5, k = go ? u * 2 : (u - 0.5) * 2;
+        const [ax, az] = go ? c.a : c.b, [bx, bz] = go ? c.b : c.a, e = k * k * (3 - 2 * k);
+        const x = ax + (bx - ax) * e, z = az + (bz - az) * e, y = 3.4 + Math.sin(k * Math.PI) * 28;
+        c.g.position.set(x, y, z); c.g.rotation.y = Math.atan2(bx - ax, bz - az);
+        if (c.t > T) { c.g.removeFromParent(); couriers.splice(i, 1); }
+        continue;
+      }
       if (c.plane) {
         // Rollt nach Westen an, hebt ab und verschwindet im Dunst
         c.t += dt; c.v = Math.min(42, c.v + dt * 7); c.x -= c.v * dt;

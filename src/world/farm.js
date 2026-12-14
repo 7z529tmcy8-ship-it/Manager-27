@@ -3,8 +3,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB, disposeGroup } from './voxel.js';
 import * as M from './models.js';
+import { buildResidenz } from './residenz.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
-import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES } from '../sim/data.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES } from '../sim/data.js';
 
 const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
@@ -260,7 +261,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -495,6 +496,16 @@ export function createFarm(mats, root) {
       b.at(-214, Yp, -60.5, 0); for (let k = 0; k < 6; k++) b.box((k % 3) * 5, Math.floor(k / 3) * 4, 0, 4.4, 3.6, 4.4, 0xc8a070);
       pickGroup(b, { kind: 'building', id: 'fuhrpark' });
     }
+    // Residenz
+    { const b = new VB();
+      if (s.res?.owned) buildResidenz(b, s);
+      else {
+        for (const [cx, cz] of [[RES.x0, RES.z0], [RES.x1, RES.z0], [RES.x0, RES.z1], [RES.x1, RES.z1]]) { b.boxM(cx, RES.y, cz, 0.3, 1.6, 0.3, 0xd8c070); b.boxM(cx, RES.y + 1.6, cz, 0.35, 0.3, 0.35, 0xd8b04a); }
+        for (const [x, z, w, d] of [[(RES.x0 + RES.x1) / 2, RES.z0, RES.x1 - RES.x0, 0.05], [(RES.x0 + RES.x1) / 2, RES.z1, RES.x1 - RES.x0, 0.05], [RES.x0, (RES.z0 + RES.z1) / 2, 0.05, RES.z1 - RES.z0], [RES.x1, (RES.z0 + RES.z1) / 2, 0.05, RES.z1 - RES.z0]]) b.boxM(x, RES.y + 1.3, z, w, 0.08, d, 0xd8b04a);
+        b.at(RES.gate.x, RES.y, RES.gate.z - 3, 0); M.forSaleSign(b);
+      }
+      b.boxM(RES.gate.x, RES.y - 0.2, RES.gate.z + 3, 6, 0.25, 6, C.dirt[0]);
+      pickGroup(b, { kind: 'res' }); }
     // Außengelände
     for (const [id, P] of Object.entries(PLOTS)) {
       const o = s.plots?.[id], b = new VB(), y = P.y, x0 = P.x - P.w / 2, x1 = P.x + P.w / 2, z0 = P.z - P.d / 2, z1 = P.z + P.d / 2;

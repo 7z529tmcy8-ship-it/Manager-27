@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -25,7 +25,7 @@ export function createUI(api) {
   // Icons in statisches HTML einsetzen
   document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = icon(el.dataset.icon, el.closest('#nav') ? 26 : 20); });
 
-  let tab = null, sub = { plantage: 'steuerung', finanzen: 'uebersicht', labor: 'uebersicht' }, detail = null;
+  let tab = null, sub = { plantage: 'steuerung', finanzen: 'uebersicht', labor: 'uebersicht', res: 'bauen' }, detail = null; let carColor = 0;
   const sheet = $('sheet'), body = $('sheet-body');
 
   // ---------- Topbar ----------
@@ -204,6 +204,11 @@ export function createUI(api) {
     if (a === 'field') r = E.buyField(s);
     else if (a === 'up') r = E.buyUpgrade(s, arg);
     else if (a === 'ext') r = E.buyExtra(s, arg);
+    else if (a === 'resbuy') r = E.buyResidenz(s);
+    else if (a === 'respart') r = E.buildResPart(s, arg);
+    else if (a === 'resstyle') r = E.setResStyle(s, arg);
+    else if (a === 'car') r = E.buyCar(s, arg, carColor);
+    else if (a === 'carsell') { if (!confirm('Auto für 60 % des Preises verkaufen?')) return; r = E.sellCar(s, +arg); }
     else if (a === 'plot') r = E.buyPlot(s, arg);
     else if (a === 'pbuild') { const [id, t] = arg.split(':'); r = E.buildPlot(s, id, t || undefined); }
     else if (a === 'guard') r = E.hireGuard(s);
@@ -221,7 +226,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -525,7 +530,10 @@ export function createUI(api) {
     const owned = PROPERTIES.filter((p) => s.properties[p.id]);
     const total = owned.reduce((a, p) => a + E.propertyIncome(s, p), 0);
     const A = s.upgrades.anwesen ?? 0, au = UPGRADES.anwesen, an = au.levels[A + 1];
-    body.innerHTML = prefix + `<div class="sec">Dein Anwesen</div>
+    const R = s.res;
+    body.innerHTML = prefix + `<div class="sec">Residenz am Meer</div>
+      <div class="item" data-resopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${R?.owned ? `${RES_STYLES[R.style].name} · Prestige ${Math.round(prestige(s))}` : 'Grundstück mit Meerblick'}</div><div class="s">${R?.owned ? `${R.parts.length} von ${Object.keys(RES_PARTS).length} Bauteilen · ${R.cars.length} Autos` : `${dh(RES.cost)} – dann Haus, Pools, Garten, Zoo und mehr bauen`}</div></div><span class="small muted">›</span></div>
+      <div class="sec">Dein Anwesen</div>
       <div class="anw"><div class="row"><div class="ic" style="width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center">${icon('hotel', 26)}</div><div class="grow"><b>${au.levels[A].name}</b>${dots(A, au.levels.length - 1)}<div class="small muted">${A ? `Ruf +${(A * 0.12).toFixed(2).replace('.', ',')} pro Tag` : 'Noch ein einfaches Bauernhaus'}</div></div><button class="btn ghost small" data-look="haus">Ansehen</button></div>
         ${an ? `<div class="row" style="margin-top:10px"><div class="grow small muted">Nächste Stufe: <b style="color:var(--text)">${an.name}</b></div><button class="btn small" data-act="up" data-arg="anwesen" data-cost="${an.cost}">${dh(an.cost)}</button></div>` : '<p class="small good" style="margin:8px 0 0">Höchste Stufe – das prächtigste Anwesen im Rif.</p>'}</div>
       <div class="sec">Tarnfirmen</div>
@@ -534,6 +542,7 @@ export function createUI(api) {
       <div class="list">${PROPERTIES.map((p) => propRow(s, p)).join('')}</div>
       <p class="small muted">Tarnfirmen bringen sauberes Geld und lassen die Aufmerksamkeit schneller sinken. Tippe auf einen Eintrag, um hinzufliegen.</p>`;
     body.querySelectorAll('[data-prop]').forEach((el) => el.addEventListener('click', () => api.select({ kind: 'property', id: el.dataset.prop }, true)));
+    body.querySelector('[data-resopen]')?.addEventListener('click', () => api.select({ kind: 'res' }, true));
     body.querySelector('[data-look]')?.addEventListener('click', () => api.select({ kind: 'building', id: 'haus' }, true));
   }
   function propRow(s, p) {
@@ -592,6 +601,37 @@ export function createUI(api) {
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
+    } else if (d.kind === 'res') {
+      const R = s.res, P = prestige(s);
+      setHead('Residenz', 'hotel');
+      let h = '';
+      if (!R?.owned) h = `<p class="muted" style="margin:0 0 10px">Großes Grundstück im Südwesten, direkt über dem Strand. Hier baust du dir dein eigenes Prunk-Anwesen – Stück für Stück, ganz nach deinem Geschmack.</p>
+        <div class="impact"><div class="full"><span>Prestige</span><b>bringt Ruf, bessere Preise – und Aufmerksamkeit</b></div></div>
+        <button class="btn wide" data-act="resbuy" data-cost="${RES.cost}">Grundstück kaufen · ${dh(RES.cost)}</button>`;
+      else {
+        h = `<div class="split"><div class="stat"><span>Prestige</span><b class="good">${Math.round(P)}</b></div><div class="stat"><span>Preis-Bonus</span><b>+${(Math.min(0.12, P * 0.0015) * 100).toFixed(1).replace('.', ',')} %</b></div>
+          <div class="stat"><span>Ruf pro Tag</span><b>+${Math.min(1.5, P * 0.015).toFixed(2).replace('.', ',')}</b></div><div class="stat"><span>Aufmerksamkeit</span><b class="warnc">+${(P * 0.03).toFixed(1).replace('.', ',')}/Tag</b></div></div>`;
+        h += seg('res', [['bauen', 'Bauen'], ['autos', 'Autos'], ['stil', 'Stil & Farben']]);
+        if (sub.res === 'bauen') {
+          const groups = [...new Set(Object.values(RES_PARTS).map((p) => p.g))];
+          h += groups.map((g) => `<div class="sec">${g}</div><div class="list">${Object.entries(RES_PARTS).filter(([, p]) => p.g === g).map(([id, p]) => {
+            const own = R.parts.includes(id), lock = p.need && !R.parts.includes(p.need);
+            return `<div class="item"><div class="grow"><div class="t">${p.name} <span class="small muted">· +${p.p} Prestige</span></div><div class="s">${p.text}</div></div>${own ? '<span class="small good">gebaut</span>' : lock ? `<span class="small muted">erst ${RES_PARTS[p.need].name}</span>` : `<button class="btn small" data-act="respart" data-arg="${id}" data-cost="${p.cost}">${dh(p.cost)}</button>`}</div>`; }).join('')}</div>`).join('');
+        } else if (sub.res === 'autos') {
+          const hasG = R.parts.includes('garage');
+          h += `<div class="sec">Farbe für das nächste Auto</div><div class="swatches">${CAR_COLORS.map(([n, c], i) => `<button class="sw-c ${i === carColor ? 'on' : ''}" data-carcol="${i}" title="${n}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>
+            <div class="list">${Object.entries(RES_CARS).map(([t, c]) => `<div class="item"><div class="ic">${icon('garage', 24)}</div><div class="grow"><div class="t">${c.name}</div><div class="s">+${c.p} Prestige</div></div>${hasG ? `<button class="btn small" data-act="car" data-arg="${t}" data-cost="${c.cost}">${dh(c.cost)}</button>` : ''}</div>`).join('')}</div>
+            ${hasG ? '' : '<p class="small warnc">Erst die Garage bauen (unter „Bauen“ → Extras).</p>'}
+            <div class="sec">In der Garage · ${R.cars.length} / 8</div><div class="list">${R.cars.map((c, i) => `<div class="item"><div class="ic"><span class="dot-c" style="background:#${CAR_COLORS[c.color][1].toString(16).padStart(6, '0')}"></span></div><div class="grow"><div class="t">${RES_CARS[c.type].name}</div><div class="s">${CAR_COLORS[c.color][0]}</div></div><button class="btn ghost small" data-act="carsell" data-arg="${i}">Verkaufen</button></div>`).join('') || '<p class="small muted">Noch leer.</p>'}</div>`;
+        } else {
+          h += `<div class="sec">Baustil</div><div class="list">${Object.entries(RES_STYLES).map(([k, st]) => `<div class="item"><div class="grow"><div class="t">${st.name}</div><div class="s">${st.text}</div></div>${R.style === k ? '<span class="small good">aktiv</span>' : `<button class="btn ghost small" data-act="resstyle" data-arg="${k}">${R.parts.includes('haus') ? 'Umbauen · 150.000 DH' : 'Wählen'}</button>`}</div>`).join('')}</div>
+            ${Object.entries({ wall: 'Wände', roof: 'Dach & Kuppeln', accent: 'Akzente', pool: 'Wasser' }).map(([k, l]) => `<div class="sec">${l}</div><div class="swatches">${RES_COLORS[k].map(([n, c], i) => `<button class="sw-c ${R.colors[k] === i ? 'on' : ''}" data-rescol="${k}:${i}" title="${n}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>`).join('')}
+            <p class="small muted">Farben ändern kostet nichts.</p>`;
+        }
+      }
+      body.innerHTML = h;
+      body.querySelectorAll('[data-carcol]').forEach((b) => b.addEventListener('click', () => { carColor = +b.dataset.carcol; render(); }));
+      body.querySelectorAll('[data-rescol]').forEach((b) => b.addEventListener('click', () => { const [k, i] = b.dataset.rescol.split(':'); E.setResColor(s, k, +i); api.changed(); render(); }));
     } else if (d.kind === 'plot') {
       const P = PLOTS[d.id], o = s.plots?.[d.id];
       setHead(P.name, 'welt');

@@ -20,7 +20,7 @@ export function load(storage = globalThis.localStorage) {
     s.lagen ??= []; s.flags ??= {};
     s.nid ??= 0; for (const n of s.log) { if (!n.id) n.id = ++s.nid; n.cat ??= 'betrieb'; }
     s.readId ??= s.nid;
-    s.custom ??= []; setCustom(s.custom); s.land ??= []; s.ext ??= []; s.plots ??= {}; s.sec ??= { guards: [], arms: {}, nid: 1 }; delete s.vel;
+    s.custom ??= []; setCustom(s.custom); s.land ??= []; s.ext ??= []; s.plots ??= {}; s.res ??= { owned: false, style: 'palast', parts: [], cars: [], colors: { wall: 0, roof: 4, accent: 0, pool: 0 } }; s.sec ??= { guards: [], arms: {}, nid: 1 }; delete s.vel;
     s.lagen = s.lagen.filter((l) => l.id !== 'pruefung');
     return s;
   } catch { return null; }
