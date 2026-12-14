@@ -41,18 +41,6 @@ export const LAGEN = {
     },
     empty: () => ({ text: 'Die Stimmung hat sich beruhigt. Die Belegschaft arbeitet wieder gern.', kind: 'good' }),
   },
-  pruefung: {
-    cat: 'finanzen', title: 'Steuerprüfung angekündigt', tab: 'finanzen', bar: 'Prüfung läuft',
-    hint: 'Bis zum Ende der Prüfung die Finanzreserve auf mindestens 25 % stellen – dann bleibt die Nachzahlung klein.',
-    chance: (s) => (s.day >= 10 && (s.history.at(-1)?.income ?? 0) > 3000 ? 0.04 + Object.keys(s.properties).length * 0.01 : 0),
-    start: (s, l) => { l.progress = 0; l.v = { base: 2500 + (s.history.at(-1)?.income ?? 0) * 1.1 }; return 'Das Finanzamt Al Hoceima prüft in drei Tagen deine Bücher.'; },
-    hour: () => 100 / 72,
-    full: (s, l) => {
-      const r = s.sliders.reserve, f = r >= 25 ? 0.15 : r >= 12 ? 0.55 : 1, amt = l.v.base * f * (1 - legalShield(s));
-      pay(s, amt);
-      return { text: f < 0.2 ? `Prüfung abgeschlossen: Die Bücher sind sauber, nur ${dh(amt)} Nachzahlung.` : `Prüfung abgeschlossen: ${dh(amt)} Nachzahlung. Mehr Reserve hätte geholfen.`, kind: f < 0.2 ? 'good' : 'bad' };
-    },
-  },
   mehltau: {
     cat: 'betrieb', title: 'Mehltau auf den Feldern', tab: 'plantage', bar: 'Befall',
     hint: 'Wartungsbudget auf mindestens 50 % und Qualitätsinvestition auf mindestens 35 % stellen.',

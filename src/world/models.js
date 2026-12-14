@@ -236,3 +236,22 @@ export function helicopter(b) {
   for (const z of [-2, 6]) { b.box(3, 0.5, z, 0.4, 1.4, 0.4, 0x9a9a92, 'c'); b.box(-3, 0.5, z, 0.4, 1.4, 0.4, 0x9a9a92, 'c'); }
   b.box(0, 1.8, 2, 6.1, 0.6, 12.1, 0xff5a3c);
 }
+
+/** Einzelne Pflanze einer Sorte (Meter-Einheiten, b.at(..., unit = 1)). stage 0–1, locked = dunkle Silhouette */
+export function plantModel(b, st, stage = 1, locked = false) {
+  const g = 0.12 + Math.min(1, stage * 1.05) * 1.35, H = g * st.h, W = (0.55 + g * 0.55) * st.w;
+  const mul = (c, f) => { const r = Math.min(255, Math.round(c[0] * 255 * f)), gg = Math.min(255, Math.round(c[1] * 255 * f)), bl = Math.min(255, Math.round(c[2] * 255 * f)); return (r << 16) | (gg << 8) | bl; };
+  const late = st.late && stage > 0.7 ? st.late : st.tint;
+  const leaf = (f) => (locked ? 0x1d2433 : mul(late, f)), bud = (f) => (locked ? 0x262f44 : mul(st.bud, f));
+  b.box(0, 0, 0, 0.18 * W, 0.5 * H, 0.18 * W, locked ? 0x1d2433 : 0x6a5a3a);
+  b.box(0, 0.25 * H, 0, 0.9 * W, 0.35 * H, 0.9 * W, leaf(0.72)); b.box(0, 0.55 * H, 0, 0.7 * W, 0.35 * H, 0.7 * W, leaf(0.85)); b.box(0, 0.85 * H, 0, 0.45 * W, 0.35 * H, 0.45 * W, leaf(0.95));
+  b.box(0, 1.15 * H, 0, 0.22 * W, 0.25 * H, 0.22 * W, leaf(1.05));
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; for (const d of [0, 0.35, -0.35]) b.box(Math.sin(a + d) * (d ? 0.42 : 0.5) * W, 0.49 * H, Math.cos(a + d) * (d ? 0.42 : 0.5) * W, (d ? 0.08 : 0.12) * W, 0.05, (d ? 0.32 : 0.42) * W, leaf(0.8), 'm', { tilt: 0.35, yaw: a + d }); }
+  if (stage > 0.45) {
+    const k = Math.min(1, (stage - 0.45) / 0.5), bw = W * (0.4 + k * 0.75);
+    b.box(0, 1.0 * H, 0, 0.32 * bw, 0.55 * H, 0.32 * bw, bud(1)); b.box(0, 1.5 * H, 0, 0.2 * bw, 0.18 * H, 0.2 * bw, bud(0.96));
+    for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) b.box(x * bw, 0.68 * H, z * bw, 0.2 * bw, 0.26 * H, 0.2 * bw, bud(0.92));
+    if (k > 0.5 && !locked) for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.17, 1.12, -0.06], [0.05, 1.4, 0.17], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [0.1, 1.55, 0.02]]) b.box(x * bw, y * H, z * bw, 0.07, 0.07, 0.07, 0xff8a3a);
+    if (st.frost > 0.4 && !locked) for (let q = 0; q < Math.round(st.frost * 10); q++) { const a = q * 2.4; b.box(Math.sin(a) * 0.17 * bw, (1.05 + (q % 4) * 0.12) * H, Math.cos(a) * 0.17 * bw, 0.04, 0.04, 0.04, 0xffffff, 'e'); }
+  }
+}

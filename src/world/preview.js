@@ -16,14 +16,21 @@ export function createPreview(canvas) {
   const mats = makeMaterials();
   const ground = new VB(); ground.box(0, -1, 0, 10, 1, 10, 0x8a5a38); ground.box(0, -1.02, 0, 12, 1, 12, 0x6a4428);
   const base = ground.build(mats); scene.add(base);
-  let fig = null, raf = 0, alive = true;
+  let fig = null, raf = 0, alive = true, spin = false;
   function set(look) {
     if (fig) { fig.traverse((o) => o.geometry?.dispose()); scene.remove(fig); }
     const b = new VB(); M.playerBody(b, look);
     b.at(-0.13, 0.75, 0); M.personLeg(b, M.playerPants(look)); b.at(0.13, 0.75, 0); M.personLeg(b, M.playerPants(look));
     fig = b.build(mats); scene.add(fig);
   }
-  const loop = (t) => { if (!alive) return; if (fig) fig.rotation.y = Math.sin(t / 1400) * 0.7 + 0.35; base.rotation.y = fig?.rotation.y ?? 0; r.render(scene, cam); raf = requestAnimationFrame(loop); };
+  /** Pflanze einer Sorte statt Figur zeigen */
+  function setPlant(st, locked = false) {
+    spin = true;
+    if (fig) { fig.traverse((o) => o.geometry?.dispose()); scene.remove(fig); }
+    const b = new VB(); b.at(0, 0, 0, 0, 1); M.plantModel(b, st, 1, locked);
+    fig = b.build(mats); fig.scale.setScalar(1.95 / (1.7 * 1.47 * st.h)); scene.add(fig);
+  }
+  const loop = (t) => { if (!alive) return; if (fig) fig.rotation.y = spin ? t / 2600 : Math.sin(t / 1400) * 0.7 + 0.35; base.rotation.y = fig?.rotation.y ?? 0; r.render(scene, cam); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
-  return { set, dispose() { alive = false; cancelAnimationFrame(raf); r.dispose(); r.forceContextLoss(); } };
+  return { set, setPlant, dispose() { alive = false; cancelAnimationFrame(raf); r.dispose(); r.forceContextLoss(); } };
 }

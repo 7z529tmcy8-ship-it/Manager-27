@@ -1,5 +1,6 @@
 // Spielstand im Browser (localStorage). Fehler beim Speichern brechen das Spiel nie ab.
 import { newGame } from './economy.js';
+import { setCustom } from './data.js';
 
 export const KEY = 'rif-empire-v1';
 
@@ -19,6 +20,8 @@ export function load(storage = globalThis.localStorage) {
     s.lagen ??= []; s.flags ??= {};
     s.nid ??= 0; for (const n of s.log) { if (!n.id) n.id = ++s.nid; n.cat ??= 'betrieb'; }
     s.readId ??= s.nid;
+    s.custom ??= []; setCustom(s.custom);
+    s.lagen = s.lagen.filter((l) => l.id !== 'pruefung');
     return s;
   } catch { return null; }
 }

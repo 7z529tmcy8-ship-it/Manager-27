@@ -131,3 +131,22 @@ test('Ziele: Einstieg und Belohnung', () => {
   const c = s.cash; s.cash += 1e5; E.buyField(s); const g = checkGoals(s);
   assert.equal(g.id, 'parzelle3'); assert.equal(s.goal, 4); assert.ok(GOALS.length > 10);
 });
+
+test('Kreuzungslabor: neue Sorte mit eigenem Namen, wird gespeichert und geladen', () => {
+  const s = E.newGame(40); s.cash = 50000;
+  const r = E.crossStrains(s, 'beldia', 'skunk1', 'Rif Rakete');
+  assert.ok(r.ok); assert.ok(s.strains.includes(r.strain.id)); assert.equal(s.custom.length, 1);
+  assert.equal(E.crossStrains(s, 'beldia', 'skunk1', 'Rif Rakete').ok, false, 'Name doppelt');
+  assert.ok(E.plantStrain(s, 0, r.strain.id).ok);
+  const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  save(s, st); E.newGame(1); const t = load(st);
+  assert.equal(t.custom[0].name, 'Rif Rakete');
+  assert.ok(E.fieldYield(t, t.fields[0]) > 0);
+});
+
+test('Ernte meldet eine Animation, Haschpresse erhöht den Wert', () => {
+  const s = E.newGame(41); s.fields[0].stage = 0.9999; s.hour = 3;
+  const out = E.tickHour(s); assert.ok(out.some((n) => n.kind === 'anim' && n.field === 0));
+  const a = E.newGame(42); a.cash = 1e5; E.buyUpgrade(a, 'presse'); a.fields[0].stage = 0.9999; a.inventory = 0; a.hour = 3; E.tickHour(a);
+  assert.ok(a.invMult > 0.9 * 1.15);
+});

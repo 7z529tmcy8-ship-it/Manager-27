@@ -1,8 +1,8 @@
 // Bedienoberfläche: Topbar, Status, Meldungen, Navigation, Bottom-Sheets mit Reglern, Ereigniskarten, Menü.
 
-import { icon, plantIcon } from './icons.js';
+import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -31,7 +31,7 @@ export function createUI(api) {
   $('tb-menu').addEventListener('click', () => showMenu());
   $('tb-day').addEventListener('click', () => showMenu());
   $('tb-money').addEventListener('click', () => openTab('finanzen'));
-  $('chip-heat').addEventListener('click', () => toast('Polizei-Aufmerksamkeit: Ab 40 % fährt Streife, ab 92 % droht ein Großeinsatz. Diskretion, Sicherung und legale Geschäfte senken sie.', 'info', 'police', 6000));
+  $('chip-heat').addEventListener('click', () => toast('Polizei-Aufmerksamkeit: Ab 40 % fährt Streife, ab 92 % droht ein Großeinsatz. Diskretion, Sicherung und Tarnfirmen senken sie.', 'info', 'police', 6000));
   $('chip-news').addEventListener('click', () => (tab === 'news' ? closeSheet() : openTab('news')));
   $('toasts').addEventListener('click', () => openTab('news'));
   document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => (tab === b.dataset.tab && !detail ? closeSheet() : openTab(b.dataset.tab))));
@@ -101,6 +101,7 @@ export function createUI(api) {
     render(); showSheet();
   }
   function closeSheet() {
+    stopPv();
     sheet.classList.add('closed'); app.classList.remove('sheet-open'); tab = null; detail = null; api.clearSelection?.();
     document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('on'));
   }
@@ -113,6 +114,7 @@ export function createUI(api) {
   function setHead(title, ic) { $('sheet-h').textContent = title; $('sheet-icon').innerHTML = icon(ic, 24); }
 
   function render() {
+    if (!(tab === 'plantage' && sub.plantage === 'sorten' && book && book !== 'lab')) stopPv?.();
     const s = api.s;
     if (detail) return renderDetail(s);
     const T = { welt: renderWelt, plantage: renderPlantage, finanzen: renderFinanzen, immobilien: renderImmo, personal: renderPersonal, news: renderNews }[tab];
@@ -253,8 +255,8 @@ export function createUI(api) {
 
   function renderPlantage(s) {
     setHead('Plantage', 'plantage');
-    let h = seg('plantage', [['steuerung', 'Steuerung'], ['sorten', 'Sorten'], ['ausbau', 'Ausbau']]);
-    if (sub.plantage === 'sorten') { body.innerHTML = h + strainList(s); return; }
+    let h = seg('plantage', [['steuerung', 'Steuerung'], ['sorten', 'Sortenbuch'], ['ausbau', 'Ausbau']]);
+    if (sub.plantage === 'sorten') { body.innerHTML = h + strainBook(s); bindBook(s); return; }
     if (sub.plantage === 'steuerung') {
       h += `<div class="fields">${s.fields.map((f, i) => `<div>Feld ${i + 1} · ${strainOf(f.strain).name}<b data-v="f${i}"></b><div class="bar"><i data-w="f${i}W"></i></div></div>`).join('')}</div>
         <div class="impact">${imp('Produktion/Tag', 'prod')}${imp('Effizienz', 'eff')}${imp('Qualität → Ziel', 'qTarget')}${imp('Ausrüstung', 'equipDay')}
@@ -276,15 +278,66 @@ export function createUI(api) {
     const t = (v, label) => `<span class="${v > 1.04 ? 'g' : v < 0.96 ? 'b' : ''}">${label} ${Math.round(v * 100)} %</span>`;
     return `<div class="tags"><span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span></div>`;
   }
-  function strainList(s) {
+  // ---------- Sortenbuch und Kreuzungslabor ----------
+  let book = null, pv = null, labA = null, labB = null, labName = '';
+  const stopPv = () => { pv?.dispose(); pv = null; };
+  const bar5 = (label, v, lo, hi, invert) => { const p = Math.max(4, Math.min(100, ((v - lo) / (hi - lo)) * 100)); return `<div class="sb"><span>${label}</span><div class="bar"><i style="width:${p}%;background:${invert ? (p > 60 ? 'var(--bad)' : 'var(--good)') : 'var(--accent)'}"></i></div></div>`; };
+  function strainBook(s) {
+    stopPv();
     const counts = {}; s.fields.forEach((f) => (counts[f.strain] = (counts[f.strain] ?? 0) + 1));
-    return `<p class="small muted" style="margin:0 0 8px">Jede Sorte wächst anders schnell, bringt anderen Ertrag und Preis. Anspruchsvolle Sorten verlieren Ertrag, wenn deine Qualität unter ihrer Stufe liegt. Umpflanzen startet das Wachstum neu.</p>
-      <div class="list">${STRAINS.map((st) => {
-        const have = s.strains.includes(st.id), locked = s.reputation < st.rep;
-        const btn = have ? (counts[st.id] === s.fields.length ? '<span class="small good">überall</span>' : `<button class="btn ghost small" data-act="plant" data-arg="all:${st.id}">Alle Felder</button>`)
-          : locked ? `<span class="small warnc">Ruf ${st.rep}</span>` : `<button class="btn small" data-act="unlock" data-arg="${st.id}" data-cost="${st.cost}">${dh(st.cost)}</button>`;
-        return `<div class="item"><div class="ic">${plantIcon(st.tint, 26, st.h)}</div><div class="grow"><div class="t ell">${st.name} <span class="small muted">· ${st.origin}${counts[st.id] ? ` · ${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : ''}</span></div>${strainTags(s, st)}</div>${btn}</div>`;
+    if (book === 'lab') return labHTML(s);
+    if (book) {
+      const st = strainOf(book), have = s.strains.includes(st.id), locked = !have && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
+      return `<button class="btn ghost small" data-book="">← Sortenbuch</button>
+        <div class="sdetail"><canvas id="st-cv"></canvas><div>
+          <div class="rar" style="color:${rar.color}">${rar.name}</div><h3>${have || !locked ? esc(st.name) : esc(st.name)}</h3><div class="small muted">${esc(st.origin)}</div>
+          <p class="small" style="margin:6px 0 8px;color:#c8d0e2">${esc(st.text)}</p></div></div>
+        <div class="sbars">${bar5('Wachstumszeit', st.growth, 0.7, 1.5, true)}${bar5('Ertrag', st.yield, 0.7, 1.6)}${bar5('Preis', st.price, 0.7, 2.0)}${bar5('Auffälligkeit', st.attn, 0.7, 1.4, true)}${bar5('Anspruch', st.care, 10, 80, true)}</div>
+        ${strainTags(s, st)}
+        <div style="margin-top:10px">${have ? (counts[st.id] === s.fields.length ? '<p class="small good">Wächst auf allen Feldern.</p>' : `<button class="btn wide" data-act="plant" data-arg="all:${st.id}">Auf allen Feldern pflanzen</button>`)
+          : locked ? `<p class="small warnc">Der Saatgut-Händler verkauft erst ab Ruf ${st.rep}.</p>` : `<button class="btn wide" data-act="unlock" data-arg="${st.id}" data-cost="${st.cost}">Saatgut kaufen · ${dh(st.cost)}</button>`}</div>`;
+    }
+    const list = allStrains();
+    const have = list.filter((x) => s.strains.includes(x.id)).length;
+    return `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
+      <div class="sgrid">${list.map((st) => {
+        const own = s.strains.includes(st.id), locked = !own && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
+        return `<button class="scard ${own ? 'own' : ''}" data-book="${st.id}" style="--rc:${rar.color}">${strainIcon(st, 44, locked)}<b>${esc(st.name)}</b><span>${own ? (counts[st.id] ? `${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : 'im Besitz') : locked ? `Ruf ${st.rep}` : dh(st.cost)}</span></button>`;
       }).join('')}</div>`;
+  }
+  function labHTML(s) {
+    const own = s.strains.map(strainOf);
+    labA ??= own[0]?.id; labB ??= own[1]?.id;
+    const A = strainOf(labA), B = strainOf(labB), c = E.crossCost(s);
+    const chips = (sel, key) => `<div class="strain-pick">${own.map((x) => `<button class="${x.id === sel ? 'on' : ''}" data-lab="${key}:${x.id}">${strainIcon(x, 24)}${esc(x.name)}</button>`).join('')}</div>`;
+    const range = (a, b, label) => { const lo = Math.min(a, b), hi = Math.max(a, b); return `<span>${label} ${Math.round(lo * 90)}–${Math.round(hi * 110)} %</span>`; };
+    return `<button class="btn ghost small" data-book="">← Sortenbuch</button>
+      <p class="small muted" style="margin:8px 0">Kreuze zwei deiner Sorten. Die neue Sorte erbt Aussehen und Werte von beiden – mit etwas Zufall. Manchmal wird sie besser als beide Eltern.</p>
+      <div class="sec">Mutterpflanze</div>${chips(labA, 'a')}
+      <div class="sec">Vaterpflanze</div>${chips(labB, 'b')}
+      <div class="tags" style="margin-bottom:10px">${range(A.yield, B.yield, 'Ertrag')}${range(A.price, B.price, 'Preis')}<span>Qualität ab ~${Math.round((A.care + B.care) / 2 + 3)}</span></div>
+      <input class="field-in" id="lab-name" maxlength="24" placeholder="Name der neuen Sorte" value="${esc(labName)}" autocomplete="off">
+      <button class="btn wide" style="margin-top:10px" id="lab-go" data-cost="${c}">Kreuzen · ${dh(c)}</button>`;
+  }
+  function bindBook(s) {
+    body.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => { book = b.dataset.book || null; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-lab]').forEach((b) => b.addEventListener('click', () => { const [k, id] = b.dataset.lab.split(':'); if (k === 'a') labA = id; else labB = id; labName = $('lab-name')?.value ?? labName; render(); }));
+    $('lab-name')?.addEventListener('input', (e) => { labName = e.target.value; });
+    const go = $('lab-go');
+    if (go) go.addEventListener('click', () => {
+      const r = E.crossStrains(s, labA, labB, $('lab-name').value);
+      if (!r.ok) { toast(r.why, 'bad'); return; }
+      labName = ''; api.changed(); api.goalCheck(); showNewStrain(r.strain); book = r.strain.id; render(); updateTop();
+    });
+    const cv = $('st-cv');
+    if (cv && book && book !== 'lab') { const st = strainOf(book); pv = api.preview(cv); pv?.setPlant(st, !s.strains.includes(st.id) && s.reputation < st.rep); }
+  }
+  function showNewStrain(st) {
+    modalHTML(`<div class="newstrain"><div class="rar" style="color:${RARITY.eigen.color}">Neue Sorte gezüchtet</div><canvas id="ns-cv"></canvas>
+      <h3 class="ev-title">${esc(st.name)}</h3><div class="small muted" style="margin-bottom:8px">${esc(st.origin)}</div>${strainTags(api.s, st)}
+      <button class="btn wide" style="margin-top:12px" id="ns-ok">Ins Sortenbuch</button></div>`);
+    const p = api.preview($('ns-cv')); p?.setPlant(st);
+    $('ns-ok').onclick = () => { p?.dispose(); hideModal(); };
   }
   function upgradeRow(s, k, u) {
     const L = s.upgrades[k], next = u.levels[L + 1];
@@ -355,11 +408,11 @@ export function createUI(api) {
     body.innerHTML = `<div class="sec">Dein Anwesen</div>
       <div class="anw"><div class="row"><div class="ic" style="width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center">${icon('hotel', 26)}</div><div class="grow"><b>${au.levels[A].name}</b>${dots(A, au.levels.length - 1)}<div class="small muted">${A ? `Ruf +${(A * 0.12).toFixed(2).replace('.', ',')} pro Tag` : 'Noch ein einfaches Bauernhaus'}</div></div><button class="btn ghost small" data-look="haus">Ansehen</button></div>
         ${an ? `<div class="row" style="margin-top:10px"><div class="grow small muted">Nächste Stufe: <b style="color:var(--text)">${an.name}</b></div><button class="btn small" data-act="up" data-arg="anwesen" data-cost="${an.cost}">${dh(an.cost)}</button></div>` : '<p class="small good" style="margin:8px 0 0">Höchste Stufe – das prächtigste Anwesen im Rif.</p>'}</div>
-      <div class="sec">Geschäfte</div>
+      <div class="sec">Tarnfirmen</div>
       <div class="split"><div class="stat"><span>Besitz</span><b>${owned.length} / ${PROPERTIES.length}</b></div><div class="stat"><span>Einnahmen/Tag</span><b class="good">${dh(total)}</b></div></div>
       <div class="sec">Angebote in Marsa Taziri</div>
       <div class="list">${PROPERTIES.map((p) => propRow(s, p)).join('')}</div>
-      <p class="small muted">Legale Geschäfte bringen sichere Einnahmen und lassen die Aufmerksamkeit schneller sinken. Tippe auf einen Eintrag, um hinzufliegen.</p>`;
+      <p class="small muted">Tarnfirmen bringen sauberes Geld und lassen die Aufmerksamkeit schneller sinken. Tippe auf einen Eintrag, um hinzufliegen.</p>`;
     body.querySelectorAll('[data-prop]').forEach((el) => el.addEventListener('click', () => api.select({ kind: 'property', id: el.dataset.prop }, true)));
     body.querySelector('[data-look]')?.addEventListener('click', () => api.select({ kind: 'building', id: 'haus' }, true));
   }
@@ -403,7 +456,7 @@ export function createUI(api) {
         setHead(`Feld ${d.idx + 1} · ${st.name}`, 'plantage');
         body.innerHTML = `<p class="small muted" style="margin:0 0 6px">${st.text}</p>${strainTags(s, st)}
           <div class="sec">Sorte wechseln</div>
-          <div class="strain-pick">${s.strains.map((id) => { const x = strainOf(id); return `<button class="${id === f.strain ? 'on' : ''}" data-act="plant" data-arg="${d.idx}:${id}">${plantIcon(x.tint, 24, x.h)}${x.name}</button>`; }).join('')}</div>
+          <div class="strain-pick">${s.strains.map((id) => { const x = strainOf(id); return `<button class="${id === f.strain ? 'on' : ''}" data-act="plant" data-arg="${d.idx}:${id}">${strainIcon(x, 24)}${x.name}</button>`; }).join('')}</div>
           <div class="split"><div class="stat"><span>Wachstum</span><b data-v="fStage"></b></div><div class="stat"><span>Ernte in etwa</span><b data-v="fLeft"></b></div>
           <div class="stat"><span>Qualität</span><b data-v="quality"></b></div><div class="stat"><span>Effizienz</span><b data-v="eff"></b></div></div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es unter Plantage → Sorten.</p>`;
@@ -434,6 +487,8 @@ export function createUI(api) {
       <div class="menu-list">
         <div class="toggle"><span>Schatten</span><button class="sw ${api.opts.shadows ? 'on' : ''}" id="m-sh" aria-label="Schatten"></button></div>
         <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
+        <div class="toggle"><span>Ton</span><button class="sw ${api.opts.sound ? 'on' : ''}" id="m-so" aria-label="Ton"></button></div>
+        <div class="toggle"><span>Ziel-Leiste anzeigen</span><button class="sw ${api.opts.goals ? 'on' : ''}" id="m-go" aria-label="Ziel-Leiste"></button></div>
         <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
         <button class="btn ghost wide" id="m-new">Neues Spiel</button>
@@ -442,6 +497,8 @@ export function createUI(api) {
     $('m-sh').onclick = (e) => { api.opts.shadows = !api.opts.shadows; e.target.classList.toggle('on', api.opts.shadows); api.applyOpts(); };
     $('m-hr').onclick = (e) => { api.opts.hires = !api.opts.hires; e.target.classList.toggle('on', api.opts.hires); api.applyOpts(); };
     $('m-help').onclick = showHelp;
+    $('m-so').onclick = (e) => { api.opts.sound = !api.opts.sound; e.target.classList.toggle('on', api.opts.sound); api.applyOpts(); };
+    $('m-go').onclick = (e) => { api.opts.goals = !api.opts.goals; e.target.classList.toggle('on', api.opts.goals); api.applyOpts(); };
     $('m-me').onclick = () => { hideModal(); api.pauseFor('menu', false); showCreator(false); };
     $('m-new').onclick = () => { if (confirm('Neues Spiel starten? Der aktuelle Spielstand geht verloren.')) { hideModal(); api.pauseFor('menu', false); api.newGame(); } };
     $('m-close').onclick = () => { hideModal(); api.pauseFor('menu', false); };

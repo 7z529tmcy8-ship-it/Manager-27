@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,9 +23,9 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0,
+    company: '', player: null, goal: 0, custom: [],
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
-    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0 },
+    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0 },
     workers: [], nextWorkerId: 1,
     properties: {},
     market: { price: BASE_PRICE, demand: 0.66, trend: 0 },
@@ -35,6 +35,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     stats: { harvests: 0, soldKg: 0, events: 0 }, lagen: [], nid: 0, readId: 0,
   };
   for (let i = 0; i < 4; i++) hireWorker(s, true);
+  setCustom(s.custom);
   return s;
 }
 
@@ -157,6 +158,35 @@ export function plantStrain(s, idx, id) {
   return { ok: true };
 }
 
+/** Zwei eigene Sorten kreuzen: Werte und Aussehen mischen sich, mit etwas Zufall. Kosten steigen mit jeder Kreuzung. */
+export const crossCost = (s) => 4000 + (s.custom?.length ?? 0) * 2500;
+export function crossStrains(s, aId, bId, name) {
+  if (aId === bId) return { ok: false, why: 'Wähle zwei verschiedene Sorten.' };
+  if (!s.strains.includes(aId) || !s.strains.includes(bId)) return { ok: false, why: 'Beide Sorten müssen dir gehören.' };
+  if ((s.custom?.length ?? 0) >= 8) return { ok: false, why: 'Dein Labor hat schon 8 eigene Sorten.' };
+  const nm = String(name ?? '').trim().slice(0, 24);
+  if (nm.length < 2) return { ok: false, why: 'Gib der neuen Sorte einen Namen.' };
+  if ([...STRAINS, ...(s.custom ?? [])].some((x) => x.name.toLowerCase() === nm.toLowerCase())) return { ok: false, why: 'Diesen Namen gibt es schon.' };
+  const c = crossCost(s);
+  if (freeCash(s) < c) return { ok: false, why: `Zu wenig freies Geld (${c.toLocaleString('de-DE')} DH).` };
+  pay(s, c, 'kaeufe');
+  const A = strainOf(aId), B = strainOf(bId);
+  const mix = (x, y, spread, lo, hi) => Math.max(lo, Math.min(hi, ((x + y) / 2) * (1 + (rand(s) - 0.4) * spread)));
+  const col = (x, y) => x.map((v, k) => Math.max(0, Math.min(1, (v + y[k]) / 2 + (rand(s) - 0.5) * 0.08)));
+  const late = A.late && B.late ? col(A.late, B.late) : (A.late || B.late) && rand(s) < 0.5 ? (A.late || B.late) : null;
+  const id = `x${Date.now().toString(36)}${Math.floor(rand(s) * 1e4)}`;
+  const st = {
+    id, name: nm, origin: `Kreuzung ${A.name} × ${B.name}`, rarity: 'eigen',
+    growth: mix(A.growth, B.growth, 0.12, 0.7, 1.5), yield: mix(A.yield, B.yield, 0.16, 0.7, 1.6), price: mix(A.price, B.price, 0.16, 0.7, 2.1),
+    attn: mix(A.attn, B.attn, 0.1, 0.7, 1.4), care: Math.round(mix(A.care, B.care, 0.1, 10, 80) + 3), cost: 0, rep: 0,
+    tint: col(A.tint, B.tint), bud: col(A.bud, B.bud), late, h: mix(A.h, B.h, 0.1, 0.7, 1.55), w: mix(A.w, B.w, 0.1, 0.75, 1.35),
+    frost: Math.min(1, Math.max(A.frost, B.frost) * (0.9 + rand(s) * 0.25)), text: `Deine eigene Züchtung aus ${A.name} und ${B.name}.`,
+  };
+  s.custom = [...(s.custom ?? []), st]; setCustom(s.custom); s.strains.push(id);
+  note(s, `Neue Sorte gezüchtet: ${nm} (${A.name} × ${B.name}).`, 'good', 'betrieb');
+  return { ok: true, strain: st };
+}
+
 // ---------- Aktionen ----------
 const CAT_OF = { harvest: 'betrieb', sale: 'markt', day: 'finanzen', good: 'betrieb', bad: 'betrieb', info: 'betrieb', goal: 'betrieb' };
 /** Nachricht in den Verlauf schreiben (Kategorie für den Nachrichten-Bereich) */
@@ -277,10 +307,12 @@ export function tickHour(s) {
       f.stage = 0;
       const yieldKg = fieldYield(s, f);
       const cap = storageCap(s), room = Math.max(0, cap - s.inventory), got = Math.min(room, yieldKg);
-      if (got > 0) s.invMult = (s.inventory * s.invMult + got * st.price) / (s.inventory + got);
+      const press = UPGRADES.presse ? UPGRADES.presse.levels[s.upgrades.presse ?? 0].bonus : 0;
+      if (got > 0) s.invMult = (s.inventory * s.invMult + got * st.price * (1 + press)) / (s.inventory + got);
       s.inventory += got; s.today.harvestKg += got; s.stats.harvests++;
       if (got < yieldKg - 0.5) out.push(note(s, `Lager voll: ${Math.round(yieldKg - got)} kg Ernte verdorben.`, 'bad'));
       else out.push(note(s, `Feld ${i + 1} geerntet: ${Math.round(got)} kg ${st.name} ins Lager.`, 'harvest'));
+      out.push({ kind: 'anim', field: i, kg: got, strain: st.id });
     }
   });
   if (s.halted > 0) s.halted--;
@@ -298,7 +330,7 @@ export function tickHour(s) {
       s.inventory -= kg; s.today.soldKg += kg; s.stats.soldKg += kg;
       gain(s, kg * e.price, 'verkauf');
       s.attention = clamp(s.attention + kg * e.attnSales);
-      out.push(note(s, `${Math.round(kg)} kg an Händler verkauft – ${Math.round(kg * e.price).toLocaleString('de-DE')} DH.`, 'sale'));
+      const sn = note(s, `${Math.round(kg)} kg an Händler verkauft – ${Math.round(kg * e.price).toLocaleString('de-DE')} DH.`, 'sale'); out.push({ ...sn, dh: kg * e.price });
     }
   }
 

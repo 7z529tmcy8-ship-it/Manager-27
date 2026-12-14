@@ -8,18 +8,19 @@ import { createLife } from './world/life.js';
 import { PLACES, HALF } from './world/map.js';
 import { createUI } from './ui/ui.js';
 import { createPreview } from './world/preview.js';
+import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { FIELD_RECTS } from './world/map.js';
 import { load, save, wipe } from './sim/save.js';
-import { PROPERTIES } from './sim/data.js';
+import { PROPERTIES, strainOf } from './sim/data.js';
 
 const HOUR_SEC = 1.25;               // Echtzeit-Sekunden pro Spielstunde bei 1×
 const canvas = document.getElementById('view');
 const OPTS_KEY = 'rif-empire-opts';
-const opts = (() => { try { return { shadows: true, hires: true, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return { shadows: true, hires: true }; } })();
+const opts = (() => { const d = { shadows: true, hires: true, sound: true, goals: true }; try { return { ...d, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return d; } })();
 
 // ---------- Renderer, Szene, Licht ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -78,7 +79,7 @@ const api = {
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => { const g = checkGoals(s); if (g) { ui.toast(s.log[0].text, 'goal', 'star', 4200); save(s); } ui.updateGoal(); },
   hintField: () => { const r = FIELD_RECTS[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
-  showBuild: (id) => { const p = id === 'feld' ? FIELD_RECTS[Math.max(0, s.fields.length - 1)] : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
+  showBuild: (id) => { buildSound(); const p = id === 'feld' ? FIELD_RECTS[Math.max(0, s.fields.length - 1)] : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);
@@ -86,6 +87,8 @@ const ui = createUI(api);
 function applyOpts() {
   try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch { /* egal */ }
   renderer.shadowMap.enabled = opts.shadows;
+  setSound(opts.sound);
+  document.getElementById('status').classList.toggle('no-goal', !opts.goals);
   sun.castShadow = opts.shadows;
   scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   resize();
@@ -219,6 +222,28 @@ function updateMarker() {
   marker.style.transform = `translate(${(proj.x * 0.5 + 0.5) * innerWidth}px, ${(-proj.y * 0.5 + 0.5) * innerHeight}px)`;
 }
 
+// ---------- Schwebende Zahlen (Ernte, Verkauf) ----------
+const labels = [];
+const nearFarm = () => Math.hypot(cam.x - FARM_C.x, cam.z - FARM_C.z) < 90 && cam.dist < 200;
+const soundVol = () => Math.max(0.35, Math.min(1, 140 / cam.dist));
+function floatLabel(x, y, z, text, kind, delay) {
+  const el = document.createElement('div'); el.className = `float-label ${kind}`; el.textContent = text;
+  document.getElementById('app').appendChild(el);
+  labels.push({ el, p: new THREE.Vector3(x, y, z), t: -delay, dur: 2.2 });
+}
+function updateLabels(dt) {
+  for (let i = labels.length - 1; i >= 0; i--) {
+    const L = labels[i]; L.t += dt;
+    if (L.t >= L.dur) { L.el.remove(); labels.splice(i, 1); continue; }
+    if (L.t < 0) { L.el.style.opacity = 0; continue; }
+    proj.copy(L.p); proj.y += L.t * 2.2; proj.project(camera);
+    const u = L.t / L.dur;
+    L.el.style.opacity = u < 0.15 ? u / 0.15 : u > 0.7 ? (1 - u) / 0.3 : 1;
+    L.el.style.transform = `translate(${(proj.x * 0.5 + 0.5) * innerWidth}px, ${(-proj.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -50%) scale(${u < 0.12 ? 0.6 + u / 0.12 * 0.5 : 1.1 - Math.min(0.1, (u - 0.12))})`;
+    if (proj.z > 1) L.el.style.opacity = 0;
+  }
+}
+
 // ---------- Größe ----------
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, opts.hires ? 2 : 1);
@@ -253,7 +278,11 @@ function step(now) {
       acc -= HOUR_SEC;
       const notes = simHour(s);
       // Nur kurze, nicht blockierende Hinweise für Ernstes – alles andere landet still im Nachrichten-Bereich
-      for (const n of notes) if (n.kind === 'bad' || n.kind === 'warn') ui.toast(n.text, n.kind, undefined, 3000);
+      for (const n of notes) {
+        if (n.kind === 'bad' || n.kind === 'warn') ui.toast(n.text, n.kind, undefined, 3000);
+        if (n.kind === 'anim') { farm.harvestFx(n.field, n.strain); const r = farm.fieldCenter(n.field); floatLabel(r.x, 5, r.z, `+${Math.round(n.kg)} kg ${strainOf(n.strain).name}`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); }
+        if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); }
+      }
       api.goalCheck();
       dirty = true;
       if (s.bankrupt) { save(s); ui.showBankrupt(s); break; }
@@ -266,6 +295,9 @@ function step(now) {
   world.waterMat.userData.time.value = now / 1000;
   life.update(dt, s, sp, cam);
   plantT -= dt; if (plantT <= 0) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
+  const arrived = farm.update(dt, now / 1000, s);
+  if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
+  updateLabels(dt);
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); }
   updateMarker();
   renderer.render(scene, camera);

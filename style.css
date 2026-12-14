@@ -249,3 +249,30 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 .feed .muted2 { color: #aeb8cc; }
 .anw { background: var(--card); border-radius: 13px; padding: 12px; margin-bottom: 4px; }
 .anw .row b { font-size: 15px; }
+
+/* Schwebende Zahlen */
+.float-label { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; font-weight: 800; font-size: 17px; letter-spacing: .02em; color: #fff;
+  padding: 4px 10px; border-radius: 10px; background: rgba(25,35,56,0.82); border: 2px solid var(--outline); white-space: nowrap; will-change: transform, opacity; }
+.float-label.harvest { color: #b8f08a; } .float-label.money { color: #ffd65a; }
+#status.no-goal .goal { visibility: hidden; }
+
+/* Sortenbuch */
+.sgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.scard { background: var(--card); border-radius: 12px; padding: 8px 6px 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; border-top: 3px solid var(--rc); text-align: center; min-width: 0; }
+.scard .vi { width: 44px; height: 44px; }
+.scard b { font-size: 11.5px; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scard span { font-size: 10.5px; color: var(--muted); }
+.scard.own span { color: var(--good); }
+.scard:active { transform: scale(0.96); }
+.lab-btn { text-align: left; border: 1px dashed var(--accent); }
+.lab-btn b { font-size: 13px; color: var(--accent); }
+.sdetail { display: grid; grid-template-columns: 120px 1fr; gap: 12px; margin-top: 8px; align-items: start; }
+.sdetail canvas { width: 120px; height: 150px; border-radius: 13px; background: var(--card2); }
+.sdetail h3 { margin: 2px 0 0; font-size: 18px; }
+.rar { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.sbars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 4px 0 8px; }
+.sb span { font-size: 11px; color: var(--muted); }
+.sb .bar { height: 5px; margin-top: 2px; }
+.newstrain { text-align: center; }
+.newstrain canvas { width: 160px; height: 200px; border-radius: 14px; background: var(--card2); margin: 8px auto; display: block; }
+.newstrain .tags { justify-content: center; }

@@ -111,3 +111,21 @@ export function personIcon(a, LOOK, size = 120) {
   else v.push([1, H, 0, hair], [2, H, 0, hair], [1, H, 1, hair], [2, H, 1, hair]);
   return render(v, size);
 }
+
+/** Sorten-Icon: Blattfarbe, Blüten in Sortenfarbe; gesperrt = Silhouette */
+export function strainIcon(st, size = 28, locked = false) {
+  const k = `st:${st.id}:${size}:${locked}:${st.tint}:${st.bud}`;
+  if (cache.has(k)) return cache.get(k);
+  const hexOf = (c, f) => '#' + c.map((v) => Math.min(255, Math.round(v * 255 * f)).toString(16).padStart(2, '0')).join('');
+  const leaf = (f) => (locked ? '#2a3348' : hexOf(st.late ?? st.tint, f)), bud = (f) => (locked ? '#323c54' : hexOf(st.bud, f));
+  const H = st.h > 1.15 ? 6 : st.h < 0.9 ? 4 : 5, wide = st.w > 1.12;
+  const v = [...box(0, 0, 0, 2, 0, 2, locked ? '#1d2433' : '#8a5a38'), [1, 1, 1, locked ? '#2a3348' : '#5a4a2a']];
+  for (let y = 2; y < H; y++) {
+    v.push([1, y, 1, leaf(0.9 + y * 0.03)]);
+    if (y < H - 1 || wide) v.push([0, y, 1, leaf(0.8)], [2, y, 1, leaf(0.85)], [1, y, 0, leaf(0.75)], [1, y, 2, leaf(0.95)]);
+    if (y >= H - 2) v.push([0, y, 1, bud(0.95)], [2, y, 1, bud(1)]);
+  }
+  v.push([1, H, 1, bud(1.05)], [1, H + 1, 1, bud(1.12)]);
+  if (!locked) v.push([2, H, 1, '#ff8a3a']);
+  const svg = render(v, size); cache.set(k, svg); return svg;
+}

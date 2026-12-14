@@ -10,7 +10,7 @@ const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
 export const SPOTS = {
   haus: { x: -46, z: -36 }, lager: { x: -48, z: -10 }, trockner: { x: -47, z: 14 }, werkstatt: { x: -38, z: 28 },
-  unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 },
+  unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 },
 };
 
 export function createFarm(mats, root) {
@@ -18,50 +18,191 @@ export function createFarm(mats, root) {
   let built = null, sig = '';
   const pickables = [];
 
-  // Pflanzen-Instanzen: eine Geometrie, Höhe per Skalierung
-  const pb = new VB(); pb.at(0, 0, 0, 0, 1);
+  // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
   // Graustufen – die Farbe kommt pro Sorte als Instanzfarbe dazu
+  const pb = new VB(); pb.at(0, 0, 0, 0, 1);
   pb.box(0, 0, 0, 0.18, 0.5, 0.18, 0x9a9a8a);
   pb.box(0, 0.25, 0, 0.9, 0.35, 0.9, 0xb8b8b8); pb.box(0, 0.55, 0, 0.7, 0.35, 0.7, 0xd8d8d8); pb.box(0, 0.85, 0, 0.45, 0.35, 0.45, 0xf0f0f0);
   pb.box(0, 1.15, 0, 0.22, 0.25, 0.22, 0xffffff);
+  // Blätter mit Fingern an den Seiten (gefächert)
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; pb.box(Math.sin(a) * 0.5, 0.5, Math.cos(a) * 0.5, 0.12, 0.05, 0.42, 0xc8c8c8, 'm', { tilt: 0.35, yaw: a }); pb.box(Math.sin(a + 0.35) * 0.42, 0.48, Math.cos(a + 0.35) * 0.42, 0.08, 0.05, 0.32, 0xc0c0c0, 'm', { tilt: 0.35, yaw: a + 0.35 }); pb.box(Math.sin(a - 0.35) * 0.42, 0.48, Math.cos(a - 0.35) * 0.42, 0.08, 0.05, 0.32, 0xc0c0c0, 'm', { tilt: 0.35, yaw: a - 0.35 }); }
   const plantGeo = pb.geometry();
+  const bb = new VB(); bb.at(0, 0, 0, 0, 1);
+  bb.box(0, 1.0, 0, 0.32, 0.55, 0.32, 0xffffff); bb.box(0, 1.5, 0, 0.2, 0.18, 0.2, 0xf4f4f4);
+  for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) bb.box(x, 0.68, z, 0.2, 0.26, 0.2, 0xf0f0f0);
+  for (const [x, z] of [[0.24, 0.24], [-0.24, 0.24], [0.24, -0.24], [-0.24, -0.24]]) bb.box(x, 0.4, z, 0.15, 0.2, 0.15, 0xe8e8e8);
+  const budGeo = bb.geometry();
+  const hb = new VB(); hb.at(0, 0, 0, 0, 1);
+  for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.17, 1.12, -0.06], [0.05, 1.4, 0.17], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [-0.08, 0.8, -0.33], [0.1, 1.55, 0.02]]) hb.box(x, y, z, 0.07, 0.07, 0.07, 0xff8a3a);
+  const hairGeo = hb.geometry();
   const plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-  const perRow = [], plantsPerField = [];
+  const budMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+  const hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  const plantsPerField = [], offset = [];
+  let total = 0;
   for (const r of FIELD_RECTS) {
     const pts = [];
-    for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.5) for (let x = r.x - r.w / 2 + 1; x < r.x + r.w / 2 - 0.5; x += 1.1) pts.push([x + ((z * 7) % 1) * 0.2, z]);
-    plantsPerField.push(pts); perRow.push(pts.length);
+    for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.5) for (let x = r.x - r.w / 2 + 1; x < r.x + r.w / 2 - 0.5; x += 1.1) pts.push([x + ((z * 7) % 1) * 0.2, z, (x - (r.x - r.w / 2)) / r.w, (z - (r.z - r.d / 2)) / r.d]);
+    plantsPerField.push(pts); offset.push(total); total += pts.length;
   }
-  const total = perRow.reduce((a, b) => a + b, 0);
-  const plants = new THREE.InstancedMesh(plantGeo, plantMat, total);
-  plants.castShadow = true; plants.receiveShadow = true;
-  plants.frustumCulled = false;
-  group.add(plants);
-  const tmp = new THREE.Object3D(), tint = new THREE.Color();
+  const mk = (geo, mat, shadow) => { const m = new THREE.InstancedMesh(geo, mat, total); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
+  const plants = mk(plantGeo, plantMat, true), buds = mk(budGeo, budMat, true), hairs = mk(hairGeo, hairMat, false);
+  const tmp = new THREE.Object3D(), tint = new THREE.Color(), tint2 = new THREE.Color();
+  const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-  const colored = [];
+  // Glitzernder Frost auf reifen Blüten
+  const NF = 700, fpos = new Float32Array(NF * 3);
+  const fgeo = new THREE.BufferGeometry(); fgeo.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
+  const frost = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+  frost.frustumCulled = false; group.add(frost);
+
+  const anims = [];         // laufende Ernte-Wellen je Feld
+  let lastS = null;
+  /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */
+  function drawField(s, f, time, ov) {
+    const owned = f < s.fields.length;
+    const pts = plantsPerField[f], o = offset[f];
+    for (let i = 0; i < pts.length; i++) {
+      const k = o + i, v = ((i * 2654435761) >>> 0) % 1000 / 1000;
+      let stage = owned ? s.fields[f].stage : 0, look = strainOf(owned ? s.fields[f].strain : 'beldia'), pop = 1;
+      if (ov) {
+        const reach = ov.t / ov.dur * 1.15 - (pts[i][2] * 0.82 + pts[i][3] * 0.18);
+        if (reach < 0) { stage = 1; look = strainOf(ov.strain); }
+        else if (reach < 0.07) { stage = 1; look = strainOf(ov.strain); pop = 1 + Math.sin(reach / 0.07 * Math.PI) * 0.25 - reach / 0.07; if (!ov.popped[i]) { ov.popped[i] = 1; spawnPlantBurst(pts[i][0], pts[i][1], look, i % 3 === 0); } }
+      }
+      const g = owned ? (0.12 + Math.min(1, stage * 1.05) * (1.15 + v * 0.45)) * Math.max(0, pop) : 0;
+      const w = (0.55 + g * 0.55) * look.w, show = owned && g > 0.01;
+      tmp.position.set(pts[i][0], Y, pts[i][1]);
+      tmp.rotation.set(0, v * 6, Math.sin(time * 1.4 + pts[i][0] * 0.4) * 0.05 * g);
+      tmp.scale.set(show ? w : 0.001, show ? g * look.h : 0.001, show ? w : 0.001);
+      tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix);
+      const bloom = show ? smooth(0.45, 0.95, stage) : 0;
+      tmp.scale.set(bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001, show ? g * look.h : 0.001, bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001);
+      tmp.updateMatrix(); buds.setMatrixAt(k, tmp.matrix);
+      if (bloom < 0.55) tmp.scale.set(0.001, 0.001, 0.001);
+      tmp.updateMatrix(); hairs.setMatrixAt(k, tmp.matrix);
+      // Farbe: Blätter färben sich zur Ernte hin (z. B. lila), Blüten in Sortenfarbe
+      const j = 0.9 + v * 0.2, late = look.late ? smooth(0.6, 0.97, stage) : 0, yel = smooth(0.85, 1, stage) * 0.12;
+      const c = look.tint, L = look.late ?? c;
+      tint.setRGB((c[0] + (L[0] - c[0]) * late) * j + yel * 0.5, (c[1] + (L[1] - c[1]) * late) * j + yel * 0.3, (c[2] + (L[2] - c[2]) * late) * j).convertSRGBToLinear();
+      plants.setColorAt(k, tint);
+      const b = look.bud, bj = 0.92 + v * 0.16;
+      tint2.setRGB(Math.min(1, b[0] * bj), Math.min(1, b[1] * bj), Math.min(1, b[2] * bj)).convertSRGBToLinear();
+      buds.setColorAt(k, tint2);
+    }
+  }
+  function flush() {
+    for (const m of [plants, buds, hairs]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
   function updatePlants(s, time = 0) {
-    let k = 0;
-    for (let f = 0; f < FIELD_SLOTS; f++) {
-      const owned = f < s.fields.length, st = owned ? s.fields[f].stage : 0;
-      const look = strainOf(owned ? s.fields[f].strain : 'beldia');
-      const recolor = colored[f] !== look.id;
-      colored[f] = look.id;
-      const pts = plantsPerField[f];
-      for (let i = 0; i < pts.length; i++, k++) {
-        const v = ((i * 2654435761) >>> 0) % 1000 / 1000;
-        const g = owned ? 0.12 + Math.min(1, st * 1.05) * (1.15 + v * 0.45) : 0;
-        const w = (0.55 + g * 0.55) * look.w;
-        tmp.position.set(pts[i][0], Y, pts[i][1]);
-        tmp.rotation.set(0, v * 6, Math.sin(time * 1.4 + pts[i][0] * 0.4) * 0.04 * g);
-        tmp.scale.set(owned ? w : 0.001, owned ? g * look.h : 0.001, owned ? w : 0.001);
-        tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix);
-        if (recolor) { const j = 0.9 + v * 0.2; tint.setRGB(look.tint[0] * j, look.tint[1] * j, look.tint[2] * j).convertSRGBToLinear(); plants.setColorAt(k, tint); }
+    lastS = s;
+    for (let f = 0; f < FIELD_SLOTS; f++) if (!anims[f]) drawField(s, f, time);
+    flush();
+    // Frost: zufällige Funkelpunkte über reifen Blüten
+    let n = 0;
+    for (let f = 0; f < s.fields.length && n < NF; f++) {
+      const st = s.fields[f].stage, look = strainOf(s.fields[f].strain);
+      if (st < 0.75) continue;
+      const pts = plantsPerField[f], want = Math.floor(pts.length * look.frost * 0.35 * smooth(0.75, 1, st));
+      for (let q = 0; q < want && n < NF; q++) {
+        const p = pts[Math.floor(Math.random() * pts.length)], h = (0.12 + Math.min(1, st) * 1.4) * look.h;
+        fpos[n * 3] = p[0] + (Math.random() - 0.5) * 0.4; fpos[n * 3 + 1] = Y + h * (0.75 + Math.random() * 0.4); fpos[n * 3 + 2] = p[1] + (Math.random() - 0.5) * 0.4; n++;
       }
     }
-    plants.instanceMatrix.needsUpdate = true;
-    if (plants.instanceColor) plants.instanceColor.needsUpdate = true;
+    fgeo.setDrawRange(0, n); fgeo.attributes.position.needsUpdate = true;
   }
+
+  // ---------- Partikel: Blätter, fliegende Blüten, Funken ----------
+  const NP = 1400;
+  const pgeo = new THREE.BoxGeometry(1, 1, 1);
+  const parts = new THREE.InstancedMesh(pgeo, new THREE.MeshStandardMaterial({ roughness: 0.7 }), NP);
+  parts.frustumCulled = false; parts.castShadow = false; group.add(parts);
+  const P = Array.from({ length: NP }, () => ({ life: 0 }));
+  let pi = 0;
+  const pc = new THREE.Color();
+  for (let k = 0; k < NP; k++) { tmp.position.set(0, -50, 0); tmp.scale.setScalar(0.001); tmp.updateMatrix(); parts.setMatrixAt(k, tmp.matrix); parts.setColorAt(k, pc.set(0xffffff)); }
+  function spawn(o) { const k = pi, p = P[k]; pi = (pi + 1) % NP; Object.assign(p, { t: 0, delay: 0, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 10 }, o); pc.setRGB(...o.col).convertSRGBToLinear(); parts.setColorAt(k, pc); parts.instanceColor.needsUpdate = true; }
+  let target = { x: SPOTS.lager.x, z: SPOTS.lager.z };
+  function spawnPlantBurst(x, z, look, fly) {
+    const top = Y + 1.3 * look.h;
+    for (let q = 0; q < 2; q++) spawn({ mode: 0, x, y: top - 0.3, z, vx: (Math.random() - 0.5) * 2.4, vy: 2.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 2.4, life: 0.9 + Math.random() * 0.4, size: 0.16 + Math.random() * 0.08, col: look.tint });
+    if (fly) spawn({ mode: 1, x, y: top, z, sx: x, sy: top, sz: z, life: 1.1 + Math.random() * 0.5, size: 0.22, col: look.bud, delay: Math.random() * 0.25 });
+  }
+  function updateParticles(dt) {
+    let arrivals = 0;
+    for (let k = 0; k < NP; k++) {
+      const p = P[k];
+      if (p.life <= 0) continue;
+      if (p.delay > 0) { p.delay -= dt; continue; }
+      p.t += dt; p.rot += p.spin * dt;
+      let sc = p.size;
+      if (p.mode === 0) {
+        p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        if (p.y < Y + 0.05) { p.y = Y + 0.05; p.vx *= 0.5; p.vz *= 0.5; p.vy = 0; }
+        sc *= Math.min(1, (p.life - p.t) * 3);
+      } else if (p.mode === 1) {
+        // Bogen zum Trockenhaus / Lager
+        const u = Math.min(1, p.t / p.life), e = u * u * (3 - 2 * u);
+        p.x = p.sx + (target.x - p.sx) * e; p.z = p.sz + (target.z - p.sz) * e; p.y = p.sy + (Y + 4 - p.sy) * e + Math.sin(u * Math.PI) * 9;
+        if (u >= 1) { p.life = 0; arrivals++; for (let q = 0; q < 2; q++) spawn({ mode: 2, x: target.x, y: Y + 4, z: target.z, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 4, life: 0.45, size: 0.12, col: [1, 0.92, 0.6] }); }
+      } else { p.vy -= 6 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; sc *= 1 - p.t / p.life; }
+      if (p.mode !== 1 && p.t >= p.life) { p.life = 0; sc = 0.001; }
+      tmp.position.set(p.x, p.y, p.z); tmp.rotation.set(p.rot, p.rot * 0.7, 0); tmp.scale.setScalar(Math.max(0.001, sc));
+      if (p.life <= 0 && p.mode === 1) tmp.scale.setScalar(0.001);
+      tmp.updateMatrix(); parts.setMatrixAt(k, tmp.matrix);
+    }
+    parts.instanceMatrix.needsUpdate = true;
+    return arrivals;
+  }
+
+  // ---------- Lagerbestand: Ballen und Hasch-Platten auf Paletten ----------
+  const NS = 150, STACK0 = { x: -39.5, z: -16 };
+  const sb = new VB(); sb.at(0, 0, 0, 0, 1); sb.box(0, 0, 0, 0.9, 0.42, 0.6, 0xffffff); sb.box(0, 0.42, 0, 0.92, 0.04, 0.62, 0xd8d8d8);
+  const stock = new THREE.InstancedMesh(sb.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), NS);
+  stock.castShadow = true; stock.receiveShadow = true; stock.frustumCulled = false; group.add(stock);
+  const stockScale = new Float32Array(NS);
+  const slot = (k) => { const pal = Math.floor(k / 50), r = k % 50, layer = Math.floor(r / 10), c = r % 10; return [STACK0.x + (c % 2) * 0.95 + pal * 2.4, Y + 0.18 + layer * 0.47, STACK0.z + Math.floor(c / 2) * 0.65 + 0.3]; };
+  for (let k = 0; k < NS; k++) { const pal = Math.floor(k / 50); pc.set(k % 7 < 3 ? 0x6a4a2e : 0x8a8a4a); stock.setColorAt(k, pc); }
+  function updateStock(s, dt) {
+    const want = Math.min(NS, Math.round(s.inventory / 10));
+    const plateShare = (s.upgrades.presse ?? 0) * 0.4;
+    let changed = false;
+    for (let k = 0; k < NS; k++) {
+      const goal = k < want ? 1 : 0, cur = stockScale[k];
+      if (cur === goal) continue;
+      stockScale[k] = goal ? Math.min(1, cur + dt * 4) : Math.max(0, cur - dt * 5);
+      const e = goal ? stockScale[k] + Math.sin(stockScale[k] * Math.PI) * 0.25 : stockScale[k];
+      const [x, y, z] = slot(k), plate = ((k * 37) % 100) / 100 < plateShare;
+      tmp.position.set(x, y + (goal ? (1 - stockScale[k]) * 1.2 : 0), z); tmp.rotation.set(0, 0, 0);
+      tmp.scale.set(Math.max(0.001, e), Math.max(0.001, e) * (plate ? 0.45 : 1), Math.max(0.001, e));
+      tmp.updateMatrix(); stock.setMatrixAt(k, tmp.matrix);
+      if (cur === 0 && goal) { stock.setColorAt(k, pc.set(plate ? 0x5a3a22 : [0x8a8a4a, 0x7a8a42, 0x9a8a52][k % 3])); stock.instanceColor.needsUpdate = true; }
+      changed = true;
+    }
+    if (changed) stock.instanceMatrix.needsUpdate = true;
+  }
+  for (let k = 0; k < NS; k++) { tmp.position.set(0, -50, 0); tmp.scale.setScalar(0.001); tmp.updateMatrix(); stock.setMatrixAt(k, tmp.matrix); }
+
+  /** Ernte-Animation starten (die Ernte selbst ist schon passiert) */
+  function harvestFx(f, strain) {
+    if (f >= FIELD_SLOTS) return;
+    anims[f] = { t: 0, dur: 2.6, strain, popped: new Uint8Array(plantsPerField[f].length) };
+  }
+  /** Jedes Bild: Wellen, Partikel, Lagerstapel. Gibt zurück, wie viele Blüten gerade angekommen sind (für Ton). */
+  function update(dt, time, s) {
+    target = s.upgrades.trockner > 0 ? { x: SPOTS.trockner.x + 2, z: SPOTS.trockner.z } : { x: SPOTS.lager.x + 5, z: SPOTS.lager.z };
+    let any = false;
+    for (let f = 0; f < FIELD_SLOTS; f++) {
+      const a = anims[f]; if (!a) continue;
+      a.t += dt; any = true;
+      drawField(s, f, time, a.t < a.dur * 1.25 ? a : null);
+      if (a.t >= a.dur * 1.25) anims[f] = null;
+    }
+    if (any) flush();
+    updateStock(s, dt);
+    return updateParticles(dt);
+  }
+  const fieldCenter = (f) => FIELD_RECTS[f];
 
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
@@ -197,6 +338,21 @@ export function createFarm(mats, root) {
       }
       pickGroup(b, { kind: 'building', id: 'bewaesserung' });
     }
+    // Haschpresse
+    if ((u.presse ?? 0) > 0) {
+      const b = new VB(), p = SPOTS.presse, L = u.presse;
+      b.at(p.x, Y, p.z, 0);
+      M.adobeHouse(b, L === 1 ? 20 : 26, 18, 1, 0xbd9a62, 88);
+      b.box(0, 0, 9.2, 8, 8, 0.4, 0x3a2a20);
+      b.at(p.x + (L === 1 ? 3.8 : 4.6), Y, p.z, 0);
+      b.box(0, 0, 0, 5, 1, 5, 0x5a5a5a, 'c'); b.box(-1.8, 1, 0, 0.6, 7, 0.6, 0x9a9a92, 'c'); b.box(1.8, 1, 0, 0.6, 7, 0.6, 0x9a9a92, 'c');
+      b.box(0, 7.5, 0, 5, 1, 2, 0x9a9a92, 'c'); b.box(0, 4.5, 0, 0.8, 3, 0.8, 0xc0c0b8, 'c'); b.box(0, 3.2, 0, 3.6, 0.8, 3.6, 0x7a7a72, 'c');
+      for (let k = 0; k < (L === 1 ? 4 : 8); k++) b.box(-1 + (k % 2) * 2.2, 1 + Math.floor(k / 2) * 0.55, 3.8, 2, 0.5, 1.4, 0x5a3a22);
+      if (L === 2) { b.at(p.x - 4, Y, p.z + 5, 0); b.box(0, 0, 0, 4, 3, 4, 0x8a6440); b.box(0, 3, 0, 4.4, 0.4, 4.4, 0x5a3a22); }
+      pickGroup(b, { kind: 'building', id: 'presse' });
+    }
+    // Paletten unter dem Lagerbestand
+    { const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } built.add(b.build(mats)); }
     // Sicherung: Mauer, Tor, Wachtürme
     {
       const b = new VB(), L = u.sicherung;
@@ -248,5 +404,5 @@ export function createFarm(mats, root) {
     return true;
   }
 
-  return { group, rebuild, updatePlants, pickables, plants };
+  return { group, rebuild, updatePlants, pickables, plants, harvestFx, update, fieldCenter, anims };
 }

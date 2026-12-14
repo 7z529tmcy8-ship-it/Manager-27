@@ -57,6 +57,12 @@ export const UPGRADES = {
     levels: [{ cost: 0, name: 'Bauernhaus' }, { cost: 24000, name: 'Landhaus mit Terrasse' }, { cost: 65000, name: 'Villa mit Pool' }, { cost: 160000, name: 'Luxus-Anwesen mit Hubschrauber' }],
     effect: (l) => l.name,
   },
+  presse: {
+    name: 'Haschpresse', icon: 'crate',
+    text: 'Ein Teil der Ernte wird gesiebt und zu Platten gepresst. Platten bringen deutlich mehr pro Kilo.',
+    levels: [{ cost: 0, bonus: 0 }, { cost: 9000, bonus: 0.2 }, { cost: 22000, bonus: 0.4 }],
+    effect: (l) => (l.bonus ? `+${Math.round(l.bonus * 100)} % Wert der Ernte` : 'Keine Presse'),
+  },
   sicherung: {
     name: 'Sicherung', icon: 'shield',
     text: 'Mauer, Tor und Wachtürme. Weniger neugierige Blicke, Schutz vor Sabotage.',
@@ -68,7 +74,7 @@ export const UPGRADES = {
 // Immobilien in der Welt. income = DH pro Tag (Grundwert), upkeep = DH pro Tag.
 export const PROPERTIES = [
   { id: 'dorfhaus', name: 'Wohnhaus in Taziri', kind: 'Wohnhaus', price: 16000, income: 230, upkeep: 30, minRep: 0,
-    text: 'Zwei Etagen, Dachterrasse, zuverlässige Mieter. Kleine, sichere Einnahme.' },
+    text: 'Zwei Etagen, Dachterrasse, zuverlässige Mieter. Über die Miete fließt sauberes Geld.' },
   { id: 'marktstand', name: 'Stand am Souk', kind: 'Handel', price: 11000, income: 210, upkeep: 40, minRep: 0, repFactor: true,
     text: 'Gewürze und Trockenfrüchte. Läuft besser, je bekannter du bist.' },
   { id: 'werkstatt_dorf', name: 'Garage an der Landstraße', kind: 'Garage', price: 36000, income: 610, upkeep: 120, minRep: 30,
@@ -90,34 +96,65 @@ export const LAST_INITIALS = 'ABBEFHKLMNORSTZ';
 export const ROLES = ['Feldarbeit', 'Feldarbeit', 'Feldarbeit', 'Ernte', 'Bewässerung', 'Lager', 'Technik'];
 
 // Sorten: growth = Dauer (1 = 5 Tage), yield = Ertrag, price = Preis, attn = Auffälligkeit, care = nötige Qualität für vollen Ertrag.
-// Aussehen: tint = Farbton der Pflanze (RGB 0–1), h = Höhe, w = Breite. Werte sind reine Spielmechanik.
+// Aussehen: tint = Blattfarbe, bud = Blütenfarbe, late = Blattfarbe kurz vor der Ernte (z. B. lila), h = Höhe, w = Breite,
+// frost = wie stark die Blüten glitzern. Werte sind reine Spielmechanik.
+export const RARITY = {
+  gewoehnlich: { name: 'Gewöhnlich', color: '#9aa6c0' }, selten: { name: 'Selten', color: '#4aa8ff' },
+  episch: { name: 'Episch', color: '#b469ff' }, legendaer: { name: 'Legendär', color: '#f4b23a' }, eigen: { name: 'Eigene Kreuzung', color: '#ff5a3c' },
+};
+const S = (id, name, origin, rarity, [growth, yld, price, attn, care], [cost, rep], tint, bud, late, h, w, frost, text) =>
+  ({ id, name, origin, rarity, growth, yield: yld, price, attn, care, cost, rep, tint, bud, late, h, w, frost, text });
 export const STRAINS = [
-  { id: 'beldia', name: 'Beldia', origin: 'Marokkanische Landsorte', growth: 1.0, yield: 1.0, price: 0.9, attn: 0.8, care: 20, cost: 0, rep: 0, tint: [0.38, 0.66, 0.22], h: 1.0, w: 1.0,
-    text: 'Die alte Sorte des Rif. Genügsam, unauffällig, solider Preis.' },
-  { id: 'khardala', name: 'Khardala', origin: 'Rif-Hybride', growth: 0.85, yield: 1.35, price: 0.75, attn: 1.15, care: 15, cost: 0, rep: 0, tint: [0.47, 0.74, 0.2], h: 1.1, w: 1.15,
-    text: 'Wächst schnell und üppig, bringt aber pro Kilo wenig.' },
-  { id: 'skunk1', name: 'Skunk #1', origin: 'Klassiker', growth: 0.9, yield: 1.15, price: 1.0, attn: 1.3, care: 30, cost: 0, rep: 0, tint: [0.3, 0.56, 0.2], h: 0.95, w: 1.1,
-    text: 'Zuverlässig und ertragreich – fällt aber auf.' },
-  { id: 'northern', name: 'Northern Lights', origin: 'Indica', growth: 0.8, yield: 1.0, price: 1.1, attn: 0.9, care: 35, cost: 4500, rep: 0, tint: [0.2, 0.48, 0.27], h: 0.8, w: 1.25,
-    text: 'Kompakt und schnell. Ideal, um mehr Ernten pro Monat zu schaffen.' },
-  { id: 'critical', name: 'Critical', origin: 'Hybride', growth: 0.85, yield: 1.4, price: 0.95, attn: 1.2, care: 35, cost: 6500, rep: 10, tint: [0.42, 0.7, 0.16], h: 0.95, w: 1.2,
-    text: 'Massenware mit Riesenertrag. Braucht viel Lagerplatz.' },
-  { id: 'widow', name: 'White Widow', origin: 'Hybride', growth: 1.0, yield: 1.1, price: 1.25, attn: 1.0, care: 45, cost: 8000, rep: 25, tint: [0.66, 0.84, 0.62], h: 1.0, w: 1.05,
-    text: 'Weiß überzuckerte Spitzen. Bei Händlern sehr gefragt.' },
-  { id: 'lemon', name: 'Lemon Haze', origin: 'Sativa', growth: 1.2, yield: 1.1, price: 1.42, attn: 1.05, care: 50, cost: 12000, rep: 30, tint: [0.66, 0.8, 0.14], h: 1.3, w: 0.85,
-    text: 'Hoch, hell und zitronengelb. Langsamer, aber teuer.' },
-  { id: 'amnesia', name: 'Amnesia Haze', origin: 'Sativa', growth: 1.35, yield: 1.25, price: 1.45, attn: 1.1, care: 55, cost: 13500, rep: 35, tint: [0.4, 0.7, 0.24], h: 1.45, w: 0.8,
-    text: 'Riesige Pflanzen, langer Zyklus, Spitzenpreise.' },
-  { id: 'purple', name: 'Purple Haze', origin: 'Sativa', growth: 1.3, yield: 0.9, price: 1.6, attn: 1.0, care: 55, cost: 15000, rep: 40, tint: [0.46, 0.24, 0.62], h: 1.25, w: 0.9,
-    text: 'Violette Blätter, kleiner Ertrag, Liebhaberpreise.' },
-  { id: 'ogkush', name: 'OG Kush', origin: 'Hybride', growth: 1.1, yield: 1.0, price: 1.55, attn: 1.0, care: 60, cost: 16500, rep: 40, tint: [0.16, 0.4, 0.19], h: 0.9, w: 1.2,
-    text: 'Dunkelgrün und dicht. Verlangt viel Pflege.' },
-  { id: 'bluedream', name: 'Blue Dream', origin: 'Hybride', growth: 1.1, yield: 1.25, price: 1.35, attn: 1.0, care: 50, cost: 17000, rep: 45, tint: [0.22, 0.5, 0.56], h: 1.15, w: 1.0,
-    text: 'Bläulich schimmernd. Guter Ertrag bei gutem Preis.' },
-  { id: 'jack', name: 'Jack Herer', origin: 'Sativa', growth: 1.25, yield: 1.15, price: 1.5, attn: 1.0, care: 60, cost: 19000, rep: 45, tint: [0.5, 0.74, 0.3], h: 1.35, w: 0.9,
-    text: 'Eine Legende unter den Sorten. Hoher Anspruch.' },
-  { id: 'gelato', name: 'Gelato', origin: 'Hybride', growth: 1.15, yield: 0.95, price: 1.8, attn: 1.1, care: 70, cost: 26000, rep: 55, tint: [0.56, 0.34, 0.54], h: 0.95, w: 1.1,
-    text: 'Die teuerste Sorte im Rif. Nur mit Top-Qualität rentabel.' },
+  S('beldia', 'Beldia', 'Marokkanische Landsorte', 'gewoehnlich', [1.0, 1.0, 0.9, 0.8, 20], [0, 0], [0.38, 0.66, 0.22], [0.8, 0.84, 0.5], null, 1.0, 1.0, 0.2,
+    'Die alte Pflanze des Rif. Locker gewachsen, genügsam und unauffällig.'),
+  S('khardala', 'Khardala', 'Rif-Hybride', 'gewoehnlich', [0.85, 1.35, 0.75, 1.15, 15], [0, 0], [0.47, 0.74, 0.2], [0.78, 0.82, 0.42], null, 1.1, 1.15, 0.15,
+    'Wächst schnell und üppig, bringt aber pro Kilo wenig.'),
+  S('skunk1', 'Skunk #1', 'Klassiker', 'gewoehnlich', [0.9, 1.15, 1.0, 1.3, 30], [0, 0], [0.3, 0.56, 0.2], [0.72, 0.8, 0.45], null, 0.95, 1.1, 0.3,
+    'Zuverlässig und ertragreich – der Geruch fällt aber auf.'),
+  S('ketama', 'Ketama Gold', 'Landsorte aus dem Rif', 'selten', [1.05, 1.05, 1.15, 0.85, 30], [3500, 0], [0.5, 0.66, 0.24], [0.92, 0.78, 0.38], [0.62, 0.6, 0.26], 1.05, 0.95, 0.35,
+    'Goldene Blüten, die sich im Herbst gelb färben. Der Stolz der Berge.'),
+  S('northern', 'Northern Lights', 'Indica', 'selten', [0.8, 1.0, 1.1, 0.9, 35], [4500, 0], [0.2, 0.48, 0.27], [0.62, 0.78, 0.55], null, 0.8, 1.25, 0.5,
+    'Kompakt und schnell. Ideal, um mehr Ernten pro Monat zu schaffen.'),
+  S('afghan', 'Afghan Kush', 'Indica aus dem Hindukusch', 'selten', [0.9, 1.1, 1.05, 0.95, 30], [5000, 5], [0.16, 0.38, 0.18], [0.5, 0.62, 0.38], null, 0.75, 1.3, 0.6,
+    'Kurz, breit, fast schwarzgrün. Harzige Blüten wie gemacht für Hasch.'),
+  S('critical', 'Critical', 'Hybride', 'selten', [0.85, 1.4, 0.95, 1.2, 35], [6500, 10], [0.42, 0.7, 0.16], [0.8, 0.86, 0.5], null, 0.95, 1.2, 0.35,
+    'Massenware mit Riesenertrag. Braucht viel Lagerplatz.'),
+  S('hindu', 'Hindu Kush', 'Indica', 'selten', [0.95, 1.05, 1.15, 0.9, 40], [7000, 15], [0.22, 0.46, 0.22], [0.66, 0.74, 0.5], null, 0.8, 1.2, 0.55,
+    'Robuste Bergsorte mit dichten, duftenden Blüten.'),
+  S('widow', 'White Widow', 'Hybride', 'episch', [1.0, 1.1, 1.25, 1.0, 45], [8000, 25], [0.4, 0.62, 0.34], [0.98, 0.99, 0.96], null, 1.0, 1.05, 1.0,
+    'Weiß überzuckerte Blüten. Bei Händlern sehr gefragt.'),
+  S('durban', 'Durban Poison', 'Sativa aus Südafrika', 'episch', [1.15, 1.15, 1.3, 1.05, 45], [10000, 25], [0.5, 0.78, 0.26], [0.86, 0.92, 0.6], null, 1.4, 0.8, 0.6,
+    'Hoch und hellgrün, mit langen, lockeren Blütenständen.'),
+  S('sour', 'Sour Diesel', 'Sativa', 'episch', [1.2, 1.15, 1.35, 1.25, 50], [11000, 30], [0.42, 0.64, 0.22], [0.78, 0.86, 0.48], null, 1.3, 0.9, 0.45,
+    'Riecht kilometerweit – teuer, aber auffällig.'),
+  S('lemon', 'Lemon Haze', 'Sativa', 'episch', [1.2, 1.1, 1.42, 1.05, 50], [12000, 30], [0.66, 0.8, 0.14], [0.98, 0.94, 0.38], null, 1.3, 0.85, 0.5,
+    'Hoch, hell und zitronengelb. Langsamer, aber teuer.'),
+  S('amnesia', 'Amnesia Haze', 'Sativa', 'episch', [1.35, 1.25, 1.45, 1.1, 55], [13500, 35], [0.4, 0.7, 0.24], [0.84, 0.92, 0.56], null, 1.45, 0.8, 0.55,
+    'Riesige Pflanzen, langer Zyklus, Spitzenpreise.'),
+  S('tangie', 'Tangie', 'Sativa', 'episch', [1.15, 1.1, 1.4, 1.05, 50], [14000, 35], [0.46, 0.7, 0.22], [1.0, 0.62, 0.22], null, 1.2, 0.95, 0.45,
+    'Leuchtend orange Blüten, die nach Mandarinen duften.'),
+  S('purple', 'Purple Haze', 'Sativa', 'episch', [1.3, 0.9, 1.6, 1.0, 55], [15000, 40], [0.36, 0.6, 0.3], [0.64, 0.36, 0.88], [0.46, 0.24, 0.6], 1.25, 0.9, 0.6,
+    'Färbt sich in der Blüte tief violett. Kleiner Ertrag, Liebhaberpreise.'),
+  S('ogkush', 'OG Kush', 'Hybride', 'legendaer', [1.1, 1.0, 1.55, 1.0, 60], [16500, 40], [0.16, 0.4, 0.19], [0.56, 0.74, 0.46], null, 0.9, 1.2, 0.8,
+    'Dunkelgrün und dicht. Verlangt viel Pflege.'),
+  S('bluedream', 'Blue Dream', 'Hybride', 'legendaer', [1.1, 1.25, 1.35, 1.0, 50], [17000, 45], [0.22, 0.5, 0.56], [0.62, 0.82, 0.95], null, 1.15, 1.0, 0.6,
+    'Bläulich schimmernd. Guter Ertrag bei gutem Preis.'),
+  S('supersilver', 'Super Silver Haze', 'Sativa', 'legendaer', [1.35, 1.2, 1.55, 1.05, 60], [18500, 45], [0.42, 0.68, 0.36], [0.94, 0.96, 0.96], null, 1.5, 0.8, 1.0,
+    'Silbrig glitzernde Riesen. Eine Haze für Kenner.'),
+  S('jack', 'Jack Herer', 'Sativa', 'legendaer', [1.25, 1.15, 1.5, 1.0, 60], [19000, 45], [0.5, 0.74, 0.3], [0.88, 0.92, 0.62], null, 1.35, 0.9, 0.7,
+    'Eine Legende unter den Sorten. Hoher Anspruch.'),
+  S('mango', 'Mango Kush', 'Hybride', 'legendaer', [1.05, 1.1, 1.5, 1.0, 55], [20000, 50], [0.3, 0.56, 0.22], [1.0, 0.76, 0.3], null, 0.95, 1.15, 0.55,
+    'Gelb-orange Blüten mit tropischem Duft.'),
+  S('gdp', 'Granddaddy Purple', 'Indica', 'legendaer', [1.0, 1.0, 1.65, 1.0, 60], [22000, 50], [0.26, 0.46, 0.28], [0.5, 0.3, 0.78], [0.36, 0.2, 0.5], 0.85, 1.25, 0.8,
+    'Kurz, breit und in der Blüte fast schwarz-lila.'),
+  S('wedding', 'Wedding Cake', 'Hybride', 'legendaer', [1.1, 1.0, 1.7, 1.05, 65], [24000, 55], [0.3, 0.5, 0.3], [0.98, 0.94, 0.98], [0.42, 0.4, 0.42], 0.95, 1.1, 1.0,
+    'Weiß wie Zuckerguss. Nur mit Top-Qualität rentabel.'),
+  S('gelato', 'Gelato', 'Hybride', 'legendaer', [1.15, 0.95, 1.8, 1.1, 70], [26000, 55], [0.34, 0.5, 0.3], [0.82, 0.56, 0.88], [0.5, 0.32, 0.52], 0.95, 1.1, 0.8,
+    'Die teuerste Sorte im Rif. Lila Blüten mit weißem Frost.'),
 ];
 export const START_STRAINS = ['beldia', 'khardala', 'skunk1'];
-export const strainOf = (id) => STRAINS.find((x) => x.id === id) ?? STRAINS[0];
+/** Eigene Kreuzungen (aus dem Spielstand, beim Laden gesetzt) */
+export const CUSTOM = [];
+export const allStrains = () => [...STRAINS, ...CUSTOM];
+export const strainOf = (id) => STRAINS.find((x) => x.id === id) ?? CUSTOM.find((x) => x.id === id) ?? STRAINS[0];
+export function setCustom(list) { CUSTOM.length = 0; for (const c of list ?? []) CUSTOM.push(c); }
