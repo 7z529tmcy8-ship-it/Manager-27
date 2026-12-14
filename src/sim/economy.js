@@ -25,7 +25,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
     company: '', player: null, goal: 0, custom: [], land: [],
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
-    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0 },
+    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
     workers: [], nextWorkerId: 1,
     properties: {},
     market: { price: BASE_PRICE, demand: 0.66, trend: 0 },
@@ -81,7 +81,7 @@ export function estimate(s, sl = s.sliders) {
   const labor = W * (0.6 + 0.8 * int) * (0.75 + 0.5 * s.satisfaction / 100);
   const coverage = laborNeed <= 0 ? 1 : Math.min(1, labor / laborNeed);
   const equipFactor = 1 - (1 - s.equipment / 100) * (0.3 + 0.5 * autoEff);
-  const growBonus = 1 + lvl(s, 'bewaesserung').grow + modSum(s, 'growth');
+  const growBonus = 1 + lvl(s, 'bewaesserung').grow + lvl(s, 'brunnen').grow + modSum(s, 'growth');
   const effBase = Math.max(0, coverage * equipFactor * (s.halted > 0 ? 0 : 1));
   const efficiency = Math.max(0, effBase * growBonus);
   // Pro Feld: Sorte bestimmt Dauer, Ertrag, Preis und Auffälligkeit; Land und Gewächshaus geben Boni
@@ -95,13 +95,13 @@ export function estimate(s, sl = s.sliders) {
 
   // Kosten
   const wage = 160 * (0.55 + 0.9 * sl.lohn / 100) * (0.8 + 0.4 * int);
-  const sumLv = Object.values(s.upgrades).reduce((a, b) => a + b, 0);
+  const sumLv = Object.values(s.upgrades).reduce((a, b) => a + b, 0) - (s.upgrades.solar ?? 0);   // Solar kostet keinen Betrieb
   const costs = {
     loehne: W * wage,
     qualitaet: n * 420 * Math.pow(sl.qualitaet / 100, 1.5),
     wartung: (200 + 70 * sumLv + 60 * n) * sl.wartung / 100 * 1.6,
     automation: n * 180 * auto * (s.upgrades.werkstatt > 0 ? 1 : 0.6),
-    betrieb: 200 + 90 * s.upgrades.lager + 45 * (sumLv - s.upgrades.lager) + PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? p.upkeep : 0), 0),
+    betrieb: (200 + 90 * s.upgrades.lager + 45 * (sumLv - s.upgrades.lager) + PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? p.upkeep : 0), 0)) * (1 - lvl(s, 'solar').save),
     zinsen: s.loan * (modSum(s, 'zinsrabatt') > 0 ? 0.004 : 0.006) + s.debt * 0.015,
   };
   const costTotal = Object.values(costs).reduce((a, b) => a + b, 0);
@@ -110,10 +110,10 @@ export function estimate(s, sl = s.sliders) {
   // Verkauf
   const risk = sl.risiko / 100;
   const demand = clamp(s.market.demand + modSum(s, 'demand'), 0.1, 1.5);
-  const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9);
+  const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9) * (1 + lvl(s, 'fuhrpark').cap);
   const priceBase = s.market.price * (1 + modSum(s, 'price')) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
-  const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25);
+  const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
   const income = salesKg * price + propIncome;
 
@@ -142,7 +142,7 @@ export function fieldYield(s, f) {
 /** Wachstums-Faktor eines Feldes: Bewässerung, Gewächshaus, Landstück; Gewächshäuser trotzen schlechtem Wetter */
 export function fieldGrow(s, f, rect) {
   const mod = modSum(s, 'growth'), gh = GREENHOUSE[f.gh ?? 0];
-  return Math.max(0.1, 1 + lvl(s, 'bewaesserung').grow + gh.grow + (LAND[rect?.parcel]?.grow ?? 0) + (f.gh ? Math.max(0, mod) : mod));
+  return Math.max(0.1, 1 + lvl(s, 'bewaesserung').grow + lvl(s, 'brunnen').grow + gh.grow + (LAND[rect?.parcel]?.grow ?? 0) + (f.gh ? Math.max(0, mod) : mod));
 }
 
 /** Landstück kaufen: neue Flächen für Felder */

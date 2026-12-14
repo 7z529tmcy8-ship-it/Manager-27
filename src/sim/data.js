@@ -57,7 +57,7 @@ export const UPGRADES = {
   },
   bewaesserung: {
     name: 'Bewässerung', icon: 'drop',
-    text: 'Wasserturm und Leitungen – die Pflanzen wachsen schneller und trotzen Hitze.',
+    text: 'Wasserturm und Leitungen – die Pflanzen wachsen schneller.',
     levels: [{ cost: 0, grow: 0 }, { cost: 7500, grow: 0.15 }, { cost: 18500, grow: 0.3 }],
     effect: (l) => `+${Math.round(l.grow * 100)} % Wachstum`,
   },
@@ -90,6 +90,24 @@ export const UPGRADES = {
     text: 'Ein Teil der Ernte wird gesiebt und zu Platten gepresst. Platten bringen deutlich mehr pro Kilo.',
     levels: [{ cost: 0, bonus: 0 }, { cost: 9000, bonus: 0.2 }, { cost: 22000, bonus: 0.4 }],
     effect: (l) => (l.bonus ? `+${Math.round(l.bonus * 100)} % Wert der Ernte` : 'Keine Presse'),
+  },
+  brunnen: {
+    name: 'Tiefbrunnen', icon: 'brunnen',
+    text: 'Eigener Brunnen mit Wasserbecken nördlich vom Hof. Schützt die Felder bei Hitzewellen und gibt etwas mehr Wachstum.',
+    levels: [{ cost: 0, heat: 0, grow: 0 }, { cost: 12000, heat: 0.5, grow: 0.04 }, { cost: 28000, heat: 0.8, grow: 0.08 }, { cost: 52000, heat: 1, grow: 0.12 }],
+    effect: (l) => (l.heat ? `Hitze-Schaden −${Math.round(l.heat * 100)} %, +${Math.round(l.grow * 100)} % Wachstum` : 'Kein Brunnen'),
+  },
+  solar: {
+    name: 'Solarfeld', icon: 'solar',
+    text: 'Paneele und Batteriespeicher. Weniger Betriebskosten, und das Labor bekommt mehr Strom.',
+    levels: [{ cost: 0, save: 0, lab: 0 }, { cost: 16000, save: 0.2, lab: 0.15 }, { cost: 36000, save: 0.35, lab: 0.3 }, { cost: 70000, save: 0.5, lab: 0.5 }],
+    effect: (l) => (l.save ? `Betriebskosten −${Math.round(l.save * 100)} %, Labor +${Math.round(l.lab * 100)} % schneller` : 'Kein Solarfeld'),
+  },
+  fuhrpark: {
+    name: 'Fuhrpark', icon: 'truck',
+    text: 'Eigene Fahrzeuge vor dem Tor. Mehr Ware kommt pro Tag zu den Abnehmern, volle Lager leeren sich schneller.',
+    levels: [{ cost: 0, cap: 0, name: 'Eselskarren' }, { cost: 10000, cap: 0.25, name: 'Zwei Pick-ups' }, { cost: 26000, cap: 0.5, name: 'Lkw-Flotte' }, { cost: 60000, cap: 0.8, name: 'Lkw-Flotte mit Landepiste' }],
+    effect: (l) => (l.cap ? `${l.name}: +${Math.round(l.cap * 100)} % Verkauf pro Tag` : l.name),
   },
   sicherung: {
     name: 'Sicherung', icon: 'shield',

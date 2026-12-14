@@ -2,7 +2,7 @@
 // Jede Gen-Änderung kostet Stabilität; die Synthese dauert und kann scheitern. Reine Spielmechanik.
 
 import { clamp, rand, pay, note, freeCash } from './economy.js';
-import { strainOf, setCustom, STRAINS } from './data.js';
+import { strainOf, setCustom, STRAINS, UPGRADES } from './data.js';
 
 export const ROOMS = [
   { name: 'Kein Labor', cost: 0 },
@@ -107,7 +107,7 @@ export function labHour(s) {
   pay(s, (lab.level * 120 + lab.sci * SCI_WAGE) / 24, 'betrieb');
   const j = lab.job;
   if (!j) return out;
-  j.progress += 1;
+  j.progress += 1 + UPGRADES.solar.levels[s.upgrades.solar ?? 0].lab;
   if (j.progress < j.hours) return out;
   lab.job = null;
   if (rand(s) * 100 > j.stability) {

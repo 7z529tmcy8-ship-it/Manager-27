@@ -204,3 +204,14 @@ test('Untergrund-Labor: bauen, Gene ändern, Synthese mit Stabilität', () => {
 });
 
 
+
+test('Tiefbrunnen, Solarfeld, Fuhrpark wirken', () => {
+  const s = E.newGame(81); s.cash = 1e6;
+  const base = E.estimate(s);
+  for (const k of ['brunnen', 'solar', 'fuhrpark']) assert.ok(E.buyUpgrade(s, k).ok, k);
+  const e = E.estimate(s);
+  const noSolar = { ...s, upgrades: { ...s.upgrades, solar: 0 } };
+  assert.ok(e.costs.betrieb < E.estimate(noSolar).costs.betrieb * 0.85, 'Solar senkt Betriebskosten');
+  assert.ok(e.salesCap > base.salesCap * 1.2, 'Fuhrpark erhöht Verkauf');
+  assert.ok(E.fieldGrow(s, s.fields[0]) > E.fieldGrow(E.newGame(81), E.newGame(81).fields[0]), 'Brunnen gibt Wachstum');
+});

@@ -163,7 +163,7 @@ export function createUI(api) {
     };
     s.fields.forEach((f, i) => { V[`f${i}`] = pct(f.stage * 100); V[`f${i}W`] = f.stage * 100; });
     for (const l of s.lagen) { V[`lage_${l.id}`] = l.progress; V[`lage_${l.id}t`] = pct(l.progress); }
-    const job = s.lab?.job; V.labjob = job ? job.progress / job.hours * 100 : 0; V.labjobT = job ? `${Math.round(job.progress / job.hours * 100)} % · noch ${Math.max(1, Math.ceil((job.hours - job.progress)))} h` : '';
+    const job = s.lab?.job; V.labjob = job ? job.progress / job.hours * 100 : 0; V.labjobT = job ? `${Math.round(job.progress / job.hours * 100)} % · noch ${Math.max(1, Math.ceil((job.hours - job.progress) / (1 + UPGRADES.solar.levels[s.upgrades.solar ?? 0].lab)))} h` : '';
     if (detail?.kind === 'field') { const f = s.fields[detail.idx]; if (f) { const left = (1 - f.stage) * CYCLE_DAYS * strainOf(f.strain).growth / Math.max(1e-6, e.efficiency); V.fStage = pct(f.stage * 100); V.fLeft = e.efficiency > 0 ? `${left.toFixed(1).replace('.', ',')} Tage` : 'Stillstand'; } }
     return V;
   }

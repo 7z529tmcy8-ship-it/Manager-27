@@ -3,7 +3,7 @@
 // Alles fiktiv und abstrakt.
 
 import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth } from './economy.js';
-import { STRAINS } from './data.js';
+import { STRAINS, UPGRADES } from './data.js';
 import { shopHour } from './shop.js';
 import { labHour } from './lab.js';
 
@@ -82,9 +82,9 @@ export const LAGEN = {
   },
   hitze: {
     cat: 'betrieb', title: 'Hitzewelle', tab: 'plantage', days: 4,
-    hint: 'Bewässerung ausbauen – sie halbiert den Schaden. Gewächshäuser sind geschützt.',
+    hint: 'Bewässerung und Tiefbrunnen senken den Schaden. Gewächshäuser sind geschützt.',
     chance: () => 0.04,
-    start: (s) => { const g = s.upgrades.bewaesserung ? -0.15 : -0.35; addMod(s, 'growth', g, 24 * 4, 'Hitzewelle'); return `Über 40 Grad im Rif. Die Pflanzen wachsen ${Math.round(-g * 100)} % langsamer.`; },
+    start: (s) => { const g = (s.upgrades.bewaesserung ? -0.15 : -0.35) * (1 - UPGRADES.brunnen.levels[s.upgrades.brunnen ?? 0].heat); addMod(s, 'growth', g, 24 * 4, 'Hitzewelle'); return `Über 40 Grad im Rif. Die Pflanzen wachsen ${Math.round(-g * 100)} % langsamer.`; },
     end: () => ({ text: 'Die Hitzewelle ist vorbei.', kind: 'info' }),
   },
   presse: {

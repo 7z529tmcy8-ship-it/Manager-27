@@ -11,6 +11,7 @@ const Y = 2.0;            // Höhe des Hofs (eingeebnet)
 export const SPOTS = {
   haus: { x: -46, z: -36 }, lager: { x: -48, z: -10 }, trockner: { x: -47, z: 14 }, werkstatt: { x: -38, z: 28 },
   unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 }, versand: { x: -57, z: 30 }, labor: { x: -60, z: -17 },
+  brunnen: { x: -111, z: -70 }, solar: { x: -100, z: -82 }, fuhrpark: { x: -22, z: -44 },
 };
 
 export function createFarm(mats, root) {
@@ -430,6 +431,55 @@ export function createFarm(mats, root) {
       if (L >= 1) { b.at(p.x + 7, Y, p.z - 3, Math.PI / 2); M.pickup(b, 0xf2f2f2); }
       pickGroup(b, { kind: 'shop' });
     }
+    // Tiefbrunnen mit Wasserbecken (Technik-Platz nördlich der Mauer)
+    if ((u.brunnen ?? 0) > 0) {
+      const b = new VB(), p = SPOTS.brunnen, L = u.brunnen, Yt = 3.5;
+      b.at(p.x, Yt, p.z, 0);
+      // Brunnenhaus mit Seilwinde
+      b.box(0, 0, 0, 12, 4, 12, 0x9a9a92); b.box(0, 4, 0, 9, 0.5, 9, 0x2f7fa8, 'g');
+      for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) b.box(x, 4, z, 1, 9, 1, 0x7a5a3a);
+      b.box(0, 13, 0, 13, 1, 13, 0x8a4a2a); b.box(0, 14, 0, 8, 2, 8, 0x8a4a2a); b.box(0, 10, 0, 10, 0.8, 0.8, 0x5a3a22);
+      // Becken: wird mit der Stufe größer
+      const bw = [0, 22, 32, 40][L], bd = [0, 14, 18, 22][L];
+      b.at(p.x + 0.5, Yt, p.z + 6.5, 0);
+      b.box(0, 0, 0, bw, 1.6, bd, 0x3fa0c8, 'g');
+      for (const sg of [-1, 1]) { b.box(0, 0, sg * (bd / 2 + 0.5), bw + 2, 2.4, 1, 0xbdb6a4); b.box(sg * (bw / 2 + 0.5), 0, 0, 1, 2.4, bd, 0xbdb6a4); }
+      if (L >= 2) { b.at(p.x - 6, Yt, p.z + 1, 0); b.box(0, 0, 0, 8, 7, 7, 0xc2a06a); b.box(0, 7, 0, 9, 0.6, 8, 0x9a9a92, 'c'); b.box(4.2, 2, 0, 0.4, 2, 2, 0x3a3a3a); }
+      if (L >= 3) { b.at(p.x - 7, Yt, p.z - 7, 0); for (const z of [-3, 3]) { b.box(0, 0, z, 6, 12, 6, 0xd8d6cc, 'c'); b.box(0, 12, z, 4, 1, 4, 0x3a6ab0); } }
+      pickGroup(b, { kind: 'building', id: 'brunnen' });
+    }
+    // Solarfeld: Reihen mit Paneelen, ab Stufe 3 Batteriecontainer
+    if ((u.solar ?? 0) > 0) {
+      const b = new VB(), p = SPOTS.solar, L = u.solar, Yt = 3.5, rows = [0, 2, 4, 6][L];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) {
+        b.at(p.x - 9 + c * 6, Yt, p.z + 10 - r * 4.2, 0);
+        b.box(-6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c'); b.box(6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c');
+        b.box(0, 3, 0, 22, 0.4, 9, 0x1f3a78, 'g', { tilt: -0.45 });
+        for (let k = -1; k <= 1; k++) b.box(k * 7.3, 3.3, 0, 0.3, 0.2, 9, 0xb8c4e0, 'c', { tilt: -0.45 });
+      }
+      b.at(p.x + 11, Yt, p.z + 12, 0); b.box(0, 0, 0, 6, 6, 5, 0xe8e4da); b.box(0, 6, 0, 6.4, 0.4, 5.4, 0x9a9a92, 'c'); b.box(3.1, 3, 0, 0.2, 1, 1, 0x3cff7a, 'e');
+      if (L >= 3) { b.at(p.x + 11, Yt, p.z, 0); b.box(0, 0, 0, 9, 9, 22, 0x3a6a4a); b.box(4.6, 6, 0, 0.2, 1, 3, 0xf4cc4a, 'e'); }
+      pickGroup(b, { kind: 'building', id: 'solar' });
+    }
+    // Fuhrpark östlich vom Tor
+    if ((u.fuhrpark ?? 0) > 0) {
+      const b = new VB(), p = SPOTS.fuhrpark, L = u.fuhrpark;
+      b.at(p.x, Y, p.z, 0);
+      b.box(0, 0, 0, 62, 0.4, 100, 0x8a8478);
+      for (let k = -2; k <= 2; k++) b.box(k * 12, 0.4, -20, 0.5, 0.1, 30, 0xe8e4da);
+      const cars = [[-18, 0xe8e4da], [-6, 0xb83a2a]];
+      for (const [x, c] of cars) { b.at(p.x + x * 0.25, Y + 0.1, p.z - 5, 0); M.pickup(b, c); }
+      if (L >= 2) {
+        b.at(p.x + 1.5, Y + 0.1, p.z - 5, 0); M.truck(b, 0x3a6ab0, 0x8a6440); b.at(p.x + 4.5, Y + 0.1, p.z - 5, 0); M.truck(b, 0xd8a040, 0x9a7a58);
+        b.at(p.x, Y, p.z + 6, 0); M.adobeHouse(b, 40, 22, 1, 0xc2a06a, 44); b.box(-8, 0, 11.2, 12, 9, 0.4, 0x6a6a6a, 'c'); b.box(8, 0, 11.2, 12, 9, 0.4, 0x6a6a6a, 'c');
+      }
+      if (L >= 3) {
+        b.at(p.x + 5.5, Y, p.z + 3, 0); b.box(0, 0, 0, 6, 0.4, 14, 0xbdb6a4); b.box(0, 0.4, 0, 3, 5, 3, 0xd02020); b.box(0, 5.4, 0, 3.4, 0.6, 3.4, 0x2a2a2a);
+        b.box(0, 0, -9, 2, 14, 2, 0xd8d6cc, 'c'); b.box(0, 14, -9, 8, 3, 1, 0xd02020); b.box(0, 14.8, -8.4, 6, 1.4, 0.2, 0xfff4c0, 'e');
+        b.at(p.x - 5.5, Y + 0.1, p.z + 3, Math.PI); M.truck(b, 0x2a2f3a, 0x7a7a72);
+      }
+      pickGroup(b, { kind: 'building', id: 'fuhrpark' });
+    }
     // Eingang zum Untergrund-Labor: Betonhäuschen mit Stahltür, Lüftung, Antenne
     if ((s.lab?.level ?? 0) > 0) {
       const b = new VB(), p = SPOTS.labor, L = s.lab.level;
@@ -491,10 +541,10 @@ export function createFarm(mats, root) {
         for (let k = 0; k < 2; k++) { b.at(cx + 10, Y, cz - 6 + k * 6, 0); b.box(0, 0, 0, 1, 6, 1, 0x8a6440); b.box(0, 6, 0, 9, 9, 9, 0xe8e8e8, 'c'); b.box(0, 15, 0, 7, 1, 7, 0x3a6ab0); }
       }
       if (n >= 16) {
-        b.at(-20, Y, -40, Math.PI / 2); M.truck(b, 0x3a6ab0, 0x8a6440); b.at(-20, Y, -47, Math.PI / 2); M.truck(b, 0xd8a040, 0x9a7a58);
+        if (!s.upgrades.fuhrpark) { b.at(-20, Y, -40, Math.PI / 2); M.truck(b, 0x3a6ab0, 0x8a6440); b.at(-20, Y, -47, Math.PI / 2); M.truck(b, 0xd8a040, 0x9a7a58); }
         for (const z of [-12, -16]) { b.boxM(-28, Y, z, 0.25, 9, 0.25, 0xd8d6cc, 'c'); b.boxM(-27, Y + 7, z, 1.8, 1.2, 0.08, 0xff5a3c); }
       }
-      if (n >= 22) { b.at(-27, Y, -40, 0.4); M.sportsCar(b, 0x1a1a1a); b.at(-27, Y, -34, -0.3); M.pickup(b, 0x22252c); }
+      if (n >= 22 && !s.upgrades.fuhrpark) { b.at(-27, Y, -40, 0.4); M.sportsCar(b, 0x1a1a1a); b.at(-27, Y, -34, -0.3); M.pickup(b, 0x22252c); }
       if (!b.empty) built.add(b.build(mats));
     }
     // Firmenschild am Tor

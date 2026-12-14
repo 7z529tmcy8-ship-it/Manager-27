@@ -5,7 +5,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
 import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad } from './map.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const BED = -1.4;          // Grund unter Wasser
@@ -20,7 +20,7 @@ export function buildWorld(mats, scene) {
     const k = j * N + i;
     W[k] = w === 'meer' ? 1 : w === 'flach' ? 2 : w === 'fluss' ? 3 : 0;
     H[k] = W[k] ? BED : heightAt(x, z);
-    if (roadAt(x, z) || inFarm(x, z, 2) || inParcel(x, z, 2)) occ[k] = 1;
+    if (roadAt(x, z) || inFarm(x, z, 2) || inParcel(x, z, 2) || inPad(x, z, 2)) occ[k] = 1;
   }
   const hAt = (i, j) => (i < 0 || j < 0 || i >= N || j >= N ? BED : H[j * N + i]);
   const tileTop = (x, z) => { const i = ti(x), j = ti(z); return i < 0 || j < 0 || i >= N || j >= N ? BED : H[j * N + i]; };

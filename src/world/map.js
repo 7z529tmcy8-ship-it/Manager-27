@@ -30,6 +30,9 @@ export const inRegion = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad &
 /** Liegt der Punkt auf Hof oder einem (kaufbaren) Landstück? */
 export const inParcel = (x, z, pad = 0) => LAND_ORDER.some((k) => inRegion(x, z, LAND[k].region, pad));
 export const FIELD_RECTS = LAND.hof.rects;
+/** Bauplätze außerhalb der Mauer: Technik (Brunnen, Solar) im Norden, Fuhrpark östlich vom Tor */
+export const PADS = { technik: { x0: -120, z0: -96, x1: -88, z1: -60, y: 3.5 }, fuhrpark: { x0: -31, z0: -58, x1: -14, z1: -31, y: 2.0 } };
+export const inPad = (x, z, pad = 0) => Object.values(PADS).some((r) => inRegion(x, z, r, pad));
 
 export const PLACES = {
   plantage: { name: 'Deine Plantage', x: -66, z: -8 },
@@ -53,6 +56,8 @@ const FLATS = [
   [-66, -76, -30, -56, 3.0, 1.5],  // Bergterrassen (Stufen)
   [-66, -92, -30, -76, 4.5, 1.5],
   [-66, -112, -30, -92, 6.0, 4],
+  [-120, -96, -88, -60, 3.5, 5],   // Technik-Platz (Brunnen, Solarfeld)
+  [-31, -58, -14, -31, 2.0, 3],    // Fuhrpark
 ];
 
 // Straßen: Punkte in Metern, Typ dirt (rot) oder mud (Lehm)

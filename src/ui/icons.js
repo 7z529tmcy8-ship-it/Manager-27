@@ -67,6 +67,9 @@ const MODELS = {
   cafe: () => [...box(0, 0, 0, 2, 1, 1, '#d4bd90'), ...box(-1, 2, 0, 3, 2, 1, '#c0392b')],
   hotel: () => [...box(0, 0, 0, 2, 3, 1, '#e8dcc0'), [1, 4, 0, '#3fb6bf']],
   stand: () => [...box(0, 0, 0, 2, 0, 1, '#8a6440'), ...box(0, 2, 0, 2, 2, 1, '#2f5fa8')],
+  solar: () => plane(['bbbbb', 'bwbwb', 'bbbbb', 'bwbwb', '..g..'], { b: '#2a4a8a', w: '#8ab4ff', g: '#9aa6c0' }),
+  brunnen: () => plane(['.ggg.', 'g...g', 'gbbbg', 'gbbbg', 'ggggg'], { g: '#9a9a92', b: '#3fa0d8' }),
+  truck: () => [...box(0, 0, 0, 2, 1, 0, '#d8a040'), ...box(3, 0, 0, 3, 2, 0, '#c0392b')],
   garage: () => [...box(0, 0, 0, 2, 1, 1, '#c2a06a'), ...box(0, 2, 0, 2, 2, 1, '#9a9a92')],
 };
 
