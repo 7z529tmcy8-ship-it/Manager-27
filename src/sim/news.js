@@ -3,7 +3,7 @@
 // Alles fiktiv und abstrakt.
 
 import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth, ext } from './economy.js';
-import { STRAINS, UPGRADES } from './data.js';
+import { STRAINS, UPGRADES, protection } from './data.js';
 import { shopHour } from './shop.js';
 import { labHour } from './lab.js';
 
@@ -102,7 +102,17 @@ export const LAGEN = {
 
 // Einmalige Nachrichten (ohne Dauer), täglich geprüft
 const ONCE = [
-  { id: 'sabotage', cat: 'unterwelt', chance: (s) => (s.day >= 8 && s.fields.length ? 0.04 * (1 - s.upgrades.sicherung * 0.4) * Math.max(0.1, 1 + ext(s, 'sabotage')) : 0),
+  { id: 'ueberfall', cat: 'unterwelt', chance: (s) => (s.day >= 10 && s.inventory > 80 ? 0.05 : 0),
+    run: (s) => {
+      const P = protection(s), need = 4 + rand(s) * 14;
+      if (P >= need) {
+        s.reputation = clamp(s.reputation + 2); if ((s.sec?.arms.gewehr ?? 0) + (s.sec?.arms.flinte ?? 0) > 0) s.attention = clamp(s.attention + 4);
+        return { text: 'Nachts wollten Männer von El Mansouri das Lager ausräumen. Deine Wachen haben sie verjagt.', kind: 'good' };
+      }
+      const lost = s.inventory * 0.3 * Math.max(0.2, 1 - P / need); s.inventory -= lost;
+      return { text: `Überfall aufs Lager: ${Math.round(lost)} kg gestohlen. Mehr und besser ausgerüstete Wachen schützen.`, kind: 'bad' };
+    } },
+  { id: 'sabotage', cat: 'unterwelt', chance: (s) => (s.day >= 8 && s.fields.length ? 0.04 * (1 - s.upgrades.sicherung * 0.4) * Math.max(0.1, 1 + ext(s, 'sabotage')) / (1 + protection(s) * 0.15) : 0),
     run: (s) => { const i = Math.floor(rand(s) * s.fields.length); s.fields[i].stage *= 0.3; return { text: `Sabotage: Feld ${i + 1} wurde nachts zertrampelt. Mehr Sicherung schützt.`, kind: 'bad' }; } },
   { id: 'unfall', cat: 'personal', chance: (s) => (s.sliders.personal > 65 && s.workers.length ? (s.sliders.personal - 60) / 160 : 0),
     run: (s) => { if (s.sliders.lohn >= 45) { pay(s, 1200, 'loehne'); return { text: 'Arbeitsunfall bei der Ernte. Der Betrieb zahlt die Klinik (1.200 DH). Weniger Überstunden senken das Risiko.', kind: 'info' }; }

@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn } from '../sim/data.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -203,6 +203,10 @@ export function createUI(api) {
     if (a === 'field') r = E.buyField(s);
     else if (a === 'up') r = E.buyUpgrade(s, arg);
     else if (a === 'ext') r = E.buyExtra(s, arg);
+    else if (a === 'guard') r = E.hireGuard(s);
+    else if (a === 'unguard') r = E.fireGuard(s, +arg);
+    else if (a === 'arm') r = E.buyArm(s, arg);
+    else if (a === 'sellarm') r = E.sellArm(s, arg);
     else if (a === 'hire') r = E.hireWorker(s);
     else if (a === 'fire') r = E.fireWorker(s, +arg);
     else if (a === 'buyp') r = E.buyProperty(s, arg);
@@ -423,6 +427,20 @@ export function createUI(api) {
     const p = api.preview($('ns-cv')); p?.setPlant(st);
     $('ns-ok').onclick = () => { p?.dispose(); hideModal(); };
   }
+  function guardsHTML(s) {
+    const lo = loadout(s), max = guardMax(s), arms = s.sec?.arms ?? {}, P = protection(s);
+    const armed = lo.filter((w) => w.arm).length;
+    return `<div class="sec">Wachschutz</div>
+      <div class="split"><div class="stat"><span>Wachen</span><b>${lo.length} / ${max}</b></div><div class="stat"><span>Schutz</span><b class="good">${P.toFixed(1).replace('.', ',')}</b></div>
+        <div class="stat"><span>Bewaffnet</span><b>${armed} / ${lo.length}</b></div><div class="stat"><span>Auffälligkeit</span><b class="${armsAttn(s) > 0 ? 'warnc' : ''}">+${armsAttn(s).toFixed(1).replace('.', ',')}/Tag</b></div></div>
+      <div class="list">${lo.map((w) => `<div class="item"><div class="ic">${icon('personal', 22)}</div><div class="grow"><div class="t ell">${esc(w.name)}</div><div class="s">${w.arm ? ARMS[w.arm].name : 'unbewaffnet'} · ${GUARD.wage} DH/Tag</div></div><button class="btn ghost small" data-act="unguard" data-arg="${w.id}">Entlassen</button></div>`).join('')}
+        <div class="item"><div class="grow"><div class="t">Wache einstellen</div><div class="s">${lo.length < max ? `${GUARD.wage} DH Lohn pro Tag` : 'Sicherung ausbauen für mehr Wachen'}</div></div>${lo.length < max ? `<button class="btn small" data-act="guard" data-cost="${GUARD.hire}">${dh(GUARD.hire)}</button>` : ''}</div></div>
+      <div class="sec">Arsenal</div>
+      <div class="list">${Object.entries(ARMS).map(([id, a]) => { const lock = (s.upgrades.sicherung ?? 0) < a.need, n = arms[id] ?? 0;
+        return `<div class="item"><div class="ic">${icon(a.icon, 24)}</div><div class="grow"><div class="t">${a.name} <span class="small muted">· ${n} im Lager</span></div><div class="s">${a.text} Schutz +${a.power}.</div></div>
+          ${n ? `<button class="btn ghost small" data-act="sellarm" data-arg="${id}">−</button>` : ''}${lock ? `<span class="small muted">ab Stufe ${a.need}</span>` : `<button class="btn small" data-act="arm" data-arg="${id}" data-cost="${a.cost}">${dh(a.cost)}</button>`}</div>`; }).join('')}</div>
+      <p class="small muted">Jede Wache nimmt sich automatisch die stärkste freie Waffe aus dem Arsenal. Wachen schützen vor Überfällen und Sabotage. Schwere Waffen machen die Polizei neugierig.</p>`;
+  }
   function extrasHTML(s, b) {
     const list = Object.entries(EXTRAS).filter(([, x]) => x.b === b);
     if (!list.length) return '';
@@ -527,6 +545,7 @@ export function createUI(api) {
     body.innerHTML = `<div class="impact">${imp('Belegschaft', 'workers')}${imp('Lohn pro Kopf', 'wage')}${imp('Arbeitskraft / Bedarf', 'labor')}${imp('Abdeckung', 'coverage')}
         ${imp('Stimmung → Ziel', 'satTarget')}${imp('Lohnkosten/Tag', 'costL')}</div>
       <button class="btn ghost wide" data-gosub="finanzen:steuerung">Lohn und Arbeitszeit im Steuerpult</button>
+      <div class="item" style="margin-top:10px" data-xb="sicherung"><div class="ic">${icon('shield', 24)}</div><div class="grow"><div class="t">Wachschutz</div><div class="s">${s.sec?.guards.length ?? 0} Wachen · ${loadout(s).filter((w) => w.arm).length} bewaffnet</div></div><span class="small muted">›</span></div>
       <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Belegschaft <button class="btn small" data-act="hire" data-cost="400" ${full ? 'disabled' : ''}>Einstellen · 400 DH</button></div>
       <div class="list">${s.workers.map((w) => { const st = E.workerSat(s, w); return `<div class="item"><div class="ic">${icon('personal', 22)}</div><div class="grow"><div class="t ell">${esc(w.name)}</div><div class="s">${w.role} · seit Tag ${w.since}</div><div class="bar" style="margin-top:4px"><i style="width:${st}%;background:${st < 35 ? 'var(--bad)' : st < 55 ? 'var(--warn)' : 'var(--good)'}"></i></div></div><button class="btn ghost small" data-act="fire" data-arg="${w.id}" aria-label="Entlassen">Entlassen</button></div>`; }).join('') || '<div class="muted small">Niemand arbeitet für dich.</div>'}</div>
       <p class="small muted">Mehr als ${E.beds(s)} Leute brauchen Unterkünfte, sonst sinkt die Stimmung. Überstunden steigern die Leistung, kosten aber Stimmung und erhöhen das Unfallrisiko.</p>`;
@@ -579,6 +598,7 @@ export function createUI(api) {
         h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${u.levels.length - 1} ${dots(L, u.levels.length - 1)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
           ${next ? `<button class="btn wide" data-act="up" data-arg="${uk}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
         h += extrasHTML(s, uk);
+        if (uk === 'sicherung') h += guardsHTML(s);
       }
       body.innerHTML = h;
     }

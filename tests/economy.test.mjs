@@ -229,3 +229,18 @@ test('Extras: Lagerhalle bekommt Hochregale, Bedingungen und Effekte', () => {
   for (let i = 0; i < 3; i++) E.buyUpgrade(s, 'fuhrpark');
   assert.ok(E.buyUpgrade(s, 'fuhrpark').ok, 'Landepiste als 4. Stufe');
 });
+
+test('Wachschutz: Wachen nehmen automatisch die stärkste Waffe', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(83); s.cash = 1e6;
+  assert.ok(E.hireGuard(s).ok); assert.ok(E.hireGuard(s).ok);
+  assert.equal(E.hireGuard(s).ok, false, 'max 2 ohne Sicherung');
+  assert.equal(E.buyArm(s, 'gewehr').ok, false, 'Gewehr braucht Sicherung 2');
+  assert.ok(E.buyArm(s, 'knueppel').ok); assert.ok(E.buyArm(s, 'pistole').ok);
+  const lo = D.loadout(s);
+  assert.equal(lo[0].arm, 'pistole'); assert.equal(lo[1].arm, 'knueppel');
+  assert.ok(D.protection(s) > 4);
+  const before = E.estimate(s).costs.loehne; E.fireGuard(s, lo[0].id);
+  assert.ok(E.estimate(s).costs.loehne < before);
+  assert.equal(D.loadout(s)[0].arm, 'pistole', 'übrige Wache rüstet automatisch hoch');
+});

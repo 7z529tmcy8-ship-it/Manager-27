@@ -137,6 +137,25 @@ export const EXTRAS = {
   siebe:      { b: 'presse', name: 'Feine Siebe', icon: 'gem', cost: 9500, need: 1, fx: { press: 0.1 }, text: 'Reineres Harz. +10 % Wert der Ernte.' },
 };
 
+// Wachschutz: Waffen im Arsenal. Wachleute nehmen sich automatisch die stärkste freie Waffe.
+// power = Schutz pro Wache, attn = zusätzliche Aufmerksamkeit pro Tag, die eine so ausgerüstete Wache verursacht
+export const ARMS = {
+  gewehr:   { name: 'Sturmgewehr', short: 'Gewehr', icon: 'shield', cost: 9000, power: 8, attn: 0.35, need: 2, text: 'Schwer bewaffnet. Schreckt jeden ab, fällt aber auf.' },
+  flinte:   { name: 'Schrotflinte', short: 'Flinte', icon: 'shield', cost: 4500, power: 5, attn: 0.2, need: 1, text: 'Laut und eindeutig. Gut für die Tore.' },
+  pistole:  { name: 'Pistole', short: 'Pistole', icon: 'shield', cost: 2400, power: 3, attn: 0.1, need: 0, text: 'Unauffällig unter der Jacke getragen.' },
+  knueppel: { name: 'Schlagstock', short: 'Stock', icon: 'shield', cost: 300, power: 1, attn: 0, need: 0, text: 'Billig und unauffällig.' },
+};
+export const GUARD = { hire: 800, wage: 240, base: 0.6 };
+export const guardMax = (s) => 2 + (s.upgrades.sicherung ?? 0) * 3;
+/** Wer trägt was: Wachen in Reihenfolge, stärkste Waffen zuerst verteilt */
+export function loadout(s) {
+  const g = s.sec?.guards ?? [], left = { ...(s.sec?.arms ?? {}) };
+  return g.map((w) => { const id = Object.keys(ARMS).find((k) => (left[k] ?? 0) > 0); if (id) left[id]--; return { ...w, arm: id ?? null }; });
+}
+/** Gesamtschutz der Wachen */
+export const protection = (s) => loadout(s).reduce((a, w) => a + GUARD.base + (w.arm ? ARMS[w.arm].power : 0), 0);
+export const armsAttn = (s) => loadout(s).reduce((a, w) => a + (w.arm ? ARMS[w.arm].attn : 0), 0);
+
 // Immobilien in der Welt. income = DH pro Tag (Grundwert), upkeep = DH pro Tag.
 export const PROPERTIES = [
   { id: 'dorfhaus', name: 'Wohnhaus in Taziri', kind: 'Wohnhaus', price: 16000, income: 230, upkeep: 30, minRep: 0,

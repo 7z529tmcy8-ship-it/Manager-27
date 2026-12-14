@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [],
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
     workers: [], nextWorkerId: 1,
@@ -44,6 +44,40 @@ export const lvl = (s, key) => UPGRADES[key].levels[s.upgrades[key]];
 /** Summe eines Effekts aller gekauften Extras */
 export const ext = (s, k) => (s.ext ?? []).reduce((a, id) => a + (EXTRAS[id]?.fx[k] ?? 0), 0);
 export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')));
+export function hireGuard(s) {
+  s.sec ??= { guards: [], arms: {}, nid: 1 };
+  if (s.sec.guards.length >= guardMax(s)) return { ok: false, why: 'Mehr Wachen brauchen eine bessere Sicherung.' };
+  if (freeCash(s) < GUARD.hire) return { ok: false, why: `Zu wenig freies Geld (${GUARD.hire} DH).` };
+  pay(s, GUARD.hire, 'betrieb');
+  const name = `${FIRST_NAMES[Math.floor(rand(s) * FIRST_NAMES.length)]} ${LAST_INITIALS[Math.floor(rand(s) * LAST_INITIALS.length)]}.`;
+  s.sec.guards.push({ id: s.sec.nid++, name, since: s.day });
+  note(s, `${name} bewacht jetzt die Plantage.`, 'good');
+  return { ok: true };
+}
+export function fireGuard(s, id) {
+  const i = s.sec?.guards.findIndex((g) => g.id === id) ?? -1;
+  if (i < 0) return { ok: false };
+  const [g] = s.sec.guards.splice(i, 1);
+  note(s, `${g.name} hat den Wachdienst verlassen.`, 'info');
+  return { ok: true };
+}
+export function buyArm(s, id, n = 1) {
+  const a = ARMS[id];
+  if (!a) return { ok: false };
+  if ((s.upgrades.sicherung ?? 0) < a.need) return { ok: false, why: `Braucht Sicherung Stufe ${a.need}.` };
+  if (freeCash(s) < a.cost * n) return { ok: false, why: `Zu wenig freies Geld (${(a.cost * n).toLocaleString('de-DE')} DH).` };
+  s.sec ??= { guards: [], arms: {}, nid: 1 };
+  pay(s, a.cost * n, 'kaeufe');
+  s.sec.arms[id] = (s.sec.arms[id] ?? 0) + n;
+  s.attention = clamp(s.attention + a.attn * 4 * n);
+  note(s, `${n}× ${a.name} ins Arsenal gelegt.`, 'good');
+  return { ok: true };
+}
+export function sellArm(s, id) {
+  if (!(s.sec?.arms[id] > 0)) return { ok: false };
+  s.sec.arms[id]--; gain(s, ARMS[id].cost * 0.5, 'sonstiges');
+  return { ok: true };
+}
 export function buyExtra(s, id) {
   const x = EXTRAS[id];
   if (!x) return { ok: false };
@@ -111,7 +145,7 @@ export function estimate(s, sl = s.sliders) {
   const wage = 160 * (0.55 + 0.9 * sl.lohn / 100) * (0.8 + 0.4 * int);
   const sumLv = Object.values(s.upgrades).reduce((a, b) => a + b, 0) - (s.upgrades.solar ?? 0);   // Solar kostet keinen Betrieb
   const costs = {
-    loehne: W * wage,
+    loehne: W * wage + (s.sec?.guards.length ?? 0) * GUARD.wage,
     qualitaet: n * 420 * Math.pow(sl.qualitaet / 100, 1.5),
     wartung: (200 + 70 * sumLv + 60 * n) * sl.wartung / 100 * 1.6,
     automation: n * 180 * auto * (s.upgrades.werkstatt > 0 ? 1 : 0.6),
@@ -138,7 +172,7 @@ export function estimate(s, sl = s.sliders) {
   const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int) * (1 + ext(s, 'equip'))) * HOURS;
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
-  const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0)) * HOURS * (1 + modSum(s, 'attention'));
+  const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0) + armsAttn(s) / HOURS) * HOURS * (1 + modSum(s, 'attention'));
   const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm + ext(s, 'calm')) * (1 + legal * 0.08);
   const attnSales = (0.03 * (0.4 + risk)) * (1 + ext(s, 'attnSales'));
   const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;

@@ -5,7 +5,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
 import { ROADS, FARM, PLACES, coastZ } from './map.js';
-import { fieldRects } from '../sim/data.js';
+import { fieldRects, loadout } from '../sim/data.js';
 import { SPOTS } from './farm.js';
 
 const FY = 2.0;
@@ -65,6 +65,37 @@ export function createLife(mats, scene, world) {
       p.tx = spot.x + 7 + rr(-1, 1); p.tz = spot.z + rr(-3, 3); p.next = 'carry';
     }
     p.state = 'walk';
+  }
+
+  // ---------- Wachen: dunkle Kleidung, Mütze, Ausrüstung je nach Waffe; laufen Streife an der Mauer ----------
+  const guardGeos = {};
+  function guardGeo(arm) {
+    if (guardGeos[arm]) return guardGeos[arm];
+    const b = new VB();
+    M.personBody(b, 0x23272f, M.K.skin[1], false, 0);
+    b.box(0, 6.6, 0, 1.4, 0.6, 1.4, 0x15181d); b.box(0, 6.6, 0.8, 1.4, 0.2, 0.6, 0x15181d);   // Mütze mit Schirm
+    b.box(0, 3.4, 0.65, 2.05, 1.6, 0.15, 0x3a3f2a);                                          // Weste
+    if (arm === 'knueppel') b.box(1.45, 1.2, 0.4, 0.3, 2.6, 0.3, 0x1a1a1a);
+    if (arm === 'pistole') b.box(-1.05, 2.4, 0.2, 0.4, 0.8, 0.6, 0x1a1a1a);
+    if (arm === 'flinte' || arm === 'gewehr') { const L = arm === 'gewehr' ? 4.4 : 4; b.box(0, 3.6, 1.1, 0.35, 0.5, L, 0x1a1a1a, 'm', { yaw: 0.6, tilt: -0.25 }); if (arm === 'gewehr') b.box(0.3, 3.2, 1.3, 0.3, 0.9, 0.5, 0x1a1a1a, 'm', { yaw: 0.6 }); }
+    return (guardGeos[arm] = b.geometry());
+  }
+  const PATROL = [[FARM.x0 + 3, FARM.z0 + 3], [FARM.x1 - 4, FARM.z0 + 3], [FARM.x1 - 4, FARM.z1 - 3], [FARM.x0 + 3, FARM.z1 - 3]];
+  const guards = []; let guardSig = '';
+  function setGuards(s) {
+    const lo = loadout(s), sig = lo.map((w) => w.arm ?? '-').join(',');
+    if (sig === guardSig) return;
+    guardSig = sig;
+    guards.forEach((p) => p.g.removeFromParent()); guards.length = 0;
+    lo.slice(0, 16).forEach((w, k) => {
+      const g = new THREE.Group(), hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
+      const body = new THREE.Mesh(guardGeo(w.arm ?? 'none'), pmat); body.position.y = -0.75; body.castShadow = true; hip.add(body);
+      const legs = [];
+      for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.x = sx; l.castShadow = true; hip.add(l); legs.push(l); }
+      g.userData = { hip, legs, phase: Math.random() * 6 };
+      root.add(g);
+      guards.push({ g, seg: k % 4, t: (k * 0.37) % 1, dir: k % 2 ? 1 : -1, pause: 0, x: 0, z: 0 });
+    });
   }
 
   // Eigene Spielfigur: läuft zwischen Haus, Feldern und Lager
@@ -184,6 +215,21 @@ export function createLife(mats, scene, world) {
         u.hip.rotation.x = strike ? 0 : 0.45 + Math.sin(time * 4 + u.phase) * 0.12;
         if (p.t <= 0) { u.hip.rotation.x = 0; p.state = 'idle'; p.t = rr(0.3, 1.5); }
       }
+      p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
+    }
+    // Wachen auf Streife
+    setGuards(s);
+    for (const p of guards) {
+      if (speed === 0) { animateWalk(p, false, dt, 1); }
+      else if (p.pause > 0) { p.pause -= sdt; animateWalk(p, false, dt, 1); }
+      else {
+        const a = PATROL[p.seg], b = PATROL[(p.seg + (p.dir > 0 ? 1 : 3)) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        p.t += sdt * 1.25 / len;
+        if (p.t >= 1) { p.t = 0; p.seg = (p.seg + (p.dir > 0 ? 1 : 3)) % 4; p.pause = rr(1, 4); }
+        p.x = a[0] + (b[0] - a[0]) * p.t; p.z = a[1] + (b[1] - a[1]) * p.t;
+        p.g.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); animateWalk(p, true, sdt, 1.1);
+      }
+      if (!p.x && !p.z) { const a = PATROL[p.seg]; p.x = a[0]; p.z = a[1]; }
       p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
     }
     // Spielfigur
@@ -310,5 +356,5 @@ export function createLife(mats, scene, world) {
       }
     }
   }
-  return { update: (dt, s, speed, camTarget) => { update(dt, s, speed, camTarget); updateCouriers(dt * Math.min(speed, 2.5), speed); }, root, player, ship };
+  return { update: (dt, s, speed, camTarget) => { update(dt, s, speed, camTarget); updateCouriers(dt * Math.min(speed, 2.5), speed); }, root, player, ship, guards };
 }
