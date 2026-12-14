@@ -60,6 +60,7 @@ export function createFarm(mats, root) {
   const frost = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   frost.frustumCulled = false; group.add(frost);
 
+  const GH_TOP = [99, 2.5, 2.9, 4.0];   // freie Höhe unter dem Dach je Gewächshaus-Stufe
   const anims = [];         // laufende Ernte-Wellen je Feld
   let lastS = null;
   /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */
@@ -92,12 +93,14 @@ export function createFarm(mats, root) {
       }
       const g = owned ? (0.12 + Math.min(1, stage * 1.05) * (1.15 + v * 0.45)) * Math.max(0, pop) : 0;
       const w = (0.55 + g * 0.55) * look.w, show = owned && g > 0.01;
+      // Im Gewächshaus: Pflanze bleibt unter dem Dach (Pflanzenmodell ist ~1,7 Einheiten hoch)
+      const ghL = owned ? s.fields[f].gh ?? 0 : 0, sy = ghL ? Math.min(g * look.h, GH_TOP[ghL] / 1.7) : g * look.h;
       tmp.position.set(pts[i][0], Y, pts[i][1]);
       tmp.rotation.set(0, v * 6, Math.sin(time * 1.4 + pts[i][0] * 0.4) * 0.05 * g);
-      tmp.scale.set(show ? w : 0.001, show ? g * look.h : 0.001, show ? w : 0.001);
+      tmp.scale.set(show ? w : 0.001, show ? sy : 0.001, show ? w : 0.001);
       tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix);
       const bloom = show ? smooth(0.45, 0.95, stage) : 0;
-      tmp.scale.set(bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001, show ? g * look.h : 0.001, bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001);
+      tmp.scale.set(bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001, show ? sy : 0.001, bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001);
       tmp.updateMatrix(); buds.setMatrixAt(k, tmp.matrix);
       if (bloom < 0.55) tmp.scale.set(0.001, 0.001, 0.001);
       tmp.updateMatrix(); hairs.setMatrixAt(k, tmp.matrix);
