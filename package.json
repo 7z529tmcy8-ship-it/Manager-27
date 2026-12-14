@@ -1,12 +1,11 @@
 {
-  "name": "wellenjagd",
+  "name": "rif-empire",
   "private": true,
   "type": "module",
-  "description": "Bootspiel im Browser – Verfolgungsjagd auf dem Wasser (Three.js, ohne Build-Schritt)",
+  "description": "Rif Empire – Wirtschaftssimulation in Voxel-Grafik (Three.js, ohne Build-Schritt)",
   "scripts": {
     "start": "python3 -m http.server 4180",
     "test": "node --test tests/*.test.mjs",
-    "draufsicht": "node tools/topview.mjs 7 gemischt 768 0 0 bilder/draufsicht.png",
     "build": "node tools/build.mjs"
   }
 }

@@ -1,0 +1,25 @@
+// Spielstand im Browser (localStorage). Fehler beim Speichern brechen das Spiel nie ab.
+import { newGame } from './economy.js';
+
+export const KEY = 'rif-empire-v1';
+
+export function load(storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem(KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (s?.v !== 1) return null;
+    // Fehlende Felder aus neueren Versionen ergänzen
+    const base = newGame(s.seed);
+    for (const k in base) if (!(k in s)) s[k] = base[k];
+    for (const k in base.sliders) if (!(k in s.sliders)) s.sliders[k] = base.sliders[k];
+    for (const k in base.upgrades) if (!(k in s.upgrades)) s.upgrades[k] = 0;
+    return s;
+  } catch { return null; }
+}
+
+export function save(s, storage = globalThis.localStorage) {
+  try { storage?.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
+}
+
+export function wipe(storage = globalThis.localStorage) { try { storage?.removeItem(KEY); } catch { /* egal */ } }

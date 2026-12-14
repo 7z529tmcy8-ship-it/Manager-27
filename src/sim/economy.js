@@ -1,0 +1,317 @@
+// Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
+// Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
+
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost } from './data.js';
+
+export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+
+/** Zufall mit gespeichertem Zustand (Spielstand bleibt reproduzierbar) */
+export function rand(s) {
+  s.rng = (s.rng + 0x6D2B79F5) | 0;
+  let t = s.rng;
+  t = Math.imul(t ^ (t >>> 15), 1 | t);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+const emptyDay = () => ({ income: { verkauf: 0, immobilien: 0, sonstiges: 0 }, exp: { loehne: 0, qualitaet: 0, wartung: 0, automation: 0, betrieb: 0, zinsen: 0, ereignisse: 0 }, invest: { ausbau: 0, kaeufe: 0 }, soldKg: 0, harvestKg: 0 });
+
+export function newGame(seed = (Date.now() % 1e9) | 0) {
+  const s = {
+    v: 1, seed, rng: seed | 0, day: 1, hour: 7,
+    cash: 30000, loan: 0, debt: 0, overLimitDays: 0,
+    sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
+    fields: [{ stage: 0.35 }, { stage: 0.72 }],
+    inventory: 60,
+    quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
+    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0 },
+    workers: [], nextWorkerId: 1,
+    properties: {},
+    market: { price: BASE_PRICE, demand: 0.66, trend: 0 },
+    fund: 0, mods: [], flags: {}, halted: 0,
+    today: emptyDay(), history: [],
+    eventCd: 30, event: null, log: [], bankrupt: false,
+    stats: { harvests: 0, soldKg: 0, events: 0 },
+  };
+  for (let i = 0; i < 4; i++) hireWorker(s, true);
+  return s;
+}
+
+export const absHour = (s) => s.day * HOURS + s.hour;
+export const lvl = (s, key) => UPGRADES[key].levels[s.upgrades[key]];
+export const storageCap = (s) => lvl(s, 'lager').cap;
+export const beds = (s) => lvl(s, 'unterkunft').beds;
+const modSum = (s, key) => s.mods.reduce((a, m) => a + (m.key === key ? m.value : 0), 0);
+export function addMod(s, key, value, hours, label) { s.mods.push({ key, value, until: absHour(s) + hours, label }); }
+
+/** Geld, das ausgegeben werden darf (Reserve bleibt unangetastet) */
+export const reserveAmount = (s) => Math.max(0, s.cash) * s.sliders.reserve / 100;
+export const freeCash = (s) => Math.max(0, s.cash - reserveAmount(s));
+
+export function upgradesValue(s) {
+  let v = 0;
+  for (const k in UPGRADES) for (let i = 1; i <= s.upgrades[k]; i++) v += UPGRADES[k].levels[i].cost;
+  return v;
+}
+export const propertyValue = (s) => Object.values(s.properties).reduce((a, p) => a + p.value, 0);
+/** Wert des eigenen Hofs (Land, Gebäude, Parzellen) */
+export const farmValue = (s) => Math.round(28000 + s.fields.length * 7500 + upgradesValue(s) * 0.6);
+export const netWorth = (s) => Math.round(s.cash + farmValue(s) + propertyValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
+export const creditLimit = (s) => Math.round(15000 + (farmValue(s) + propertyValue(s)) * 0.4);
+
+/** Tages-Einnahmen aus Immobilien (ohne Zufall – für die Schätzung) */
+export function propertyIncome(s, p, withChance = false) {
+  let inc = p.income;
+  if (p.repFactor) inc *= 0.6 + s.reputation / 100 * 0.8;
+  if (p.seasonal) inc *= 0.65 + 0.35 * (1 + Math.sin(s.day / 9)) ;
+  if (p.volatile && withChance) inc *= 0.3 + rand(s) * 1.4;
+  return inc;
+}
+
+/**
+ * Schätzung pro Tag für die aktuellen (oder vorgeschlagenen) Regler. Wird stündlich auch für die echten Kosten genutzt.
+ */
+export function estimate(s, sl = s.sliders) {
+  const n = s.fields.length, W = s.workers.length;
+  const auto = sl.automation / 100, int = sl.personal / 100;
+  const autoEff = auto * 0.7 * lvl(s, 'werkstatt').auto;
+  const laborNeed = n * 2 * (1 - autoEff);
+  const labor = W * (0.6 + 0.8 * int) * (0.75 + 0.5 * s.satisfaction / 100);
+  const coverage = laborNeed <= 0 ? 1 : Math.min(1, labor / laborNeed);
+  const equipFactor = 1 - (1 - s.equipment / 100) * (0.3 + 0.5 * autoEff);
+  const growBonus = 1 + lvl(s, 'bewaesserung').grow + modSum(s, 'growth');
+  const efficiency = Math.max(0, coverage * equipFactor * growBonus * (s.halted > 0 ? 0 : 1));
+  const yieldKg = YIELD_PER_FIELD * (0.85 + s.quality / 100 * 0.3);
+  const productionKg = n * yieldKg / CYCLE_DAYS * efficiency;
+
+  // Kosten
+  const wage = 160 * (0.55 + 0.9 * sl.lohn / 100) * (0.8 + 0.4 * int);
+  const sumLv = Object.values(s.upgrades).reduce((a, b) => a + b, 0);
+  const costs = {
+    loehne: W * wage,
+    qualitaet: n * 420 * Math.pow(sl.qualitaet / 100, 1.5),
+    wartung: (200 + 70 * sumLv + 60 * n) * sl.wartung / 100 * 1.6,
+    automation: n * 180 * auto * (s.upgrades.werkstatt > 0 ? 1 : 0.6),
+    betrieb: 200 + 90 * s.upgrades.lager + 45 * (sumLv - s.upgrades.lager) + PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? p.upkeep : 0), 0),
+    zinsen: s.loan * (modSum(s, 'zinsrabatt') > 0 ? 0.004 : 0.006) + s.debt * 0.015,
+  };
+  const costTotal = Object.values(costs).reduce((a, b) => a + b, 0);
+  const invest = sl.ausbau / 100 * (600 + 250 * n);
+
+  // Verkauf
+  const risk = sl.risiko / 100;
+  const demand = clamp(s.market.demand + modSum(s, 'demand'), 0.1, 1.5);
+  const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9);
+  const price = s.market.price * (1 + modSum(s, 'price')) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
+  const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25);
+  const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
+  const income = salesKg * price + propIncome;
+
+  // Ziele, auf die sich der Zustand zubewegt
+  const crowd = Math.max(0, W - beds(s)) * 6;
+  const satTarget = clamp(50 + (sl.lohn - 50) * 0.75 - (sl.personal - 50) * 0.55 + lvl(s, 'unterkunft').sat - crowd + modSum(s, 'sat'));
+  const qualityTarget = clamp(20 + sl.qualitaet * 0.5 + lvl(s, 'trockner').q + (s.equipment - 50) * 0.15 + (s.satisfaction - 50) * 0.12 + modSum(s, 'quality'));
+  const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int)) * HOURS;
+  const legal = Object.keys(s.properties).length;
+  // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
+  const attnBase = (0.012 * n + 0.006 * W) * HOURS * (1 + modSum(s, 'attention'));
+  const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm) * (1 + legal * 0.08);
+  const attnSales = 0.03 * (0.4 + risk);
+  const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;
+
+  return { costs, costTotal, invest, income, salesIncome: salesKg * price, propIncome, profit: income - costTotal, salesKg, salesCap, price,
+    productionKg, efficiency, coverage, equipFactor, autoEff, laborNeed, labor, wage, satTarget, qualityTarget, equipPerDay, attnPerDay, attnBase, attnDecay, attnSales, demand };
+}
+
+// ---------- Aktionen ----------
+function note(s, text, kind = 'info') { s.log.unshift({ day: s.day, hour: s.hour, text, kind }); if (s.log.length > 60) s.log.length = 60; return { text, kind }; }
+export { note };
+
+export function pay(s, amount, cat = 'ereignisse') {
+  s.cash -= amount;
+  if (cat in s.today.exp) s.today.exp[cat] += amount; else s.today.invest[cat] = (s.today.invest[cat] ?? 0) + amount;
+}
+export function gain(s, amount, cat = 'sonstiges') { s.cash += amount; s.today.income[cat] += amount; }
+
+export function hireWorker(s, free = false) {
+  if (!free) {
+    if (s.workers.length >= beds(s) + 4) return { ok: false, why: 'Kein Platz mehr – baue Unterkünfte aus.' };
+    if (freeCash(s) < 400) return { ok: false, why: 'Zu wenig freies Geld (400 DH Anwerbung).' };
+    pay(s, 400, 'betrieb');
+  }
+  const r = rand(s);
+  const name = `${FIRST_NAMES[Math.floor(r * FIRST_NAMES.length)]} ${LAST_INITIALS[Math.floor(rand(s) * LAST_INITIALS.length)]}.`;
+  const w = { id: s.nextWorkerId++, name, role: ROLES[Math.floor(rand(s) * ROLES.length)], mood: Math.round((rand(s) - 0.5) * 20), since: s.day, skill: 0.85 + rand(s) * 0.3 };
+  s.workers.push(w);
+  if (!free) note(s, `${w.name} arbeitet jetzt für dich.`, 'good');
+  return { ok: true, worker: w };
+}
+
+export function fireWorker(s, id) {
+  const i = s.workers.findIndex((w) => w.id === id);
+  if (i < 0) return { ok: false };
+  const [w] = s.workers.splice(i, 1);
+  pay(s, 300, 'loehne');
+  s.satisfaction = clamp(s.satisfaction - 4);
+  note(s, `${w.name} wurde entlassen (300 DH Abfindung). Die anderen sind verunsichert.`, 'warn');
+  return { ok: true };
+}
+
+export const workerSat = (s, w) => clamp(Math.round(s.satisfaction + w.mood));
+
+export function buyField(s) {
+  if (s.fields.length >= FIELD_SLOTS) return { ok: false, why: 'Alle Parzellen sind bepflanzt.' };
+  const c = fieldCost(s.fields.length);
+  if (freeCash(s) < c) return { ok: false, why: `Zu wenig freies Geld (${c.toLocaleString('de-DE')} DH).` };
+  pay(s, c, 'kaeufe');
+  s.fields.push({ stage: 0 });
+  note(s, `Neue Parzelle angelegt – jetzt ${s.fields.length} Felder.`, 'good');
+  return { ok: true };
+}
+
+export function buyUpgrade(s, key) {
+  const u = UPGRADES[key], next = u.levels[s.upgrades[key] + 1];
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'kaeufe');
+  s.upgrades[key]++;
+  note(s, `${u.name} auf Stufe ${s.upgrades[key]} ausgebaut.`, 'good');
+  return { ok: true };
+}
+
+export function buyProperty(s, id) {
+  const p = PROPERTIES.find((q) => q.id === id);
+  if (!p || s.properties[id]) return { ok: false };
+  if (s.reputation < p.minRep) return { ok: false, why: `Verkäufer verlangt Ruf ${p.minRep}.` };
+  if (freeCash(s) < p.price) return { ok: false, why: `Zu wenig freies Geld (${p.price.toLocaleString('de-DE')} DH).` };
+  pay(s, p.price, 'kaeufe');
+  s.properties[id] = { value: p.price, since: s.day, earned: 0 };
+  s.reputation = clamp(s.reputation + 2);
+  note(s, `${p.name} gekauft.`, 'good');
+  return { ok: true };
+}
+
+export function sellProperty(s, id) {
+  const o = s.properties[id]; if (!o) return { ok: false };
+  const p = PROPERTIES.find((q) => q.id === id), got = Math.round(o.value * 0.92);
+  delete s.properties[id];
+  gain(s, got, 'sonstiges');
+  note(s, `${p.name} für ${got.toLocaleString('de-DE')} DH verkauft.`, 'info');
+  return { ok: true, got };
+}
+
+export function takeLoan(s, amount) {
+  const room = creditLimit(s) - s.loan - s.debt;
+  if (amount > room) return { ok: false, why: 'Die Bank gibt nicht mehr Kredit.' };
+  s.loan += amount; s.cash += amount;
+  note(s, `Kredit über ${amount.toLocaleString('de-DE')} DH aufgenommen (0,6 % Zinsen pro Tag).`, 'info');
+  return { ok: true };
+}
+export function repayLoan(s, amount) {
+  const a = Math.min(amount, s.loan + s.debt, Math.max(0, s.cash));
+  if (a <= 0) return { ok: false, why: 'Nichts zu tilgen oder kein Geld.' };
+  const d = Math.min(a, s.debt); s.debt -= d; s.loan -= a - d; s.cash -= a;
+  note(s, `${Math.round(a).toLocaleString('de-DE')} DH getilgt.`, 'good');
+  return { ok: true };
+}
+
+// ---------- Zeit ----------
+/** Eine Spielstunde. Gibt neue Meldungen zurück. */
+export function tickHour(s) {
+  if (s.bankrupt) return [];
+  const out = [];
+  const e = estimate(s);
+  const h = 1 / HOURS;
+  for (const k in e.costs) pay(s, e.costs[k] * h, k);
+  if (e.invest > 0 && s.cash > 0) { const inv = e.invest * h; pay(s, inv, 'ausbau'); s.fund += inv; }
+
+  // Wachstum und Ernte
+  const grow = e.efficiency / (CYCLE_DAYS * HOURS);
+  const yieldKg = YIELD_PER_FIELD * (0.85 + s.quality / 100 * 0.3);
+  s.fields.forEach((f, i) => {
+    f.stage += grow * (0.92 + 0.16 * ((i * 37) % 10) / 10);
+    if (f.stage >= 1) {
+      f.stage = 0;
+      const cap = storageCap(s), room = Math.max(0, cap - s.inventory), got = Math.min(room, yieldKg);
+      s.inventory += got; s.today.harvestKg += got; s.stats.harvests++;
+      if (got < yieldKg - 0.5) out.push(note(s, `Lager voll: ${Math.round(yieldKg - got)} kg Ernte verdorben.`, 'bad'));
+      else out.push(note(s, `Feld ${i + 1} geerntet: ${Math.round(got)} kg ins Lager.`, 'good'));
+    }
+  });
+  if (s.halted > 0) s.halted--;
+
+  // Langsame Anpassung an die Ziele
+  s.satisfaction += (e.satTarget - s.satisfaction) * 0.03;
+  s.quality += (e.qualityTarget - s.quality) * 0.02;
+  s.equipment = clamp(s.equipment + e.equipPerDay / HOURS);
+  s.attention = clamp(s.attention + (e.attnBase - e.attnDecay * s.attention) / HOURS);
+
+  // Verkauf am Abend
+  if (s.hour === 18 && s.inventory > 0) {
+    const kg = Math.min(s.inventory, e.salesCap);
+    if (kg > 0.5) {
+      s.inventory -= kg; s.today.soldKg += kg; s.stats.soldKg += kg;
+      gain(s, kg * e.price, 'verkauf');
+      s.attention = clamp(s.attention + kg * e.attnSales);
+      out.push(note(s, `${Math.round(kg)} kg an Händler verkauft – ${Math.round(kg * e.price).toLocaleString('de-DE')} DH.`, 'money'));
+    }
+  }
+
+  // Ausfall bei schlechter Ausrüstung
+  if (s.equipment < 18 && s.halted === 0 && rand(s) < 0.03) {
+    s.halted = 18;
+    out.push(note(s, 'Die Wasserpumpe ist ausgefallen – 18 Stunden kein Wachstum. Mehr Wartung!', 'bad'));
+  }
+
+  s.hour++;
+  if (s.hour >= HOURS) { s.hour = 0; out.push(...endOfDay(s)); }
+  s.mods = s.mods.filter((m) => m.until > absHour(s));
+  return out;
+}
+
+/** Tagesabschluss: Immobilien, Markt, Ruf, Personal, Zinsen, Ausbau, Pleite */
+export function endOfDay(s) {
+  const out = [];
+  for (const p of PROPERTIES) {
+    const o = s.properties[p.id]; if (!o) continue;
+    const inc = propertyIncome(s, p, true);
+    gain(s, inc, 'immobilien'); o.earned += inc;
+    o.value = Math.round(o.value * (1 + (rand(s) - 0.45) * 0.012 + (s.reputation - 50) / 100 * 0.002));
+  }
+  // Markt
+  const m = s.market;
+  m.trend = m.trend * 0.7 + (rand(s) - 0.5) * 0.6;
+  m.price = Math.max(30, m.price + (BASE_PRICE - m.price) * 0.08 + m.trend * 4);
+  m.demand = clamp(0.66 + 0.2 * Math.sin(s.day / 7 * Math.PI / 2) + (rand(s) - 0.5) * 0.12, 0.25, 1.1);
+  // Ruf
+  s.reputation = clamp(s.reputation + (s.quality - 55) * 0.02 + (s.satisfaction - 50) * 0.012 + (s.today.soldKg > 0 ? 0.1 : -0.15));
+  // Personal: Kündigungen bei schlechter Stimmung
+  if (s.workers.length && s.satisfaction < 30 && rand(s) < (30 - s.satisfaction) / 40) {
+    const w = s.workers.reduce((a, b) => (workerSat(s, a) <= workerSat(s, b) ? a : b));
+    s.workers.splice(s.workers.indexOf(w), 1);
+    out.push(note(s, `${w.name} hat gekündigt – die Stimmung ist zu schlecht.`, 'bad'));
+  }
+  for (const w of s.workers) w.mood = clamp(w.mood + (rand(s) - 0.5) * 2, -15, 15);
+  // Reserve bringt etwas Zins
+  const r = reserveAmount(s) * 0.0004; if (r > 0) gain(s, r, 'sonstiges');
+  // Minus wird zum Dispo
+  if (s.cash < 0) { s.debt += -s.cash; s.cash = 0; out.push(note(s, `Konto im Minus – Dispo jetzt ${Math.round(s.debt).toLocaleString('de-DE')} DH (1,5 % pro Tag).`, 'bad')); }
+  // Ausbau-Fonds baut automatisch neue Parzellen
+  if (s.fields.length < FIELD_SLOTS && s.fund >= fieldCost(s.fields.length)) {
+    s.fund -= fieldCost(s.fields.length); s.fields.push({ stage: 0 });
+    out.push(note(s, `Ausbau-Fonds: neue Parzelle angelegt (${s.fields.length} Felder).`, 'good'));
+  }
+  // Pleite?
+  if (s.loan + s.debt > creditLimit(s)) {
+    s.overLimitDays++;
+    if (s.overLimitDays >= 3) { s.bankrupt = true; out.push(note(s, 'Die Bank kündigt alle Kredite. Dein Betrieb ist pleite.', 'bad')); }
+    else out.push(note(s, `Schulden über dem Kreditrahmen! Noch ${3 - s.overLimitDays} Tag(e) bis zur Pleite.`, 'bad'));
+  } else s.overLimitDays = 0;
+  // Verlauf
+  const inc = Object.values(s.today.income).reduce((a, b) => a + b, 0), exp = Object.values(s.today.exp).reduce((a, b) => a + b, 0);
+  s.history.push({ day: s.day, income: Math.round(inc), expenses: Math.round(exp), profit: Math.round(inc - exp), cash: Math.round(s.cash), worth: netWorth(s), d: s.today });
+  if (s.history.length > 30) s.history.shift();
+  s.today = emptyDay();
+  s.day++;
+  return out;
+}

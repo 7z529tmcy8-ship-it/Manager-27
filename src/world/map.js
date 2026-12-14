@@ -1,0 +1,139 @@
+// Die Region Marsa Taziri – von Hand angelegt: Küste mit Hafenbucht, Fluss, Hügel im Norden, Plantage, Dorf, Hafen,
+// Olivenhaine, Straßen. Rauschen sorgt nur für sanfte Unebenheiten, nicht für die Anordnung.
+
+export const TILE = 2;            // Meter pro Bodenkachel
+export const N = 180;             // Kacheln je Seite → 360 m
+export const HALF = (N * TILE) / 2;
+
+// ---------- Rauschen ----------
+function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+const sm = (t) => t * t * (3 - 2 * t);
+export function noise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), fx = sm(x - i), fz = sm(z - j);
+  const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+  return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
+}
+export function fbm(x, z, o = 3) { let s = 0, a = 0.5, f = 1; for (let k = 0; k < o; k++) { s += a * noise(x * f + k * 17.3, z * f - k * 9.1); f *= 2; a *= 0.5; } return s; }
+export const rnd = (x, z) => hash(Math.floor(x * 7.31), Math.floor(z * 3.17));
+const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return sm(t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- Großformen ----------
+export const coastZ = (x) => 118 + 10 * Math.sin(x / 45) + 6 * Math.sin(x / 19 + 1) - 22 * Math.exp(-(((x - 100) / 28) ** 2));
+export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 0.5);
+export const riverHalf = (z) => 3.6 + Math.max(0, z + 60) / 180 * 2.6;
+
+// Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
+export const FARM = { x0: -118, z0: -56, x1: -30, z1: 36, gate: { x: -30, z: -4 } };
+// Reihenfolge: erst nah am Hof (rechte Spalte, Mitte), dann nach außen
+export const FIELD_RECTS = [[1, 1], [1, 2], [0, 1], [0, 2], [1, 0], [1, 3], [0, 0], [0, 3]]
+  .map(([c, r]) => ({ x: -101 + c * 25, z: -40 + r * 19, w: 22, d: 15 }));
+
+export const PLACES = {
+  plantage: { name: 'Deine Plantage', x: -66, z: -8 },
+  taziri: { name: 'Dorf Taziri', x: 46, z: -26 },
+  hafen: { name: 'Hafen Marsa', x: 100, z: 84 },
+  oliven: { name: 'Olivenhaine', x: 112, z: -108 },
+  driss: { name: 'Gut El Mansouri', x: -122, z: -122 },
+  strand: { name: 'Strand', x: 40, z: 106 },
+};
+
+// Flache Bauplätze: [x0, z0, x1, z1, Höhe]
+const FLATS = [
+  [FARM.x0 - 4, FARM.z0 - 4, FARM.x1 + 2, FARM.z1 + 4, 2.0],
+  [18, -56, 78, 4, 1.5],          // Dorf
+  [62, 50, 140, 98, 0.5],         // Hafenort
+  [-146, -148, -96, -96, 5.5],    // Gut El Mansouri
+  [92, -126, 128, -92, 4],        // Gehöft am Olivenhain
+];
+
+// Straßen: Punkte in Metern, Typ dirt (rot) oder mud (Lehm)
+export const ROADS = [
+  { t: 'dirt', p: [[-30, -4], [-14, -6], [2, -8], [16, -10], [28, -18], [38, -24]] },
+  { t: 'dirt', p: [[56, -18], [66, -4], [74, 18], [80, 40], [90, 60], [100, 70]] },
+  { t: 'dirt', p: [[52, -38], [64, -60], [84, -84], [104, -100]] },
+  { t: 'dirt', p: [[100, 70], [130, 64], [160, 58], [182, 56]] },
+  { t: 'dirt', p: [[34, -36], [30, -80], [26, -130], [24, -182]] },
+  { t: 'mud', p: [[-72, -56], [-84, -82], [-104, -104], [-118, -116]] },
+  { t: 'mud', p: [[-182, 94], [-130, 97], [-70, 99], [-20, 101], [8, 100], [36, 96], [62, 88], [84, 76], [100, 70]] },
+  { t: 'mud', p: [[-44, 36], [-42, 64], [-40, 98]] },
+  { t: 'mud', p: [[-118, -10], [-150, -14], [-182, -20]] },
+];
+
+function segDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)) : 0;
+  return Math.hypot(px - ax - dx * t, pz - az - dz * t);
+}
+export function roadAt(x, z) {
+  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
+    if (segDist(x, z, r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1]) < 2.4) return r.t;
+  }
+  return null;
+}
+
+export function waterAt(x, z) {
+  const d = coastZ(x) - z;
+  if (d < 0) return d > -16 ? 'flach' : 'meer';
+  if (Math.abs(x - riverX(z)) < riverHalf(z) && z > -186) return 'fluss';
+  return null;
+}
+
+/** Geländehöhe (Oberkante Boden) in Metern, auf 0,5 m gerastert */
+export function heightAt(x, z) {
+  let h = 1.4 + 2.0 * fbm(x / 70, z / 70, 3);
+  h += Math.max(0, -z - 30) / 150 * 10;
+  h += 4 * Math.exp(-((x + 160) ** 2 + (z - 10) ** 2) / (2 * 28 * 28));
+  h += 3 * Math.exp(-((x - 150) ** 2 + (z + 20) ** 2) / (2 * 26 * 26));
+  const d = coastZ(x) - z;
+  h = lerp(0.5, h, smooth(4, 48, d));
+  const dr = Math.abs(x - riverX(z));
+  h = lerp(0.5, h, smooth(riverHalf(z) + 1, riverHalf(z) + 14, dr));
+  for (const [x0, z0, x1, z1, fh] of FLATS) {
+    const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1);
+    const w = 1 - smooth(0, 14, Math.hypot(ex, ez));
+    if (w > 0) h = lerp(h, fh, w);
+  }
+  return Math.max(0.5, Math.round(h * 2) / 2);
+}
+
+export const inRect = (x, z, r, pad = 0) => x > r.x - r.w / 2 - pad && x < r.x + r.w / 2 + pad && z > r.z - r.d / 2 - pad && z < r.z + r.d / 2 + pad;
+export const inFarm = (x, z, pad = 0) => x > FARM.x0 - pad && x < FARM.x1 + pad && z > FARM.z0 - pad && z < FARM.z1 + pad;
+
+// Bodenfarben
+export const C = {
+  adobe: [0xcbb184, 0xc2a06a, 0xd4bd90, 0xbd9a62, 0xc8ad7a, 0xd8c59a],
+  dirt: [0xb0683c, 0xa85f36], mud: 0x8a5a34, bridge: 0x8a6440,
+  sand: [0xe4d09c, 0xe6d2a0], coastSand: 0xcaa870,
+  ocean: 0x1c84a6, shallow: 0x3fb6bf, river: 0x3fa0a8,
+  field: [0x3f9a2e, 0x479f33, 0x4fa636, 0x57ab3a, 0x5fb23e], olive: 0x8a9a52, grass: 0x74a442,
+  redSoil: 0x8a5a38, redGrass: 0x7a8a46, wood: [0x9a7a58, 0x8a6a44], plaza: 0xc8ad7a,
+};
+
+// Grüne Nachbarfelder und Olivenhaine (Rechtecke)
+export const GREEN_FIELDS = [
+  { x: -150, z: -132, w: 30, d: 22 }, { x: -150, z: -104, w: 30, d: 18 }, { x: -118, z: -150, w: 26, d: 16 },
+  { x: 92, z: -32, w: 26, d: 18 }, { x: 118, z: -34, w: 22, d: 18 }, { x: 100, z: 12, w: 28, d: 20 },
+  { x: -150, z: 46, w: 26, d: 20 }, { x: -120, z: 60, w: 24, d: 16 },
+];
+export const OLIVE_GROVES = [{ x: 140, z: -120, w: 50, d: 50 }, { x: 70, z: -128, w: 34, d: 38 }, { x: 150, z: -64, w: 40, d: 30 }, { x: -60, z: 66, w: 30, d: 24 }];
+export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, d: 12 }];
+
+export function groundColor(x, z, h) {
+  if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
+  const d = coastZ(x) - z;
+  if (d < 9) return C.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
+  if (d < 20) return C.coastSand;
+  for (const p of PLAZAS) if (inRect(x, z, p)) return C.plaza;
+  for (const r of FIELD_RECTS) if (inRect(x, z, r)) return C.redSoil;
+  if (inFarm(x, z)) return (fbm(x / 9, z / 9) > 0.1 ? C.redGrass : 0x9a8a5a);
+  for (const g of GREEN_FIELDS) if (inRect(x, z, g)) return C.field[Math.floor(rnd(g.x, g.z) * 5)];
+  for (const g of OLIVE_GROVES) if (inRect(x, z, g)) return C.olive;
+  const dr = Math.abs(x - riverX(z));
+  if (dr < riverHalf(z) + 2.5) return C.coastSand;
+  const n = fbm(x / 26, z / 26, 2);
+  if (h > 7 && n < 0.05) return C.redSoil;
+  if (n > 0.28) return C.olive;
+  if (n < -0.3) return C.redGrass;
+  return C.grass;
+}

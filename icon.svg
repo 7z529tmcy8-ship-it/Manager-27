@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="3" y="3" width="58" height="58" rx="16" fill="#1590e0" stroke="#10151f" stroke-width="4"/>
-  <path d="M8 40c6-6 10-6 14 0s8 6 14 0 9-6 14 0 6 6 6 0" fill="none" stroke="#fffdf5" stroke-width="5" stroke-linecap="round"/>
-  <path d="M8 50c6-6 10-6 14 0s8 6 14 0 9-6 14 0" fill="none" stroke="#8fd3ff" stroke-width="4" stroke-linecap="round"/>
-  <circle cx="44" cy="20" r="8" fill="#ffd23f" stroke="#10151f" stroke-width="3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0c1220"/><g stroke="#1d2433" stroke-width="1.2" stroke-linejoin="round"><polygon points="32,40 48,32 32,24 16,32" fill="#8a5a38"/><polygon points="16,32 32,40 32,46 16,38" fill="#6e482c"/><polygon points="48,32 32,40 32,46 48,38" fill="#5a3a24"/><polygon points="32,10 40,14 32,18 24,14" fill="#7cba4c"/><polygon points="24,14 32,18 32,32 24,28" fill="#4f9a33"/><polygon points="40,14 32,18 32,32 40,28" fill="#3f8a2a"/><polygon points="20,22 26,25 20,28 14,25" fill="#5fae3e"/><polygon points="44,22 50,25 44,28 38,25" fill="#5fae3e"/></g><rect x="22" y="50" width="20" height="4" rx="2" fill="#ff5a3c"/></svg>

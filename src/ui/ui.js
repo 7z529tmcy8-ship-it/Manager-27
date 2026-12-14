@@ -1,0 +1,407 @@
+// Bedienoberfläche: Topbar, Status, Meldungen, Navigation, Bottom-Sheets mit Reglern, Ereigniskarten, Menü.
+
+import { icon } from './icons.js';
+import * as E from '../sim/economy.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, HOURS } from '../sim/data.js';
+import { getEvent, CHARACTERS, resolveEvent } from '../sim/events.js';
+import { PLACES } from '../world/map.js';
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(n).toLocaleString('de-DE');
+const dh = (n) => `${fmt(n)} DH`;
+const sign = (n) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
+const pct = (n) => `${Math.round(n)} %`;
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const PROP_ICON = { dorfhaus: 'immobilien', marktstand: 'stand', werkstatt_dorf: 'garage', olivenhain: 'olive', fischerboot: 'boot', cafe: 'cafe', gaestehaus: 'hotel' };
+const BUILD_INFO = {
+  haus: { name: 'Wohnhaus', icon: 'immobilien', text: 'Dein Wohnhaus und Büro. Von hier aus führst du den Betrieb.' },
+};
+
+export function createUI(api) {
+  // Icons in statisches HTML einsetzen
+  document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = icon(el.dataset.icon, el.closest('#nav') ? 26 : 20); });
+
+  let tab = null, sub = { plantage: 'steuerung', finanzen: 'uebersicht' }, detail = null;
+  const sheet = $('sheet'), body = $('sheet-body');
+
+  // ---------- Topbar ----------
+  document.querySelectorAll('.tb-speed button').forEach((b) => b.addEventListener('click', () => api.setSpeed(+b.dataset.speed)));
+  $('tb-menu').addEventListener('click', () => showMenu());
+  $('tb-day').addEventListener('click', () => showMenu());
+  $('tb-money').addEventListener('click', () => openTab('finanzen'));
+  $('chip-heat').addEventListener('click', () => toast('Polizei-Aufmerksamkeit: Ab 40 % fährt Streife, ab 92 % droht ein Großeinsatz. Diskretion, Sicherung und legale Geschäfte senken sie.', 'info', 'police', 6000));
+  $('chip-store').addEventListener('click', () => api.select({ kind: 'building', id: 'lager' }));
+  document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => (tab === b.dataset.tab && !detail ? closeSheet() : openTab(b.dataset.tab))));
+  $('sheet-x').addEventListener('click', () => closeSheet());
+
+  // Sheet nach unten wischen schließt es
+  let sy = null;
+  sheet.addEventListener('touchstart', (e) => { if (body.scrollTop <= 0 && !e.target.closest('input')) sy = e.touches[0].clientY; }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => { if (sy != null && e.touches[0].clientY - sy > 70) { sy = null; closeSheet(); } }, { passive: true });
+  sheet.addEventListener('touchend', () => { sy = null; });
+
+  function updateTop() {
+    const s = api.s, e = E.estimate(s);
+    $('tb-cash').textContent = dh(s.cash - s.debt);
+    const last = s.history.at(-1);
+    const p = last ? last.profit : e.profit;
+    const pe = $('tb-profit'); pe.textContent = `${sign(p)} DH/Tag`; pe.className = p >= 0 ? 'pos' : 'neg';
+    $('tb-daynum').textContent = `Tag ${s.day}`;
+    $('tb-time').textContent = `${String(s.hour).padStart(2, '0')}:00`;
+    document.querySelectorAll('.tb-speed button').forEach((b) => b.classList.toggle('on', +b.dataset.speed === api.speed));
+    const a = s.attention;
+    $('heat-bar').style.width = `${a}%`;
+    $('heat-bar').style.background = a > 70 ? 'var(--bad)' : a > 40 ? 'var(--warn)' : 'var(--good)';
+    $('heat-val').textContent = Math.round(a);
+    $('chip-heat').classList.toggle('hot', a > 70);
+    const cap = E.storageCap(s);
+    $('store-val').textContent = `${fmt(s.inventory)}/${fmt(cap)} kg`;
+    $('store-val').className = s.inventory > cap * 0.9 ? 'bad' : '';
+  }
+
+  // ---------- Meldungen ----------
+  const ICON_FOR = { good: 'leaf', bad: 'warn', money: 'geld', event: 'star', info: 'clock', warn: 'warn' };
+  function toast(text, kind = 'info', ic, ms = 3800) {
+    const box = $('toasts');
+    while (box.children.length >= 3) box.firstChild.remove();
+    const el = document.createElement('div'); el.className = `toast ${kind}`;
+    el.innerHTML = `${icon(ic ?? ICON_FOR[kind] ?? 'clock', 18)}<span>${esc(text)}</span>`;
+    box.appendChild(el);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, ms);
+  }
+
+  // ---------- Sheet ----------
+  function openTab(t) {
+    tab = t; detail = null; api.clearSelection?.();
+    document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    render(); sheet.classList.remove('closed');
+  }
+  function closeSheet() {
+    sheet.classList.add('closed'); tab = null; detail = null; api.clearSelection?.();
+    document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('on'));
+  }
+  function openDetail(pick) {
+    detail = pick; tab = null;
+    document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('on'));
+    render(); sheet.classList.remove('closed');
+  }
+  function setHead(title, ic) { $('sheet-h').textContent = title; $('sheet-icon').innerHTML = icon(ic, 24); }
+
+  function render() {
+    const s = api.s;
+    if (detail) return renderDetail(s);
+    const T = { welt: renderWelt, plantage: renderPlantage, finanzen: renderFinanzen, immobilien: renderImmo, personal: renderPersonal }[tab];
+    if (T) { const top = body.scrollTop; T(s); body.scrollTop = top; bind(); refresh(); }
+  }
+
+  // Werte, die sich laufend ändern, tragen data-v="schlüssel" und werden nur aktualisiert
+  function refresh() {
+    if (sheet.classList.contains('closed')) return;
+    const s = api.s, e = E.estimate(s);
+    const V = values(s, e);
+    body.querySelectorAll('[data-v]').forEach((el) => { const v = V[el.dataset.v]; if (v != null && el.innerHTML !== String(v)) el.innerHTML = v; });
+    body.querySelectorAll('[data-w]').forEach((el) => { const v = V[el.dataset.w]; if (v != null) el.style.width = `${Math.max(0, Math.min(100, v))}%`; });
+    body.querySelectorAll('[data-cost]').forEach((el) => { el.disabled = E.freeCash(s) < +el.dataset.cost || (el.dataset.rep && s.reputation < +el.dataset.rep); });
+  }
+
+  function trendArrow(now, target) {
+    const d = target - now;
+    if (Math.abs(d) < 1.5) return '<span class="trend muted">→</span>';
+    return d > 0 ? '<span class="trend good">▲</span>' : '<span class="trend bad">▼</span>';
+  }
+
+  function values(s, e) {
+    const cap = E.storageCap(s);
+    const nextCost = s.fields.length < FIELD_SLOTS ? fieldCost(s.fields.length) : 0;
+    const V = {
+      quality: `${Math.round(s.quality)}${trendArrow(s.quality, e.qualityTarget)}`, qualityW: s.quality,
+      equip: `${Math.round(s.equipment)}${trendArrow(0, e.equipPerDay * 3)}`, equipW: s.equipment,
+      sat: `${Math.round(s.satisfaction)}${trendArrow(s.satisfaction, e.satTarget)}`, satW: s.satisfaction,
+      rep: Math.round(s.reputation), repW: s.reputation,
+      attn: `${Math.round(s.attention)}${trendArrow(0, e.attnPerDay * 2)}`, attnW: s.attention,
+      store: `${fmt(s.inventory)} kg`, storeW: s.inventory / cap * 100, cap: `${fmt(cap)} kg`,
+      prod: `${e.productionKg.toFixed(1).replace('.', ',')} kg`, eff: pct(e.efficiency * 100),
+      costDay: dh(e.costTotal), incomeDay: dh(e.income), profitDay: `<span class="${e.profit >= 0 ? 'good' : 'bad'}">${sign(e.profit)} DH</span>`,
+      qTarget: Math.round(e.qualityTarget), satTarget: Math.round(e.satTarget),
+      equipDay: `<span class="${e.equipPerDay >= 0 ? 'good' : 'bad'}">${e.equipPerDay >= 0 ? '+' : '−'}${Math.abs(e.equipPerDay).toFixed(1).replace('.', ',')}/Tag</span>`,
+      attnDay: `<span class="${e.attnPerDay <= 0 ? 'good' : 'bad'}">${e.attnPerDay > 0 ? '+' : ''}${e.attnPerDay.toFixed(1).replace('.', ',')}/Tag</span>`,
+      wage: dh(e.wage), labor: `${e.labor.toFixed(1).replace('.', ',')} / ${e.laborNeed.toFixed(1).replace('.', ',')}`,
+      coverage: pct(e.coverage * 100), autoEff: pct(e.autoEff * 100),
+      price: `${fmt(e.price)} DH/kg`, sales: `${Math.round(e.salesCap)} kg`, demand: pct(e.demand * 100),
+      invest: dh(e.invest), fund: `${dh(s.fund)}${nextCost ? ` / ${dh(nextCost)}` : ''}`, fundW: nextCost ? (s.fund / nextCost) * 100 : 100,
+      free: dh(E.freeCash(s)), reserve: dh(E.reserveAmount(s)), cash: dh(s.cash), debt: dh(s.loan + s.debt), worth: dh(E.netWorth(s)),
+      limit: dh(E.creditLimit(s)), market: `${fmt(s.market.price)} DH`, workers: `${s.workers.length} / ${E.beds(s)} Betten`,
+      propInc: dh(e.propIncome), costQ: dh(e.costs.qualitaet), costW: dh(e.costs.wartung), costA: dh(e.costs.automation), costL: dh(e.costs.loehne),
+    };
+    s.fields.forEach((f, i) => { V[`f${i}`] = pct(f.stage * 100); V[`f${i}W`] = f.stage * 100; });
+    if (detail?.kind === 'field') { const f = s.fields[detail.idx]; if (f) { const left = (1 - f.stage) / Math.max(1e-6, e.efficiency / 5); V.fStage = pct(f.stage * 100); V.fLeft = e.efficiency > 0 ? `${left.toFixed(1).replace('.', ',')} Tage` : 'Stillstand'; } }
+    return V;
+  }
+
+  // ---------- Bausteine ----------
+  const kpi = (ic, label, key, wkey, cls = '') => `<div class="kpi"><div class="top">${icon(ic, 16)}${label}</div><b data-v="${key}"></b><div class="bar"><i data-w="${wkey}" class="${cls}"></i></div></div>`;
+  const imp = (label, key, full) => `<div class="${full ? 'full' : ''}"><span>${label}</span><b data-v="${key}"></b></div>`;
+  const slider = (key) => { const d = SLIDERS[key], v = api.s.sliders[key]; return `<div class="slider"><div class="head"><span>${d.name}</span><b data-sv="${key}">${v} %</b></div><input type="range" min="0" max="100" step="1" value="${v}" data-slider="${key}" style="--p:${v}%" aria-label="${d.name}"><div class="ends"><span>${d.low}</span><span>${d.high}</span></div></div>`; };
+  const seg = (name, opts) => `<div class="seg">${opts.map(([k, l]) => `<button data-sub="${name}:${k}" class="${sub[name] === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const dots = (n, max) => `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+
+  function bind() {
+    body.querySelectorAll('[data-slider]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const k = inp.dataset.slider; api.s.sliders[k] = +inp.value;
+        inp.style.setProperty('--p', `${inp.value}%`);
+        body.querySelector(`[data-sv="${k}"]`).textContent = `${inp.value} %`;
+        refresh(); updateTop();
+      });
+      inp.addEventListener('change', () => api.save());
+    });
+    body.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.sub.split(':'); sub[n] = k; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
+    body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
+  }
+
+  function act(a, arg) {
+    const s = api.s; let r;
+    if (a === 'field') r = E.buyField(s);
+    else if (a === 'up') r = E.buyUpgrade(s, arg);
+    else if (a === 'hire') r = E.hireWorker(s);
+    else if (a === 'fire') r = E.fireWorker(s, +arg);
+    else if (a === 'buyp') r = E.buyProperty(s, arg);
+    else if (a === 'sellp') { if (!confirm('Immobilie wirklich verkaufen? Du bekommst 92 % des Werts.')) return; r = E.sellProperty(s, arg); }
+    else if (a === 'loan') r = E.takeLoan(s, +arg);
+    else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
+    if (r && !r.ok && r.why) toast(r.why, 'bad');
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind); }
+    render(); updateTop();
+  }
+
+  // ---------- Reiter ----------
+  function renderWelt(s) {
+    setHead('Marsa Taziri', 'welt');
+    body.innerHTML = `
+      <div class="places">${Object.entries(PLACES).map(([k, p]) => `<button data-fly="${k}">${p.name}</button>`).join('')}</div>
+      <div class="kpis">
+        ${kpi('gem', 'Qualität', 'quality', 'qualityW')}${kpi('gear', 'Ausrüstung', 'equip', 'equipW')}${kpi('herz', 'Stimmung', 'sat', 'satW')}
+        ${kpi('star', 'Ruf', 'rep', 'repW')}${kpi('police', 'Aufmerksamk.', 'attn', 'attnW')}${kpi('crate', 'Lager', 'store', 'storeW')}
+      </div>
+      <div class="sec">Meldungen</div>
+      <div class="log card">${s.log.slice(0, 6).map((l) => `<div><time>Tag ${l.day}</time><span class="${l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</span></div>`).join('') || '<div class="muted">Noch keine Meldungen.</div>'}</div>`;
+  }
+
+  function renderPlantage(s) {
+    setHead('Plantage', 'plantage');
+    let h = seg('plantage', [['steuerung', 'Steuerung'], ['ausbau', 'Ausbau']]);
+    if (sub.plantage === 'steuerung') {
+      h += `<div class="fields">${s.fields.map((f, i) => `<div>Feld ${i + 1}<b data-v="f${i}"></b><div class="bar"><i data-w="f${i}W"></i></div></div>`).join('')}</div>
+        <div class="impact">${imp('Produktion/Tag', 'prod')}${imp('Effizienz', 'eff')}${imp('Qualität → Ziel', 'qTarget')}${imp('Ausrüstung', 'equipDay')}
+        ${imp('Kosten Qualität', 'costQ')}${imp('Kosten Wartung', 'costW')}${imp('Kosten Maschinen', 'costA')}${imp('Automatisierung wirkt', 'autoEff')}</div>
+        ${slider('qualitaet')}${slider('wartung')}${slider('automation')}
+        <p class="small muted">Regler ändern die Schätzung sofort. Qualität, Ausrüstung und Stimmung folgen erst über die nächsten Tage.</p>`;
+    } else {
+      const n = s.fields.length, fc = fieldCost(n);
+      h += `<div class="list">
+        <div class="item"><div class="ic">${icon('plantage', 24)}</div><div class="grow"><div class="t">Parzelle ${dots(n, FIELD_SLOTS)}</div><div class="s">${n < FIELD_SLOTS ? `+${Math.round(100 * 0.85 + 30 * s.quality / 100 * 1)} kg pro Ernte, braucht 2 Leute` : 'Gelände voll ausgebaut'}</div></div>
+          ${n < FIELD_SLOTS ? `<button class="btn" data-act="field" data-cost="${fc}">${dh(fc)}</button>` : ''}</div>
+        ${Object.entries(UPGRADES).map(([k, u]) => upgradeRow(s, k, u)).join('')}
+      </div>`;
+    }
+    body.innerHTML = h;
+  }
+  function upgradeRow(s, k, u) {
+    const L = s.upgrades[k], next = u.levels[L + 1];
+    return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, u.levels.length - 1)}</div><div class="s ell">${next ? `Nächste Stufe: ${u.effect(next)}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
+      ${next ? `<button class="btn" data-act="up" data-arg="${k}" data-cost="${next.cost}">${dh(next.cost)}</button>` : '<span class="small muted">max.</span>'}</div>`;
+  }
+
+  function renderFinanzen(s) {
+    setHead('Finanzen', 'finanzen');
+    let h = seg('finanzen', [['uebersicht', 'Übersicht'], ['steuerung', 'Steuerung'], ['kredit', 'Bank']]);
+    if (sub.finanzen === 'uebersicht') {
+      const last = s.history.at(-1);
+      const rows = last ? [['Verkauf', last.d.income.verkauf], ['Immobilien', last.d.income.immobilien], ['Sonstiges', last.d.income.sonstiges], ['Löhne', -last.d.exp.loehne], ['Qualität', -last.d.exp.qualitaet], ['Wartung', -last.d.exp.wartung], ['Maschinen', -last.d.exp.automation], ['Betrieb', -last.d.exp.betrieb], ['Zinsen', -last.d.exp.zinsen], ['Ereignisse', -last.d.exp.ereignisse]].filter(([, v]) => Math.abs(v) >= 1) : [];
+      h += `<div class="split">
+          <div class="stat"><span>Kontostand</span><b data-v="cash"></b></div><div class="stat"><span>Vermögen (netto)</span><b data-v="worth"></b></div>
+          <div class="stat"><span>Frei verfügbar</span><b data-v="free"></b></div><div class="stat"><span>Schulden</span><b data-v="debt"></b></div>
+        </div>
+        <div class="sec">Gewinn der letzten Tage</div><canvas class="chart" id="chart"></canvas>
+        <div class="sec">Gestern${last ? ` (Tag ${last.day})` : ''}</div>
+        <div class="impact">${rows.map(([l, v]) => `<div><span>${l}</span><b class="${v >= 0 ? 'good' : 'bad'}">${sign(v)}</b></div>`).join('') || '<div class="full"><span>Der erste Tag läuft noch.</span></div>'}
+          ${last ? `<div class="full"><span>Ergebnis</span><b class="${last.profit >= 0 ? 'good' : 'bad'}">${sign(last.profit)} DH</b></div>` : ''}</div>
+        <div class="impact">${imp('Marktpreis', 'market')}${imp('Nachfrage', 'demand')}${imp('Dein Preis', 'price')}${imp('Absatz bis', 'sales')}</div>`;
+      body.innerHTML = h; drawChart(s); return;
+    }
+    if (sub.finanzen === 'steuerung') {
+      h += `<div class="impact">${imp('Einnahmen/Tag', 'incomeDay')}${imp('Kosten/Tag', 'costDay')}${imp('Ergebnis/Tag', 'profitDay', true)}
+          ${imp('Ausbau/Tag', 'invest')}${imp('Rücklage', 'reserve')}${imp('Dein Preis', 'price')}${imp('Absatz bis', 'sales')}
+          ${imp('Aufmerksamkeit', 'attnDay')}${imp('Frei verfügbar', 'free')}
+          <div class="full"><span>Ausbau-Fonds → nächste Parzelle</span><b data-v="fund"></b></div><div class="full bar"><i data-w="fundW"></i></div></div>
+        ${slider('ausbau')}${slider('reserve')}${slider('risiko')}
+        <p class="small muted">Risiko bringt bessere Preise und mehr Absatz, aber Polizei-Aufmerksamkeit. Die Reserve ist für Käufe gesperrt, dämpft aber Strafen und bringt etwas Zins.</p>`;
+    } else {
+      h += `<div class="split"><div class="stat"><span>Kreditrahmen</span><b data-v="limit"></b></div><div class="stat"><span>Schulden</span><b data-v="debt"></b></div></div>
+        <p class="small muted">Kredit: 0,6 % Zinsen pro Tag. Konto im Minus wird zum Dispo mit 1,5 %. Liegen die Schulden 3 Tage über dem Rahmen, ist der Betrieb pleite.</p>
+        <div class="list">
+          <div class="item"><div class="grow"><div class="t">Kredit aufnehmen</div><div class="s">Banque Populaire du Rif</div></div><button class="btn ghost small" data-act="loan" data-arg="5000">+5.000</button><button class="btn small" data-act="loan" data-arg="15000">+15.000</button></div>
+          <div class="item"><div class="grow"><div class="t">Tilgen</div><div class="s">Dispo wird zuerst getilgt</div></div><button class="btn ghost small" data-act="repay" data-arg="5000">5.000</button><button class="btn small" data-act="repay" data-arg="all">Alles</button></div>
+        </div>`;
+    }
+    body.innerHTML = h;
+  }
+
+  function drawChart(s) {
+    const c = $('chart'); if (!c) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, hh = c.clientHeight;
+    c.width = w * dpr; c.height = hh * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
+    const data = s.history.slice(-14);
+    if (!data.length) { g.fillStyle = '#9aa6c0'; g.font = '12px system-ui'; g.fillText('Noch keine abgeschlossenen Tage.', 12, hh / 2); return; }
+    const max = Math.max(500, ...data.map((d) => Math.abs(d.profit)));
+    const mid = hh / 2, bw = (w - 20) / 14;
+    g.fillStyle = '#26314b'; g.fillRect(10, mid, w - 20, 1);
+    data.forEach((d, i) => {
+      const bh = (Math.abs(d.profit) / max) * (mid - 12);
+      g.fillStyle = d.profit >= 0 ? '#5fc46a' : '#ff6a55';
+      const x = 10 + i * bw + 2;
+      g.beginPath(); g.roundRect(x, d.profit >= 0 ? mid - bh : mid + 1, bw - 4, Math.max(2, bh), 3); g.fill();
+    });
+    g.fillStyle = '#9aa6c0'; g.font = '10px system-ui';
+    g.fillText(`+${fmt(max)}`, 12, 12); g.fillText(`Tag ${data[0].day}–${data.at(-1).day}`, w - 80, hh - 6);
+  }
+
+  function renderImmo(s) {
+    setHead('Immobilien', 'immobilien');
+    const owned = PROPERTIES.filter((p) => s.properties[p.id]);
+    const total = owned.reduce((a, p) => a + E.propertyIncome(s, p), 0);
+    body.innerHTML = `<div class="split"><div class="stat"><span>Besitz</span><b>${owned.length} / ${PROPERTIES.length}</b></div><div class="stat"><span>Einnahmen/Tag</span><b class="good">${dh(total)}</b></div></div>
+      <div class="sec">Angebote in Marsa Taziri</div>
+      <div class="list">${PROPERTIES.map((p) => propRow(s, p)).join('')}</div>
+      <p class="small muted">Legale Geschäfte bringen sichere Einnahmen und lassen die Aufmerksamkeit schneller sinken. Tippe auf einen Eintrag, um hinzufliegen.</p>`;
+    body.querySelectorAll('[data-prop]').forEach((el) => el.addEventListener('click', () => api.select({ kind: 'property', id: el.dataset.prop }, true)));
+  }
+  function propRow(s, p) {
+    const o = s.properties[p.id], net = E.propertyIncome(s, p) - p.upkeep;
+    const locked = s.reputation < p.minRep;
+    return `<div class="item" data-prop="${p.id}"><div class="ic">${icon(PROP_ICON[p.id], 24)}</div><div class="grow"><div class="t ell">${p.name}</div>
+      <div class="s">${p.kind} · ${o ? `Wert ${dh(o.value)}` : dh(p.price)} · <span class="${net >= 0 ? 'good' : 'bad'}">${sign(net)}/Tag</span></div></div>
+      ${o ? `<button class="btn ghost small" data-act="sellp" data-arg="${p.id}">Verkaufen</button>` : locked ? `<span class="small warnc">Ruf ${p.minRep}</span>` : `<button class="btn small" data-act="buyp" data-arg="${p.id}" data-cost="${p.price}">Kaufen</button>`}</div>`;
+  }
+
+  function renderPersonal(s) {
+    setHead('Personal', 'personal');
+    const full = s.workers.length >= E.beds(s) + 4;
+    body.innerHTML = `<div class="impact">${imp('Belegschaft', 'workers')}${imp('Lohn pro Kopf', 'wage')}${imp('Arbeitskraft / Bedarf', 'labor')}${imp('Abdeckung', 'coverage')}
+        ${imp('Stimmung → Ziel', 'satTarget')}${imp('Lohnkosten/Tag', 'costL')}</div>
+      ${slider('lohn')}${slider('personal')}
+      <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Belegschaft <button class="btn small" data-act="hire" data-cost="400" ${full ? 'disabled' : ''}>Einstellen · 400 DH</button></div>
+      <div class="list">${s.workers.map((w) => { const st = E.workerSat(s, w); return `<div class="item"><div class="ic">${icon('personal', 22)}</div><div class="grow"><div class="t ell">${esc(w.name)}</div><div class="s">${w.role} · seit Tag ${w.since}</div><div class="bar" style="margin-top:4px"><i style="width:${st}%;background:${st < 35 ? 'var(--bad)' : st < 55 ? 'var(--warn)' : 'var(--good)'}"></i></div></div><button class="btn ghost small" data-act="fire" data-arg="${w.id}" aria-label="Entlassen">Entlassen</button></div>`; }).join('') || '<div class="muted small">Niemand arbeitet für dich.</div>'}</div>
+      <p class="small muted">Mehr als ${E.beds(s)} Leute brauchen Unterkünfte, sonst sinkt die Stimmung. Überstunden steigern die Leistung, kosten aber Stimmung und erhöhen das Unfallrisiko.</p>`;
+  }
+
+  // ---------- Detail (angetipptes Gebäude) ----------
+  function renderDetail(s) {
+    const d = detail;
+    if (d.kind === 'property') {
+      const p = PROPERTIES.find((q) => q.id === d.id), o = s.properties[p.id];
+      setHead(p.name, PROP_ICON[p.id]);
+      body.innerHTML = `<p class="muted" style="margin:0 0 10px">${p.text}</p>
+        <div class="split"><div class="stat"><span>${o ? 'Aktueller Wert' : 'Kaufpreis'}</span><b>${dh(o ? o.value : p.price)}</b></div><div class="stat"><span>Netto pro Tag</span><b class="good">${sign(E.propertyIncome(s, p) - p.upkeep)} DH</b></div>
+        <div class="stat"><span>Art</span><b>${p.kind}</b></div><div class="stat"><span>${o ? 'Bisher verdient' : 'Benötigter Ruf'}</span><b>${o ? dh(o.earned) : p.minRep}</b></div></div>
+        <div style="margin-top:10px">${o ? `<button class="btn ghost wide" data-act="sellp" data-arg="${p.id}">Verkaufen für ${dh(o.value * 0.92)}</button>` : `<button class="btn wide" data-act="buyp" data-arg="${p.id}" data-cost="${p.price}" data-rep="${p.minRep}">Kaufen für ${dh(p.price)}</button>`}</div>`;
+    } else if (d.kind === 'field' || d.kind === 'buyfield') {
+      if (d.kind === 'buyfield' || d.idx >= s.fields.length) {
+        const c = fieldCost(s.fields.length);
+        setHead('Freie Parzelle', 'plantage');
+        body.innerHTML = `<p class="muted" style="margin:0 0 10px">Brachliegendes Land innerhalb deines Zauns. Eine neue Parzelle bringt etwa ${Math.round(100 / 5)} kg pro Tag mehr – und braucht zwei weitere Leute.</p>
+          <button class="btn wide" data-act="field" data-cost="${c}">Bepflanzen für ${dh(c)}</button>`;
+      } else {
+        setHead(`Feld ${d.idx + 1}`, 'plantage');
+        body.innerHTML = `<div class="split"><div class="stat"><span>Wachstum</span><b data-v="fStage"></b></div><div class="stat"><span>Ernte in etwa</span><b data-v="fLeft"></b></div>
+          <div class="stat"><span>Qualität</span><b data-v="quality"></b></div><div class="stat"><span>Effizienz</span><b data-v="eff"></b></div></div>
+          <p class="small muted">Wachstum hängt von genug Arbeitskräften, Ausrüstung und Bewässerung ab. Geerntet wird automatisch, sobald das Feld reif ist.</p>`;
+      }
+    } else {
+      const u = UPGRADES[d.id], info = u ?? BUILD_INFO[d.id];
+      setHead(info.name, info.icon);
+      let h = `<p class="muted" style="margin:0 0 10px">${info.text}</p>`;
+      if (d.id === 'lager') h += `<div class="split" style="margin-bottom:10px"><div class="stat"><span>Im Lager</span><b data-v="store"></b></div><div class="stat"><span>Platz</span><b data-v="cap"></b></div></div>`;
+      if (d.id === 'haus') h += `<div class="split" style="margin-bottom:10px"><div class="stat"><span>Vermögen</span><b data-v="worth"></b></div><div class="stat"><span>Ergebnis/Tag</span><b data-v="profitDay"></b></div></div>`;
+      if (u) {
+        const L = s.upgrades[d.id], next = u.levels[L + 1];
+        h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${u.levels.length - 1} ${dots(L, u.levels.length - 1)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
+          ${next ? `<button class="btn wide" data-act="up" data-arg="${d.id}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
+      }
+      body.innerHTML = h;
+    }
+    bind(); refresh();
+  }
+
+  // ---------- Ereigniskarte ----------
+  function showEvent(s, onDone) {
+    const ev = getEvent(s.event.id), who = CHARACTERS[ev.who];
+    const modal = $('modal'), card = $('modal-card');
+    card.innerHTML = `<div class="ev-who"><div class="avatar" style="background:${who.color}">${icon(ev.who === 'rachidi' ? 'police' : 'personal', 34)}</div><div><b>${who.name}</b><span>${who.role}</span></div></div>
+      <h3 class="ev-title">${ev.title}</h3><p class="ev-text">${esc(ev.text(s, s.event.v))}</p>
+      <div class="choices">${ev.choices.map((c, i) => `<button class="choice" data-c="${i}"><b>${c.label}</b><span>${c.hint}</span></button>`).join('')}</div>`;
+    modal.classList.remove('hidden');
+    card.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => {
+      const r = resolveEvent(s, +b.dataset.c);
+      const chips = [];
+      if (Math.abs(r.delta.cash) >= 1) chips.push(`<span class="${r.delta.cash >= 0 ? 'good' : 'bad'}">Geld ${sign(r.delta.cash)} DH</span>`);
+      if (Math.abs(r.delta.rep) >= 0.5) chips.push(`<span class="${r.delta.rep >= 0 ? 'good' : 'bad'}">Ruf ${sign(r.delta.rep)}</span>`);
+      if (Math.abs(r.delta.attn) >= 0.5) chips.push(`<span class="${r.delta.attn <= 0 ? 'good' : 'bad'}">Aufmerksamkeit ${sign(r.delta.attn)}</span>`);
+      if (Math.abs(r.delta.sat) >= 0.5) chips.push(`<span class="${r.delta.sat >= 0 ? 'good' : 'bad'}">Stimmung ${sign(r.delta.sat)}</span>`);
+      card.innerHTML = `<div class="ev-who"><div class="avatar" style="background:${who.color}">${icon(ev.who === 'rachidi' ? 'police' : 'personal', 34)}</div><div><b>${ev.title}</b><span>Folgen deiner Entscheidung</span></div></div>
+        <p class="ev-text">${esc(r.text)}</p><div class="deltas">${chips.join('')}</div><button class="btn wide" id="ev-ok">Weiter</button>`;
+      $('ev-ok').addEventListener('click', () => { modal.classList.add('hidden'); onDone(); render(); updateTop(); });
+    }));
+  }
+
+  // ---------- Menü, Start, Pleite ----------
+  function modalHTML(html) { $('modal-card').innerHTML = html; $('modal').classList.remove('hidden'); }
+  function hideModal() { $('modal').classList.add('hidden'); }
+  function showMenu() {
+    const s = api.s;
+    api.pauseFor('menu', true);
+    modalHTML(`<div class="title-big">RIF <i>EMPIRE</i></div><p class="muted" style="margin:0">Tag ${s.day} · Vermögen ${dh(E.netWorth(s))}</p>
+      <div class="menu-list">
+        <div class="toggle"><span>Schatten</span><button class="sw ${api.opts.shadows ? 'on' : ''}" id="m-sh" aria-label="Schatten"></button></div>
+        <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
+        <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
+        <button class="btn ghost wide" id="m-new">Neues Spiel</button>
+        <button class="btn wide" id="m-close">Weiterspielen</button>
+      </div><p class="small muted" style="margin:10px 0 0">Wird automatisch gespeichert. Alle Personen, Orte und Firmen sind frei erfunden.</p>`);
+    $('m-sh').onclick = (e) => { api.opts.shadows = !api.opts.shadows; e.target.classList.toggle('on', api.opts.shadows); api.applyOpts(); };
+    $('m-hr').onclick = (e) => { api.opts.hires = !api.opts.hires; e.target.classList.toggle('on', api.opts.hires); api.applyOpts(); };
+    $('m-help').onclick = showHelp;
+    $('m-new').onclick = () => { if (confirm('Neues Spiel starten? Der aktuelle Spielstand geht verloren.')) { hideModal(); api.pauseFor('menu', false); api.newGame(); } };
+    $('m-close').onclick = () => { hideModal(); api.pauseFor('menu', false); };
+  }
+  function showHelp() {
+    modalHTML(`<h3 class="ev-title">Steuerung &amp; Tipps</h3>
+      <div class="stack small">
+        <div class="card" style="background:var(--card2)"><b>Kamera</b><br>Ziehen = verschieben · Zwei Finger = zoomen und drehen · Maus: Rad zoomt, rechte Taste dreht · Tastatur: WASD, Q/E, +/−</div>
+        <div class="card" style="background:var(--card2)"><b>Gebäude</b><br>Tippe auf Gebäude, Felder und Immobilien mit rotem Schild, um sie zu verwalten.</div>
+        <div class="card" style="background:var(--card2)"><b>Regler</b><br>Jede Änderung zeigt sofort neue Schätzungen. Die echten Folgen entwickeln sich über Spieltage. Mehr ist nicht immer besser.</div>
+        <div class="card" style="background:var(--card2)"><b>Gefahren</b><br>Volles Lager lässt Ernte verderben. Schlechte Stimmung führt zu Kündigungen und Streik. Hohe Aufmerksamkeit lockt Kontrollen an. Schulden über dem Kreditrahmen bedeuten Pleite.</div>
+      </div><button class="btn wide" style="margin-top:12px" id="h-ok">Verstanden</button>`);
+    $('h-ok').onclick = () => { hideModal(); api.pauseFor('menu', false); };
+  }
+  function showIntro(hasSave, onNew, onContinue) {
+    modalHTML(`<div class="intro-art">${icon('plantage', 96)}</div>
+      <div class="title-big">RIF <i>EMPIRE</i></div>
+      <p class="muted" style="margin:2px 0 12px">Marsa Taziri, an der Küste des Rif. Ein kleiner Hof, ein knappes Budget, vier Leute – und Nachbarn, die genau hinsehen. Baue aus der Plantage ein Imperium, ohne dass dir Bank, Rivalen oder Polizei den Boden wegziehen.</p>
+      <div class="stack">${hasSave ? '<button class="btn wide" id="i-cont">Weiterspielen</button><button class="btn ghost wide" id="i-new">Neues Spiel</button>' : '<button class="btn wide" id="i-new">Spiel starten</button>'}</div>
+      <p class="small muted" style="margin:12px 0 0">Fiktives Wirtschaftsspiel. Alle Personen, Orte und Firmen sind erfunden.</p>`);
+    $('i-new').onclick = () => { if (hasSave && !confirm('Neues Spiel starten? Der alte Spielstand wird überschrieben.')) return; hideModal(); onNew(); };
+    if (hasSave) $('i-cont').onclick = () => { hideModal(); onContinue(); };
+  }
+  function showBankrupt(s) {
+    modalHTML(`<div class="intro-art">${icon('warn', 80)}</div><h3 class="ev-title">Pleite</h3>
+      <p class="ev-text">Die Bank hat alle Kredite gekündigt. Dein Imperium in Marsa Taziri ist nach ${s.day} Tagen am Ende.</p>
+      <div class="split"><div class="stat"><span>Verkauft</span><b>${fmt(s.stats.soldKg)} kg</b></div><div class="stat"><span>Ernten</span><b>${s.stats.harvests}</b></div></div>
+      <button class="btn wide" style="margin-top:12px" id="b-new">Neu anfangen</button>`);
+    $('b-new').onclick = () => { hideModal(); api.newGame(); };
+  }
+
+  return { updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showEvent, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
+}

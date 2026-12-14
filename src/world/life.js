@@ -1,0 +1,199 @@
+// Leben in der Welt: Arbeiter auf der Plantage, Leute im Dorf und am Hafen, Fahrzeuge auf den Straßen,
+// Boote, Polizei-Streife (bei hoher Aufmerksamkeit), Traktor (bei Automatisierung), Staub und Pollen.
+
+import * as THREE from '../../vendor/three.module.min.js';
+import { VB } from './voxel.js';
+import * as M from './models.js';
+import { ROADS, FIELD_RECTS, FARM, PLACES, coastZ } from './map.js';
+import { SPOTS } from './farm.js';
+
+const FY = 2.0;
+const rr = (a, b) => a + Math.random() * (b - a);
+
+export function createLife(mats, scene, world) {
+  const root = new THREE.Group(); scene.add(root);
+
+  // ---------- Figuren ----------
+  const SHIRTS = [0xe8e4da, 0x3a6ab0, 0xc0392b, 0x6a8a4a, 0xd8a040, 0x8a5aa0, 0x4a4a4a, 0xb8862a];
+  const bodyGeos = [], legGeo = (() => { const b = new VB(); M.personLeg(b, 0x3a3a44); return b.geometry(); })();
+  for (let v = 0; v < 16; v++) {
+    const b = new VB();
+    const robe = v >= 10;
+    M.personBody(b, robe ? [0xd8c8a8, 0x8a7a5a, 0x6a7a8a, 0xb8a888, 0x5a4a3a, 0xa86a4a][v - 10] : SHIRTS[v % SHIRTS.length], M.K.skin[v % 3], robe, robe ? 3 : [0, 1, 2, 0, 2][v % 5]);
+    bodyGeos.push(b.geometry());
+  }
+  const pmat = mats.m;
+  function makePerson(variant) {
+    const g = new THREE.Group();
+    const robe = variant >= 10;
+    const body = new THREE.Mesh(bodyGeos[variant], pmat); body.castShadow = true; body.scale.setScalar(0.25);
+    const hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
+    body.position.y = -0.75 + (robe ? 0 : 0); hip.add(body);
+    const legs = [];
+    if (!robe) for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.scale.setScalar(0.25); l.position.set(sx, 0, 0); l.castShadow = true; hip.add(l); legs.push(l); }
+    body.position.y = -0.75;
+    g.userData = { hip, legs, phase: Math.random() * 6 };
+    root.add(g);
+    return g;
+  }
+  function animateWalk(p, moving, dt, speed) {
+    const u = p.g.userData;
+    if (moving) { u.phase += dt * speed * 5.5; const s = Math.sin(u.phase); u.legs.forEach((l, i) => (l.rotation.x = (i ? s : -s) * 0.6)); u.hip.position.y = 0.75 + Math.abs(Math.cos(u.phase)) * 0.05; u.hip.rotation.x = 0; }
+    else { u.legs.forEach((l) => (l.rotation.x *= 0.8)); }
+  }
+
+  // Arbeiter
+  const workers = [];
+  function setWorkerCount(n, s) {
+    n = Math.min(24, n);
+    while (workers.length < n) {
+      const g = makePerson(Math.floor(Math.random() * 10));
+      const p = { g, x: SPOTS.haus.x + rr(-3, 3), z: SPOTS.haus.z + 6, tx: 0, tz: 0, state: 'idle', t: rr(0, 2), field: 0 };
+      g.position.set(p.x, FY, p.z); workers.push(p);
+    }
+    while (workers.length > n) { const p = workers.pop(); p.g.removeFromParent(); }
+  }
+  function pickWorkerTarget(p, s) {
+    const n = s.fields.length;
+    if (Math.random() < 0.72 && n > 0) {
+      const r = FIELD_RECTS[Math.floor(Math.random() * n)];
+      const row = Math.floor(rr(0, (r.d - 2) / 1.5));
+      p.tx = r.x + rr(-r.w / 2 + 1, r.w / 2 - 1); p.tz = r.z - r.d / 2 + 1.2 + row * 1.5 + 0.75; p.next = 'work';
+    } else {
+      const spot = [SPOTS.lager, SPOTS.trockner, SPOTS.haus, SPOTS.unterkunft][Math.floor(Math.random() * 4)];
+      p.tx = spot.x + 7 + rr(-1, 1); p.tz = spot.z + rr(-3, 3); p.next = 'carry';
+    }
+    p.state = 'walk';
+  }
+
+  // Passanten (folgen Straßen und Plätzen)
+  const walkers = [];
+  const walkRoutes = [ROADS[0].p, ROADS[1].p, ROADS[2].p, ROADS[6].p.slice(4), ROADS[3].p.slice(0, 2),
+    [[36, -32], [56, -30], [56, -20], [36, -20], [36, -32]], [[94, 76], [110, 78], [110, 88], [94, 88], [94, 76]], [[86, 96], [114, 96]]];
+  for (let i = 0; i < 34; i++) {
+    const route = walkRoutes[i % walkRoutes.length];
+    const g = makePerson(Math.floor(Math.random() * 16));
+    const p = { g, route, seg: Math.floor(Math.random() * (route.length - 1)), t: Math.random(), dir: Math.random() < 0.5 ? 1 : -1, off: rr(-1.4, 1.4), speed: rr(0.9, 1.4), pause: 0 };
+    walkers.push(p);
+  }
+
+  // ---------- Fahrzeuge ----------
+  function vehicle(draw, route, speed, lane = 1.1) {
+    const b = new VB(); draw(b); const g = b.build(mats); g.scale.setScalar(1); root.add(g);
+    return { g, route, seg: 0, t: Math.random(), dir: 1, speed, lane, pause: 0 };
+  }
+  const vehicles = [
+    vehicle((b) => M.pickup(b, 0xe8e4da), [...ROADS[0].p, ...ROADS[1].p], 8),
+    vehicle((b) => M.truck(b, 0xd8a040), [...ROADS[6].p], 6.5),
+    vehicle((b) => M.pickup(b, 0x3a6ab0), [...ROADS[2].p], 7),
+    vehicle((b) => M.donkeyCart(b), [...ROADS[4].p].reverse(), 1.6),
+    vehicle((b) => M.pickup(b, 0xb8392b), [...ROADS[3].p].reverse(), 9),
+    vehicle((b) => M.truck(b, 0x3a7a8a, 0xe8e4da), [[100, 70], ...ROADS[1].p.slice().reverse(), ...ROADS[4].p.slice(0, 1)], 6),
+  ];
+  vehicles.forEach((v, i) => { v.seg = i % (v.route.length - 1); });
+  // Polizei
+  const police = vehicle((b) => M.policeCar(b), [...ROADS[1].p.slice().reverse(), [38, -24], ...ROADS[0].p.slice().reverse()], 9);
+  police.g.visible = false;
+  const lb = new VB(); lb.box(-1.2, 7, -0.5, 2, 0.8, 1.4, 0x3a6aff, 'e'); const lightBlue = lb.build(mats); police.g.add(lightBlue);
+  const lr = new VB(); lr.box(1.2, 7, -0.5, 2, 0.8, 1.4, 0xff3030, 'e'); const lightRed = lr.build(mats); police.g.add(lightRed);
+  // Traktor (Automatisierung)
+  const tractorB = new VB(); M.tractor(tractorB); const tractor = { g: tractorB.build(mats), t: 0, field: 0 }; tractor.g.visible = false; root.add(tractor.g);
+
+  // ---------- Boote ----------
+  const boats = world.harborBoats.map((h) => {
+    const b = new VB(); b.at(0, 0, 0, 0); M.fishBoat(b, h.color, h.seed); const g = b.build(mats);
+    g.position.set(h.x, world.sea - 0.3, h.z); g.rotation.y = h.rot; root.add(g);
+    return { g, h, moving: false, ph: Math.random() * 6 };
+  });
+  for (let i = 0; i < 3; i++) {
+    const b = new VB(); M.fishBoat(b, [0x2a6fc0, 0x3a8ac0, 0xe8e4da][i], i + 20); const g = b.build(mats); root.add(g);
+    boats.push({ g, moving: true, cx: [60, 150, -60][i], cz: [150, 145, 150][i], rx: [40, 20, 50][i], rz: [14, 10, 12][i], a: Math.random() * 6, sp: rr(0.05, 0.09) * (i % 2 ? 1 : -1), ph: 0 });
+  }
+
+  // ---------- Staub und Pollen ----------
+  const NP = 420, dpos = new Float32Array(NP * 3), dvel = new Float32Array(NP * 3);
+  for (let i = 0; i < NP; i++) { dpos[i * 3] = rr(-60, 60); dpos[i * 3 + 1] = rr(0.5, 14); dpos[i * 3 + 2] = rr(-60, 60); dvel[i * 3] = rr(0.2, 0.6); dvel[i * 3 + 1] = rr(-0.05, 0.08); dvel[i * 3 + 2] = rr(-0.2, 0.2); }
+  const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+  const dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xf2f0d8, size: 0.16, transparent: true, opacity: 0.55, depthWrite: false }));
+  dust.frustumCulled = false; scene.add(dust);
+
+  // ---------- Bewegung entlang einer Linie ----------
+  function follow(v, dt) {
+    if (v.pause > 0) { v.pause -= dt; return false; }
+    const r = v.route; let a = r[v.seg], b = r[v.seg + 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    v.t += (v.dir * v.speed * dt) / len;
+    if (v.t > 1 || v.t < 0) {
+      v.seg += v.dir; v.t = v.dir > 0 ? 0 : 1;
+      if (v.seg < 0 || v.seg >= r.length - 1) { v.dir *= -1; v.seg = Math.max(0, Math.min(r.length - 2, v.seg)); v.t = v.dir > 0 ? 0 : 1; v.pause = rr(1, 4); }
+      return true;
+    }
+    a = r[v.seg]; b = r[v.seg + 1];
+    const dx = (b[0] - a[0]) * v.dir, dz = (b[1] - a[1]) * v.dir, l = Math.hypot(dx, dz) || 1;
+    const nx = dz / l, nz = -dx / l, lane = v.lane ?? v.off ?? 0;
+    const x = a[0] + (b[0] - a[0]) * v.t + nx * lane, z = a[1] + (b[1] - a[1]) * v.t + nz * lane;
+    const yaw = Math.atan2(dx, dz);
+    v.g.position.set(x, world.ground(x, z), z);
+    let d = yaw - v.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+    v.g.rotation.y += d * Math.min(1, dt * 6);
+    return true;
+  }
+
+  let time = 0;
+  function update(dt, s, speed, camTarget) {
+    time += dt;
+    const sdt = dt * Math.min(speed, 2.5);   // Figuren laufen bei 4x nicht absurd schnell
+    // Arbeiter
+    setWorkerCount(s.workers.length, s);
+    const strike = s.halted > 0;
+    for (const p of workers) {
+      if (speed === 0) { animateWalk(p, false, dt, 1); continue; }
+      if (p.state === 'idle') { p.t -= sdt; if (p.t <= 0) pickWorkerTarget(p, s); animateWalk(p, false, dt, 1); }
+      else if (p.state === 'walk') {
+        const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), v = 1.5 * sdt * (0.6 + s.sliders.personal / 120);
+        if (d < 0.2) { p.state = p.next === 'work' ? 'work' : 'idle'; p.t = p.next === 'work' ? rr(4, 9) : rr(1, 3); }
+        else { p.x += (dx / d) * Math.min(v, d); p.z += (dz / d) * Math.min(v, d); p.g.rotation.y = Math.atan2(dx, dz); animateWalk(p, true, sdt, 1.4); }
+      } else if (p.state === 'work') {
+        p.t -= sdt; const u = p.g.userData;
+        u.hip.rotation.x = strike ? 0 : 0.45 + Math.sin(time * 4 + u.phase) * 0.12;
+        if (p.t <= 0) { u.hip.rotation.x = 0; p.state = 'idle'; p.t = rr(0.3, 1.5); }
+      }
+      p.g.position.set(p.x, FY, p.z);
+    }
+    // Passanten
+    for (const p of walkers) { const moved = speed > 0 && follow(p, sdt); animateWalk(p, moved && p.pause <= 0, sdt, p.speed); }
+    // Fahrzeuge
+    if (speed > 0) for (const v of vehicles) follow(v, sdt * 1.2);
+    // Polizei bei hoher Aufmerksamkeit
+    police.g.visible = s.attention > 42;
+    if (police.g.visible && speed > 0) follow(police, sdt * 1.2);
+    const blink = Math.floor(time * 4) % 2;
+    lightBlue.visible = !!blink; lightRed.visible = !blink;
+    // Traktor
+    tractor.g.visible = s.upgrades.werkstatt > 0 && s.sliders.automation >= 30 && s.fields.length > 0;
+    if (tractor.g.visible && speed > 0) {
+      tractor.t += sdt * 0.05;
+      const f = FIELD_RECTS[Math.floor(tractor.t) % s.fields.length], u = tractor.t % 1;
+      const row = Math.floor(u * 4), along = (u * 4) % 1, dir = row % 2 ? -1 : 1;
+      const x = f.x + (along - 0.5) * (f.w - 4) * dir, z = f.z - f.d / 2 + 2 + row * ((f.d - 4) / 3);
+      tractor.g.position.set(x, FY, z); tractor.g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    }
+    // Boote
+    for (const b of boats) {
+      b.ph += dt;
+      if (b.moving) { if (speed > 0) b.a += b.sp * sdt; const x = b.cx + Math.cos(b.a) * b.rx, z = b.cz + Math.sin(b.a) * b.rz; b.g.position.set(x, world.sea - 0.3, z); b.g.rotation.y = Math.atan2(-Math.sin(b.a) * b.rx * Math.sign(b.sp), Math.cos(b.a) * b.rz * Math.sign(b.sp)); }
+      else b.g.position.y = world.sea - 0.3 + Math.sin(b.ph * 1.3 + b.h.x) * 0.06;
+      b.g.rotation.z = Math.sin(b.ph * 1.1 + (b.h?.z ?? 0)) * 0.04;
+    }
+    // Staub folgt der Kamera
+    for (let i = 0; i < NP; i++) {
+      const k = i * 3;
+      dpos[k] += dvel[k] * dt; dpos[k + 1] += dvel[k + 1] * dt + Math.sin(time + i) * 0.004; dpos[k + 2] += dvel[k + 2] * dt;
+      if (dpos[k] > 60) dpos[k] -= 120; if (dpos[k + 2] > 60) dpos[k + 2] -= 120; if (dpos[k + 2] < -60) dpos[k + 2] += 120;
+      if (dpos[k + 1] > 14 || dpos[k + 1] < 0.5) dvel[k + 1] *= -1;
+    }
+    dgeo.attributes.position.needsUpdate = true;
+    dust.position.set(camTarget.x, 0, camTarget.z);
+  }
+  return { update, root };
+}

@@ -1,0 +1,77 @@
+// Eigene Voxel-Icons: kleine 3D-Klötzchenmodelle, isometrisch als SVG gezeichnet (keine Emojis).
+// Umrisse #1d2433, Flächen flach schattiert (oben hell, rechts mittel, links dunkel).
+
+const OUT = '#1d2433';
+const shade = (hex, f) => {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.round((n >> 16 & 255) * f)), g = Math.min(255, Math.round((n >> 8 & 255) * f)), b = Math.min(255, Math.round((n & 255) * f));
+  return `rgb(${r},${g},${b})`;
+};
+
+/** Flache Form aus Textzeilen (oben = höchste Zeile), 1 Voxel tief */
+function plane(rows, pal, depth = 1) {
+  const v = [];
+  rows.forEach((row, i) => [...row].forEach((ch, x) => { if (pal[ch]) for (let z = 0; z < depth; z++) v.push([x, rows.length - 1 - i, z, pal[ch]]); }));
+  return v;
+}
+function render(vox, size = 24) {
+  const set = new Set(vox.map(([x, y, z]) => `${x},${y},${z}`));
+  const has = (x, y, z) => set.has(`${x},${y},${z}`);
+  const P = (x, y, z) => [(x - z) * 0.866, (x + z) * 0.5 - y];
+  const sorted = [...vox].sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]) || a[1] - b[1]);
+  const polys = []; let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (const [x, y, z, c] of sorted) {
+    const faces = [];
+    if (!has(x, y + 1, z)) faces.push([[[x, y + 1, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], 1.0]);
+    if (!has(x + 1, y, z)) faces.push([[[x + 1, y, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x + 1, y, z + 1]], 0.8]);
+    if (!has(x, y, z + 1)) faces.push([[[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], 0.64]);
+    for (const [pts, f] of faces) {
+      const pp = pts.map((p) => P(...p));
+      pp.forEach(([a, b]) => { minX = Math.min(minX, a); maxX = Math.max(maxX, a); minY = Math.min(minY, b); maxY = Math.max(maxY, b); });
+      polys.push(`<polygon points="${pp.map((q) => q.map((n) => n.toFixed(2)).join(',')).join(' ')}" fill="${shade(c, f)}"/>`);
+    }
+  }
+  const pad = 0.35, w = maxX - minX + pad * 2, h = maxY - minY + pad * 2, m = Math.max(w, h);
+  const vx = minX - pad - (m - w) / 2, vy = minY - pad - (m - h) / 2;
+  return `<svg class="vi" viewBox="${vx.toFixed(2)} ${vy.toFixed(2)} ${m.toFixed(2)} ${m.toFixed(2)}" width="${size}" height="${size}" aria-hidden="true"><g stroke="${OUT}" stroke-width="${(m / 26).toFixed(3)}" stroke-linejoin="round">${polys.join('')}</g></svg>`;
+}
+
+const box = (x0, y0, z0, x1, y1, z1, c) => { const v = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) v.push([x, y, z, c]); return v; };
+
+const MODELS = {
+  geld: () => [...box(0, 0, 0, 2, 0, 2, '#d9a62e').filter(([x, , z]) => !((x === 0 || x === 2) && (z === 0 || z === 2))),
+    ...box(0, 1, 0, 2, 1, 2, '#e8b83a').filter(([x, , z]) => !((x === 0 || x === 2) && (z === 0 || z === 2))),
+    ...box(0, 2, 0, 2, 2, 2, '#f4cc4a').filter(([x, , z]) => !((x === 0 || x === 2) && (z === 0 || z === 2)))],
+  plantage: () => [...box(0, 0, 0, 2, 0, 2, '#8a5a38'), [1, 1, 1, '#4a7a2a'], [1, 2, 1, '#4a7a2a'], [0, 2, 1, '#4f9a33'], [2, 2, 1, '#4f9a33'], [1, 2, 0, '#3f8a2a'], [1, 2, 2, '#5fae3e'], [1, 3, 1, '#5fae3e'], [0, 3, 1, '#7cba4c'], [1, 4, 1, '#7cba4c']],
+  finanzen: () => [...box(0, 0, 0, 0, 1, 0, '#9aa6c0'), ...box(1, 0, 0, 1, 2, 0, '#5fb23e'), ...box(2, 0, 0, 2, 3, 0, '#ff5a3c'), ...box(0, -1, 0, 2, -1, 0, '#3a4560').map(([x, y, z, c]) => [x, y, z, c])],
+  immobilien: () => [...box(0, 0, 0, 2, 1, 2, '#d4bd90'), [1, 0, 3, '#2f5fa8'], [0, 2, 0, '#c2a06a'], [2, 2, 0, '#c2a06a'], [0, 2, 2, '#c2a06a'], [2, 2, 2, '#c2a06a']],
+  personal: () => [...box(0, 0, 0, 0, 1, 0, '#3a3a44'), ...box(1, 0, 0, 1, 1, 0, '#3a3a44'), ...box(0, 2, 0, 1, 3, 0, '#ff5a3c'), [0, 4, 0, '#b07a52'], [1, 4, 0, '#b07a52'], [0, 5, 0, '#b07a52'], [1, 5, 0, '#b07a52']],
+  welt: () => [...box(0, 0, 0, 3, 0, 3, '#3fb6bf'), ...box(1, 1, 1, 2, 1, 3, '#74a442'), [1, 1, 0, '#e4d09c'], [2, 1, 0, '#e4d09c'], [2, 2, 2, '#8a6a44'], [2, 3, 2, '#8a6a44'], [1, 4, 2, '#4f8a2e'], [2, 4, 2, '#5f9a36'], [3, 4, 2, '#4f8a2e'], [2, 4, 1, '#5f9a36'], [2, 4, 3, '#3f7a28']],
+  crate: () => [...box(0, 0, 0, 1, 1, 1, '#9a7a58')],
+  police: () => [...box(0, 0, 0, 2, 0, 1, '#2a3550'), [0, 1, 0, '#3a6aff'], [0, 1, 1, '#3a6aff'], [2, 1, 0, '#ff3a3a'], [2, 1, 1, '#ff3a3a'], [1, 1, 0, '#e8e4da'], [1, 1, 1, '#e8e4da']],
+  star: () => plane(['..y..', '.yyy.', 'yyyyy', '.yyy.', '.y.y.'], { y: '#f4cc4a' }),
+  gear: () => plane(['.g.g.', 'ggggg', '.g.g.', 'ggggg', '.g.g.'], { g: '#9aa6c0' }),
+  herz: () => plane(['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], { r: '#ff5a3c' }),
+  drop: () => plane(['..b..', '.bbb.', 'bbbbb', 'bbbbb', '.bbb.'], { b: '#3fa0d8' }),
+  leaf: () => plane(['...gg', '..ggg', '.ggg.', 'ggg..', 'g....'], { g: '#5fae3e' }),
+  shield: () => plane(['sssss', 'swsws', 'sssss', '.sss.', '..s..'], { s: '#9aa6c0', w: '#eef2fb' }),
+  gem: () => plane(['.ccc.', 'ccccc', '.ccc.', '..c..'], { c: '#3fd0c8' }),
+  house: () => [...box(0, 0, 0, 1, 1, 1, '#d4bd90'), [0, 0, 2, '#2f5fa8']],
+  warn: () => plane(['..o..', '.ooo.', '.owo.', 'ooooo'], { o: '#ff5a3c', w: '#eef2fb' }),
+  clock: () => plane(['.www.', 'wwdww', 'wwddw', 'wwwww', '.www.'], { w: '#eef2fb', d: '#1d2433' }),
+  zahn: () => plane(['.g.g.', 'ggggg', 'gg.gg', 'ggggg', '.g.g.'], { g: '#9aa6c0' }),
+  boot: () => [...box(0, 0, 0, 3, 0, 0, '#2a6fc0'), ...box(-1, 1, 0, 4, 1, 0, '#2a6fc0'), ...box(-1, 2, 0, 4, 2, 0, '#eeeeee')],
+  olive: () => [...box(1, 0, 0, 1, 1, 0, '#6a5a44'), ...box(0, 2, 0, 2, 3, 0, '#8a9a52'), [1, 4, 0, '#9aa86a']],
+  cafe: () => [...box(0, 0, 0, 2, 1, 1, '#d4bd90'), ...box(-1, 2, 0, 3, 2, 1, '#c0392b')],
+  hotel: () => [...box(0, 0, 0, 2, 3, 1, '#e8dcc0'), [1, 4, 0, '#3fb6bf']],
+  stand: () => [...box(0, 0, 0, 2, 0, 1, '#8a6440'), ...box(0, 2, 0, 2, 2, 1, '#2f5fa8')],
+  garage: () => [...box(0, 0, 0, 2, 1, 1, '#c2a06a'), ...box(0, 2, 0, 2, 2, 1, '#9a9a92')],
+};
+
+const cache = new Map();
+export function icon(name, size = 24) {
+  const k = `${name}:${size}`;
+  if (!cache.has(k)) cache.set(k, render((MODELS[name] ?? MODELS.crate)(), size));
+  return cache.get(k);
+}
+export const ICON_NAMES = Object.keys(MODELS);
