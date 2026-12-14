@@ -31,7 +31,7 @@ export const inRegion = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad &
 export const inParcel = (x, z, pad = 0) => LAND_ORDER.some((k) => inRegion(x, z, LAND[k].region, pad));
 export const FIELD_RECTS = LAND.hof.rects;
 /** Bauplätze außerhalb der Mauer: Technik (Brunnen, Solar) im Norden, Fuhrpark östlich vom Tor */
-export const PADS = { technik: { x0: -120, z0: -96, x1: -88, z1: -60, y: 3.5 }, fuhrpark: { x0: -31, z0: -58, x1: -14, z1: -31, y: 2.0 }, piste: { x0: -268, z0: -66, x1: -180, z1: -34, y: 2.5 } };
+export const PADS = { technik: { x0: -150, z0: -98, x1: -88, z1: -58, y: 3.5 }, fuhrpark: { x0: -31, z0: -58, x1: -14, z1: -31, y: 2.0 }, piste: { x0: -268, z0: -66, x1: -180, z1: -34, y: 2.5 } };
 PADS.residenz = { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1, y: RES.y };
 for (const [k, p] of Object.entries(PLOTS)) PADS[`plot_${k}`] = { x0: p.x - p.w / 2, z0: p.z - p.d / 2, x1: p.x + p.w / 2, z1: p.z + p.d / 2, y: p.y };
 export const inPad = (x, z, pad = 0) => Object.values(PADS).some((r) => inRegion(x, z, r, pad));
@@ -60,7 +60,7 @@ const FLATS = [
   [-66, -76, -30, -56, 3.0, 1.5],  // Bergterrassen (Stufen)
   [-66, -92, -30, -76, 4.5, 1.5],
   [-66, -112, -30, -92, 6.0, 4],
-  [-120, -96, -88, -60, 3.5, 5],   // Technik-Platz (Brunnen, Solarfeld)
+  [-150, -98, -88, -58, 3.5, 6],   // Technik-Platz (Brunnen, Solarfeld)
   [-31, -58, -14, -31, 2.0, 3],    // Fuhrpark
   [-268, -66, -180, -34, 2.5, 10], // Landepiste
   [RES.x0, RES.z0, RES.x1, RES.z1, RES.y, 10],     // Residenz

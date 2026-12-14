@@ -261,7 +261,7 @@ export function estimate(s, sl = s.sliders) {
   const crowd = Math.max(0, W - beds(s)) * 6;
   const satTarget = clamp(50 + (sl.lohn - 50) * 0.75 - (sl.personal - 50) * 0.55 + lvl(s, 'unterkunft').sat + ext(s, 'sat') - crowd + modSum(s, 'sat'));
   const qualityTarget = clamp(20 + sl.qualitaet * 0.5 + lvl(s, 'trockner').q + ext(s, 'q') + (s.equipment - 50) * 0.15 + (s.satisfaction - 50) * 0.12 + modSum(s, 'quality'));
-  const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int) * (1 + ext(s, 'equip'))) * HOURS;
+  const equipPerDay = (sl.wartung / 100 * 0.29 - 0.13 * (1 + autoEff * 1.2) * (0.7 + 0.6 * int) * Math.max(0.2, 1 + ext(s, 'equip') - (lvl(s, 'werkstatt').wear ?? 0))) * HOURS;
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
   const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0) + (armsAttn(s) + prestige(s) * 0.03) / HOURS) * HOURS * (1 + modSum(s, 'attention'));

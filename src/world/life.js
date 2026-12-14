@@ -98,6 +98,26 @@ export function createLife(mats, scene, world) {
     });
   }
 
+  // ---------- Gebäude-Crews ab Stufe 5: Warnweste, Helm, laufen Runden um ihr Gebäude ----------
+  const crewGeo = (() => { const b = new VB(); M.personBody(b, 0xf08a2a, M.K.skin[0], false, 0); b.box(0, 6.5, 0, 1.5, 0.7, 1.5, 0xf4d03a); b.box(0, 6.4, 0.75, 1.5, 0.2, 0.5, 0xf4d03a); b.box(0, 3.6, 0.65, 2.05, 0.4, 0.12, 0xf2f2f2); return b.geometry(); })();
+  const CREW_AREA = { lager: [-48, -10, 8, 10], trockner: [-50, 14, 6, 7], werkstatt: [-38, 28, 6, 5], unterkunft: [-38, -47, 7, 4], presse: [-38, 12, 5, 4], bewaesserung: [-58, -50, 5, 4] };
+  const crews = []; let crewSig = '';
+  function setCrews(s) {
+    const want = [];
+    for (const [k, a] of Object.entries(CREW_AREA)) { const L = s.upgrades[k] ?? 0; if (L >= 5) for (let i = 0; i < Math.min(3, 1 + Math.floor((L - 5) / 4)); i++) want.push([k, i, a]); }
+    const sig = want.map((w) => w[0] + w[1]).join(',');
+    if (sig === crewSig) return;
+    crewSig = sig; crews.forEach((c) => c.g.removeFromParent()); crews.length = 0;
+    for (const [, i, [cx, cz, hx, hz]] of want) {
+      const g = new THREE.Group(), hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
+      const body = new THREE.Mesh(crewGeo, pmat); body.position.y = -0.75; body.castShadow = true; hip.add(body);
+      const legs = []; for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.x = sx; hip.add(l); legs.push(l); }
+      g.userData = { hip, legs, phase: Math.random() * 6 }; root.add(g);
+      const pts = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
+      crews.push({ g, pts, seg: i % 4, t: (i * 0.4) % 1, pause: 0, x: pts[i % 4][0], z: pts[i % 4][1] });
+    }
+  }
+
   // Eigene Spielfigur: läuft zwischen Haus, Feldern und Lager
   const player = { g: null, sig: '', x: SPOTS.haus.x + 6, z: SPOTS.haus.z + 8, tx: 0, tz: 0, state: 'idle', t: 2 };
   function setPlayer(look) {
@@ -215,6 +235,17 @@ export function createLife(mats, scene, world) {
         u.hip.rotation.x = strike ? 0 : 0.45 + Math.sin(time * 4 + u.phase) * 0.12;
         if (p.t <= 0) { u.hip.rotation.x = 0; p.state = 'idle'; p.t = rr(0.3, 1.5); }
       }
+      p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
+    }
+    // Crews an den Gebäuden
+    setCrews(s);
+    for (const p of crews) {
+      if (speed === 0 || p.pause > 0) { if (speed) p.pause -= sdt; animateWalk(p, false, dt, 1); p.g.position.set(p.x, world.ground(p.x, p.z), p.z); continue; }
+      const a = p.pts[p.seg], b = p.pts[(p.seg + 1) % 4], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      p.t += sdt * 1.1 / len;
+      if (p.t >= 1) { p.t = 0; p.seg = (p.seg + 1) % 4; p.pause = rr(0.8, 3); }
+      p.x = a[0] + (b[0] - a[0]) * p.t; p.z = a[1] + (b[1] - a[1]) * p.t;
+      p.g.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); animateWalk(p, true, sdt, 1.2);
       p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
     }
     // Wachen auf Streife

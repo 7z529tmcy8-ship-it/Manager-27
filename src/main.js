@@ -22,7 +22,7 @@ import { PROPERTIES, strainOf } from './sim/data.js';
 const HOUR_SEC = 1.25;               // Echtzeit-Sekunden pro Spielstunde bei 1×
 const canvas = document.getElementById('view');
 const OPTS_KEY = 'rif-empire-opts';
-const opts = (() => { const d = { shadows: true, hires: true, sound: true, goals: true }; try { return { ...d, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return d; } })();
+const opts = (() => { const d = { shadows: true, hires: true, sound: true, goals: true, night: true }; try { return { ...d, ...JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') }; } catch { return d; } })();
 
 // ---------- Renderer, Szene, Licht ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -37,6 +37,26 @@ const sun = new THREE.DirectionalLight(0xfff0d0, 2.15);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.42).normalize();
+// Tag und Nacht: tagsüber exakt das bisherige Licht, abends warm, nachts dunkelblau – Lampen und Neon leuchten dann
+const DAY = { sky: new THREE.Color(0x9fd4ec), hemi: new THREE.Color(0xcfeefb), sun: new THREE.Color(0xfff0d0) };
+const DUSK = { sky: new THREE.Color(0xe8a878), hemi: new THREE.Color(0xf0c8a8), sun: new THREE.Color(0xffa860) };
+const NIGHT = { sky: new THREE.Color(0x111a30), hemi: new THREE.Color(0x4a5a90), sun: new THREE.Color(0x8aa0e0) };
+const tmpC = new THREE.Color();
+let nightLevel = 0;
+function nightOf(hf) {
+  if (hf >= 7 && hf < 18) return 0;
+  if (hf >= 18 && hf < 21.5) return (hf - 18) / 3.5;
+  if (hf >= 5 && hf < 7) return 1 - (hf - 5) / 2;
+  return 1;
+}
+function applyDayNight(hf) {
+  const n = opts.night ? nightOf(hf) : 0, sm = n * n * (3 - 2 * n);
+  nightLevel = sm;
+  const mix = (key) => (sm < 0.5 ? tmpC.copy(DAY[key]).lerp(DUSK[key], sm * 2) : tmpC.copy(DUSK[key]).lerp(NIGHT[key], (sm - 0.5) * 2));
+  scene.background.copy(mix('sky')); scene.fog.color.copy(scene.background);
+  hemi.color.copy(mix('hemi')); hemi.intensity = 1.15 - 0.82 * sm;
+  sun.color.copy(mix('sun')); sun.intensity = 2.15 - 1.75 * sm;
+}
 
 const mats = makeMaterials();
 // Spiegelung für Chrom und Glas: kleine Himmelskugel als Umgebung
@@ -322,6 +342,7 @@ function step(now) {
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
+  applyDayNight(s.hour + Math.min(0.999, acc / HOUR_SEC));
   if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, document.getElementById('topbar').offsetHeight + 46, document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0); renderer.render(lab3d.scene, lab3d.camera); }
   else renderer.render(scene, camera);
   requestAnimationFrame(step);
@@ -345,4 +366,4 @@ ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, life, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, life, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };

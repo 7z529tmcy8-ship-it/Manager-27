@@ -4,6 +4,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB, disposeGroup } from './voxel.js';
 import * as M from './models.js';
 import { buildResidenz } from './residenz.js';
+import { buildMilestones } from './milestones.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES } from '../sim/data.js';
 
@@ -345,7 +346,7 @@ export function createFarm(mats, root) {
 
     // Lagerhalle: wächst mit der Stufe
     {
-      const b = new VB(), p = SPOTS.lager, L = u.lager;
+      const b = new VB(), p = SPOTS.lager, L = Math.min(5, u.lager);
       const w = [24, 32, 40, 48, 56, 64][L], d = [20, 26, 32, 40, 44, 48][L], h = [12, 14, 16, 20, 22, 24][L];
       b.at(p.x, Y, p.z, Math.PI / 2);
       b.box(0, 0, 0, w + 1, 1, d + 1, 0x8a6a44);
@@ -360,7 +361,7 @@ export function createFarm(mats, root) {
     }
     // Trockenhaus
     {
-      const b = new VB(), p = SPOTS.trockner, L = u.trockner;
+      const b = new VB(), p = SPOTS.trockner, L = Math.min(2, u.trockner);
       b.at(p.x, Y, p.z, Math.PI / 2);
       if (L === 0) { b.box(0, 0, 0, 14, 0.5, 10, 0x9a8a6a); for (const [x, z] of [[-6, -4], [6, -4], [-6, 4], [6, 4]]) b.box(x, 0, z, 0.8, 7, 0.8, 0x7a5a3a); b.box(0, 7, 0, 15, 0.5, 11, 0xd8c59a); }
       else {
@@ -374,7 +375,7 @@ export function createFarm(mats, root) {
     }
     // Werkstatt + Traktor
     {
-      const b = new VB(), p = SPOTS.werkstatt, L = u.werkstatt;
+      const b = new VB(), p = SPOTS.werkstatt, L = Math.min(2, u.werkstatt);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 12, 7, 10, 0x9a7a58); b.box(0, 7, 0, 13, 0.6, 11, 0x7a5a3a); b.box(0, 0, 5.2, 6, 5, 0.3, 0x3a2a20); }
       else {
@@ -387,7 +388,7 @@ export function createFarm(mats, root) {
     }
     // Unterkünfte
     {
-      const b = new VB(), p = SPOTS.unterkunft, L = u.unterkunft;
+      const b = new VB(), p = SPOTS.unterkunft, L = Math.min(4, u.unterkunft);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 18, 0.4, 12, 0xbd9a62); b.box(-4, 0, 0, 7, 6, 8, 0xe8dcc0); b.box(-4, 6, 0, 0.4, 2, 0.4, 0x7a5a3a); b.box(5, 0, 0, 7, 6, 8, 0xd8c070); }
       else { M.adobeHouse(b, L === 1 ? 28 : 40, 18, L, 0xd8c59a, 66); b.box(0, 0, 12, 10, 0.4, 6, 0xc8ad7a); b.box(0, 0, 13, 8, 3, 2, 0x8a6440); }
@@ -395,7 +396,7 @@ export function createFarm(mats, root) {
     }
     // Wasserturm (Bewässerung)
     {
-      const b = new VB(), p = SPOTS.bewaesserung, L = u.bewaesserung;
+      const b = new VB(), p = SPOTS.bewaesserung, L = Math.min(2, u.bewaesserung);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 6, 3, 6, 0xbd9a62); b.box(0, 3, 0, 4, 0.4, 4, 0x3fa0a8); b.box(3, 3, 0, 0.4, 5, 0.4, 0x7a5a3a); b.box(1.5, 8, 0, 3.4, 0.4, 0.4, 0x7a5a3a); }
       else {
@@ -409,7 +410,7 @@ export function createFarm(mats, root) {
     }
     // Haschpresse
     if ((u.presse ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.presse, L = u.presse;
+      const b = new VB(), p = SPOTS.presse, L = Math.min(2, u.presse);
       b.at(p.x, Y, p.z, 0);
       M.adobeHouse(b, L === 1 ? 20 : 26, 18, 1, 0xbd9a62, 88);
       b.box(0, 0, 9.2, 8, 8, 0.4, 0x3a2a20);
@@ -434,7 +435,7 @@ export function createFarm(mats, root) {
     }
     // Tiefbrunnen mit Wasserbecken (Technik-Platz nördlich der Mauer)
     if ((u.brunnen ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.brunnen, L = u.brunnen, Yt = 3.5;
+      const b = new VB(), p = SPOTS.brunnen, L = Math.min(3, u.brunnen), Yt = 3.5;
       b.at(p.x, Yt, p.z, 0);
       // Brunnenhaus mit Seilwinde
       b.box(0, 0, 0, 12, 4, 12, 0x9a9a92); b.box(0, 4, 0, 9, 0.5, 9, 0x2f7fa8, 'g');
@@ -451,7 +452,7 @@ export function createFarm(mats, root) {
     }
     // Solarfeld: Reihen mit Paneelen, ab Stufe 3 Batteriecontainer
     if ((u.solar ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.solar, L = u.solar, Yt = 3.5, rows = [0, 2, 4, 6][L];
+      const b = new VB(), p = SPOTS.solar, L = Math.min(3, u.solar), Yt = 3.5, rows = [0, 2, 4, 6][L];
       for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) {
         b.at(p.x - 9 + c * 6, Yt, p.z + 10 - r * 4.2, 0);
         b.box(-6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c'); b.box(6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c');
@@ -556,10 +557,12 @@ export function createFarm(mats, root) {
       }
       pickGroup(b, { kind: 'plot', id });
     }
+    // Spätspiel-Meilensteine der Gebäude
+    { const b = new VB(); buildMilestones(b, s, SPOTS, Y, fieldRects(s)); if (!b.empty) built.add(b.build(mats)); }
     // Sichtbare Extras
     const X = new Set(s.ext ?? []);
     if (X.size) {
-      const b = new VB(), pl = SPOTS.lager, L = u.lager, hh = [12, 14, 16, 20, 22, 24][L] * 0.25, dd = [20, 26, 32, 40, 44, 48][L] * 0.25 / 2;
+      const b = new VB(), pl = SPOTS.lager, L = Math.min(5, u.lager), hh = [12, 14, 16, 20, 22, 24][L] * 0.25, dd = [20, 26, 32, 40, 44, 48][L] * 0.25 / 2;
       if (X.has('klima')) for (const z of [-3, 0, 3]) { b.boxM(pl.x + 1, Y + hh + 0.25, pl.z + z, 1.4, 0.9, 1.4, 0xd8d6cc, 'c'); b.boxM(pl.x + 1, Y + hh + 1.15, pl.z + z, 1, 0.1, 1, 0x3a3a3a); }
       if (X.has('stapler')) { b.at(pl.x + dd + 3, Y, pl.z + 4, Math.PI / 2); b.box(0, 0, 0, 5, 3, 7, 0xf4b23a); b.box(0, 3, -1, 4.6, 4, 0.3, 0x2a2a2a); b.box(-1.8, 0, 4.4, 0.4, 9, 0.6, 0x5a5a5a, 'c'); b.box(1.8, 0, 4.4, 0.4, 9, 0.6, 0x5a5a5a, 'c'); b.box(0, 0.6, 6, 4.4, 0.4, 3, 0x5a5a5a, 'c'); b.box(0, 1, 6, 4, 3, 3, 0xc8a070); }
       if (X.has('keller')) { b.boxM(pl.x + dd + 2, Y, pl.z - 6, 2.4, 0.25, 2, 0x5a5a5a, 'c'); b.boxM(pl.x + dd + 2, Y + 0.25, pl.z - 6, 0.2, 0.15, 1.6, 0x9a9a92, 'c'); }
@@ -595,9 +598,9 @@ export function createFarm(mats, root) {
     { const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } built.add(b.build(mats)); }
     // Sicherung: Zaun oder Mauer entlang der Außenkanten von Hof und gekauftem Land, Tor im Osten, Wachtürme an den Ecken
     {
-      const b = new VB(), L = u.sicherung, gate = FARM.gate;
+      const b = new VB(), L = Math.min(2, u.sicherung), LS = u.sicherung, gate = FARM.gate;
       const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region)];
-      const hh = L === 0 ? 1.3 : L === 1 ? 2.2 : 3, col = 0xc2a06a;
+      const hh = L === 0 ? 1.3 : L === 1 ? 2.2 : LS >= 12 ? 4.4 : 3, col = LS >= 3 ? 0xc8b48a : 0xc2a06a;
       regs.forEach((R0, ri) => {
         const edges = [[R0.x0, R0.z0, R0.x1, R0.z0, 0, -1], [R0.x0, R0.z1, R0.x1, R0.z1, 0, 1], [R0.x0, R0.z0, R0.x0, R0.z1, -1, 0], [R0.x1, R0.z0, R0.x1, R0.z1, 1, 0]];
         for (const [ax, az, bx, bz, nx, nz] of edges) {
@@ -608,14 +611,15 @@ export function createFarm(mats, root) {
             if (ri === 0 && nx === 1 && Math.abs(z - gate.z) < 5) continue;                                // Tor
             const y = Math.min(heightAt(x, z), R0 === LAND.hof.region ? Y : 99), along = nz !== 0;
             if (L === 0) { if (q % 2 === 0) b.boxM(x, y, z, 0.25, hh, 0.25, 0x7a5a3a); b.boxM(x, y + 1, z, along ? len / steps : 0.08, 0.08, along ? 0.08 : len / steps, 0x5a4a34); }
-            else b.boxM(x, y, z, along ? len / steps + 0.05 : 0.6, hh, along ? 0.6 : len / steps + 0.05, col);
+            else { b.boxM(x, y, z, along ? len / steps + 0.05 : (LS >= 12 ? 1.2 : 0.6), hh, along ? (LS >= 12 ? 1.2 : 0.6) : len / steps + 0.05, col); if (LS >= 3 && q % 2 === 0) b.boxM(x, y + hh, z, along ? 0.9 : (LS >= 12 ? 1.3 : 0.7), 0.6, along ? (LS >= 12 ? 1.3 : 0.7) : 0.9, col); }
           }
         }
         if (L === 2) for (const [x, z] of [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]]) {
           if (regs.some((o, oi) => oi !== ri && inRegion(x, z, o, -0.5))) continue;
           const y = heightAt(x, z);
-          for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);
-          b.boxM(x, y + 7, z, 3, 0.3, 3, 0x8a6440); b.boxM(x, y + 7.3, z, 3, 1, 0.2, 0x8a6440); b.boxM(x, y + 8.6, z, 3.4, 0.3, 3.4, 0x7a5a3a);
+          if (LS >= 9) { b.boxM(x, y, z, 3.4, 8, 3.4, col); for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3], [0, -1.3], [0, 1.3], [-1.3, 0], [1.3, 0]]) b.boxM(x + dx, y + 8, z + dz, 0.7, 0.8, 0.7, col); b.boxM(x, y + 5.5, z + 1.75, 0.6, 1, 0.1, 0x2a2420); }
+          else { for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);
+          b.boxM(x, y + 7, z, 3, 0.3, 3, 0x8a6440); b.boxM(x, y + 7.3, z, 3, 1, 0.2, 0x8a6440); b.boxM(x, y + 8.6, z, 3.4, 0.3, 3.4, 0x7a5a3a); }
           b.boxM(x, y + 8.2, z + 1.5, 0.3, 0.3, 0.3, 0xfff0b0, 'e');
         }
       });

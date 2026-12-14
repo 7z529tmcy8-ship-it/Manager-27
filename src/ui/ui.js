@@ -175,7 +175,7 @@ export function createUI(api) {
   const imp = (label, key, full) => `<div class="${full ? 'full' : ''}"><span>${label}</span><b data-v="${key}"></b></div>`;
   const slider = (key) => { const d = SLIDERS[key], v = api.s.sliders[key]; return `<div class="slider"><div class="head"><span>${d.name}</span><b data-sv="${key}">${v} %</b></div><input type="range" min="0" max="100" step="1" value="${v}" data-slider="${key}" style="--p:${v}%" aria-label="${d.name}"><div class="ends"><span>${d.low}</span><span>${d.high}</span></div></div>`; };
   const seg = (name, opts) => `<div class="seg">${opts.map(([k, l]) => `<button data-sub="${name}:${k}" class="${sub[name] === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  const dots = (n, max) => `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+  const dots = (n, max) => (max > 6 ? `<span class="lvl">${n}<small>/${max}</small></span>` : `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`);
 
   function bind() {
     body.querySelectorAll('[data-slider]').forEach((inp) => {
@@ -463,7 +463,7 @@ export function createUI(api) {
   function upgradeRow(s, k, u) {
     const L = s.upgrades[k], next = u.levels[L + 1];
     const xs = Object.entries(EXTRAS).filter(([, x]) => x.b === k), xo = xs.filter(([id]) => (s.ext ?? []).includes(id)).length;
-    return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, u.levels.length - 1)}${xs.length ? ` <span class="xchip" data-xb="${k}">Extras ${xo}/${xs.length}</span>` : ''}</div><div class="s ell">${next ? `Nächste Stufe: ${u.effect(next)}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
+    return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, u.levels.length - 1)}${xs.length ? ` <span class="xchip" data-xb="${k}">Extras ${xo}/${xs.length}</span>` : ''}</div><div class="s ell">${next ? `${next.look ? `<b class="look">Neu: ${next.look}</b> · ` : ''}Stufe ${L + 1}: ${u.effect(next)}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
       ${next ? `<button class="btn" data-act="up" data-arg="${k}" data-cost="${next.cost}">${dh(next.cost)}</button>` : '<span class="small muted">max.</span>'}</div>`;
   }
 
@@ -676,6 +676,7 @@ export function createUI(api) {
         <div class="toggle"><span>Schatten</span><button class="sw ${api.opts.shadows ? 'on' : ''}" id="m-sh" aria-label="Schatten"></button></div>
         <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
         <div class="toggle"><span>Ton</span><button class="sw ${api.opts.sound ? 'on' : ''}" id="m-so" aria-label="Ton"></button></div>
+        <div class="toggle"><span>Tag und Nacht</span><button class="sw ${api.opts.night !== false ? 'on' : ''}" id="m-nt" aria-label="Tag und Nacht"></button></div>
         <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
         <button class="btn ghost wide" id="m-new">Neues Spiel</button>
@@ -684,6 +685,7 @@ export function createUI(api) {
     $('m-sh').onclick = (e) => { api.opts.shadows = !api.opts.shadows; e.target.classList.toggle('on', api.opts.shadows); api.applyOpts(); };
     $('m-hr').onclick = (e) => { api.opts.hires = !api.opts.hires; e.target.classList.toggle('on', api.opts.hires); api.applyOpts(); };
     $('m-help').onclick = showHelp;
+    $('m-nt').onclick = (e) => { api.opts.night = !(api.opts.night !== false); e.target.classList.toggle('on', api.opts.night); api.applyOpts(); };
     $('m-so').onclick = (e) => { api.opts.sound = !api.opts.sound; e.target.classList.toggle('on', api.opts.sound); api.applyOpts(); };
     $('m-me').onclick = () => { hideModal(); api.pauseFor('menu', false); showCreator(false); };
     $('m-new').onclick = () => { if (confirm('Neues Spiel starten? Der aktuelle Spielstand geht verloren.')) { hideModal(); api.pauseFor('menu', false); api.newGame(); } };

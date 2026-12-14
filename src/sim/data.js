@@ -71,7 +71,7 @@ export const UPGRADES = {
     name: 'Werkstatt', icon: 'gear',
     text: 'Maschinen und Traktor. Ohne Werkstatt wirkt Automatisierung kaum.',
     levels: [{ cost: 0, auto: 0.25 }, { cost: 11000, auto: 0.6 }, { cost: 25000, auto: 1 }],
-    effect: (l) => `Automatisierung wirkt zu ${Math.round(l.auto * 100)} %`,
+    effect: (l) => `Automatisierung wirkt zu ${Math.round(l.auto * 100)} %${l.wear ? `, ${Math.round(l.wear * 100)} % weniger Verschleiß` : ''}`,
   },
   unterkunft: {
     name: 'Unterkünfte', icon: 'house',
@@ -116,6 +116,39 @@ export const UPGRADES = {
     effect: (l) => `Aufmerksamkeit sinkt ${Math.round(l.calm * 100)} % schneller`,
   },
 };
+
+// ---------- Spätspiel: alle Plantagen-Gebäude bis Stufe 15 ----------
+// Preise wachsen gleichmäßig bis zum Zielpreis der Stufe 15. look = neues Aussehen ab dieser Stufe (wird im Menü angekündigt).
+export const MAX_LEVEL = 15;
+const LOOKS = {
+  lager: { 6: 'Bürotrakt mit Glasband', 8: 'Industriedach mit Oberlichtern', 11: 'Hochregal-Turm', 13: 'Förderbrücke und Flutlicht', 15: 'Logistik-Palast mit Leuchtschrift' },
+  bewaesserung: { 3: 'Pumpenhaus', 6: 'Zweiter Wasserturm', 9: 'Bewässerungskanäle', 12: 'Filteranlage', 15: 'Wasserwerk mit Leuchtturm' },
+  trockner: { 3: 'Trockenhalle mit Lüftern', 6: 'Zweite Halle', 9: 'Klima-Kuppeln', 12: 'Reiferaum mit Glasfront', 15: 'Veredelungswerk' },
+  werkstatt: { 3: 'Hebebühne und Kran', 6: 'Lackierhalle', 9: 'Maschinenhalle mit Sheddach', 12: 'Portalkran', 15: 'Fabrik mit Schornstein' },
+  unterkunft: { 5: 'Balkone und Dachtanks', 8: 'Innenhof mit Brunnen', 11: 'Zweiter Wohnblock', 13: 'Dachgarten', 15: 'Lichterketten und Laternen' },
+  presse: { 3: 'Siebhalle', 6: 'Hydraulik-Presse', 9: 'Verpackungsstraße', 12: 'Presswerk mit Schornstein', 15: 'Haschisch-Manufaktur' },
+  sicherung: { 3: 'Steinmauer mit Zinnen', 6: 'Flutlichtmasten', 9: 'Wachtürme aus Stein', 12: 'Festungsmauer', 15: 'Zitadelle mit Suchscheinwerfern' },
+  brunnen: { 4: 'Zweites Becken', 7: 'Wasserturm', 10: 'Pumpstation', 13: 'Aquädukt', 15: 'Quellpalast' },
+  solar: { 4: 'Batteriespeicher', 7: 'Großfeld', 10: 'Windrad', 13: 'Umspannwerk', 15: 'Kraftwerk mit Solarturm' },
+  fuhrpark: { 5: 'Werkstatt-Halle', 7: 'Zweiter Hangar', 9: 'Tower und Vorfeld', 11: 'Frachtjet', 13: 'Großer Hangar', 15: 'Privatflughafen' },
+};
+function extendTo15(key, target, fn) {
+  const u = UPGRADES[key], L = u.levels, last = L.length - 1, c0 = L[last].cost;
+  const r = Math.pow(target / c0, 1 / (MAX_LEVEL - last));
+  for (let k = last + 1; k <= MAX_LEVEL; k++) L.push({ ...fn(k, L[k - 1]), cost: Math.round(c0 * r ** (k - last) / 1000) * 1000 });
+  for (const [k, t] of Object.entries(LOOKS[key] ?? {})) if (L[k]) L[k].look = t;
+}
+extendTo15('lager', 60e6, (k, p) => ({ cap: Math.round(p.cap * 1.32 / 50) * 50 }));
+extendTo15('bewaesserung', 30e6, (k, p) => ({ grow: +(p.grow + 0.03).toFixed(3) }));
+extendTo15('trockner', 32e6, (k, p) => ({ q: p.q + 1.5 }));
+extendTo15('werkstatt', 36e6, (k, p) => ({ auto: 1, wear: +((p.wear ?? 0) + 0.05).toFixed(2) }));
+extendTo15('unterkunft', 40e6, (k, p) => ({ beds: p.beds + 12, sat: p.sat + 1 }));
+extendTo15('presse', 42e6, (k, p) => ({ bonus: +(p.bonus + 0.04).toFixed(2) }));
+extendTo15('sicherung', 45e6, (k, p) => ({ calm: +(p.calm + 0.1).toFixed(2) }));
+extendTo15('brunnen', 28e6, (k, p) => ({ heat: 1, grow: +(p.grow + 0.015).toFixed(3) }));
+extendTo15('solar', 38e6, (k, p) => ({ save: +(p.save + 0.025).toFixed(3), lab: +(p.lab + 0.08).toFixed(2) }));
+const FP_NAMES = { 5: 'Piste mit Werkstatt-Halle', 7: 'Zwei Hangars', 9: 'Flugfeld mit Tower', 11: 'Frachtjet', 13: 'Großhangar', 15: 'Privatflughafen' };
+extendTo15('fuhrpark', 150e6, (k, p) => ({ cap: +(p.cap + 0.18).toFixed(2), name: FP_NAMES[k] ?? p.name }));
 
 // Extras: einmalige Zusatz-Ausbauten für einzelne Gebäude. need = nötige Stufe des Gebäudes.
 // fx: cap (Lagerplatz ×), price (Verkaufspreis ×), sales (Absatz ×), attnSales (Aufmerksamkeit durch Verkauf ×),

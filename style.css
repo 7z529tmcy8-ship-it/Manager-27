@@ -402,3 +402,6 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 .sw-c { width: 34px; height: 34px; border-radius: 10px; border: 2px solid rgba(255,255,255,.12); cursor: pointer; }
 .sw-c.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .dot-c { display: block; width: 20px; height: 20px; border-radius: 6px; }
+.look { color: var(--accent); font-weight: 700; }
+.lvl { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; background: var(--card2); font-size: 11px; font-weight: 800; color: var(--accent); vertical-align: 1px; }
+.lvl small { color: var(--muted, #9aa6c0); font-weight: 600; }
