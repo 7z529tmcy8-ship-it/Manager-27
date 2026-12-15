@@ -571,7 +571,7 @@ export function createUI(api) {
     if (sub.finanzen === 'besitz') { renderImmo(s, h); return; }
     if (sub.finanzen === 'uebersicht') {
       const last = s.history.at(-1);
-      const rows = last ? [['Verkauf', last.d.income.verkauf], ['Online-Shop', last.d.income.online ?? 0], ['Nachtclub', last.d.income.club ?? 0], ['Immobilien', last.d.income.immobilien], ['Sonstiges', last.d.income.sonstiges], ['Shop-Kosten', -(last.d.exp.shop ?? 0)], ['Löhne', -last.d.exp.loehne], ['Qualität', -last.d.exp.qualitaet], ['Wartung', -last.d.exp.wartung], ['Maschinen', -last.d.exp.automation], ['Betrieb', -last.d.exp.betrieb], ['Zinsen', -last.d.exp.zinsen], ['Ereignisse', -last.d.exp.ereignisse]].filter(([, v]) => Math.abs(v) >= 1) : [];
+      const rows = last ? [['Verkauf', last.d.income.verkauf], ['Online-Shop', last.d.income.online ?? 0], ['Nachtclub', last.d.income.club ?? 0], ['Fleisch', last.d.income.fleisch ?? 0], ['Immobilien', last.d.income.immobilien], ['Sonstiges', last.d.income.sonstiges], ['Shop-Kosten', -(last.d.exp.shop ?? 0)], ['Löhne', -last.d.exp.loehne], ['Qualität', -last.d.exp.qualitaet], ['Wartung', -last.d.exp.wartung], ['Maschinen', -last.d.exp.automation], ['Betrieb', -last.d.exp.betrieb], ['Zinsen', -last.d.exp.zinsen], ['Ereignisse', -last.d.exp.ereignisse]].filter(([, v]) => Math.abs(v) >= 1) : [];
       h += `<div class="split">
           <div class="stat"><span>Kontostand</span><b data-v="cash"></b></div><div class="stat"><span>Vermögen (netto)</span><b data-v="worth"></b></div>
           <div class="stat"><span>Frei verfügbar</span><b data-v="free"></b></div><div class="stat"><span>Schulden</span><b data-v="debt"></b></div>

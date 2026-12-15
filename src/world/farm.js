@@ -675,6 +675,33 @@ export function createFarm(mats, root) {
         if (L >= 5) { b.at(x1 - 3.5, y, P.z, 0); b.box(0, 0, 0, 12, 56, 12, 0xd8d6cc); for (let k = 4; k < 56; k += 6) b.box(0, k, 6.1, 10, 3, 0.2, 0x8fc4d8, 'g'); b.box(0, 56, 0, 13, 1, 13, 0x1d2433); }
         if (L >= 6) { for (const [dx, dz] of [[x0 + 1, z0 + 1], [x1 - 1, z0 + 1], [x0 + 1, z1 - 1], [x1 - 1, z1 - 1]]) { b.boxM(dx, y, dz, 0.3, 12, 0.3, 0x9a9a92, 'c'); b.boxM(dx, y + 12, dz, 1.2, 0.5, 0.5, 0xfff0b0, 'e'); } b.at(P.x, y + h * 0.25 + 1.4, P.z + 1 + d * 0.125 + 0.2, 0); b.box(0, -4, 0, 60, 4, 0.4, 0x1d2433); b.box(0, -3.4, 0.25, 56, 2.8, 0.2, 0xffd24a, 'e'); }
         for (let k = 0; k < 2 + Math.min(3, L) * 2; k++) { b.at(x0 + 3 + (k % 2) * 3.2, y + Math.floor(k / 6) * 2.6, z1 - 5 - Math.floor(k / 2) % 3 * 6, 0); b.box(0, 0, 0, 10, 10, 22, [0xb83a2a, 0x2f5fa8, 0x3a7a3a][k % 3]); }
+      } else if (o.type === 'ranch') {
+        // Weide (auch in der Wüste grün bewässert), Zaun, Stallungen nach Stufe
+        const pz0 = z0 + 9, GR = 0x6aa040, WD = 0x8a6440;
+        b.boxM(P.x, y + 0.03, (pz0 + z1) / 2, P.w - 1, 0.05, z1 - pz0 - 1, GR);
+        for (let x = x0 + 0.8; x <= x1 - 0.8; x += 2.5) { b.boxM(x, y, pz0, 0.2, 1.3, 0.2, WD); b.boxM(x + 1.25, y + 1, pz0, 2.5, 0.12, 0.08, WD); b.boxM(x + 1.25, y + 0.55, pz0, 2.5, 0.12, 0.08, WD); }
+        b.boxM(x0 + 6, y, z1 - 2, 4, 0.6, 1, 0x7a7a72, 'c'); b.boxM(x0 + 6, y + 0.45, z1 - 2, 3.6, 0.1, 0.7, 0x3fa0c8, 'g');
+        for (let k = 0; k < 3 + L; k++) b.boxM(x1 - 3 - (k % 3) * 1.6, y + Math.floor(k / 3) * 1, z1 - 2.5 - (Math.floor(k / 3) % 2) * 1.2, 1.4, 1, 1.4, 0xd8b860);
+        if (L === 1) { b.boxM(x0 + 5, y, z0 + 4, 7, 0.2, 5, 0x9a8a6a); for (const [dx, dz] of [[-3, -2], [3, -2], [-3, 2], [3, 2]]) b.boxM(x0 + 5 + dx, y, z0 + 4 + dz, 0.25, 2.6, 0.25, WD); b.boxM(x0 + 5, y + 2.6, z0 + 4, 7.4, 0.25, 5.4, 0x9a7a58); }
+        if (L >= 2) {   // roter Holzstall mit Satteldach, Silo
+          b.at(x0 + 7, y, z0 + 4.2, 0); b.box(0, 0, 0, 40, 18, 22, 0xa83a2a); b.box(0, 18, 0, 41, 1, 23, 0xe8e0d0);
+          b.box(0, 19, -6, 42, 1, 12, 0x5a3a2a, 'm', { tilt: 0.5 }); b.box(0, 19, 6, 42, 1, 12, 0x5a3a2a, 'm', { tilt: -0.5 });
+          b.box(0, 0, 11.1, 14, 14, 0.3, 0x6a2a1e); b.box(0, 7, 11.25, 14, 0.6, 0.1, 0xf2ece0);
+          b.at(x0 + 15.5, y, z0 + 4.2, 0); b.box(0, 0, 0, 10, 40, 10, 0xd8d6cc, 'c'); b.box(0, 40, 0, 8, 3, 8, 0x9a9a92, 'c');
+        }
+        if (L >= 3) { b.at(x0 + 20, y, z0 + 4.2, 0); b.box(0, 0, 0, 10, 46, 10, 0xb8b4aa, 'c'); b.box(0, 46, 0, 8, 3, 8, 0x9a9a92, 'c'); b.boxM(P.x, y, pz0 + 1.5, P.w - 6, 0.8, 0.8, 0x8a6440); }
+        if (L >= 4) {   // Wagyu-Stall: modern, dunkles Dach, Laternen
+          b.at(x1 - 9, y, z0 + 4.2, 0); b.box(0, 0, 0, 44, 16, 22, 0xf2ece0); b.box(0, 16, 0, 46, 1.4, 24, 0x2a2f3a); b.box(0, 3, 11.1, 36, 9, 0.3, 0x8fc4d8, 'g');
+          for (let k = -2; k <= 2; k++) { b.box(k * 8, 13, 11.4, 1.6, 2, 1.6, 0xc0392b); b.box(k * 8, 13.4, 12.1, 1, 1.2, 0.2, 0xffd890, 'e'); }
+        }
+        if (L >= 5) { b.at(P.x, y, z0 + 4.2, 0); b.box(0, 0, 0, 26, 14, 20, 0xf4f4f0); b.box(0, 14, 0, 27, 1, 21, 0x3a6ab0); b.box(0, 9, 10.1, 20, 3, 0.3, 0x1d2433); b.box(0, 9.5, 10.3, 18, 2, 0.2, 0xff5a3c, 'e');
+          for (const dx of [-8, 8]) b.box(dx, 15, 0, 5, 3, 5, 0x9a9a92, 'c'); b.at(P.x + 5, y, z0 + 8.2, Math.PI / 2); M.truck(b, 0xf2f2f2, 0xf2f2f2); }
+        if (L >= 6) {   // Räucherei mit Schornstein, Rinderschinken unter dem Vordach
+          const rx = x1 - 3.5, rz = (pz0 + z1) / 2;
+          b.at(rx, y, rz, 0); b.box(0, 0, 0, 12, 14, 18, 0x8a6a4a); b.box(0, 14, 0, 13, 1, 19, 0x3a2a20); b.box(0, 15, -4, 3, 12, 3, 0x6a5a4a); b.box(0, 27, -4, 3.6, 1, 3.6, 0x2a2a2a);
+          b.box(-7, 9, 0, 4, 0.5, 16, 0x5a3a2a); for (let k = -3; k <= 3; k++) { b.box(-7.5, 7, k * 2.2, 0.2, 2, 0.2, 0x2a2a2a); b.box(-7.5, 5, k * 2.2, 1.4, 2.6, 1.4, 0x8a3a24); }
+          b.box(-6.2, 11, 0, 0.3, 2.4, 10, 0x1d2433); b.box(-6.4, 11.3, 0, 0.1, 1.8, 9, 0xffb84a, 'e');
+        }
       } else if (o.type === 'logistik') {
         const L3 = Math.min(3, L), w = [52, 70, 88][L3 - 1];
         b.at(P.x, y, z0 + 8, 0); b.box(0, 0, 0, w, 18, 26, 0xe8e4da); b.box(0, 18, 0, w + 2, 1, 28, 0x3a6ab0);

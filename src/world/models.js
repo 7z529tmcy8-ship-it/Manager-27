@@ -79,6 +79,15 @@ export function bush(b, seed = 1) {
 export function agave(b, seed = 1) {
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + seed; b.box(Math.sin(a) * 1.2, 0, Math.cos(a) * 1.2, 1, 0.6, 5, K.agave, 'm', { tilt: -0.9, yaw: a }); }
 }
+/** Rind (Nase nach +z). col = Fell, spot = Flecken oder null */
+export function cow(b, col = 0x8a5a38, spot = null) {
+  b.box(0, 3, 0, 5, 4, 10, col);
+  if (spot != null) { b.box(2.55, 4, -1, 0.1, 2, 3, spot); b.box(-2.55, 3.8, 2, 0.1, 1.8, 2.5, spot); b.box(0, 7.05, -2, 2.5, 0.1, 3, spot); }
+  b.box(0, 5, 5.8, 3, 3, 3, col); b.box(0, 4.4, 7.6, 2.4, 1.6, 0.8, 0xd8a8a0);
+  b.box(1.9, 7.6, 5.6, 1.2, 0.5, 0.5, 0xe8e0d0); b.box(-1.9, 7.6, 5.6, 1.2, 0.5, 0.5, 0xe8e0d0);
+  for (const [x, z] of [[-1.6, 3.6], [1.6, 3.6], [-1.6, -3.6], [1.6, -3.6]]) b.box(x, 0, z, 1.2, 3, 1.2, col);
+  b.box(0, 5.5, -5.3, 0.5, 0.5, 2.6, col, 'm', { tilt: 0.9 });
+}
 /** Säulenkaktus mit Armen (Wüste) */
 export function cactus(b, seed = 1) {
   const h = 8 + Math.floor(R(seed, 1) * 10), c = [0x4f7a3a, 0x5a8a42][Math.floor(R(seed, 2) * 2)];

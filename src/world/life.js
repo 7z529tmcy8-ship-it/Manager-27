@@ -5,7 +5,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
 import { ROADS, FARM, PLACES, coastZ } from './map.js';
-import { fieldRects, loadout } from '../sim/data.js';
+import { fieldRects, loadout, PLOTS, PLOT_TYPES } from '../sim/data.js';
 import { SPOTS } from './farm.js';
 
 const FY = 2.0;
@@ -133,6 +133,28 @@ export function createLife(mats, scene, world) {
     }
   }
 
+  // ---------- Rinder auf den Weiden der Rinderfarmen: schlendern, grasen, stehen ----------
+  const cowGeos = {};
+  const cowGeo = (k) => cowGeos[k] ??= (() => { const b = new VB(); if (k === 'haus') M.cow(b, 0x8a5a38, 0xf2ece0); else if (k === 'angus') M.cow(b, 0x1c1c1e, null); else M.cow(b, 0x3a2418, 0x2a1a10); return b.geometry(); })();
+  const cows = []; let cowSig = '';
+  function setCows(s) {
+    const herds = Object.entries(s.plots ?? {}).filter(([, o]) => o?.type === 'ranch' && o.level > 0);
+    const sig = herds.map(([id, o]) => id + o.level).join(',');
+    if (sig === cowSig) return;
+    cowSig = sig; cows.forEach((c) => c.g.removeFromParent()); cows.length = 0;
+    for (const [id, o] of herds) {
+      const P = PLOTS[id], L = PLOT_TYPES.ranch.levels[o.level - 1], kind = o.level >= 4 ? 'wagyu' : o.level >= 3 ? 'angus' : 'haus';
+      const box = { x0: P.x - P.w / 2 + 2, x1: P.x + P.w / 2 - 2, z0: P.z - P.d / 2 + 10.5, z1: P.z + P.d / 2 - 3, y: P.y };
+      if (box.z1 - box.z0 < 2) { box.z0 = P.z - 1; box.z1 = P.z + 1; }
+      if (o.level >= 6) box.x1 -= 9;        // Platz für die Räucherei
+      for (let i = 0; i < L.herd; i++) {
+        const g = new THREE.Mesh(cowGeo(kind), pmat); g.castShadow = true; root.add(g);
+        const c = { g, box, x: rr(box.x0, box.x1), z: rr(box.z0, box.z1), tx: 0, tz: 0, t: rr(0, 6), state: 'idle', ph: Math.random() * 6 };
+        g.rotation.y = Math.random() * 6.28; cows.push(c);
+      }
+    }
+  }
+
   // Eigene Spielfigur: läuft zwischen Haus, Feldern und Lager
   const player = { g: null, sig: '', x: SPOTS.haus.x + 6, z: SPOTS.haus.z + 8, tx: 0, tz: 0, state: 'idle', t: 2 };
   function setPlayer(look) {
@@ -251,6 +273,16 @@ export function createLife(mats, scene, world) {
         if (p.t <= 0) { u.hip.rotation.x = 0; p.state = 'idle'; p.t = rr(0.3, 1.5); }
       }
       p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
+    }
+    // Rinder
+    setCows(s);
+    for (const c of cows) {
+      if (speed > 0) {
+        if (c.state === 'idle') { c.t -= sdt; if (c.t <= 0) { c.tx = rr(c.box.x0, c.box.x1); c.tz = rr(c.box.z0, c.box.z1); c.state = 'walk'; } }
+        else { const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz); if (d < 0.2) { c.state = 'idle'; c.t = rr(4, 14); } else { const v = 0.45 * sdt; c.x += dx / d * Math.min(v, d); c.z += dz / d * Math.min(v, d); c.g.rotation.y = Math.atan2(dx, dz); } }
+      }
+      c.ph += dt; c.g.position.set(c.x, c.box.y + (c.state === 'walk' ? Math.abs(Math.sin(c.ph * 4)) * 0.05 : 0), c.z);
+      c.g.rotation.x = c.state === 'idle' ? 0.08 + Math.sin(c.ph * 0.7) * 0.05 : 0;      // grasen: Kopf nach unten
     }
     // Clubgäste
     updateGuests(s, dt, sdt, speed);

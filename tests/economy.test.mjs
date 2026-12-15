@@ -365,3 +365,14 @@ test('Mehr Grundstücke und Gewächshaus bis Stufe 6', async () => {
   for (let i = 0; i < 6; i++) assert.ok(E.buildGreenhouse(s, 0).ok); assert.equal(E.buildGreenhouse(s, 0).ok, false);
   assert.ok(E.fieldYield(s, s.fields[0]) > E.fieldYield(s, s.fields[1]) * 1.4);
 });
+
+test('Rinderfarm: Tarngeschäft mit Fleisch-Einnahmen bis Schinken-Manufaktur', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(93); s.cash = 1e8;
+  E.buyPlot(s, 'tal'); assert.ok(E.buildPlot(s, 'tal', 'ranch').ok);
+  const d0 = E.estimate(s).attnDecay; s.hour = 10; E.tickHour(s);
+  assert.ok((s.today.income.fleisch ?? 0) > 0, 'Fleisch bringt Geld');
+  for (let i = 0; i < 5; i++) assert.ok(E.buildPlot(s, 'tal').ok); assert.equal(E.buildPlot(s, 'tal').ok, false);
+  assert.ok(E.estimate(s).attnDecay > d0, 'Tarnung senkt Aufmerksamkeit schneller');
+  assert.equal(D.PLOT_TYPES.ranch.levels.at(-1).income, 150000);
+});

@@ -63,6 +63,7 @@ const MODELS = {
   clock: () => plane(['.www.', 'wwdww', 'wwddw', 'wwwww', '.www.'], { w: '#eef2fb', d: '#1d2433' }),
   zahn: () => plane(['.g.g.', 'ggggg', 'gg.gg', 'ggggg', '.g.g.'], { g: '#9aa6c0' }),
   boot: () => [...box(0, 0, 0, 3, 0, 0, '#2a6fc0'), ...box(-1, 1, 0, 4, 1, 0, '#2a6fc0'), ...box(-1, 2, 0, 4, 2, 0, '#eeeeee')],
+  kuh: () => plane(['.....', 'w.bbb', 'bbwbb', 'bbbbb', 'b.b.b'], { b: '#5a3a24', w: '#f2ece0' }),
   olive: () => [...box(1, 0, 0, 1, 1, 0, '#6a5a44'), ...box(0, 2, 0, 2, 3, 0, '#8a9a52'), [1, 4, 0, '#9aa86a']],
   cafe: () => [...box(0, 0, 0, 2, 1, 1, '#d4bd90'), ...box(-1, 2, 0, 3, 2, 1, '#c0392b')],
   hotel: () => [...box(0, 0, 0, 2, 3, 1, '#e8dcc0'), [1, 4, 0, '#3fb6bf']],

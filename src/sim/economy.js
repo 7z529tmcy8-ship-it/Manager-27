@@ -292,7 +292,7 @@ export function estimate(s, sl = s.sliders) {
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
-  const income = salesKg * price + propIncome + clubIncome(s);
+  const income = salesKg * price + propIncome + clubIncome(s) + plotSum(s, 'ranch', (L) => L.income);
 
   // Ziele, auf die sich der Zustand zubewegt
   const crowd = Math.max(0, W - beds(s)) * 6;
@@ -302,7 +302,7 @@ export function estimate(s, sl = s.sliders) {
   const legal = Object.keys(s.properties).length;
   // Aufmerksamkeit: Grundrauschen durch Größe, Verkäufe treiben sie hoch, sie kühlt anteilig wieder ab
   const attnBase = (0.012 * attnFields + 0.006 * W + 0.004 * (s.upgrades.anwesen ?? 0) + (armsAttn(s) + prestige(s) * 0.03 + (s.club?.level ?? 0) * 0.3) / HOURS) * HOURS * (1 + modSum(s, 'attention'));
-  const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm + ext(s, 'calm') + (s.res?.parts.includes('torhaus') ? 0.1 : 0)) * (1 + legal * 0.08);
+  const attnDecay = 0.06 * (1 + lvl(s, 'sicherung').calm + ext(s, 'calm') + (s.res?.parts.includes('torhaus') ? 0.1 : 0)) * (1 + legal * 0.08 + plotSum(s, 'ranch', (L) => L.cover));
   const attnSales = (0.03 * (0.4 + risk)) * (1 + ext(s, 'attnSales'));
   const attnPerDay = attnBase + salesKg * attnSales - attnDecay * s.attention;
 
@@ -523,6 +523,8 @@ export function tickHour(s) {
   });
   // Nachtclub: Einnahmen nur nachts (20–4 Uhr, 9 Stunden)
   if (s.club?.owned && (s.hour >= 20 || s.hour <= 4)) gain(s, clubIncome(s) / 9, 'club');
+  // Rinderfarmen: sauberes Geld aus Fleisch, stündlich
+  { const meat = plotSum(s, 'ranch', (L) => L.income); if (meat) gain(s, meat / HOURS, 'fleisch'); }
   // Außenfarmen liefern einmal am Tag
   if (s.hour === 16) for (const [id, o] of Object.entries(s.plots ?? {})) {
     const kg = plotFarmKg(s, id); if (!kg) continue;

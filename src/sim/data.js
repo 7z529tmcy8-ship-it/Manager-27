@@ -225,6 +225,11 @@ export const PLOT_TYPES = {
     levels: [{ cost: 20000, cap: 800 }, { cost: 38000, cap: 1800 }, { cost: 65000, cap: 3200 }, { cost: 6000000, cap: 6500, look: 'Zweite Halle und Portalkran' }, { cost: 20000000, cap: 11000, look: 'Lager-Campus' }, { cost: 55000000, cap: 18000, look: 'Mega-Lagerkomplex' }], effect: (l) => `+${l.cap} kg Lager` },
   logistik: { name: 'Logistikzentrum', icon: 'truck', text: 'Verladerampen, Lkw und Container. Mehr Absatz, bessere Preise.',
     levels: [{ cost: 35000, sales: 0.3, price: 0.03 }, { cost: 60000, sales: 0.6, price: 0.05 }, { cost: 95000, sales: 1, price: 0.08 }, { cost: 9000000, sales: 1.4, price: 0.1, look: 'Containerkran' }, { cost: 28000000, sales: 1.9, price: 0.12, look: 'Verteilzentrum' }, { cost: 70000000, sales: 2.5, price: 0.15, look: 'Logistik-Drehkreuz' }], effect: (l) => `+${Math.round(l.sales * 100)} % Absatz, +${Math.round(l.price * 100)} % Preis` },
+  ranch: { name: 'Rinderfarm', icon: 'kuh', text: 'Legales Tarngeschäft: Rinder auf der Weide, sauberes Geld aus Fleisch. Lässt die Aufmerksamkeit schneller sinken.',
+    levels: [{ cost: 50000, income: 1800, cover: 0.04, herd: 6, look: 'Weide mit Hausrindern' }, { cost: 150000, income: 4500, cover: 0.07, herd: 8, look: 'Stall und Futtersilo' },
+      { cost: 450000, income: 11000, cover: 0.1, herd: 10, look: 'Schwarze Angus-Herde' }, { cost: 1500000, income: 28000, cover: 0.14, herd: 12, look: 'Wagyu-Herde mit Massage-Stall' },
+      { cost: 5000000, income: 65000, cover: 0.18, herd: 14, look: 'Wagyu-Premium mit eigener Metzgerei' }, { cost: 15000000, income: 150000, cover: 0.24, herd: 16, look: 'Schinken-Manufaktur mit Räucherei' }],
+    effect: (l) => `${l.herd} Rinder · ${l.income.toLocaleString('de-DE')} DH/Tag · Aufmerksamkeit sinkt ${Math.round(l.cover * 100)} % schneller` },
 };
 export const PLOT_ORDER = ['kueste', 'ost', 'tal', 'nord', 'hafen', 'westhang', 'feigenhof', 'weinberg', 'palmen', 'steinfeld'];
 
