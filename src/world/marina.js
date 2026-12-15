@@ -6,7 +6,7 @@ import { MARINA } from '../sim/data.js';
 const SEA = 0.15, DECK = 1.05, WOOD = 0x9a7a58, WOOD2 = 0x8a6a44, WHITE = 0xf4f4f0, GLASS = 0x22303f;
 
 /** Speedboot, Nase nach +z (Voxel) */
-function speedboat(b, col = 0x2a5fc0) {
+export function speedboat(b, col = 0x2a5fc0) {
   b.box(0, 0, 0, 8, 3, 22, WHITE); b.box(0, 0.4, 12, 5, 2.6, 4, WHITE); b.box(0, 0, 14, 2, 2.2, 2, WHITE);
   b.box(0, 1, 0, 8.1, 1, 22.1, col); b.box(0, 3, 2, 7, 0.4, 12, 0xd8c8a8); b.box(0, 3.4, 7, 6, 2.2, 0.3, 0x8fc4d8, 'g', { tilt: -0.5 });
   b.box(0, 3.4, -9, 2.4, 2, 2.4, 0x2a2a2a);

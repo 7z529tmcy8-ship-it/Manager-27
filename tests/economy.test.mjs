@@ -416,3 +416,18 @@ test('Erntemaschinen, Sprinkler, Hasch-Linien und eigene Marke', async () => {
   assert.equal(s.brand.level, 5);
   for (let h = 0; h < 48; h++) E.tickHour(s);
 });
+
+test('Schmuggel-Bucht: Boote verkaufen nachts ins Ausland', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(93); s.cash = 5e7;
+  assert.equal(E.buildFleet(s).ok, true); assert.equal(s.fleet.level, 1);
+  s.inventory = 500; s.attention = 0;
+  let exp = 0, caughtBefore = s.fleet.caught;
+  for (let d = 0; d < 6; d++) { s.inventory = 500; for (let h = 0; h < 24; h++) E.tickHour(s); exp += s.today.income.export ?? 0; }
+  assert.ok(s.fleet.trips >= 6, 'jede Nacht eine Fahrt');
+  assert.ok(exp > 0 || s.fleet.caught > caughtBefore, 'Export bringt Geld');
+  s.cash = 1e9; for (let i = 0; i < 8; i++) E.buildFleet(s);
+  assert.equal(s.fleet.level, D.FLEET_LEVELS.length);
+  assert.equal(E.buildFleet(s).ok, false);
+  assert.ok(E.fleetEstimate(s).kg > 0);
+});

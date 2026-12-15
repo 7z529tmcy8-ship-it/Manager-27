@@ -36,6 +36,7 @@ export const FIELD_RECTS = LAND.hof.rects;
 /** Bauplätze außerhalb der Mauer: Technik (Brunnen, Solar) im Norden, Fuhrpark östlich vom Tor */
 export const PADS = { technik: { x0: -150, z0: -98, x1: -88, z1: -58, y: 3.5 }, fuhrpark: { x0: -31, z0: -58, x1: -14, z1: -31, y: 2.0 }, piste: { x0: -268, z0: -66, x1: -180, z1: -34, y: 2.5 } };
 PADS.club = { x0: CLUB.x0, z0: CLUB.z0, x1: CLUB.x1, z1: CLUB.z1, y: CLUB.y };
+PADS.bucht = { x0: -244, z0: 104, x1: -206, z1: 131, y: 1.5 };   // nur frei halten, nicht eingeebnet
 PADS.residenz = { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1, y: RES.y };
 for (const [k, p] of Object.entries(PLOTS)) PADS[`plot_${k}`] = { x0: p.x - p.w / 2, z0: p.z - p.d / 2, x1: p.x + p.w / 2, z1: p.z + p.d / 2, y: p.y };
 export const inPad = (x, z, pad = 0) => Object.values(PADS).some((r) => inRegion(x, z, r, pad));

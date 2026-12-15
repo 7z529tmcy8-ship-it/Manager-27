@@ -7,6 +7,7 @@ import { buildResidenz } from './residenz.js';
 import { buildMilestones } from './milestones.js';
 import { buildClubModel, buildClubLot } from './club.js';
 import { buildMarina } from './marina.js';
+import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS } from '../sim/data.js';
@@ -36,7 +37,7 @@ export function estateLayout(s) {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null;
+  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -251,7 +252,7 @@ export function createFarm(mats, root) {
     anims[ri] = { t: 0, dur: 2.6, strain, popped: new Uint8Array(plantsPerField[ri].length) };
   }
   /** Jedes Bild: Wellen, Partikel, Lagerstapel. Gibt zurück, wie viele Blüten gerade angekommen sind (für Ton). */
-  function update(dt, time, s) {
+  function update(dt, time, s, hf = s.hour) {
     target = s.upgrades.trockner > 0 ? { x: SPOTS.trockner.x + 2, z: SPOTS.trockner.z } : { x: SPOTS.lager.x + 5, z: SPOTS.lager.z };
     let any = false;
     for (let ri = 0; ri < ALL_RECTS.length; ri++) {
@@ -265,6 +266,7 @@ export function createFarm(mats, root) {
     clubDyn?.tick(time);
     sprDyn?.tick(time, s.hour);
     harvDyn?.tick(anims, ALL_RECTS, time, any ? null : PARK);
+    fleetDyn?.tick(time, hf);
     return updateParticles(dt);
   }
   const fieldCenter = (f) => (lastS ? fieldRects(lastS)[f] : ALL_RECTS[0]) ?? ALL_RECTS[0];
@@ -363,11 +365,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? []]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
-    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null;
+    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -403,6 +405,8 @@ export function createFarm(mats, root) {
       if ((u.presse ?? 0) > 0) built.add(brandSign(s, mats, BRAND_AT.presse.x, Y, BRAND_AT.presse.z, BRAND_AT.presse.r, sc));
       if (s.shop?.open) built.add(brandSign(s, mats, BRAND_AT.versand.x, Y, BRAND_AT.versand.z, BRAND_AT.versand.r, sc));
     }
+    // Schmuggel-Bucht westlich der Residenz
+    { const b = new VB(), L = s.fleet?.level ?? 0; buildFleetStatic(b, L); pickGroup(b, { kind: 'fleet' }); fleetDyn = buildFleetBoats(L, mats); built.add(fleetDyn.group); }
     // Hasch-Linien: Ausstellungspaletten an der Presse
     if ((u.presse ?? 0) > 0 && (s.hashLines ?? []).length) { const b = new VB(); hashDisplay(b, s.hashLines, BRAND_AT.hash.x, Y, BRAND_AT.hash.z); pickGroup(b, { kind: 'building', id: 'presse' }); }
     // Unverkauftes Land: Wildwuchs, Grenzpflöcke, Verkaufsschild

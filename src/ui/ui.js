@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -196,6 +196,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
     body.querySelector('[data-brandopen]')?.addEventListener('click', () => api.select({ kind: 'brand' }, true));
+    body.querySelector('[data-fleetopen]')?.addEventListener('click', () => api.select({ kind: 'fleet' }, true));
     body.querySelectorAll('[data-plotfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'plot', id: b.dataset.plotfly }, true)));
     body.querySelector('[data-raid]')?.addEventListener('click', () => {
       const s = api.s, su = E.raidSetup(s); api.pauseFor('raid', true);
@@ -215,6 +216,7 @@ export function createUI(api) {
     else if (a === 'ext') r = E.buyExtra(s, arg);
     else if (a === 'marina') r = E.buildMarina(s);
     else if (a === 'hashline') r = E.buyHashLine(s, arg);
+    else if (a === 'fleet') r = E.buildFleet(s);
     else if (a === 'brand') r = E.buyBrand(s);
     else if (a === 'discard') { const st = (s.custom ?? []).find((x) => x.id === arg); r = LAB.discardCustom(s, arg); if (r.ok) { book = null; bookFilter = 'eigene'; undoList = [st]; } }
     else if (a === 'clubbuild') r = E.buildClub(s);
@@ -241,7 +243,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -313,6 +315,7 @@ export function createUI(api) {
         return `<div class="item" data-plotfly="${k}"><div class="ic">${icon(o?.type ? PLOT_TYPES[o.type].icon : 'welt', 24)}</div><div class="grow"><div class="t">${P.name}${o?.type ? ` <span class="small muted">· ${PLOT_TYPES[o.type].name} ${dots(o.level, PLOT_TYPES[o.type].levels.length)}</span>` : ''}</div><div class="s ell">${o ? (o.type ? P.perk : 'Gekauft – noch nichts gebaut') : P.perk}</div></div>${o ? '<span class="small muted">›</span>' : `<span class="small">${dh(P.cost)}</span>`}</div>`; }).join('')}</div>
       <div class="sec">Geheim</div><div class="list"><div class="item" data-open="labor"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Untergrund-Labor ${dots(s.lab?.level ?? 0, 4)}</div><div class="s">${(s.lab?.level ?? 0) ? LAB.ROOMS[s.lab.level].name + ' · DNA-Editor' : 'Bunker unter dem Hof – eigene Sorten im DNA-Editor'}</div></div><button class="btn small">Öffnen</button></div></div>
       <div class="sec">Marke</div><div class="list"><div class="item" data-brandopen="1"><div class="ic">${(s.brand?.level ?? 0) ? logoSVG(s.brand, 26) : icon('marke', 24)}</div><div class="grow"><div class="t">Eigene Marke ${dots(s.brand?.level ?? 0, BRAND_LEVELS.length - 1)}</div><div class="s ell">${(s.brand?.level ?? 0) ? `${BRAND_LEVELS[s.brand.level].name} · +${Math.round(E.brandPrice(s) * 100)} % Preis, mehr Ruf` : 'Logo und Farbe auf der Ware – mehr Ruf, bessere Preise'}</div></div><span class="small muted">›</span></div></div>
+      <div class="sec">Export</div><div class="list"><div class="item" data-fleetopen="1"><div class="ic">${icon('boot', 26)}</div><div class="grow"><div class="t">Schmuggel-Bucht ${dots(s.fleet?.level ?? 0, FLEET_LEVELS.length)}</div><div class="s ell">${(s.fleet?.level ?? 0) ? `${FLEET_LEVELS[s.fleet.level - 1].name} · bis ${FLEET_LEVELS[s.fleet.level - 1].cap} kg pro Nacht` : `ab ${dh(FLEET_LEVELS[0].cost)} – Boote bringen Ware nachts ins Ausland`}</div></div><span class="small muted">›</span></div></div>
       ${UP_GROUPS.map(([t, keys]) => `<div class="sec">${t}</div><div class="list">${keys.filter((k) => UPGRADES[k]).map((k) => upgradeRow(s, k, UPGRADES[k])).join('')}</div>`).join('')}`;
     }
     body.innerHTML = h;
@@ -602,7 +605,7 @@ export function createUI(api) {
     if (sub.finanzen === 'besitz') { renderImmo(s, h); return; }
     if (sub.finanzen === 'uebersicht') {
       const last = s.history.at(-1);
-      const rows = last ? [['Verkauf', last.d.income.verkauf], ['Online-Shop', last.d.income.online ?? 0], ['Nachtclub', last.d.income.club ?? 0], ['Fleisch', last.d.income.fleisch ?? 0], ['Immobilien', last.d.income.immobilien], ['Sonstiges', last.d.income.sonstiges], ['Shop-Kosten', -(last.d.exp.shop ?? 0)], ['Löhne', -last.d.exp.loehne], ['Qualität', -last.d.exp.qualitaet], ['Wartung', -last.d.exp.wartung], ['Maschinen', -last.d.exp.automation], ['Betrieb', -last.d.exp.betrieb], ['Zinsen', -last.d.exp.zinsen], ['Ereignisse', -last.d.exp.ereignisse]].filter(([, v]) => Math.abs(v) >= 1) : [];
+      const rows = last ? [['Verkauf', last.d.income.verkauf], ['Online-Shop', last.d.income.online ?? 0], ['Nachtclub', last.d.income.club ?? 0], ['Fleisch', last.d.income.fleisch ?? 0], ['Export (Boote)', last.d.income.export ?? 0], ['Immobilien', last.d.income.immobilien], ['Sonstiges', last.d.income.sonstiges], ['Shop-Kosten', -(last.d.exp.shop ?? 0)], ['Löhne', -last.d.exp.loehne], ['Qualität', -last.d.exp.qualitaet], ['Wartung', -last.d.exp.wartung], ['Maschinen', -last.d.exp.automation], ['Betrieb', -last.d.exp.betrieb], ['Zinsen', -last.d.exp.zinsen], ['Ereignisse', -last.d.exp.ereignisse]].filter(([, v]) => Math.abs(v) >= 1) : [];
       h += `<div class="split">
           <div class="stat"><span>Kontostand</span><b data-v="cash"></b></div><div class="stat"><span>Vermögen (netto)</span><b data-v="worth"></b></div>
           <div class="stat"><span>Frei verfügbar</span><b data-v="free"></b></div><div class="stat"><span>Schulden</span><b data-v="debt"></b></div>
@@ -736,6 +739,14 @@ export function createUI(api) {
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
+    } else if (d.kind === 'fleet') {
+      const F = s.fleet ?? { level: 0 }, L = FLEET_LEVELS[F.level - 1], est = E.fleetEstimate(s);
+      setHead('Schmuggel-Bucht', 'boot');
+      let h = `<p class="muted" style="margin:0 0 10px">Eine versteckte Bucht westlich der Residenz. Um 22 Uhr legen die Boote ab, um 3 Uhr wird draußen auf dem Meer übergeben, gegen 5 Uhr sind sie zurück. Im Ausland zahlen sie mehr – aber die Küstenwache kann eine Fahrt abfangen.</p>`;
+      if (L) h += `<div class="impact"><div class="full"><span>Flotte</span><b>${L.name}</b></div><div class="full"><span>Ladung pro Nacht</span><b>bis ${L.cap} kg (60 % vom Lager)</b></div><div class="full"><span>Preis im Ausland</span><b class="good">+${Math.round((L.price - 1) * 100)} %</b></div><div class="full"><span>Risiko pro Fahrt</span><b class="${L.risk > 0.05 ? 'warnc' : ''}">${Math.round(L.risk * (0.6 + s.attention / 100) * 100)} %</b></div><div class="full"><span>Heute Nacht erwartet</span><b>${Math.round(est.kg)} kg · ${dh(est.value)}</b></div><div class="full"><span>Fahrten / abgefangen</span><b>${F.trips ?? 0} / ${F.caught ?? 0}</b></div></div>`;
+      h += `<div class="sec">Ausbau</div><div class="list">${FLEET_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· ${l.cap} kg, +${Math.round((l.price - 1) * 100)} %</span></div><div class="s">${l.text}</div></div>${i < F.level ? '<span class="small good">da</span>' : i === F.level ? `<button class="btn small" data-act="fleet" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>
+        <p class="small muted">Die Boote nehmen Ware aus dem Lager mit. Abgefangene Fahrten kosten die Ladung und bringen Aufmerksamkeit.</p>`;
+      body.innerHTML = h;
     } else if (d.kind === 'brand') {
       const B = s.brand ?? { level: 0, sym: 'stern', col: 0 }, next = BRAND_LEVELS[B.level + 1];
       setHead('Eigene Marke', 'marke');

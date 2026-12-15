@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], hashLines: [], brand: { level: 0, sym: 'stern', col: 0 }, plots: {}, marina: { level: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], hashLines: [], brand: { level: 0, sym: 'stern', col: 0 }, plots: {}, marina: { level: 0 }, fleet: { level: 0, trips: 0, caught: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0, ernte: 0, sprinkler: 0 },
     workers: [], nextWorkerId: 1,
@@ -179,6 +179,21 @@ export function buildMarina(s) {
   pay(s, next.cost, 'kaeufe'); m.level++;
   note(s, `Privat-Marina: ${next.name} fertig.`, 'good', 'luxus');
   return { ok: true };
+}
+export function buildFleet(s) {
+  const f = (s.fleet ??= { level: 0, trips: 0, caught: 0 }), next = FLEET_LEVELS[f.level];
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'ausbau'); f.level++;
+  note(s, `Schmuggel-Bucht: ${next.name}.`, 'good');
+  return { ok: true };
+}
+/** Erwarteter Export pro Nacht (kg, DH) – für Menü und Prognose */
+export function fleetEstimate(s, e = estimate(s)) {
+  const L = FLEET_LEVELS[(s.fleet?.level ?? 0) - 1];
+  if (!L) return { kg: 0, value: 0 };
+  const kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.6 + 1);
+  return { kg, value: kg * e.priceBase * L.price * (1 - L.risk), L };
 }
 export function buildClubPool(s) {
   const c = clubOf(s);
@@ -577,6 +592,21 @@ export function tickHour(s) {
   });
   // Nachtclub: Einnahmen nur nachts (20–4 Uhr, 9 Stunden)
   if (s.club?.owned && (s.hour >= 20 || s.hour <= 4)) gain(s, clubIncome(s) / 9, 'club');
+  // Schmuggel-Boote: um 3 Uhr nachts geht die Ware raus
+  if (s.hour === 3 && (s.fleet?.level ?? 0) > 0) {
+    const L = FLEET_LEVELS[s.fleet.level - 1], kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.6);
+    if (kg >= 1) {
+      s.inventory -= kg; s.fleet.trips = (s.fleet.trips ?? 0) + 1;
+      if (rand(s) < L.risk * (0.6 + s.attention / 100)) {
+        s.fleet.caught = (s.fleet.caught ?? 0) + 1; s.attention = clamp(s.attention + 6);
+        out.push(note(s, `Küstenwache hat ein Boot abgefangen: ${Math.round(kg)} kg verloren.`, 'bad'));
+      } else {
+        const val = kg * e.priceBase * s.invMult * L.price;
+        gain(s, val, 'export'); s.today.soldKg += kg; s.attention = clamp(s.attention + kg * 0.002);
+        out.push(note(s, `Boote zurück: ${Math.round(kg)} kg im Ausland verkauft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
+      }
+    }
+  }
   // Rinderfarmen: sauberes Geld aus Fleisch, stündlich
   { const meat = plotSum(s, 'ranch', (L) => L.income); if (meat) gain(s, meat / HOURS, 'fleisch'); }
   // Außenfarmen liefern einmal am Tag

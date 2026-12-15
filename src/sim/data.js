@@ -332,6 +332,17 @@ export const MARINA_LEVELS = [
   { name: 'Yachthafen mit Clubhaus', cost: 200000000, p: 50, text: 'Eigener Hafen mit Clubhaus, zweiter Superyacht, Jetskis und Lichtern.' },
 ];
 
+// ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------
+// cap = kg pro Nacht, price = Preis gegenüber dem Inlandsverkauf, risk = Chance, dass die Küstenwache eine Fahrt abfängt
+export const COVE = { x: -227, z0: 108, z1: 130, pier: 150 };
+export const FLEET_LEVELS = [
+  { name: 'Umgebautes Fischerboot', cost: 250000, cap: 60, price: 1.3, risk: 0.1, boats: 1, text: 'Ein alter Kutter mit doppeltem Boden. Langsam, aber unauffällig.' },
+  { name: 'Zwei Schnellboote', cost: 900000, cap: 150, price: 1.4, risk: 0.08, boats: 2, text: 'Zwei flache Motorboote, die nachts ohne Licht fahren.' },
+  { name: 'Speedboot-Flotte', cost: 3000000, cap: 350, price: 1.5, risk: 0.06, boats: 3, text: 'Drei Boote, Bootshaus mit Rampe und Funkmast.' },
+  { name: 'Offshore-Renner', cost: 10000000, cap: 800, price: 1.6, risk: 0.04, boats: 4, text: 'Lange Rennboote mit vier Motoren. Die Küstenwache sieht nur die Gischt.' },
+  { name: 'Halbtaucher', cost: 35000000, cap: 1800, price: 1.75, risk: 0.02, boats: 5, text: 'Ein flaches, fast unsichtbares Boot, das knapp unter der Oberfläche fährt.' },
+];
+
 // ---------- Nachtclub in Marsa Taziri ----------
 // Einnahmen fließen nur nachts (20–4 Uhr). income = DH pro Nacht.
 export const CLUB = { x: 86, z: -10, x0: 72, z0: -22, x1: 100, z1: 2, y: 2, pool: 9000000 };

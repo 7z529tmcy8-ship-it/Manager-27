@@ -107,7 +107,7 @@ const api = {
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
-  showBuild: (id) => { buildSound(); const p = id === 'marina' ? { x: -154, z: 130 } : id === 'club' ? { x: 86, z: -10 } : id === 'res' ? { x: -154, z: 60 } : id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
+  showBuild: (id) => { buildSound(); const p = id === 'marina' ? { x: -154, z: 130 } : id === 'fleet' ? { x: -227, z: 135 } : id === 'club' ? { x: 86, z: -10 } : id === 'res' ? { x: -154, z: 60 } : id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);
@@ -338,7 +338,7 @@ function step(now) {
   world.waterMat.userData.time.value = now / 1000;
   life.update(dt, s, sp, cam);
   plantT -= dt; if (plantT <= 0) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
-  const arrived = farm.update(dt, now / 1000, s);
+  const arrived = farm.update(dt, now / 1000, s, s.hour + Math.min(0.999, acc / HOUR_SEC));
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
