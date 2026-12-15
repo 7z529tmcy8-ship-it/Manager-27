@@ -701,7 +701,7 @@ export function createUI(api) {
           <div class="split"><div class="stat"><span>Wachstum</span><b data-v="fStage"></b></div><div class="stat"><span>Ernte in etwa</span><b data-v="fLeft"></b></div>
           <div class="stat"><span>Qualität</span><b data-v="quality"></b></div><div class="stat"><span>Effizienz</span><b data-v="eff"></b></div></div>
           <div class="sec">Gewächshaus</div>
-          <div class="item"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">${GREENHOUSE[f.gh ?? 0].name} ${dots(f.gh ?? 0, 3)}</div><div class="s">${(f.gh ?? 0) ? `+${Math.round(GREENHOUSE[f.gh].grow * 100)} % Wachstum, +${Math.round(GREENHOUSE[f.gh].yield * 100)} % Ertrag, wetterfest` : 'Unter freiem Himmel – Hitze und Mehltau treffen dieses Feld.'}</div></div>
+          <div class="item"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">${GREENHOUSE[f.gh ?? 0].name} ${dots(f.gh ?? 0, GREENHOUSE.length - 1)}</div><div class="s">${(f.gh ?? 0) ? `+${Math.round(GREENHOUSE[f.gh].grow * 100)} % Wachstum, +${Math.round(GREENHOUSE[f.gh].yield * 100)} % Ertrag, wetterfest` : 'Unter freiem Himmel – Hitze und Mehltau treffen dieses Feld.'}</div></div>
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }

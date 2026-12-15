@@ -60,7 +60,7 @@ export function createFarm(mats, root) {
   const frost = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   frost.frustumCulled = false; group.add(frost);
 
-  const GH_TOP = [99, 2.5, 2.9, 4.0];   // freie Höhe unter dem Dach je Gewächshaus-Stufe
+  const GH_TOP = [99, 2.5, 2.9, 4.0, 4.4, 4.2, 5.8];   // freie Höhe unter dem Dach je Gewächshaus-Stufe
   const anims = [];         // laufende Ernte-Wellen je Feld
   let lastS = null;
   /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */
@@ -117,8 +117,29 @@ export function createFarm(mats, root) {
   function flush() {
     for (const m of [plants, buds, hairs]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
+  let plotPlants = null;
+  /** Außenfarm-Pflanzen: Stadium folgt der Uhr (0 direkt nach der Lieferung um 16 Uhr, reif kurz davor) */
+  function updatePlotPlants(s, time) {
+    const P = plotPlants; if (!P) return;
+    const stage = ((s.hour - 16 + 24) % 24 + 0.5) / 24, key = `${s.hour}|${Math.floor(time * 2)}`;
+    if (key === P.key) return; P.key = key;
+    for (const [x, y, z, sid, gh, i] of P.pts) {
+      const look = strainOf(sid), v = ((i * 2654435761) >>> 0) % 1000 / 1000;
+      const g = (0.12 + Math.min(1, stage * 1.05) * (1.15 + v * 0.45)), w = (0.55 + g * 0.55) * look.w, sy = gh ? Math.min(g * look.h, 2.3 / 1.7) : g * look.h;
+      tmp.position.set(x, y, z); tmp.rotation.set(0, v * 6, Math.sin(time * 1.4 + x * 0.4) * 0.05 * g);
+      tmp.scale.set(w, sy, w); tmp.updateMatrix(); P.p.setMatrixAt(i, tmp.matrix);
+      const bloom = smooth(0.45, 0.95, stage);
+      tmp.scale.set(bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001, sy, bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001); tmp.updateMatrix(); P.b.setMatrixAt(i, tmp.matrix);
+      if (bloom < 0.55) tmp.scale.set(0.001, 0.001, 0.001); tmp.updateMatrix(); P.h.setMatrixAt(i, tmp.matrix);
+      const j = 0.9 + v * 0.2, c = look.tint, L2 = look.late ?? c, late = look.late ? smooth(0.6, 0.97, stage) : 0;
+      tint.setRGB((c[0] + (L2[0] - c[0]) * late) * j, (c[1] + (L2[1] - c[1]) * late) * j, (c[2] + (L2[2] - c[2]) * late) * j).convertSRGBToLinear(); P.p.setColorAt(i, tint);
+      const bb = look.bud; tint.setRGB(bb[0] * j, bb[1] * j, bb[2] * j).convertSRGBToLinear(); P.b.setColorAt(i, tint); P.h.setColorAt(i, tint.setRGB(1, 0.55, 0.25));
+    }
+    for (const m of [P.p, P.b, P.h]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
   function updatePlants(s, time = 0) {
     lastS = s;
+    updatePlotPlants(s, time);
     for (let ri = 0; ri < ALL_RECTS.length; ri++) if (!anims[ri]) drawField(s, ri, time);
     flush();
     // Frost: zufällige Funkelpunkte über reifen Blüten
@@ -232,6 +253,7 @@ export function createFarm(mats, root) {
   /** Gewächshaus über einem Feld: 1 Folientunnel, 2 Glashaus, 3 Hightech-Halle mit Pflanzenlicht */
   function greenhouse(b, r, L) {
     if (!L) return;
+    if (L >= 4) return bigGreenhouse(b, r, L);
     const Yr = r.y, x0 = r.x - r.w / 2 - 0.3, x1 = r.x + r.w / 2 + 0.3, z0 = r.z - r.d / 2 - 0.3, z1 = r.z + r.d / 2 + 0.3, W = x1 - x0, D = z1 - z0;
     if (L === 1) {
       const h = 3.4;
@@ -263,6 +285,42 @@ export function createFarm(mats, root) {
       b.boxM(x1 + 0.6, Yr + 1, r.z - 2, 1, 1.6, 1.6, 0x5a5a5a, 'c'); b.boxM(x1 + 0.6, Yr + 1, r.z + 2, 1, 1.6, 1.6, 0x5a5a5a, 'c');
       b.boxM(x1 + 1.15, Yr + 1.8, r.z - 2, 0.1, 1.1, 1.1, 0x2a2a2a); b.boxM(x1 + 1.15, Yr + 1.8, r.z + 2, 0.1, 1.1, 1.1, 0x2a2a2a);
     }
+  }
+
+  /** Gewächshaus-Stufen 4–6: Klimahalle, Biodom, Kristallpalast */
+  function bigGreenhouse(b, r, L) {
+    const Yr = r.y, x0 = r.x - r.w / 2 - 0.4, x1 = r.x + r.w / 2 + 0.4, z0 = r.z - r.d / 2 - 0.4, z1 = r.z + r.d / 2 + 0.4, W = x1 - x0, D = z1 - z0;
+    const GL = 0xcfeaf2, FR = L === 6 ? 0xd8b04a : L === 5 ? 0xe8e8e8 : 0x9aa0a8, fm = 'c';
+    const wall = L === 4 ? 5 : L === 5 ? 4.6 : 6.4;
+    // Rahmen und Glaswände
+    for (let x = x0; x <= x1 + 0.01; x += 2.4) for (const z of [z0, z1]) b.boxM(x, Yr, z, 0.16, wall, 0.16, FR, fm);
+    for (let z = z0; z <= z1 + 0.01; z += 2.4) for (const x of [x0, x1]) b.boxM(x, Yr, z, 0.16, wall, 0.16, FR, fm);
+    b.boxM(r.x, Yr, z0, W, wall, 0.06, GL, 'g'); b.boxM(r.x, Yr, z1, W, wall, 0.06, GL, 'g');
+    b.boxM(x0, Yr, r.z, 0.06, wall, D, GL, 'g'); b.boxM(x1, Yr, r.z, 0.06, wall, D, GL, 'g');
+    b.boxM(r.x, Yr + wall, r.z, W + 0.3, 0.2, D + 0.3, FR, fm);
+    if (L === 4) {
+      // Flachdach mit Solarpaneelen, Lüfter an der Seite, Sprühnebel-Leitungen
+      for (let x = x0 + 2; x < x1 - 1; x += 3.2) b.boxM(x, Yr + wall + 0.3, r.z, 2.8, 0.12, D - 1, 0x1f3a78, 'g', { tilt: 0 });
+      for (let z = r.z - D / 2 + 2; z < r.z + D / 2 - 1; z += 3) { b.boxM(x1 + 0.5, Yr + 1.5, z, 0.9, 1.8, 1.8, 0x5a5a5a, 'c'); b.boxM(x1 + 0.97, Yr + 1.6, z, 0.06, 1.5, 1.5, 0x2a2a2a); }
+      for (let z = z0 + 2; z < z1 - 1; z += 3) b.boxM(r.x, Yr + wall - 0.5, z, W - 1, 0.1, 0.1, 0x3fb6d8, 'e');
+    } else if (L === 5) {
+      // Stufenkuppel aus Glas mit Pflanzenlicht
+      const steps = 5;
+      for (let k = 0; k < steps; k++) { const t = (k + 1) / steps, ww = W * Math.cos(t * Math.PI / 2.4), dd = D * Math.cos(t * Math.PI / 2.4); b.boxM(r.x, Yr + wall + k * 0.9, r.z, ww, 0.9, dd, GL, 'g'); b.boxM(r.x, Yr + wall + k * 0.9 + 0.88, r.z, ww + 0.1, 0.06, dd + 0.1, FR, fm); }
+      b.boxM(r.x, Yr + wall + steps * 0.9, r.z, 0.3, 1.2, 0.3, FR, fm); b.boxM(r.x, Yr + wall + steps * 0.9 + 1.2, r.z, 0.5, 0.5, 0.5, 0xb469ff, 'e');
+      for (let z = z0 + 2; z < z1 - 1; z += 2.5) b.boxM(r.x, Yr + wall - 0.4, z, W - 1.5, 0.12, 0.22, 0xb469ff, 'e');
+    } else {
+      // Kristallpalast: Satteldach aus Glas, goldener First, Lichtturm, Lichtkanten
+      const s2 = 0.5, half = D / 2 + 0.3, len = half / Math.cos(s2);
+      b.boxM(r.x, Yr + wall + Math.sin(s2) * half / 2, r.z - half / 2, W + 0.4, 0.08, len, GL, 'g', { tilt: s2 });
+      b.boxM(r.x, Yr + wall + Math.sin(s2) * half / 2, r.z + half / 2, W + 0.4, 0.08, len, GL, 'g', { tilt: -s2 });
+      b.boxM(r.x, Yr + wall + Math.sin(s2) * half, r.z, W + 0.6, 0.3, 0.3, FR, fm);
+      const tx = x0 + 1.2; b.boxM(tx, Yr, z0 + 1.2, 1.6, wall + 6, 1.6, GL, 'g'); b.boxM(tx, Yr + wall + 6, z0 + 1.2, 2, 0.4, 2, FR, fm); b.boxM(tx, Yr + wall + 6.4, z0 + 1.2, 0.8, 1.6, 0.8, 0xffe08a, 'e');
+      for (const z of [z0 - 0.05, z1 + 0.05]) b.boxM(r.x, Yr + wall - 0.1, z, W, 0.1, 0.08, 0xffe08a, 'e');
+      for (let z = z0 + 2; z < z1 - 1; z += 2.5) b.boxM(r.x, Yr + wall - 0.5, z, W - 1.5, 0.12, 0.22, 0xffd24a, 'e');
+    }
+    // Tor an der Stirnseite
+    b.boxM(x0 - 0.05, Yr, r.z, 0.1, 2.6, 2.4, FR, fm); b.boxM(x0 - 0.08, Yr + 0.1, r.z, 0.06, 2.4, 2.1, 0x2a2f3a, 'g');
   }
 
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
@@ -531,6 +589,7 @@ export function createFarm(mats, root) {
       else { b.at(-154, heightAt(-154, 106), 106, 0); M.forSaleSign(b); for (const [x, z] of [[-160, 104], [-148, 104], [-160, 116], [-148, 116]]) b.boxM(x, heightAt(x, z), z, 0.3, 1.4, 0.3, 0xd8b04a); }
       pickGroup(b, { kind: 'marina' }); }
     // Außengelände
+    const plotPts = [];
     for (const [id, P] of Object.entries(PLOTS)) {
       const o = s.plots?.[id], b = new VB(), y = P.y, x0 = P.x - P.w / 2, x1 = P.x + P.w / 2, z0 = P.z - P.d / 2, z1 = P.z + P.d / 2;
       const gate = P.road.at(-1), gz = Math.abs(gate[1] - P.z) > Math.abs(gate[0] - P.x) ? (gate[1] < P.z ? z0 : z1) : null, gx = gz == null ? (gate[0] < P.x ? x0 : x1) : null;
@@ -560,7 +619,8 @@ export function createFarm(mats, root) {
         const st = strainOf(o.strain ?? 'beldia'), rgb = (c) => (Array.isArray(c) ? (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255) : c), leafA = rgb(st.tint), leafB = rgb(st.late ?? st.bud ?? st.tint), nf = Math.min(9, PLOT_TYPES.farm.levels[L - 1].fields), cols = 3, fw = (P.w - 8) / cols, fd = (P.d - 10) / 3;
         for (let k = 0; k < nf; k++) { const cx = x0 + 3 + fw / 2 + (k % cols) * fw, cz = z0 + 8 + fd / 2 + Math.floor(k / cols) * fd;
           b.boxM(cx, y, cz, fw - 1.4, 0.15, fd - 1.4, C.redSoil);
-          for (let r = cz - fd / 2 + 1.4; r < cz + fd / 2 - 1; r += 1.3) b.boxM(cx, y + 0.15, r, fw - 2.4, 0.7 + rnd(cx, r) * 0.3, 0.7, rnd(r, cx) < 0.75 ? leafA : leafB); }
+          // Echte Pflanzen wie auf dem Hof (Instanzen, wachsen täglich bis zur Lieferung um 16 Uhr)
+          for (let pz = cz - fd / 2 + 1.4; pz < cz + fd / 2 - 0.9; pz += 1.6) for (let px = cx - fw / 2 + 1.2; px < cx + fw / 2 - 0.8; px += 1.3) plotPts.push([px + ((pz * 7) % 1) * 0.2, y + 0.15, pz, o.strain ?? 'beldia', L >= 4, plotPts.length]); }
         b.at(x0 + 7, y, z0 + 3.5, 0); M.adobeHouse(b, 22, 16, 1, 0xd8c59a, 13);
         b.at(x1 - 5, y, z0 + 3.5, 0); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.box(x, 0, z, 0.8, 12, 0.8, 0x8a6a44); b.box(0, 12, 0, 9, 7, 9, 0x9a7a58);
         if (L >= 2) { b.at(x1 - 12, y, z0 + 3.5, Math.PI / 2); M.tractor(b, 0x3a7a3a); }
@@ -597,6 +657,13 @@ export function createFarm(mats, root) {
         b.at(x1 - 3, y, z0 + 3, 0); b.box(0, 0, 0, 0.6, 26, 0.6, 0xd8d6cc, 'c'); b.box(0, 24, 0, 1.4, 1.4, 1.4, 0xff3a3a, 'e');
       }
       pickGroup(b, { kind: 'plot', id });
+    }
+    // Pflanzen der Außenfarmen als Instanzen
+    plotPlants = null;
+    if (plotPts.length) {
+      const n = plotPts.length, mkP = (geo, mat) => { const m = new THREE.InstancedMesh(geo.clone(), mat, n); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; built.add(m); return m; };
+      plotPlants = { pts: plotPts, p: mkP(plantGeo, plantMat), b: mkP(budGeo, budMat), h: mkP(hairGeo, hairMat), key: '' };
+      updatePlotPlants(s, 0);
     }
     // Spätspiel-Meilensteine der Gebäude
     { const b = new VB(); buildMilestones(b, s, SPOTS, Y, fieldRects(s)); if (!b.empty) built.add(b.build(mats)); }

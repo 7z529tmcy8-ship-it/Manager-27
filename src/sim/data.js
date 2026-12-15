@@ -35,6 +35,9 @@ export const GREENHOUSE = [
   { name: 'Folientunnel', cost: 6000, grow: 0.1, yield: 0.05 },
   { name: 'Glashaus', cost: 14000, grow: 0.2, yield: 0.1 },
   { name: 'Hightech-Halle', cost: 30000, grow: 0.35, yield: 0.18 },
+  { name: 'Klimahalle', cost: 90000, grow: 0.5, yield: 0.28, text: 'Höhere Halle mit Lüftern, Sprühnebel und Solardach.' },
+  { name: 'Biodom', cost: 260000, grow: 0.65, yield: 0.38, text: 'Gläserne Kuppel mit eigenem Klima und Pflanzenlicht.' },
+  { name: 'Kristallpalast', cost: 750000, grow: 0.85, yield: 0.5, text: 'Glaspalast mit goldenem Rahmen und Lichtturm – nachts ein Juwel.' },
 ];
 
 export const SLIDERS = {
@@ -201,6 +204,16 @@ export const PLOTS = {
     road: [[24, -182], [36, -188], [45, -192]], text: 'Fruchtbarer Boden am Oberlauf des Flusses, zwischen den Bergen.' },
   nord: { name: 'Nordhang', x: -110, z: -190, w: 40, d: 30, y: 20, cost: 46000, bonus: { attn: -0.5 }, perk: 'Abgelegen: Außenfarm fällt nur halb so auf',
     road: [[-104, -104], [-92, -120], [-92, -160], [-100, -176]], text: 'Versteckte Terrasse hoch im Rif. Kaum jemand kommt hier hoch.' },
+  westhang: { name: 'Westhang', x: -225, z: -135, w: 40, d: 28, y: 16, cost: 90000, bonus: { yield: 0.1, attn: -0.3 }, perk: 'Höhenlage: +10 % Ertrag, fällt weniger auf',
+    road: [[-104, -104], [-92, -120], [-92, -150], [-150, -157], [-205, -142]], text: 'Sonnige Terrassen hoch über dem Gut El Mansouri.' },
+  feigenhof: { name: 'Feigenhof', x: 125, z: 33, w: 26, d: 18, y: 1.5, cost: 120000, bonus: { price: 0.03 }, perk: 'Nah an Dorf und Hafen: +3 % Preis',
+    road: [[130, 64], [126, 43]], text: 'Alter Feigengarten zwischen Dorf und Hafen.' },
+  weinberg: { name: 'Weinberg', x: 150, z: -168, w: 40, d: 30, y: 15, cost: 160000, bonus: { yield: 0.2 }, perk: 'Bester Boden: Außenfarm +20 % Ertrag',
+    road: [[104, -100], [108, -150], [130, -168]], text: 'Verlassener Weinberg mit tiefem, rotem Boden.' },
+  palmen: { name: 'Palmenebene', x: 248, z: -17, w: 34, d: 20, y: 1, cost: 220000, bonus: { lager: 0.2, logi: 0.15 }, perk: 'Weite Ebene: Lager +20 %, Logistik +15 %',
+    road: [[182, 56], [258, 40], [256, -6]], text: 'Flache Palmenebene ganz im Osten.' },
+  steinfeld: { name: 'Steinfeld', x: -258, z: 25, w: 26, d: 30, y: 1.5, cost: 280000, bonus: { logi: 0.25 }, perk: 'Abgeschieden am Westrand: Logistik +25 %',
+    road: [[-182, 94], [-200, 80], [-241, 78], [-243, 41]], text: 'Steiniges Plateau am westlichen Ende der Welt.' },
   hafen: { name: 'Hafenhügel', x: 160, z: 30, w: 36, d: 26, y: 2, cost: 52000, bonus: { price: 0.04, logi: 0.1 }, perk: 'Nah am Hafen: +4 % Preis',
     road: [[160, 58], [160, 43]], text: 'Hügel über dem Hafen. Hier sitzt man direkt an den Exportwegen.' },
 };
@@ -212,7 +225,7 @@ export const PLOT_TYPES = {
   logistik: { name: 'Logistikzentrum', icon: 'truck', text: 'Verladerampen, Lkw und Container. Mehr Absatz, bessere Preise.',
     levels: [{ cost: 35000, sales: 0.3, price: 0.03 }, { cost: 60000, sales: 0.6, price: 0.05 }, { cost: 95000, sales: 1, price: 0.08 }, { cost: 9000000, sales: 1.4, price: 0.1, look: 'Containerkran' }, { cost: 28000000, sales: 1.9, price: 0.12, look: 'Verteilzentrum' }, { cost: 70000000, sales: 2.5, price: 0.15, look: 'Logistik-Drehkreuz' }], effect: (l) => `+${Math.round(l.sales * 100)} % Absatz, +${Math.round(l.price * 100)} % Preis` },
 };
-export const PLOT_ORDER = ['kueste', 'ost', 'tal', 'nord', 'hafen'];
+export const PLOT_ORDER = ['kueste', 'ost', 'tal', 'nord', 'hafen', 'westhang', 'feigenhof', 'weinberg', 'palmen', 'steinfeld'];
 
 // ---------- Residenz: eigenes Prunk-Anwesen mit Meerblick (Baukasten) ----------
 export const RES = { cost: 400000, x0: -186, z0: 28, x1: -118, z1: 90, y: 3, gate: { x: -154, z: 90 }, service: { x: -120.5, z: 90 } };

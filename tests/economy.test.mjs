@@ -356,3 +356,12 @@ test('Eigene Sorten: verwerfen und rückgängig machen', async () => {
   LAB.restoreCustom(s, [st]); assert.ok(s.strains.includes(st.id) && s.custom.some((c) => c.id === st.id));
   s.fields[0].strain = st.id; assert.equal(LAB.discardCustom(s, st.id).ok, false, 'wachsende Sorte bleibt');
 });
+
+test('Mehr Grundstücke und Gewächshaus bis Stufe 6', async () => {
+  const D = await import('../src/sim/data.js');
+  assert.equal(D.PLOT_ORDER.length, 10); assert.equal(D.GREENHOUSE.length, 7);
+  const s = E.newGame(92); s.cash = 1e8;
+  for (const id of ['westhang', 'feigenhof', 'weinberg', 'palmen', 'steinfeld']) { assert.ok(E.buyPlot(s, id).ok, id); assert.ok(E.buildPlot(s, id, 'farm').ok); }
+  for (let i = 0; i < 6; i++) assert.ok(E.buildGreenhouse(s, 0).ok); assert.equal(E.buildGreenhouse(s, 0).ok, false);
+  assert.ok(E.fieldYield(s, s.fields[0]) > E.fieldYield(s, s.fields[1]) * 1.4);
+});
