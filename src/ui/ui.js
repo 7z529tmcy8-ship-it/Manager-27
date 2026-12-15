@@ -8,6 +8,7 @@ import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
 import * as LAB from '../sim/lab.js';
 import { createKessel } from './kessel.js';
+import { openRaid } from './raid.js';
 import { PLACES } from '../world/map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -194,6 +195,10 @@ export function createUI(api) {
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
     body.querySelectorAll('[data-plotfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'plot', id: b.dataset.plotfly }, true)));
+    body.querySelector('[data-raid]')?.addEventListener('click', () => {
+      const s = api.s, su = E.raidSetup(s); api.pauseFor('raid', true);
+      openRaid({ ...su, onEnd: (win) => { api.pauseFor('raid', false); if (win == null) return; const r = E.raidResult(s, win); api.changed(); updateTop(); if (r.win) { api.buildSound?.(); toast(`Beute: ${r.loot.toLocaleString('de-DE')} DH aus dem Tresor von El Mansouri.`, 'good', 'geld', 4500); } render(); } });
+    });
     body.querySelectorAll('[data-xb]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); api.select({ kind: 'building', id: b.dataset.xb }, true); }));
     body.querySelectorAll('[data-gosub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.gosub.split(':'); sub[n] = k; openTab(n); }));
     body.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.goto)));
@@ -547,7 +552,12 @@ export function createUI(api) {
       <div class="list">${Object.entries(ARMS).map(([id, a]) => { const lock = (s.upgrades.sicherung ?? 0) < a.need, n = arms[id] ?? 0;
         return `<div class="item"><div class="ic">${icon(a.icon, 24)}</div><div class="grow"><div class="t">${a.name} <span class="small muted">· ${n} im Lager</span></div><div class="s">${a.text} Schutz +${a.power}.</div></div>
           ${n ? `<button class="btn ghost small" data-act="sellarm" data-arg="${id}">−</button>` : ''}${lock ? `<span class="small muted">ab Stufe ${a.need}</span>` : `<button class="btn small" data-act="arm" data-arg="${id}" data-cost="${a.cost}">${dh(a.cost)}</button>`}</div>`; }).join('')}</div>
-      <p class="small muted">Jede Wache nimmt sich automatisch die stärkste freie Waffe aus dem Arsenal. Wachen schützen vor Überfällen und Sabotage. Schwere Waffen machen die Polizei neugierig.</p>`;
+      <p class="small muted">Jede Wache nimmt sich automatisch die stärkste freie Waffe aus dem Arsenal. Wachen schützen vor Überfällen und Sabotage. Schwere Waffen machen die Polizei neugierig.</p>
+      <div class="sec">Gut El Mansouri</div>
+      ${(() => { const q = E.rivalQuiet(s), wait = E.raidReadyIn(s), su = E.raidSetup(s);
+        return `<div class="item rival"><div class="ic">${icon('police', 24)}</div><div class="grow"><div class="t">${q ? 'Driss ist geflohen' : 'Driss El Mansouri'}</div><div class="s">${q ? `Noch ${s.rival.until - s.day} Tage Ruhe: keine Sabotage, keine Überfälle, kein Abwerben.` : 'Wirbt deine Händler ab, sabotiert Felder, überfällt dein Lager.'}${s.rival?.beaten ? ` · ${s.rival.beaten}× besiegt` : ''}</div></div>
+          ${su.guards < 1 ? '<span class="small muted">erst Wachen</span>' : wait > 0 ? `<span class="small muted">in ${wait} Tag${wait > 1 ? 'en' : ''}</span>` : '<button class="btn small" data-raid>Überfall</button>'}</div>`; })()}
+      <p class="small muted">Kostet nichts. Mehr Wachen und bessere Waffen geben dir mehr Leben im Minispiel. Ein Überfall ist laut – die Polizei wird aufmerksam.</p>`;
   }
   function extrasHTML(s, b) {
     const list = Object.entries(EXTRAS).filter(([, x]) => x.b === b);

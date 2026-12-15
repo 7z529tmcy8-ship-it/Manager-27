@@ -376,3 +376,16 @@ test('Rinderfarm: Tarngeschäft mit Fleisch-Einnahmen bis Schinken-Manufaktur', 
   assert.ok(E.estimate(s).attnDecay > d0, 'Tarnung senkt Aufmerksamkeit schneller');
   assert.equal(D.PLOT_TYPES.ranch.levels.at(-1).income, 150000);
 });
+
+test('Überfall auf El Mansouri: kostenlos, Sieg bringt Beute und Ruhe, Abkühlung', () => {
+  const s = E.newGame(94); s.cash = 1e6;
+  const cash = s.cash, su = E.raidSetup(s);
+  assert.ok(su.lives >= 2 && su.need >= 14);
+  const r = E.raidResult(s, true);
+  assert.ok(r.win && r.loot > 0 && s.cash > cash, 'Beute');
+  assert.ok(E.rivalQuiet(s) && E.raidReadyIn(s) > 0);
+  s.lagen.push({ id: 'konkurrenz', since: s.day, until: 0 });
+  E.raidResult(s, true); assert.ok(!s.lagen.some((l) => l.id === 'konkurrenz'), 'Abwerben endet');
+  s.day += 40; assert.ok(!E.rivalQuiet(s));
+  const c2 = s.cash; E.raidResult(s, false); assert.equal(s.cash, c2, 'Niederlage kostet kein Geld');
+});

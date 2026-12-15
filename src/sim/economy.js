@@ -165,6 +165,26 @@ export function setPlotStrain(s, id, strain) {
   const o = s.plots?.[id]; if (!o || !s.strains.includes(strain) && !(s.custom ?? []).some((c) => c.id === strain)) return { ok: false };
   o.strain = strain; return { ok: true };
 }
+// ---------- Gegen El Mansouri: Überfall-Minispiel (kostenlos) ----------
+export const rivalQuiet = (s) => (s.rival?.until ?? 0) > s.day;
+export const raidReadyIn = (s) => Math.max(0, (s.rival?.next ?? 0) - s.day);
+/** Wie schwer der Überfall ist: Leben und Zeit hängen an Wachen und Waffen */
+export function raidSetup(s) {
+  const g = s.sec?.guards.length ?? 0, P = protection(s);
+  return { lives: Math.min(8, 2 + Math.floor(g / 2) + Math.floor(P / 12)), need: 14 + (s.rival?.beaten ?? 0) * 2, secs: 40, speed: 1 + (s.rival?.beaten ?? 0) * 0.08, guards: g };
+}
+export function raidResult(s, win) {
+  s.rival ??= { beaten: 0 };
+  s.rival.next = s.day + (win ? 7 : 2);
+  if (!win) { s.attention = clamp(s.attention + 5); note(s, 'Überfall auf das Gut El Mansouri gescheitert. Deine Leute haben sich zurückgezogen.', 'warn', 'unterwelt'); return { ok: true, win: false }; }
+  const loot = Math.round(Math.min(2000000, 25000 + netWorth(s) * 0.04));
+  gain(s, loot, 'sonstiges');
+  s.rival.beaten = (s.rival.beaten ?? 0) + 1; s.rival.until = s.day + 30;
+  s.reputation = clamp(s.reputation + 5); s.attention = clamp(s.attention + 12);
+  s.lagen = s.lagen.filter((l) => l.id !== 'konkurrenz');
+  note(s, `Überfall gelungen! Driss El Mansouri ist geflohen. Aus seinem Tresor: ${loot.toLocaleString('de-DE')} DH. 30 Tage Ruhe vor ihm.`, 'good', 'unterwelt');
+  return { ok: true, win: true, loot };
+}
 export function hireGuard(s) {
   s.sec ??= { guards: [], arms: {}, nid: 1 };
   if (s.sec.guards.length >= guardMax(s)) return { ok: false, why: 'Mehr Wachen brauchen eine bessere Sicherung.' };

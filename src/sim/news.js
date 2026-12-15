@@ -62,7 +62,7 @@ export const LAGEN = {
   konkurrenz: {
     cat: 'unterwelt', title: 'Driss El Mansouri wirbt Händler ab', tab: 'finanzen', days: 8,
     hint: 'Mehr Ruf und höhere Risikobereitschaft gleichen fehlende Händler aus.',
-    chance: (s) => (s.day >= 6 ? 0.03 : 0),
+    chance: (s) => (s.day >= 6 && !(s.rival?.until > s.day) ? 0.03 : 0),
     start: (s) => { addMod(s, 'demand', -0.15, 24 * 8, 'Konkurrenz'); return 'Der Großgrundbesitzer bietet deinen Händlern Rabatte. Die Nachfrage sinkt.'; },
     end: () => ({ text: 'Driss hat sich mit seinen Händlern überworfen. Sie kommen zurück.', kind: 'good' }),
   },
@@ -102,7 +102,7 @@ export const LAGEN = {
 
 // Einmalige Nachrichten (ohne Dauer), täglich geprüft
 const ONCE = [
-  { id: 'ueberfall', cat: 'unterwelt', chance: (s) => (s.day >= 10 && s.inventory > 80 ? 0.05 : 0),
+  { id: 'ueberfall', cat: 'unterwelt', chance: (s) => (s.day >= 10 && s.inventory > 80 && !(s.rival?.until > s.day) ? 0.05 : 0),
     run: (s) => {
       const P = protection(s), need = 4 + rand(s) * 14;
       if (P >= need) {
@@ -112,7 +112,7 @@ const ONCE = [
       const lost = s.inventory * 0.3 * Math.max(0.2, 1 - P / need); s.inventory -= lost;
       return { text: `Überfall aufs Lager: ${Math.round(lost)} kg gestohlen. Mehr und besser ausgerüstete Wachen schützen.`, kind: 'bad' };
     } },
-  { id: 'sabotage', cat: 'unterwelt', chance: (s) => (s.day >= 8 && s.fields.length ? 0.04 * (1 - s.upgrades.sicherung * 0.4) * Math.max(0.1, 1 + ext(s, 'sabotage')) / (1 + protection(s) * 0.15) : 0),
+  { id: 'sabotage', cat: 'unterwelt', chance: (s) => (s.day >= 8 && s.fields.length && !(s.rival?.until > s.day) ? 0.04 * (1 - s.upgrades.sicherung * 0.4) * Math.max(0.1, 1 + ext(s, 'sabotage')) / (1 + protection(s) * 0.15) : 0),
     run: (s) => { const i = Math.floor(rand(s) * s.fields.length); s.fields[i].stage *= 0.3; return { text: `Sabotage: Feld ${i + 1} wurde nachts zertrampelt. Mehr Sicherung schützt.`, kind: 'bad' }; } },
   { id: 'unfall', cat: 'personal', chance: (s) => (s.sliders.personal > 65 && s.workers.length ? (s.sliders.personal - 60) / 160 : 0),
     run: (s) => { if (s.sliders.lohn >= 45) { pay(s, 1200, 'loehne'); return { text: 'Arbeitsunfall bei der Ernte. Der Betrieb zahlt die Klinik (1.200 DH). Weniger Überstunden senken das Risiko.', kind: 'info' }; }

@@ -357,7 +357,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -604,6 +604,11 @@ export function createFarm(mats, root) {
     // Nachtclub in Taziri
     if (s.club?.owned) { clubDyn = buildClubModel(mats, s); const pick = { kind: 'club' }; clubDyn.group.userData.pick = pick; clubDyn.group.traverse((o) => { o.userData.pick = pick; }); built.add(clubDyn.group); pickables.push(clubDyn.group); }
     else { const b = new VB(); buildClubLot(b); pickGroup(b, { kind: 'club' }); }
+    // Gut El Mansouri nach dem Überfall: deine Flagge am Tor, Tor mit Brettern vernagelt
+    if ((s.rival?.until ?? 0) > s.day) { const b = new VB(), gx = -122, gz = -100.4, y = heightAt(gx, gz + 2);
+      b.boxM(gx + 6, y, gz + 1.5, 0.25, 8, 0.25, 0x9a9a92, 'c'); b.boxM(gx + 7.3, y + 6.6, gz + 1.5, 2.4, 1.4, 0.06, 0x1d2433); b.boxM(gx + 7.3, y + 7, gz + 1.52, 1.4, 0.5, 0.06, 0xff5a3c);
+      for (const k of [-1, 0, 1]) b.boxM(gx, y + 1.2 + k * 0.9, gz, 4.6, 0.35, 0.15, 0x8a6440, 'm', { yaw: k * 0.08 });
+      built.add(b.build(mats)); }
     // Residenz
     { const b = new VB();
       if (s.res?.owned) buildResidenz(b, s);
