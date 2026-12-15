@@ -479,25 +479,33 @@ export function createUI(api) {
     }
     const list = allStrains();
     const have = list.filter((x) => s.strains.includes(x.id)).length;
+    // Wert einer Sorte: DH pro Tag und Feld bei deiner aktuellen Qualität und dem Marktpreis
+    const val = (st) => Math.round(E.fieldYield(s, { strain: st.id, gh: 0 }) / (CYCLE_DAYS * st.growth) * s.market.price * st.price * (0.7 + s.quality / 100 * 0.6));
+    const owned = list.filter((x) => s.strains.includes(x.id)), best = owned.reduce((a, x) => (!a || val(x) > val(a) ? x : a), null), bestV = best ? val(best) : 1;
+    const allBest = best && s.fields.length && s.fields.every((f) => f.strain === best.id);
+    const bestH = best ? `<div class="bestcard" style="--rc:${(RARITY[best.rarity] ?? RARITY.gewoehnlich).color}"><div class="crown">BESTE SORTE</div><button class="mymain" data-book="${best.id}">${strainIcon(best, 40)}<div><b>${esc(best.name)}</b><span>${dh(bestV)}/Tag je Feld</span></div></button>
+      ${allBest ? '<span class="small good">wächst überall</span>' : `<button class="btn small" data-act="plant" data-arg="all:${best.id}">Überall pflanzen</button>`}</div>` : '';
+    const vbar = (v) => `<em class="vbar"><i style="width:${Math.max(6, Math.min(100, v / bestV * 100))}%"></i></em>`;
     const mine = s.custom ?? [];
     const bf = bookFilter ?? (mine.length ? 'eigene' : 'alle');
     const tabsH = `<div class="seg" style="margin-bottom:8px"><button data-bf="eigene" class="${bf === 'eigene' ? 'on' : ''}">Eigene · ${mine.length}</button><button data-bf="alle" class="${bf === 'alle' ? 'on' : ''}">Alle Sorten</button></div>`;
-    const undoH = undoList?.length ? `<div class="undo"><span>${undoList.length === 1 ? `„${esc(undoList[0].name)}“ verworfen` : `${undoList.length} Sorten verworfen`}</span><button data-undo>Rückgängig</button></div>` : '';
+    const undoH0 = undoList?.length ? `<div class="undo"><span>${undoList.length === 1 ? `„${esc(undoList[0].name)}“ verworfen` : `${undoList.length} Sorten verworfen`}</span><button data-undo>Rückgängig</button></div>` : '';
+    const undoH = undoH0 + bestH;
     if (bf === 'eigene') {
       const TIER = { mythisch: 5, legendaer: 4, episch: 3, selten: 2, gewoehnlich: 1, eigen: 0 };
-      const rows = [...mine].sort((a, b) => (TIER[b.rarity] ?? 0) - (TIER[a.rarity] ?? 0) || b.price * b.yield / b.growth - a.price * a.yield / a.growth);
+      const rows = [...mine].sort((a, b) => val(b) - val(a));
       const junkable = mine.filter((c) => (c.rarity === 'gewoehnlich' || c.rarity === 'eigen') && !LAB.isPlanted(s, c.id)).length;
       return tabsH + undoH + `<div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost small grow" data-mixopen="1">Mischkessel öffnen</button>${junkable ? `<button class="btn ghost small" data-cleanup>Gewöhnliche weg · ${junkable}</button>` : ''}</div>
         ${rows.length ? `<div class="mylist">${rows.map((st) => { const rar = RARITY[st.rarity] ?? RARITY.gewoehnlich, planted = LAB.isPlanted(s, st.id), n = counts[st.id] ?? 0;
-          return `<div class="myrow" style="--rc:${rar.color}"><button class="mymain" data-book="${st.id}">${strainIcon(st, 30)}<div><b>${esc(st.name)}</b><span><i style="color:${rar.color}">${rar.name}</i>${st.mutation ? ` · ${LAB.MUTATIONS[st.mutation]?.name ?? ''}` : ''} · Preis ${Math.round(st.price * 100)} % · Ertrag ${Math.round(st.yield * 100)} %${n ? ` · ${n} Feld${n > 1 ? 'er' : ''}` : ''}</span></div></button>
+          return `<div class="myrow" style="--rc:${rar.color}"><button class="mymain" data-book="${st.id}">${strainIcon(st, 30)}<div><b>${esc(st.name)}</b><span><i style="color:${rar.color}">${rar.name}</i>${st.mutation ? ` · ${LAB.MUTATIONS[st.mutation]?.name ?? ''}` : ''} · <b class="vnum">${dh(val(st))}/Tag</b>${n ? ` · ${n} Feld${n > 1 ? 'er' : ''}` : ''}</span>${vbar(val(st))}</div></button>
             ${n === s.fields.length ? '' : `<button class="myplant" data-act="plant" data-arg="all:${st.id}" title="Auf allen Feldern pflanzen">Pflanzen</button>`}
             <button class="mydel" data-del="${st.id}" ${planted ? 'disabled title="Wächst gerade"' : 'title="Verwerfen"'} aria-label="Verwerfen">×</button></div>`; }).join('')}</div>` : '<p class="small muted">Noch keine eigenen Sorten. Wirf im Mischkessel ein paar Sorten zusammen.</p>'}`;
     }
     return tabsH + undoH + `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
       <button class="stat lab-btn" style="width:100%;margin-bottom:8px" data-mixopen="1"><span>Untergrund-Labor</span><b>Mischkessel öffnen →</b></button>
-      <div class="sgrid">${list.map((st) => {
+      <div class="sgrid">${[...list].sort((a, b) => (s.strains.includes(b.id) - s.strains.includes(a.id)) || val(b) - val(a)).map((st) => {
         const own = s.strains.includes(st.id), locked = !own && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
-        return `<button class="scard ${own ? 'own' : ''}" data-book="${st.id}" style="--rc:${rar.color}">${strainIcon(st, 44, locked)}<b>${esc(st.name)}</b><span>${own ? (counts[st.id] ? `${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : 'im Besitz') : locked ? `Ruf ${st.rep}` : dh(st.cost)}</span></button>`;
+        return `<button class="scard ${own ? 'own' : ''} ${best && st.id === best.id ? 'best' : ''}" data-book="${st.id}" style="--rc:${rar.color}">${best && st.id === best.id ? '<i class="crown-s">BESTE</i>' : ''}${strainIcon(st, 44, locked)}<b>${esc(st.name)}</b><span class="vnum">${dh(val(st))}/Tag</span>${vbar(val(st))}<span>${own ? (counts[st.id] ? `${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : 'im Besitz') : locked ? `Ruf ${st.rep}` : dh(st.cost)}</span></button>`;
       }).join('')}</div>`;
   }
   function labHTML(s) {
