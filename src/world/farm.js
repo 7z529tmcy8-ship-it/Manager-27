@@ -18,6 +18,18 @@ export const SPOTS = {
   brunnen: { x: -111, z: -70 }, solar: { x: -100, z: -82 }, fuhrpark: { x: -22, z: -44 }, piste: { x: -222, z: -50 },
 };
 
+/** Anwesen: alle eigenen Flächen (Hof, Land, Residenz, Grundstücke). connected = hängt über gemeinsame Kanten am Hof. */
+const touches = (a, b) => (Math.abs(a.x1 - b.x0) < 0.6 || Math.abs(b.x1 - a.x0) < 0.6) && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1
+  || (Math.abs(a.z1 - b.z0) < 0.6 || Math.abs(b.z1 - a.z0) < 0.6) && Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1;
+export function estateLayout(s) {
+  const regs = [{ ...LAND.hof.region, id: 'hof' }, ...(s.land ?? []).map((k) => ({ ...LAND[k].region, id: k }))];
+  if (s.res?.owned) regs.push({ x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1, id: 'res' });
+  for (const [id, o] of Object.entries(s.plots ?? {})) if (o) { const P = PLOTS[id]; regs.push({ x0: P.x - P.w / 2, z0: P.z - P.d / 2, x1: P.x + P.w / 2, z1: P.z + P.d / 2, id: `plot:${id}`, plot: id }); }
+  const conn = new Set(['hof']); let grew = true;
+  while (grew) { grew = false; for (const r of regs) if (!conn.has(r.id) && regs.some((o) => conn.has(o.id) && touches(r, o))) { conn.add(r.id); grew = true; } }
+  return { regs, connected: conn };
+}
+
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
   let built = null, sig = '', clubDyn = null;
@@ -608,10 +620,11 @@ export function createFarm(mats, root) {
       else { b.at(-154, heightAt(-154, 106), 106, 0); M.forSaleSign(b); for (const [x, z] of [[-160, 104], [-148, 104], [-160, 116], [-148, 116]]) b.boxM(x, heightAt(x, z), z, 0.3, 1.4, 0.3, 0xd8b04a); }
       pickGroup(b, { kind: 'marina' }); }
     // Außengelände
-    const plotPts = [];
+    const plotPts = [], estate = estateLayout(s);
     for (const [id, P] of Object.entries(PLOTS)) {
       const o = s.plots?.[id], b = new VB(), y = P.y, x0 = P.x - P.w / 2, x1 = P.x + P.w / 2, z0 = P.z - P.d / 2, z1 = P.z + P.d / 2;
-      const gate = P.road.at(-1), gz = Math.abs(gate[1] - P.z) > Math.abs(gate[0] - P.x) ? (gate[1] < P.z ? z0 : z1) : null, gx = gz == null ? (gate[0] < P.x ? x0 : x1) : null;
+      const gate = P.road.at(-1), gz = gate && Math.abs(gate[1] - P.z) > Math.abs(gate[0] - P.x) ? (gate[1] < P.z ? z0 : z1) : null, gx = gate && gz == null ? (gate[0] < P.x ? x0 : x1) : null;
+      const merged = o && estate.connected.has(`plot:${id}`);
       if (!o) {
         // Zu verkaufen: Pflöcke, Absperrband, Schild
         for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { b.boxM(cx, y, cz, 0.3, 1.6, 0.3, 0xd8c070); b.boxM(cx, y + 1.6, cz, 0.35, 0.3, 0.35, 0xff5a3c); }
@@ -620,18 +633,16 @@ export function createFarm(mats, root) {
         pickGroup(b, { kind: 'plot', id });
         continue;
       }
-      // Straße vom Netz bis zum Tor (Kacheln wie die festen Wege)
-      const pts = [...P.road, gz != null ? [P.x, gz] : [gx, P.z]], tiles = new Set();
+      // Straße vom Netz bis zum Tor (nur wenn das Grundstück nicht am Anwesen hängt)
+      const pts = merged || !gate ? [] : [...P.road, gz != null ? [P.x, gz] : [gx, P.z]], tiles = new Set();
       for (let k = 0; k < pts.length - 1; k++) {
         const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az);
         for (let t = 0; t <= L; t += 0.8) { const px = ax + (bx - ax) * t / L, pz = az + (bz - az) * t / L;
           for (let dx = -2; dx <= 2; dx += 2) for (let dz = -2; dz <= 2; dz += 2) { const i = Math.floor((px + dx + HALF) / TILE), j = Math.floor((pz + dz + HALF) / TILE); const cx = -HALF + i * TILE + 1, cz = -HALF + j * TILE + 1; if (Math.hypot(cx - px, cz - pz) < 2.3) tiles.add(`${i}:${j}`); } }
       }
       for (const key of tiles) { const [i, j] = key.split(':').map(Number), cx = -HALF + i * TILE + 1, cz = -HALF + j * TILE + 1; if (waterAt(cx, cz) || inRegion(cx, cz, { x0, z0, x1, z1 })) continue; b.boxM(cx, heightAt(cx, cz), cz, TILE, 0.06, TILE, C.dirt[(i + j) & 1]); }
-      // Kiesfläche und Zaun
+      // Kiesfläche (die Mauer kommt von der gemeinsamen Außenmauer)
       b.boxM(P.x, y, P.z, P.w, 0.05, P.d, 0x9a8a6a);
-      for (let x = x0; x <= x1; x += 3) for (const z of [z0, z1]) if (gz !== z || Math.abs(x - P.x) > 3.5) { b.boxM(x, y, z, 0.25, 1.6, 0.25, 0x6a5a44); b.boxM(x + 1.5, y + 1.2, z, 3, 0.12, 0.08, 0x8a7a5a); }
-      for (let z = z0; z <= z1; z += 3) for (const x of [x0, x1]) if (gx !== x || Math.abs(z - P.z) > 3.5) { b.boxM(x, y, z, 0.25, 1.6, 0.25, 0x6a5a44); b.boxM(x, y + 1.2, z + 1.5, 0.08, 0.12, 3, 0x8a7a5a); }
       const L = o.level;
       if (!o.type) { b.at(P.x, y, P.z, 0); b.box(0, 0, 0, 10, 0.4, 8, 0x8a6440); for (let k = 0; k < 4; k++) b.box(-3 + k * 2, 0.4, 0, 1.6, 1.6, 6, 0xc8a070); b.at(P.x + 5, y, P.z - 4, 0); M.forSaleSign(b); }
       else if (o.type === 'farm') {
@@ -727,7 +738,7 @@ export function createFarm(mats, root) {
     {
       const b = new VB(), L = Math.min(2, u.sicherung), LS = u.sicherung, gate = FARM.gate, estate = !!s.res?.owned;
       const resReg = { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1 };
-      const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region), ...(estate ? [resReg] : [])];
+      const lay = estateLayout(s), regs = lay.regs;
       const Lw = estate ? Math.max(1, L) : L;
       const hh = Lw === 0 ? 1.3 : Lw === 1 ? (estate ? 2.6 : 2.2) : LS >= 12 ? 4.4 : 3, col = estate || LS >= 3 ? 0xc8b48a : 0xc2a06a;
       const capC = estate ? RES_COLORS.accent[s.res.colors?.accent ?? 0][1] : col;
@@ -736,6 +747,10 @@ export function createFarm(mats, root) {
       const gates = [];
       gates.push({ x: FARM.x1, z: gate.z, w: 5, side: 'e' });
       if (estate) { gates.push({ x: RES.gate.x, z: RES.z1, w: 4.4, side: 's' }); gates.push({ x: RES.service.x, z: RES.z1, w: 2, side: 's' }); }
+      // Tore für Grundstücke, die nicht am Anwesen hängen (dort endet ihre Straße)
+      for (const r of regs) if (r.plot && !lay.connected.has(r.id)) { const P = PLOTS[r.plot], g = P.road.at(-1); if (!g) continue;
+        if (Math.abs(g[1] - P.z) > Math.abs(g[0] - P.x)) gates.push({ x: P.x, z: g[1] < P.z ? r.z0 : r.z1, w: 3, side: g[1] < P.z ? 'n' : 's', posts: true });
+        else gates.push({ x: g[0] < P.x ? r.x0 : r.x1, z: P.z, w: 3, side: g[0] < P.x ? 'w' : 'e', posts: true }); }
       if ((u.brunnen ?? 0) > 0 || (u.solar ?? 0) > 0) gates.push({ x: -100, z: FARM.z0, w: 2.6, side: 'n', posts: true });
       if ((u.fuhrpark ?? 0) >= 4) gates.push({ x: westX, z: -50, w: 2.8, side: 'w', posts: true });
       const isGate = (x, z, nx, nz) => gates.some((g) => (g.side === 'e' && nx === 1 || g.side === 'w' && nx === -1 ? Math.abs(x - g.x) < 0.5 && Math.abs(z - g.z) < g.w : (g.side === 's' && nz === 1 || g.side === 'n' && nz === -1) && Math.abs(z - g.z) < 0.5 && Math.abs(x - g.x) < g.w));
