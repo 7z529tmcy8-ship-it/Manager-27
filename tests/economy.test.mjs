@@ -294,7 +294,7 @@ test('Nachtclub: Stufen, Pool, Einnahmen nur nachts, Gestaltung', () => {
 test('Spätspiel: 15 Stufen, Marina, Palast-Teile, große Außengelände', async () => {
   const D = await import('../src/sim/data.js');
   const s = E.newGame(87); s.cash = 2e9;
-  for (const k of Object.keys(D.UPGRADES)) if (k !== 'anwesen') assert.equal(D.UPGRADES[k].levels.length, 16, k);
+  for (const k of Object.keys(D.UPGRADES)) if (!['anwesen', 'ernte', 'sprinkler'].includes(k)) assert.equal(D.UPGRADES[k].levels.length, 16, k);
   const costs = D.UPGRADES.lager.levels.map((l) => l.cost);
   for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1], 'Preise steigen');
   for (let i = 0; i < 15; i++) assert.ok(E.buyUpgrade(s, 'lager').ok);
@@ -388,4 +388,31 @@ test('Überfall auf El Mansouri: kostenlos, Sieg bringt Beute und Ruhe, Abkühlu
   E.raidResult(s, true); assert.ok(!s.lagen.some((l) => l.id === 'konkurrenz'), 'Abwerben endet');
   s.day += 40; assert.ok(!E.rivalQuiet(s));
   const c2 = s.cash; E.raidResult(s, false); assert.equal(s.cash, c2, 'Niederlage kostet kein Geld');
+});
+
+test('Erntemaschinen, Sprinkler, Hasch-Linien und eigene Marke', async () => {
+  const SH = await import('../src/sim/shop.js');
+  const s = E.newGame(91); s.cash = 5e7;
+  const f = s.fields[0], y0 = E.fieldYield(s, f), g0 = E.fieldGrow(s, f, null);
+  s.upgrades.ernte = 3; assert.ok(E.fieldYield(s, f) > y0 * 1.13, 'Mähdrescher bringt mehr Ertrag');
+  s.upgrades.sprinkler = 4; assert.ok(E.fieldGrow(s, f, null) > g0 + 0.16, 'Sprinkler beschleunigt');
+  f.gh = 2; const gGlas = E.fieldGrow(s, f, null); s.upgrades.sprinkler = 0; assert.equal(E.fieldGrow(s, f, null), gGlas, 'unter Glas kein Sprinkler'); f.gh = 0;
+  // Hasch-Linien brauchen Presse
+  assert.equal(E.buyHashLine(s, 'gold').ok, false);
+  s.upgrades.presse = 2; assert.equal(E.buyHashLine(s, 'gold').ok, true);
+  assert.equal(E.buyHashLine(s, 'gold').ok, false, 'nicht doppelt');
+  assert.equal(E.buyHashLine(s, 'atlas').ok, false, 'braucht Stufe 4');
+  assert.ok(E.hashPress(s) > 0);
+  assert.ok(SH.listable(s).includes('hasch:gold'));
+  assert.equal(SH.productName('hasch:gold'), 'Gold-Siegel');
+  assert.ok(SH.refPrice(s, 'hasch:gold') > SH.refPrice(s, 'hasch'), 'Edel-Linie teurer als Platte');
+  // Marke
+  const p0 = SH.refPrice(s, 'hasch');
+  assert.equal(E.buyBrand(s).ok, true); assert.equal(s.brand.level, 1);
+  assert.ok(SH.refPrice(s, 'hasch') > p0, 'Marke hebt den Preis');
+  E.setBrand(s, 'krone', 3); assert.equal(s.brand.sym, 'krone'); assert.equal(s.brand.col, 3);
+  E.setBrand(s, 'quatsch', 99); assert.equal(s.brand.sym, 'krone');
+  for (let i = 0; i < 6; i++) E.buyBrand(s);
+  assert.equal(s.brand.level, 5);
+  for (let h = 0; h < 48; h++) E.tickHour(s);
 });

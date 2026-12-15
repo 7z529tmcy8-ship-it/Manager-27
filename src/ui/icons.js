@@ -71,6 +71,9 @@ const MODELS = {
   solar: () => plane(['bbbbb', 'bwbwb', 'bbbbb', 'bwbwb', '..g..'], { b: '#2a4a8a', w: '#8ab4ff', g: '#9aa6c0' }),
   brunnen: () => plane(['.ggg.', 'g...g', 'gbbbg', 'gbbbg', 'ggggg'], { g: '#9a9a92', b: '#3fa0d8' }),
   truck: () => [...box(0, 0, 0, 2, 1, 0, '#d8a040'), ...box(3, 0, 0, 3, 2, 0, '#c0392b')],
+  ernte: () => [...box(0, 0, 0, 3, 1, 1, '#d8b04a'), ...box(2, 2, 0, 3, 3, 1, '#8fb4c8'), ...box(-1, 0, -1, -1, 0, 2, '#7a7a72'), [0, -1, 0, '#2a2a2a'], [3, -1, 0, '#2a2a2a']],
+  sprinkler: () => plane(['b.b.b', '.bbb.', '..b..', '..g..', '.ggg.'], { b: '#6ac8f0', g: '#7a7a72' }),
+  marke: () => plane(['.yyy.', 'yywyy', 'ywwwy', 'yywyy', '.yyy.'], { y: '#d8b04a', w: '#fff3c8' }),
   garage: () => [...box(0, 0, 0, 2, 1, 1, '#c2a06a'), ...box(0, 2, 0, 2, 2, 1, '#9a9a92')],
 };
 

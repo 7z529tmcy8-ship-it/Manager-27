@@ -112,6 +112,18 @@ export const UPGRADES = {
     levels: [{ cost: 0, cap: 0, name: 'Eselskarren' }, { cost: 10000, cap: 0.25, name: 'Zwei Pick-ups' }, { cost: 26000, cap: 0.5, name: 'Lkw-Flotte' }, { cost: 60000, cap: 0.8, name: 'Große Flotte mit Tankstelle' }, { cost: 130000, cap: 1.2, name: 'Landepiste mit Frachtflieger' }],
     effect: (l) => (l.cap ? `${l.name}: +${Math.round(l.cap * 100)} % Verkauf pro Tag` : l.name),
   },
+  ernte: {
+    name: 'Erntemaschinen', icon: 'ernte',
+    text: 'Bessere Maschinen holen mehr aus jedem Feld. Bei jeder Ernte fährt die Maschine sichtbar übers Feld.',
+    levels: [{ cost: 0, yield: 0, name: 'Handkorb' }, { cost: 14000, yield: 0.05, name: 'Erntewagen' }, { cost: 45000, yield: 0.09, name: 'Traktor mit Anhänger' }, { cost: 140000, yield: 0.14, name: 'Mähdrescher' }, { cost: 420000, yield: 0.19, name: 'Großmähdrescher' }, { cost: 1300000, yield: 0.25, name: 'Drohnen-Ernte' }],
+    effect: (l) => (l.yield ? `${l.name}: +${Math.round(l.yield * 100)} % Ertrag pro Ernte` : l.name),
+  },
+  sprinkler: {
+    name: 'Sprinkler', icon: 'sprinkler',
+    text: 'Regner auf allen offenen Feldern. Die Pflanzen wachsen schneller, und ab der letzten Stufe steht ein Regenbogen über den Feldern.',
+    levels: [{ cost: 0, grow: 0, name: 'Keine Regner' }, { cost: 11000, grow: 0.04, name: 'Kreisregner' }, { cost: 38000, grow: 0.08, name: 'Regnerreihen' }, { cost: 120000, grow: 0.12, name: 'Großregner' }, { cost: 380000, grow: 0.17, name: 'Regenbogen-Anlage' }],
+    effect: (l) => (l.grow ? `${l.name}: +${Math.round(l.grow * 100)} % Wachstum` : l.name),
+  },
   sicherung: {
     name: 'Sicherung', icon: 'shield',
     text: 'Mauer, Tor und Wachtürme. Weniger neugierige Blicke, Schutz vor Sabotage.',
@@ -152,6 +164,30 @@ extendTo15('brunnen', 28e6, (k, p) => ({ heat: 1, grow: +(p.grow + 0.015).toFixe
 extendTo15('solar', 38e6, (k, p) => ({ save: +(p.save + 0.025).toFixed(3), lab: +(p.lab + 0.08).toFixed(2) }));
 const FP_NAMES = { 5: 'Piste mit Werkstatt-Halle', 7: 'Zwei Hangars', 9: 'Flugfeld mit Tower', 11: 'Frachtjet', 13: 'Großhangar', 15: 'Privatflughafen' };
 extendTo15('fuhrpark', 150e6, (k, p) => ({ cap: +(p.cap + 0.18).toFixed(2), name: FP_NAMES[k] ?? p.name }));
+
+// ---------- Hasch-Manufaktur: Edel-Linien neben der normalen Platte ----------
+// need = nötige Presse-Stufe, press = Bonus auf den Wert der Ernte, price = Preisfaktor im Online-Shop (normale Platte: 1,55)
+export const HASH_LINES = {
+  gold:    { name: 'Gold-Siegel', need: 2, cost: 60000, press: 0.05, price: 1.9, color: 0xd8b04a, text: 'Platten mit goldenem Prägesiegel.' },
+  atlas:   { name: 'Atlas-Kristall', need: 4, cost: 260000, press: 0.08, price: 2.3, color: 0x8fd0e8, text: 'Fein gesiebt, glänzt wie Bergkristall.' },
+  sultan:  { name: 'Sultan-Reserve', need: 6, cost: 950000, press: 0.12, price: 2.9, color: 0x8a2a4a, text: 'Lange gereift, in Samt eingeschlagen.' },
+  sahara:  { name: 'Saharastern', need: 9, cost: 3600000, press: 0.16, price: 3.6, color: 0xe88a3a, text: 'Sternförmig gepresst, nur kleine Mengen.' },
+  mond:    { name: 'Mondsiegel', need: 12, cost: 12000000, press: 0.22, price: 4.5, color: 0xd8d8f0, text: 'Die Krone der Manufaktur. Silbernes Siegel, nummeriert.' },
+};
+export const HASH_ORDER = Object.keys(HASH_LINES);
+
+// ---------- Eigene Marke: Logo und Farbe auf der Ware ----------
+// price = Verkaufspreis +, rep = Ruf pro Tag (bis zu einem Deckel)
+export const BRAND_LEVELS = [
+  { name: 'Keine Marke', cost: 0, price: 0, rep: 0 },
+  { name: 'Stempel', cost: 15000, price: 0.02, rep: 0.2, text: 'Ein Stempel mit deinem Zeichen auf jedem Sack.' },
+  { name: 'Bedruckte Säcke', cost: 60000, price: 0.04, rep: 0.35, text: 'Säcke und Kisten in deiner Farbe.' },
+  { name: 'Prägefolie', cost: 250000, price: 0.07, rep: 0.5, text: 'Platten in Folie mit geprägtem Logo.' },
+  { name: 'Designer-Box', cost: 1000000, price: 0.1, rep: 0.7, text: 'Edle Boxen mit Magnetdeckel. Kunden heben sie auf.' },
+  { name: 'Kultmarke', cost: 5000000, price: 0.14, rep: 1, text: 'Dein Zeichen ist überall bekannt. Leuchtschilder an allen Hallen.' },
+];
+export const BRAND_SYMBOLS = { stern: 'Stern', mond: 'Halbmond', krone: 'Krone', blatt: 'Blatt', diamant: 'Diamant', sonne: 'Sonne', hand: 'Hand', auge: 'Auge' };
+export const BRAND_COLORS = ['#d8b04a', '#e5484d', '#3fb8e8', '#46c46e', '#b469ff', '#ff8a3c', '#f2f2f2', '#ff4fd8'];
 
 // Extras: einmalige Zusatz-Ausbauten für einzelne Gebäude. need = nötige Stufe des Gebäudes.
 // fx: cap (Lagerplatz ×), price (Verkaufspreis ×), sales (Absatz ×), attnSales (Aufmerksamkeit durch Verkauf ×),

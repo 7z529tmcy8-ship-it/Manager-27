@@ -2,7 +2,8 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS } from '../sim/data.js';
+import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
 import { LAGEN, CATS, unread, markRead } from '../sim/news.js';
@@ -17,7 +18,7 @@ const dh = (n) => `${fmt(n)} DH`;
 const sign = (n) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 const pct = (n) => `${Math.round(n)} %`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const UP_GROUPS = [['Anbau', ['bewaesserung', 'brunnen', 'trockner', 'presse']], ['Betrieb', ['lager', 'werkstatt', 'solar', 'fuhrpark']], ['Leute & Schutz', ['unterkunft', 'sicherung']]];
+const UP_GROUPS = [['Anbau', ['bewaesserung', 'sprinkler', 'brunnen', 'ernte', 'trockner', 'presse']], ['Betrieb', ['lager', 'werkstatt', 'solar', 'fuhrpark']], ['Leute & Schutz', ['unterkunft', 'sicherung']]];
 const PROP_ICON = { dorfhaus: 'immobilien', marktstand: 'stand', werkstatt_dorf: 'garage', olivenhain: 'olive', fischerboot: 'boot', cafe: 'cafe', gaestehaus: 'hotel' };
 const BUILD_INFO = {
   haus: { name: 'Wohnhaus', icon: 'immobilien', text: 'Dein Wohnhaus und Büro. Von hier aus führst du den Betrieb.' },
@@ -194,6 +195,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.sub.split(':'); sub[n] = k; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
+    body.querySelector('[data-brandopen]')?.addEventListener('click', () => api.select({ kind: 'brand' }, true));
     body.querySelectorAll('[data-plotfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'plot', id: b.dataset.plotfly }, true)));
     body.querySelector('[data-raid]')?.addEventListener('click', () => {
       const s = api.s, su = E.raidSetup(s); api.pauseFor('raid', true);
@@ -212,6 +214,8 @@ export function createUI(api) {
     else if (a === 'up') r = E.buyUpgrade(s, arg);
     else if (a === 'ext') r = E.buyExtra(s, arg);
     else if (a === 'marina') r = E.buildMarina(s);
+    else if (a === 'hashline') r = E.buyHashLine(s, arg);
+    else if (a === 'brand') r = E.buyBrand(s);
     else if (a === 'discard') { const st = (s.custom ?? []).find((x) => x.id === arg); r = LAB.discardCustom(s, arg); if (r.ok) { book = null; bookFilter = 'eigene'; undoList = [st]; } }
     else if (a === 'clubbuild') r = E.buildClub(s);
     else if (a === 'clubpool') r = E.buildClubPool(s);
@@ -237,7 +241,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -308,6 +312,7 @@ export function createUI(api) {
       <div class="sec">Außengelände</div><div class="list">${PLOT_ORDER.map((k) => { const P = PLOTS[k], o = s.plots?.[k];
         return `<div class="item" data-plotfly="${k}"><div class="ic">${icon(o?.type ? PLOT_TYPES[o.type].icon : 'welt', 24)}</div><div class="grow"><div class="t">${P.name}${o?.type ? ` <span class="small muted">· ${PLOT_TYPES[o.type].name} ${dots(o.level, PLOT_TYPES[o.type].levels.length)}</span>` : ''}</div><div class="s ell">${o ? (o.type ? P.perk : 'Gekauft – noch nichts gebaut') : P.perk}</div></div>${o ? '<span class="small muted">›</span>' : `<span class="small">${dh(P.cost)}</span>`}</div>`; }).join('')}</div>
       <div class="sec">Geheim</div><div class="list"><div class="item" data-open="labor"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Untergrund-Labor ${dots(s.lab?.level ?? 0, 4)}</div><div class="s">${(s.lab?.level ?? 0) ? LAB.ROOMS[s.lab.level].name + ' · DNA-Editor' : 'Bunker unter dem Hof – eigene Sorten im DNA-Editor'}</div></div><button class="btn small">Öffnen</button></div></div>
+      <div class="sec">Marke</div><div class="list"><div class="item" data-brandopen="1"><div class="ic">${(s.brand?.level ?? 0) ? logoSVG(s.brand, 26) : icon('marke', 24)}</div><div class="grow"><div class="t">Eigene Marke ${dots(s.brand?.level ?? 0, BRAND_LEVELS.length - 1)}</div><div class="s ell">${(s.brand?.level ?? 0) ? `${BRAND_LEVELS[s.brand.level].name} · +${Math.round(E.brandPrice(s) * 100)} % Preis, mehr Ruf` : 'Logo und Farbe auf der Ware – mehr Ruf, bessere Preise'}</div></div><span class="small muted">›</span></div></div>
       ${UP_GROUPS.map(([t, keys]) => `<div class="sec">${t}</div><div class="list">${keys.filter((k) => UPGRADES[k]).map((k) => upgradeRow(s, k, UPGRADES[k])).join('')}</div>`).join('')}`;
     }
     body.innerHTML = h;
@@ -567,6 +572,14 @@ export function createUI(api) {
           ${su.guards < 1 ? '<span class="small muted">erst Wachen</span>' : wait > 0 ? `<span class="small muted">in ${wait} Tag${wait > 1 ? 'en' : ''}</span>` : '<button class="btn small" data-raid>Überfall</button>'}</div>`; })()}
       <p class="small muted">Kostet nichts. Mehr Wachen und bessere Waffen geben dir mehr Leben im Minispiel. Ein Überfall ist laut – die Polizei wird aufmerksam.</p>`;
   }
+  function hashHTML(s) {
+    const own = s.hashLines ?? [], P = s.upgrades.presse ?? 0;
+    return `<div class="sec">Manufaktur-Linien <span class="small muted">${own.length}/${HASH_ORDER.length}</span></div><div class="list">${HASH_ORDER.map((id) => {
+      const h = HASH_LINES[id], on = own.includes(id), lock = P < h.need;
+      return `<div class="item"><div class="ic"><span class="hl-chip" style="--hc:#${h.color.toString(16).padStart(6, '0')}"></span></div><div class="grow"><div class="t">${h.name} <span class="small muted">· +${Math.round(h.press * 100)} % Wert</span></div><div class="s">${h.text} Im Online-Shop verkaufbar.</div></div>
+        ${on ? '<span class="small good">läuft</span>' : lock ? `<span class="small muted">ab Stufe ${h.need}</span>` : `<button class="btn small" data-act="hashline" data-arg="${id}" data-cost="${h.cost}">${dh(h.cost)}</button>`}</div>`;
+    }).join('')}</div>`;
+  }
   function extrasHTML(s, b) {
     const list = Object.entries(EXTRAS).filter(([, x]) => x.b === b);
     if (!list.length) return '';
@@ -723,6 +736,18 @@ export function createUI(api) {
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
+    } else if (d.kind === 'brand') {
+      const B = s.brand ?? { level: 0, sym: 'stern', col: 0 }, next = BRAND_LEVELS[B.level + 1];
+      setHead('Eigene Marke', 'marke');
+      let h = `<div class="brand-hero">${logoSVG(B, 96)}<div><b>${esc(s.company || 'Rif Empire')}</b><span class="small muted">${BRAND_LEVELS[B.level].name}${B.level ? ` · +${Math.round(BRAND_LEVELS[B.level].price * 100)} % Preis · +${BRAND_LEVELS[B.level].rep} Ruf/Tag` : ''}</span></div></div>
+        <p class="small muted">Dein Zeichen kommt auf Säcke, Platten und Kisten – und auf Schilder vor Lager, Presse und Versandhaus.</p>
+        <div class="sec">Zeichen</div><div class="brand-syms">${Object.entries(BRAND_SYMBOLS).map(([k, n]) => `<button class="bsym ${B.sym === k ? 'on' : ''}" data-bsym="${k}" title="${n}"><svg viewBox="0 0 100 100" width="30" height="30"><path d="${LOGO_PATHS[k]}" fill="currentColor" fill-rule="evenodd"/></svg><span>${n}</span></button>`).join('')}</div>
+        <div class="sec">Farbe</div><div class="swatches">${BRAND_COLORS.map((c, i) => `<button class="sw-c ${B.col === i ? 'on' : ''}" data-bcol="${i}" style="background:${c}"></button>`).join('')}</div>
+        <div class="sec">Stufen</div><div class="list">${BRAND_LEVELS.slice(1).map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· +${Math.round(l.price * 100)} % Preis</span></div><div class="s">${l.text}</div></div>${i + 1 <= B.level ? '<span class="small good">da</span>' : i + 1 === B.level + 1 ? `<button class="btn small" data-act="brand" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>
+        ${next ? '' : '<p class="small good">Kultmarke – höchste Stufe.</p>'}`;
+      body.innerHTML = h;
+      body.querySelectorAll('[data-bsym]').forEach((b) => b.addEventListener('click', () => { E.setBrand(s, b.dataset.bsym, null); api.changed(); render(); }));
+      body.querySelectorAll('[data-bcol]').forEach((b) => b.addEventListener('click', () => { E.setBrand(s, null, +b.dataset.bcol); api.changed(); render(); }));
     } else if (d.kind === 'marina') {
       const lv = s.marina?.level ?? 0;
       setHead('Privat-Marina', 'boot');
@@ -815,6 +840,7 @@ export function createUI(api) {
         h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${u.levels.length - 1} ${dots(L, u.levels.length - 1)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
           ${next ? `<button class="btn wide" data-act="up" data-arg="${uk}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
         h += extrasHTML(s, uk);
+        if (uk === 'presse') h += hashHTML(s);
         if (uk === 'sicherung') h += guardsHTML(s);
       }
       body.innerHTML = h;

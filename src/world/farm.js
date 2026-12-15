@@ -7,10 +7,14 @@ import { buildResidenz } from './residenz.js';
 import { buildMilestones } from './milestones.js';
 import { buildClubModel, buildClubLot } from './club.js';
 import { buildMarina } from './marina.js';
+import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS } from '../sim/data.js';
 
-const Y = 2.0;            // Höhe des Hofs (eingeebnet)
+const Y = 2.0;
+// Standorte für Markenschilder, Hasch-Paletten und den Maschinen-Parkplatz
+const BRAND_AT = { lager: { x: -40, z: -2, r: Math.PI / 2 }, presse: { x: -31.5, z: 8, r: Math.PI / 2 }, versand: { x: -50, z: 38, r: 0 }, hash: { x: -44, z: 4 } };
+const PARK = { x: -60.5, y: 2.0, z: 3, rot: 0 };            // Höhe des Hofs (eingeebnet)
 // Gebäudeplätze im Hof (Mitte x, z)
 export const SPOTS = {
   haus: { x: -46, z: -36 }, lager: { x: -48, z: -10 }, trockner: { x: -47, z: 14 }, werkstatt: { x: -38, z: 28 },
@@ -32,7 +36,7 @@ export function estateLayout(s) {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '', clubDyn = null;
+  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -259,6 +263,8 @@ export function createFarm(mats, root) {
     if (any) flush();
     updateStock(s, dt);
     clubDyn?.tick(time);
+    sprDyn?.tick(time, s.hour);
+    harvDyn?.tick(anims, ALL_RECTS, time, any ? null : PARK);
     return updateParticles(dt);
   }
   const fieldCenter = (f) => (lastS ? fieldRects(lastS)[f] : ALL_RECTS[0]) ?? ALL_RECTS[0];
@@ -357,11 +363,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? []]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
-    clubDyn?.dispose(); clubDyn = null;
+    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -383,6 +389,22 @@ export function createFarm(mats, root) {
         else built.add(b.build(mats));
       }
     });
+    // Sprinkler auf offenen Feldern (nicht unter Folie, Glas oder Halle)
+    if ((u.sprinkler ?? 0) > 0) {
+      const open = rects.map((r, i) => ({ r, gh: i < s.fields.length ? s.fields[i].gh ?? 0 : -1 })).filter(({ gh }) => gh === 0 || gh >= 4).map(({ r, gh }) => ({ ...r, lift: gh >= 6 ? 1.05 : gh >= 5 ? 0.3 : 0 }));
+      sprDyn = buildSprinklers(Math.min(4, u.sprinkler), open, mats); built.add(sprDyn.group);
+    }
+    // Erntemaschine: parkt neben der Werkstatt, fährt bei jeder Ernte übers Feld
+    if ((u.ernte ?? 0) > 0) { harvDyn = buildHarvesters(Math.min(5, u.ernte), mats); built.add(harvDyn.group); }
+    // Eigene Marke: Schilder vor Lager, Presse und Versandhaus
+    if ((s.brand?.level ?? 0) > 0) {
+      const sc = 1 + (s.brand.level >= 4 ? 0.3 : 0);
+      built.add(brandSign(s, mats, BRAND_AT.lager.x, Y, BRAND_AT.lager.z, BRAND_AT.lager.r, sc));
+      if ((u.presse ?? 0) > 0) built.add(brandSign(s, mats, BRAND_AT.presse.x, Y, BRAND_AT.presse.z, BRAND_AT.presse.r, sc));
+      if (s.shop?.open) built.add(brandSign(s, mats, BRAND_AT.versand.x, Y, BRAND_AT.versand.z, BRAND_AT.versand.r, sc));
+    }
+    // Hasch-Linien: Ausstellungspaletten an der Presse
+    if ((u.presse ?? 0) > 0 && (s.hashLines ?? []).length) { const b = new VB(); hashDisplay(b, s.hashLines, BRAND_AT.hash.x, Y, BRAND_AT.hash.z); pickGroup(b, { kind: 'building', id: 'presse' }); }
     // Unverkauftes Land: Wildwuchs, Grenzpflöcke, Verkaufsschild
     for (const k of LAND_ORDER) {
       if ((s.land ?? []).includes(k)) continue;

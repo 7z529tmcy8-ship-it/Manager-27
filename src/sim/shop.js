@@ -3,7 +3,7 @@
 // Alles abstrakte Spielmechanik.
 
 import { clamp, rand, pay, gain, note, freeCash } from './economy.js';
-import { strainOf } from './data.js';
+import { strainOf, HASH_LINES, BRAND_LEVELS } from './data.js';
 
 export const SHOP_COST = 5000;
 export const MODES = {
@@ -40,19 +40,21 @@ export function ensureShop(s) {
 /** Welche Produkte kann man einstellen? Sorten, die gerade wachsen, plus Hasch mit Presse */
 export function listable(s) {
   const ids = [...new Set(s.fields.map((f) => f.strain))];
-  if ((s.upgrades.presse ?? 0) > 0) ids.push(HASCH);
+  if ((s.upgrades.presse ?? 0) > 0) { ids.push(HASCH); for (const h of s.hashLines ?? []) if (HASH_LINES[h]) ids.push(`${HASCH}:${h}`); }
   return ids;
 }
 export function productOf(s, id) {
   const sh = ensureShop(s);
-  return (sh.products[id] ??= { online: false, price: 1.0, badge: id === HASCH ? 'limit' : '', discount: 0 });
+  return (sh.products[id] ??= { online: false, price: 1.0, badge: isHash(id) ? 'limit' : '', discount: 0 });
 }
-export const productName = (id) => (id === HASCH ? 'Hasch-Platte' : strainOf(id).name);
+export const isHash = (id) => id === HASCH || String(id).startsWith(HASCH + ':');
+export const hashLineOf = (id) => HASH_LINES[String(id).split(':')[1]] ?? null;
+export const productName = (id) => (id === HASCH ? 'Hasch-Platte' : isHash(id) ? (hashLineOf(id)?.name ?? 'Hasch-Platte') : strainOf(id).name);
 /** Richtpreis pro 100 g, an dem Kunden den Preis messen */
 export function refPrice(s, id) {
   const sh = ensureShop(s), m = MODES[sh.mode];
-  const st = id === HASCH ? { price: 1.55 } : strainOf(id);
-  return (s.market.price / 10) * st.price * (0.7 + s.quality / 100 * 0.6) * m.price * (id === HASCH ? 1 + (s.upgrades.presse ?? 1) * 0.15 : 1);
+  const st = isHash(id) ? { price: hashLineOf(id)?.price ?? 1.55 } : strainOf(id);
+  return (s.market.price / 10) * st.price * (0.7 + s.quality / 100 * 0.6) * m.price * (isHash(id) ? 1 + (s.upgrades.presse ?? 1) * 0.15 : 1) * (1 + (BRAND_LEVELS[s.brand?.level ?? 0]?.price ?? 0));
 }
 export const salePrice = (s, id) => { const p = productOf(s, id); return refPrice(s, id) * p.price * (1 - p.discount / 100) * (1 - (ensureShop(s).code?.pct ?? 0) / 100); };
 /** Pack-/Versandkapazität pro Tag */

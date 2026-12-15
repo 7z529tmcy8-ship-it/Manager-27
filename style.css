@@ -477,3 +477,11 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 .scard { position: relative; } .scard .vnum { font-size: 11.5px; }
 .scard.best { box-shadow: 0 0 0 2px #f4b23a, 0 0 16px rgba(244,178,58,.35); }
 .crown-s { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; background: #f4b23a; color: #1d1a10; font-size: 9px; font-weight: 900; font-style: normal; letter-spacing: .06em; }
+/* Hasch-Linien und eigene Marke */
+.hl-chip { display: block; width: 24px; height: 16px; border-radius: 4px; background: linear-gradient(160deg, color-mix(in srgb, var(--hc) 100%, #fff 25%), var(--hc) 55%, color-mix(in srgb, var(--hc) 70%, #000)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), 0 2px 0 rgba(0,0,0,.35); }
+.hl-ico { display: inline-flex; filter: drop-shadow(0 0 6px var(--hc)); }
+.brand-hero { display: flex; gap: 14px; align-items: center; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); margin-bottom: 6px; }
+.brand-hero b { display: block; font-size: 1.1rem; }
+.brand-syms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.bsym { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; border: 2px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: var(--text, #e8ecf4); font-size: .7rem; cursor: pointer; }
+.bsym.on { border-color: var(--accent); color: var(--accent); }

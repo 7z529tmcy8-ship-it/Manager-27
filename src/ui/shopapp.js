@@ -11,7 +11,7 @@ const dh = (n) => `${fmt(n)} DH`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const stars = (r) => { const f = Math.round(r); return `<span class="stars">${'★'.repeat(f)}<i>${'★'.repeat(5 - f)}</i></span>`; };
 const STATUS = { neu: ['Neu', 'st-new'], wartet: ['Wartet auf Ware', 'st-wait'], verpackt: ['Verpackt', 'st-pack'], verschickt: ['Unterwegs', 'st-ship'], zugestellt: ['Zugestellt', 'st-done'] };
-const prodIcon = (id, size) => (id === SH.HASCH ? icon('crate', size) : strainIcon(strainOf(id), size));
+const prodIcon = (id, size) => (id === SH.HASCH ? icon('crate', size) : SH.isHash(id) ? `<span class="hl-ico" style="--hc:#${(SH.hashLineOf(id)?.color ?? 0x8a6440).toString(16).padStart(6, '0')}">${icon('crate', size)}</span>` : strainIcon(strainOf(id), size));
 
 export function createShopApp(api) {
   const root = document.createElement('div');
@@ -113,7 +113,7 @@ export function createShopApp(api) {
     return `<p class="sa-note">Produkte sind die Sorten, die gerade auf deinen Feldern wachsen${(s.upgrades.presse ?? 0) ? ' – plus Hasch-Platten aus der Presse' : ''}. Preise gelten pro 100 g.</p>
       ${ids.map((id) => { const p = SH.productOf(s, id), ref = SH.refPrice(s, id), price = SH.salePrice(s, id);
         const pct = Math.round(p.price * 100);
-        return `<section class="sa-card sa-prod ${p.online ? '' : 'off'}"><div class="sa-row"><div class="sa-thumb big">${prodIcon(id, 44)}</div><div class="sa-grow"><b>${esc(SH.productName(id))}</b><span class="sa-muted">${id === SH.HASCH ? 'Gepresst' : esc(strainOf(id).origin)}</span></div>
+        return `<section class="sa-card sa-prod ${p.online ? '' : 'off'}"><div class="sa-row"><div class="sa-thumb big">${prodIcon(id, 44)}</div><div class="sa-grow"><b>${esc(SH.productName(id))}</b><span class="sa-muted">${SH.isHash(id) ? (id === SH.HASCH ? 'Gepresst' : 'Edel-Linie der Manufaktur') : esc(strainOf(id).origin)}</span></div>
           <label class="sa-switch"><input type="checkbox" data-on="${id}" ${p.online ? 'checked' : ''}><i></i><span>${p.online ? 'Online' : 'Offline'}</span></label></div>
           <div class="sa-price"><div><span class="sa-muted">Preis pro 100 g</span><b>${dh(price)}</b></div><div><span class="sa-muted">Marktüblich</span><b class="sa-muted">${dh(ref)}</b></div></div>
           <input type="range" min="50" max="200" step="5" value="${pct}" data-pr="${id}" style="--p:${(pct - 50) / 1.5}%"><div class="sa-ends"><span>Günstig – mehr Kunden</span><span>${pct} %</span><span>Teuer – mehr Marge</span></div>
@@ -172,7 +172,7 @@ export function createShopApp(api) {
     pv.innerHTML = `<div class="pv-phone" style="background:${t.bg};color:${t.text}">
       <div class="pv-bar" style="background:${t.card}"><b style="color:${col}">${esc(sh.name)}</b><span>${sh.mode === 'tarn' ? 'Kräuter · Tee · Natur' : 'Premium aus dem Rif'}</span><button id="pv-x" style="color:${t.text}">×</button></div>
       <div class="pv-hero" style="background:${col}"><b>${sh.code ? `Nur jetzt: −${sh.code.pct} % mit ${sh.code.name}` : sh.mode === 'tarn' ? 'Handverlesen aus den Bergen' : 'Frisch geerntet. Diskret geliefert.'}</b><span>${stars(sh.rating)} ${sh.rating.toFixed(1).replace('.', ',')} · ${fmt(sh.customers)} Kunden</span></div>
-      <div class="pv-grid">${items.map((id) => { const p = SH.productOf(s, id); return `<div class="pv-item" style="background:${t.card}">${p.badge ? `<em style="background:${col}">${SH.BADGES[p.badge]}</em>` : ''}${p.discount ? `<em class="r" style="background:#e5484d">−${p.discount} %</em>` : ''}<div class="pv-img">${prodIcon(id, 70)}</div><b>${sh.mode === 'tarn' && id !== SH.HASCH ? `Kräutermischung „${esc(SH.productName(id))}“` : esc(SH.productName(id))}</b><span style="color:${t.muted}">ab ${dh(SH.salePrice(s, id))} / 100 g</span><button style="background:${col}">In den Warenkorb</button></div>`; }).join('') || `<p style="color:${t.muted}">Keine Produkte online.</p>`}</div>
+      <div class="pv-grid">${items.map((id) => { const p = SH.productOf(s, id); return `<div class="pv-item" style="background:${t.card}">${p.badge ? `<em style="background:${col}">${SH.BADGES[p.badge]}</em>` : ''}${p.discount ? `<em class="r" style="background:#e5484d">−${p.discount} %</em>` : ''}<div class="pv-img">${prodIcon(id, 70)}</div><b>${sh.mode === 'tarn' && !SH.isHash(id) ? `Kräutermischung „${esc(SH.productName(id))}“` : esc(SH.productName(id))}</b><span style="color:${t.muted}">ab ${dh(SH.salePrice(s, id))} / 100 g</span><button style="background:${col}">In den Warenkorb</button></div>`; }).join('') || `<p style="color:${t.muted}">Keine Produkte online.</p>`}</div>
       <div class="pv-foot" style="color:${t.muted}">Versand: ${SH.SHIPPING[sh.ship].name}${sh.crypto ? ' · Zahlung mit Krypto' : ''}</div></div>`;
     pv.classList.remove('hidden');
     $('pv-x').onclick = () => pv.classList.add('hidden');

@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,9 +23,9 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], plots: {}, marina: { level: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], hashLines: [], brand: { level: 0, sym: 'stern', col: 0 }, plots: {}, marina: { level: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
-    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0 },
+    upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0, ernte: 0, sprinkler: 0 },
     workers: [], nextWorkerId: 1,
     properties: {},
     market: { price: BASE_PRICE, demand: 0.66, trend: 0 },
@@ -43,6 +43,40 @@ export const absHour = (s) => s.day * HOURS + s.hour;
 export const lvl = (s, key) => UPGRADES[key].levels[s.upgrades[key]];
 /** Summe eines Effekts aller gekauften Extras */
 export const ext = (s, k) => (s.ext ?? []).reduce((a, id) => a + (EXTRAS[id]?.fx[k] ?? 0), 0);
+/** Hasch-Linien: zusätzlicher Bonus auf den Wert gepresster Ernte */
+export const hashPress = (s) => ((s.upgrades.presse ?? 0) ? (s.hashLines ?? []).reduce((a, id) => a + (HASH_LINES[id]?.press ?? 0), 0) : 0);
+/** Marke: Preisaufschlag */
+export const brandPrice = (s) => BRAND_LEVELS[s.brand?.level ?? 0]?.price ?? 0;
+/** Sprinkler wirken nur auf offenen Feldern (nicht unter Folie, Glas oder Halle) */
+const sprinklerGrow = (s, f) => ((f?.gh ?? 0) >= 1 && (f?.gh ?? 0) <= 3 ? 0 : lvl(s, 'sprinkler').grow);
+export function buyHashLine(s, id) {
+  const h = HASH_LINES[id];
+  if (!h) return { ok: false };
+  s.hashLines ??= [];
+  if (s.hashLines.includes(id)) return { ok: false, why: 'Linie läuft schon.' };
+  if ((s.upgrades.presse ?? 0) < h.need) return { ok: false, why: `Braucht Haschpresse Stufe ${h.need}.` };
+  if (freeCash(s) < h.cost) return { ok: false, why: `Zu wenig freies Geld (${h.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, h.cost, 'ausbau');
+  s.hashLines.push(id);
+  note(s, `Manufaktur: Linie „${h.name}“ läuft an.`, 'good');
+  return { ok: true };
+}
+export function buyBrand(s) {
+  s.brand ??= { level: 0, sym: 'stern', col: 0 };
+  const next = BRAND_LEVELS[s.brand.level + 1];
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'ausbau');
+  s.brand.level++;
+  note(s, `Eigene Marke: ${next.name}.`, 'good');
+  return { ok: true };
+}
+export function setBrand(s, sym, col) {
+  s.brand ??= { level: 0, sym: 'stern', col: 0 };
+  if (sym != null && BRAND_SYMBOLS[sym]) s.brand.sym = sym;
+  if (col != null && BRAND_COLORS[col]) s.brand.col = col;
+  return { ok: true };
+}
 export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')) + plotSum(s, 'lager', (L, p) => L.cap * (1 + (p.bonus.lager ?? 0))));
 // ---------- Außengelände ----------
 /** Summe über gebaute Außengelände eines Typs */
@@ -272,7 +306,7 @@ export function estimate(s, sl = s.sliders) {
   const labor = W * (0.6 + 0.8 * int) * (0.75 + 0.5 * s.satisfaction / 100);
   const coverage = laborNeed <= 0 ? 1 : Math.min(1, labor / laborNeed);
   const equipFactor = 1 - (1 - s.equipment / 100) * (0.3 + 0.5 * autoEff);
-  const growBonus = 1 + lvl(s, 'bewaesserung').grow + lvl(s, 'brunnen').grow + modSum(s, 'growth');
+  const growBonus = 1 + lvl(s, 'bewaesserung').grow + lvl(s, 'brunnen').grow + lvl(s, 'sprinkler').grow + modSum(s, 'growth');
   const effBase = Math.max(0, coverage * equipFactor * (s.halted > 0 ? 0 : 1));
   const efficiency = Math.max(0, effBase * growBonus);
   // Pro Feld: Sorte bestimmt Dauer, Ertrag, Preis und Auffälligkeit; Land und Gewächshaus geben Boni
@@ -308,7 +342,7 @@ export function estimate(s, sl = s.sliders) {
   const risk = sl.risiko / 100;
   const demand = clamp(s.market.demand + modSum(s, 'demand'), 0.1, 1.5);
   const salesCap = demand * (20 + s.reputation * 0.6 + n * 20) * (0.55 + risk * 0.9) * (1 + lvl(s, 'fuhrpark').cap + ext(s, 'sales') + plotSum(s, 'logistik', (L, p) => L.sales * (1 + (p.bonus.logi ?? 0))));
-  const priceBase = s.market.price * (1 + modSum(s, 'price') + ext(s, 'price') + plotSum(s, 'logistik', (L) => L.price) + plotPrice(s) + Math.min(0.12, prestige(s) * 0.0015)) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
+  const priceBase = s.market.price * (1 + modSum(s, 'price') + ext(s, 'price') + brandPrice(s) + plotSum(s, 'logistik', (L) => L.price) + plotPrice(s) + Math.min(0.12, prestige(s) * 0.0015)) * (0.7 + s.quality / 100 * 0.6) * (0.9 + risk * 0.3);
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
@@ -334,12 +368,12 @@ export function estimate(s, sl = s.sliders) {
 export function fieldYield(s, f) {
   const st = strainOf(f.strain);
   const care = s.quality >= st.care ? 1 : Math.max(0.45, 1 - (st.care - s.quality) * 0.02);
-  return YIELD_PER_FIELD * st.yield * (0.85 + s.quality / 100 * 0.3) * care * (1 + (GREENHOUSE[f.gh ?? 0]?.yield ?? 0));
+  return YIELD_PER_FIELD * st.yield * (0.85 + s.quality / 100 * 0.3) * care * (1 + (GREENHOUSE[f.gh ?? 0]?.yield ?? 0)) * (1 + (lvl(s, 'ernte')?.yield ?? 0));
 }
 /** Wachstums-Faktor eines Feldes: Bewässerung, Gewächshaus, Landstück; Gewächshäuser trotzen schlechtem Wetter */
 export function fieldGrow(s, f, rect) {
   const mod = modSum(s, 'growth'), gh = GREENHOUSE[f.gh ?? 0];
-  return Math.max(0.1, 1 + lvl(s, 'bewaesserung').grow + lvl(s, 'brunnen').grow + gh.grow + (LAND[rect?.parcel]?.grow ?? 0) + (f.gh ? Math.max(0, mod) : mod));
+  return Math.max(0.1, 1 + lvl(s, 'bewaesserung').grow + lvl(s, 'brunnen').grow + sprinklerGrow(s, f) + gh.grow + (LAND[rect?.parcel]?.grow ?? 0) + (f.gh ? Math.max(0, mod) : mod));
 }
 
 /** Landstück kaufen: neue Flächen für Felder */
@@ -533,7 +567,7 @@ export function tickHour(s) {
       f.stage = 0;
       const yieldKg = fieldYield(s, f);
       const cap = storageCap(s), room = Math.max(0, cap - s.inventory), got = Math.min(room, yieldKg);
-      const press = (UPGRADES.presse ? UPGRADES.presse.levels[s.upgrades.presse ?? 0].bonus : 0) + ((s.upgrades.presse ?? 0) ? ext(s, 'press') : 0);
+      const press = (UPGRADES.presse ? UPGRADES.presse.levels[s.upgrades.presse ?? 0].bonus : 0) + ((s.upgrades.presse ?? 0) ? ext(s, 'press') : 0) + hashPress(s);
       if (got > 0) s.invMult = (s.inventory * s.invMult + got * st.price * (1 + press) * (1 + (LAND[rects[i]?.parcel]?.price ?? 0))) / (s.inventory + got);
       s.inventory += got; s.today.harvestKg += got; s.stats.harvests++;
       if (got < yieldKg - 0.5) out.push(note(s, `Lager voll: ${Math.round(yieldKg - got)} kg Ernte verdorben.`, 'bad'));
@@ -601,7 +635,7 @@ export function endOfDay(s) {
   m.price = Math.max(30, m.price + (BASE_PRICE - m.price) * 0.08 + m.trend * 4);
   m.demand = clamp(0.66 + 0.2 * Math.sin(s.day / 7 * Math.PI / 2) + (rand(s) - 0.5) * 0.12, 0.25, 1.1);
   // Ruf
-  s.reputation = clamp(s.reputation + (s.quality - 55) * 0.02 + (s.satisfaction - 50) * 0.012 + (s.today.soldKg > 0 ? 0.1 : -0.15) + (s.upgrades.anwesen ?? 0) * 0.12 + Math.min(1.5, prestige(s) * 0.015));
+  s.reputation = clamp(s.reputation + (s.quality - 55) * 0.02 + (s.satisfaction - 50) * 0.012 + (s.today.soldKg > 0 ? 0.1 : -0.15) + (s.upgrades.anwesen ?? 0) * 0.12 + Math.min(1.5, prestige(s) * 0.015) + (s.reputation < 90 ? BRAND_LEVELS[s.brand?.level ?? 0]?.rep ?? 0 : 0));
   // Personal: Kündigungen bei schlechter Stimmung
   if (s.workers.length && s.satisfaction < 30 && rand(s) < (30 - s.satisfaction) / 40) {
     const w = s.workers.reduce((a, b) => (workerSat(s, a) <= workerSat(s, b) ? a : b));

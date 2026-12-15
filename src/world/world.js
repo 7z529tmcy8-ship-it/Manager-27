@@ -32,7 +32,7 @@ export function buildWorld(mats, scene) {
   const waterMat = makeWaterMaterial();
   for (let cj = 0; cj < N; cj += CH) for (let ci = 0; ci < N; ci += CH) {
     const land = new VB(), water = new VB();
-    for (let j = cj; j < cj + CH; j++) for (let i = ci; i < ci + CH; i++) {
+    for (let j = cj; j < Math.min(N, cj + CH); j++) for (let i = ci; i < Math.min(N, ci + CH); i++) {
       const k = j * N + i, x = wx(i), z = wx(j), h = H[k];
       if (W[k]) {
         let col = W[k] === 1 ? C.ocean : W[k] === 2 ? C.shallow : C.river;
