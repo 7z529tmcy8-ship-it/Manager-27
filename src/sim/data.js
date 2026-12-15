@@ -35,9 +35,9 @@ export const GREENHOUSE = [
   { name: 'Folientunnel', cost: 6000, grow: 0.1, yield: 0.05 },
   { name: 'Glashaus', cost: 14000, grow: 0.2, yield: 0.1 },
   { name: 'Hightech-Halle', cost: 30000, grow: 0.35, yield: 0.18 },
-  { name: 'Klimahalle', cost: 90000, grow: 0.5, yield: 0.28, text: 'Höhere Halle mit Lüftern, Sprühnebel und Solardach.' },
-  { name: 'Biodom', cost: 260000, grow: 0.65, yield: 0.38, text: 'Gläserne Kuppel mit eigenem Klima und Pflanzenlicht.' },
-  { name: 'Kristallpalast', cost: 750000, grow: 0.85, yield: 0.5, text: 'Glaspalast mit goldenem Rahmen und Lichtturm – nachts ein Juwel.' },
+  { name: 'Lichtgerüst', cost: 90000, grow: 0.5, yield: 0.28, text: 'Die Halle wird zum offenen Stahlgerüst mit Pflanzenlampen – man sieht jede Pflanze, nachts leuchtet das Feld.' },
+  { name: 'Hydro-Becken', cost: 260000, grow: 0.65, yield: 0.38, text: 'Die Pflanzen stehen in leuchtenden Wasserbecken mit Blubbern, darüber das Lichtgerüst.' },
+  { name: 'Terrassen', cost: 750000, grow: 0.85, yield: 0.5, text: 'Das Feld wird in drei Stufen hochgebaut – mit Wasserbecken und Lichtgerüst.' },
 ];
 
 export const SLIDERS = {

@@ -60,7 +60,7 @@ export function createFarm(mats, root) {
   const frost = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   frost.frustumCulled = false; group.add(frost);
 
-  const GH_TOP = [99, 2.5, 2.9, 4.0, 4.4, 4.2, 5.8];   // freie Höhe unter dem Dach je Gewächshaus-Stufe
+  const GH_TOP = [99, 2.5, 2.9, 4.0, 99, 99, 99];   // freie Höhe unter dem Dach je Gewächshaus-Stufe
   const anims = [];         // laufende Ernte-Wellen je Feld
   let lastS = null;
   /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */
@@ -95,7 +95,8 @@ export function createFarm(mats, root) {
       const w = (0.55 + g * 0.55) * look.w, show = owned && g > 0.01;
       // Im Gewächshaus: Pflanze bleibt unter dem Dach (Pflanzenmodell ist ~1,7 Einheiten hoch)
       const ghL = owned ? s.fields[f].gh ?? 0 : 0, sy = ghL ? Math.min(g * look.h, GH_TOP[ghL] / 1.7) : g * look.h;
-      tmp.position.set(pts[i][0], Y, pts[i][1]);
+      const lift = ghL >= 6 ? 0.3 + Math.min(2, Math.floor(pts[i][3] * 3)) * 0.75 : ghL >= 5 ? 0.3 : 0;
+      tmp.position.set(pts[i][0], Y + lift, pts[i][1]);
       tmp.rotation.set(0, v * 6, Math.sin(time * 1.4 + pts[i][0] * 0.4) * 0.05 * g);
       tmp.scale.set(show ? w : 0.001, show ? sy : 0.001, show ? w : 0.001);
       tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix);
@@ -253,7 +254,7 @@ export function createFarm(mats, root) {
   /** Gewächshaus über einem Feld: 1 Folientunnel, 2 Glashaus, 3 Hightech-Halle mit Pflanzenlicht */
   function greenhouse(b, r, L) {
     if (!L) return;
-    if (L >= 4) return bigGreenhouse(b, r, L);
+    if (L >= 4) return openSystem(b, r, L);
     const Yr = r.y, x0 = r.x - r.w / 2 - 0.3, x1 = r.x + r.w / 2 + 0.3, z0 = r.z - r.d / 2 - 0.3, z1 = r.z + r.d / 2 + 0.3, W = x1 - x0, D = z1 - z0;
     if (L === 1) {
       const h = 3.4;
@@ -287,7 +288,25 @@ export function createFarm(mats, root) {
     }
   }
 
-  /** Gewächshaus-Stufen 4–6: Klimahalle, Biodom, Kristallpalast */
+  /** Offene Stufen 4–6: Lichtgerüst, Hydro-Becken, Terrassen – die Pflanzen bleiben sichtbar */
+  function openSystem(b, r, L) {
+    const Yr = r.y, x0 = r.x - r.w / 2 - 0.4, x1 = r.x + r.w / 2 + 0.4, z0 = r.z - r.d / 2 - 0.4, z1 = r.z + r.d / 2 + 0.4, W = x1 - x0, D = z1 - z0;
+    const ST = 0x5a5f68, H = 5.2;
+    // Terrassen: drei Stufen quer über das Feld, mit Stützmauern
+    if (L >= 6) for (let t = 1; t < 3; t++) { const za = z0 + D * t / 3, dd = D - D * t / 3; b.boxM(r.x, Yr, za + dd / 2, W, t * 0.75, dd, 0x8a5a38); b.boxM(r.x, Yr, za, W + 0.1, t * 0.75 + 0.1, 0.3, 0xb8a888); }
+    // Hydro-Becken: Rinnen entlang der Pflanzreihen mit leuchtendem Wasser
+    if (L >= 5) for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.7) {
+      const zf = (z - (r.z - r.d / 2)) / r.d, lift = L >= 6 ? Math.min(2, Math.floor(zf * 3)) * 0.75 : 0;
+      b.boxM(r.x, Yr + lift, z, r.w - 0.6, 0.32, 1.1, 0x3a3f48, 'c'); b.boxM(r.x, Yr + lift + 0.24, z, r.w - 0.9, 0.06, 0.85, 0x3fd8e8, 'e');
+      for (let x = r.x - r.w / 2 + 1.6; x < r.x + r.w / 2 - 1; x += 2.6) b.boxM(x, Yr + lift + 0.3, z + 0.3, 0.12, 0.12, 0.12, 0xe8ffff, 'e');
+    }
+    // Lichtgerüst: Stützen, Längsträger, Lampenleisten quer – kein Dach
+    for (let x = x0; x <= x1 + 0.01; x += W / Math.max(2, Math.round(W / 5))) for (const z of [z0, z1]) b.boxM(x, Yr, z, 0.22, H, 0.22, ST, 'c');
+    for (const z of [z0, z1]) b.boxM(r.x, Yr + H, z, W, 0.22, 0.22, ST, 'c');
+    for (let z = z0 + 1.6; z < z1 - 0.8; z += 2.4) { b.boxM(r.x, Yr + H, z, W, 0.12, 0.12, ST, 'c'); b.boxM(r.x, Yr + H - 0.2, z, W - 1, 0.08, 0.14, L >= 5 ? 0xff4fd8 : 0xb469ff, 'e'); }
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { b.boxM(x, Yr + H + 0.2, z, 0.6, 0.4, 0.6, 0x2a2a2a); b.boxM(x, Yr + H + 0.15, z, 0.4, 0.1, 0.4, 0xfff0b0, 'e'); }
+  }
+  /** (alt) Gewächshaus-Stufen 4–6 als Hallen – nicht mehr verwendet */
   function bigGreenhouse(b, r, L) {
     const Yr = r.y, x0 = r.x - r.w / 2 - 0.4, x1 = r.x + r.w / 2 + 0.4, z0 = r.z - r.d / 2 - 0.4, z1 = r.z + r.d / 2 + 0.4, W = x1 - x0, D = z1 - z0;
     const GL = 0xcfeaf2, FR = L === 6 ? 0xd8b04a : L === 5 ? 0xe8e8e8 : 0x9aa0a8, fm = 'c';
