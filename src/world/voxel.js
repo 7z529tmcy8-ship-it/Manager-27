@@ -12,6 +12,9 @@ function col(hex) {
   return c;
 }
 
+// Farben je Welt umfärben (nur Quader, nicht das Gelände)
+let CMAP = null;
+export const setColorMap = (m) => { CMAP = m; };
 export function makeMaterials() {
   return {
     m: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 }),
@@ -38,7 +41,7 @@ export class VB {
   part(m) { return (this.parts[m] ??= { pos: [], nor: [], col: [], idx: [] }); }
   /** Quader in lokalen Einheiten; tilt = Neigung um x (Bogenmaß), yaw = eigene Drehung um y */
   box(x, y, z, w, h, d, color, mat = 'm', opt) {
-    const P = this.part(mat), c = col(color), u = this.u;
+    const P = this.part(mat), c = col(CMAP?.[color] ?? color), u = this.u;
     const tilt = opt?.tilt ?? 0, yaw = opt?.yaw ?? 0, noBottom = opt?.noBottom ?? true;
     const ct = Math.cos(tilt), st = Math.sin(tilt), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const shade = opt?.shade ?? 1;

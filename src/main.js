@@ -5,8 +5,9 @@ import { makeMaterials } from './world/voxel.js';
 import { buildWorld } from './world/world.js';
 import { createFarm } from './world/farm.js';
 import { createLife } from './world/life.js';
-import { PLACES, HALF, setTheme, THEME, THEME_SKY } from './world/map.js';
+import { PLACES, HALF, setTheme, THEME, THEME_SKY, themeColorMap } from './world/map.js';
 import { setTreeTheme } from './world/models.js';
+import { setColorMap } from './world/voxel.js';
 import { createUI } from './ui/ui.js';
 import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
@@ -39,7 +40,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.42).normalize();
 // Tag und Nacht: tagsüber exakt das bisherige Licht, abends warm, nachts dunkelblau – Lampen und Neon leuchten dann
-setTheme(load()?.map ?? 'gruen'); setTreeTheme(THEME);
+setTheme(load()?.map ?? 'gruen'); setTreeTheme(THEME); setColorMap(themeColorMap(THEME));
 const DAY = { sky: new THREE.Color(THEME_SKY[THEME] ?? 0x9fd4ec), hemi: new THREE.Color(0xcfeefb), sun: new THREE.Color(0xfff0d0) };
 const DUSK = { sky: new THREE.Color(0xe8a878), hemi: new THREE.Color(0xf0c8a8), sun: new THREE.Color(0xffa860) };
 const NIGHT = { sky: new THREE.Color(0x111a30), hemi: new THREE.Color(0x4a5a90), sun: new THREE.Color(0x8aa0e0) };

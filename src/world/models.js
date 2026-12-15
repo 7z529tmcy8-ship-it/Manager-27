@@ -12,6 +12,7 @@ const R = (seed, k) => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.54
 
 /** Lehmhaus: w/d in Voxeln, floors 1–3, Front = +z */
 export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
+  if (TREE_THEME === 'lagune' || TREE_THEME === 'russland' || TREE_THEME === 'tropen') return styledHouse(b, w, d, floors, color, seed, o);
   const H = floors * 12, dk = darker(color, 0.86);
   b.box(0, 0, 0, w + 1, 2, d + 1, dk);
   b.box(0, 0, 0, w, H, d, color);
@@ -52,6 +53,73 @@ export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
 // In Russland werden Zier-Palmen zu Fichten und Birken, Agaven zu Schneebüschen
 let TREE_THEME = 'gruen';
 export const setTreeTheme = (t) => { TREE_THEME = t; };
+
+/** Satteldach über einem Haus (First entlang x). a = Neigung, ov = Überstand (Voxel) */
+function gable(b, w, d, H, a, col, ov = 2, snow = 0) {
+  const span = d / 2 + ov, L = span / Math.cos(a), rise = (d / 2) * Math.tan(a), yc = H + (rise - ov * Math.tan(a)) / 2;
+  for (const s of [1, -1]) {
+    b.box(0, yc, s * span / 2, w + ov * 2, 1, L, col, 'm', { tilt: s * a });
+    if (snow) b.box(0, yc + 0.9, s * span / 2, w + ov * 2 - 1, 0.6, L - 1.5, 0xf2f6fa, 'm', { tilt: s * a });
+  }
+  return { rise };
+}
+/** Giebel-Dreieck aus Stufen an beiden Seiten */
+function gableEnds(b, w, d, H, rise, col) {
+  const n = Math.max(2, Math.round(rise / 1.5));
+  for (let i = 0; i < n; i++) { const dd = d * (1 - (i + 0.5) / n); b.box(w / 2 - 0.5, H + i * rise / n, 0, 1, rise / n + 0.05, dd, col); b.box(-w / 2 + 0.5, H + i * rise / n, 0, 1, rise / n + 0.05, dd, col); }
+}
+/** Häuser der späteren Welten: Florida-Holzhaus, russisches Blockhaus, Tropen-Kolonialhaus */
+function styledHouse(b, w, d, floors, color, seed, o) {
+  const T = TREE_THEME, H = floors * 12, dk = darker(color, 0.82);
+  const trim = T === 'russland' ? 0xf2efe6 : 0xffffff;
+  // Sockel: Florida auf Pfählen, sonst Stein
+  if (T === 'lagune') { b.box(0, 1.6, 0, w + 1, 0.6, d + 1, 0x8a7a64); for (let x = -w / 2; x <= w / 2; x += 4) for (const z of [-d / 2, d / 2]) b.box(x, 0, z, 0.8, 1.8, 0.8, 0x6a5a48); }
+  else b.box(0, 0, 0, w + 1, 2, d + 1, T === 'russland' ? 0x6a6a68 : 0xd8d0c0);
+  b.box(0, 2, 0, w, H - 2, d, color);
+  // Wandstruktur
+  if (T === 'russland') {
+    for (let y = 3; y < H; y += 2) { b.box(0, y, d / 2 + 0.1, w + 1.6, 0.6, 0.5, dk); b.box(0, y, -d / 2 - 0.1, w + 1.6, 0.6, 0.5, dk); b.box(w / 2 + 0.1, y, 0, 0.5, 0.6, d + 1.6, dk); b.box(-w / 2 - 0.1, y, 0, 0.5, 0.6, d + 1.6, dk); }
+  } else if (T === 'lagune') {
+    for (let y = 4; y < H; y += 1.5) { b.box(0, y, d / 2 + 0.08, w, 0.25, 0.2, dk); b.box(0, y, -d / 2 - 0.08, w, 0.25, 0.2, dk); b.box(w / 2 + 0.08, y, 0, 0.2, 0.25, d, dk); b.box(-w / 2 - 0.08, y, 0, 0.2, 0.25, d, dk); }
+    for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) b.box(x, 2, z, 0.9, H - 2, 0.9, trim);
+  } else {
+    b.box(0, 2, 0, w + 0.4, 1, d + 0.4, trim); b.box(0, H - 1, 0, w + 0.4, 1, d + 0.4, trim);
+    for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) b.box(x, 2, z, 0.9, H - 2, 0.9, trim);
+  }
+  // Tür
+  const dx = (R(seed, 2) - 0.5) * (w - 8);
+  const doorCol = T === 'russland' ? 0x5a3a22 : [0x2f7a8a, 0xc05a3a, 0x3a7a5a, 0xe8b040][Math.floor(R(seed, 1) * 4)];
+  b.box(dx, 2, d / 2 + 0.2, 4, 7, 0.4, doorCol); b.box(dx, 9, d / 2 + 0.25, 5, 0.6, 0.6, trim);
+  // Fenster mit Rahmen / Fensterläden
+  for (let f = 0; f < floors; f++) {
+    const y = f * 12 + (f === 0 ? 5 : 4);
+    for (let x = -w / 2 + 4; x <= w / 2 - 4; x += 7) {
+      if (f === 0 && Math.abs(x - dx) < 5) continue;
+      if (R(seed, x + f * 9) < 0.25) continue;
+      b.box(x, y, d / 2 + 0.2, 2.4, 3, 0.3, T === 'lagune' ? 0x2a3a48 : K.win);
+      if (T === 'russland') { b.box(x, y - 0.5, d / 2 + 0.35, 3.4, 0.5, 0.4, trim); b.box(x, y + 3, d / 2 + 0.35, 3.6, 1, 0.4, trim); b.box(x - 1.5, y, d / 2 + 0.35, 0.4, 3, 0.4, 0x3a6ab0); b.box(x + 1.5, y, d / 2 + 0.35, 0.4, 3, 0.4, 0x3a6ab0); }
+      else if (T === 'tropen') { const sc = [0x2f9a8a, 0x3a7ac0, 0xe86a4a][Math.floor(R(seed, x) * 3)]; b.box(x - 2, y - 0.2, d / 2 + 0.3, 1.2, 3.4, 0.3, sc); b.box(x + 2, y - 0.2, d / 2 + 0.3, 1.2, 3.4, 0.3, sc); }
+      else b.box(x, y - 0.4, d / 2 + 0.3, 3, 0.4, 0.4, trim);
+    }
+    for (let z = -d / 2 + 4; z <= d / 2 - 4; z += 8) { if (R(seed, z + 50 + f) < 0.4) continue; b.box(w / 2 + 0.2, y, z, 0.3, 3, 2, K.win); b.box(-w / 2 - 0.2, y, z, 0.3, 3, 2, K.win); }
+  }
+  // Veranda (Florida) / Vordach (Tropen)
+  if (T === 'lagune' && w >= 14) {
+    b.box(0, 1.6, d / 2 + 3, w - 2, 0.6, 5, 0x9a8a70);
+    for (let x = -w / 2 + 2; x <= w / 2 - 2; x += Math.max(4, (w - 4) / 4)) b.box(x, 2.2, d / 2 + 5.2, 0.5, 7, 0.5, trim);
+    b.box(0, 4.6, d / 2 + 5.2, w - 3, 0.4, 0.3, trim);
+    b.box(0, 9.2, d / 2 + 3, w - 1, 0.5, 6, 0xb8c0c8, 'c', { tilt: -0.12 });
+  }
+  if (T === 'tropen' && w >= 14) { for (const x of [-w / 2 + 2, w / 2 - 2]) b.box(x, 2, d / 2 + 4, 0.6, 8, 0.6, 0x8a6a44); b.box(0, 10, d / 2 + 2.5, w, 0.6, 6, 0xc8a858, 'm', { tilt: -0.25 }); }
+  // Dach
+  const a = T === 'russland' ? 0.62 : T === 'lagune' ? 0.32 : 0.45;
+  const roofCol = T === 'russland' ? [0x3a5a4a, 0x8a3a2a, 0x4a5a6a][Math.floor(R(seed, 6) * 3)] : T === 'lagune' ? 0xb8c0c8 : 0xc8a858;
+  const g = gable(b, w, d, H, a, roofCol, T === 'tropen' ? 3 : 2, T === 'russland');
+  gableEnds(b, w, d, H, g.rise, T === 'russland' ? dk : color);
+  if (T === 'russland') { b.box(w / 4, H, -d / 6, 2.4, g.rise + 4, 2.4, 0x7a6a62); b.box(w / 4, H + g.rise + 4, -d / 6, 2.8, 0.6, 2.8, 0xf2f6fa); }
+  if (T === 'tropen') b.box(0, H + g.rise - 0.4, 0, w + 6, 1, 1.6, darker(0xc8a858, 0.8));
+  if (o.awning) b.box(0, 9, d / 2 + 2, w - 2, 0.5, 4, o.awning, 'm', { tilt: -0.2 });
+}
 export function palm(b, h = 22, seed = 1) {
   if (TREE_THEME === 'russland') return R(seed, 8) > 0.4 ? spruce(b, h + 2, seed) : birch(b, h, seed);
   let x = 0, z = 0;

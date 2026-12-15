@@ -19,6 +19,13 @@ const PALETTES = {
     sand: [0xf6ecc8, 0xf8f0d0], coastSand: 0xe8d8a8, dirt: [0xa86a3c, 0xa06236], mud: 0x7a5234, ocean: 0x10a0c0, shallow: 0x40e0d0, river: 0x30b0b0,
     adobe: [0xf4e4c4, 0xe8a868, 0x88c8b8, 0xf0d070, 0xe89090, 0xd8e8f0] },
 };
+/** Lehm- und Sandfarben der Farm-Gebäude in die Hausfarben der Welt umfärben */
+const EARTH = [0xcbb184, 0xc2a06a, 0xd4bd90, 0xbd9a62, 0xc8ad7a, 0xd8c59a, 0xe8dcc0, 0xb89a6a, 0xa88a5a, 0xd8ccb0, 0xbd9a62, 0xe6d2a0, 0xd8c8a8];
+export function themeColorMap(t) {
+  const P = PALETTES[t]; if (!P) return null;
+  const m = {}; EARTH.forEach((c, i) => { m[c] = P.adobe[i % P.adobe.length]; });
+  return m;
+}
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
 export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8 };
 export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a };
