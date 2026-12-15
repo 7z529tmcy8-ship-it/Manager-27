@@ -1,7 +1,7 @@
 // Untergrund-Labor: Räume ausbauen, Wissenschaftler einstellen, im DNA-Editor eigene Sorten entwerfen.
 // Jede Gen-Änderung kostet Stabilität; die Synthese dauert und kann scheitern. Reine Spielmechanik.
 
-import { clamp, rand, pay, note, freeCash, absHour } from './economy.js';
+import { clamp, rand, pay, note, freeCash, absHour, gate } from './economy.js';
 import { strainOf, setCustom, STRAINS, UPGRADES } from './data.js';
 
 export const ROOMS = [
@@ -68,6 +68,7 @@ export function design(s, baseId, genes, colorId) {
 export function buildRoom(s) {
   const lab = ensureLab(s), next = ROOMS[lab.level + 1];
   if (!next) return { ok: false, why: 'Das Labor ist voll ausgebaut.' };
+  { const g = gate(s, ROOMS.length - 1, lab.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); lab.level++;
   note(s, `Untergrund-Labor: ${next.name} fertig.`, 'good', 'betrieb');

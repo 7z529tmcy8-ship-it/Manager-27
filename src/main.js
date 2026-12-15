@@ -5,7 +5,8 @@ import { makeMaterials } from './world/voxel.js';
 import { buildWorld } from './world/world.js';
 import { createFarm } from './world/farm.js';
 import { createLife } from './world/life.js';
-import { PLACES, HALF, setTheme, THEME } from './world/map.js';
+import { PLACES, HALF, setTheme, THEME, THEME_SKY } from './world/map.js';
+import { setTreeTheme } from './world/models.js';
 import { createUI } from './ui/ui.js';
 import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
@@ -16,8 +17,8 @@ import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { fieldRects, LAND, PLOTS } from './sim/data.js';
-import { load, save, wipe } from './sim/save.js';
-import { PROPERTIES, strainOf } from './sim/data.js';
+import { load, save, wipe, stash, loadSlot, setMaxWorld, maxWorld, slotKey, META } from './sim/save.js';
+import { PROPERTIES, strainOf, worldOf } from './sim/data.js';
 
 const HOUR_SEC = 1.25;               // Echtzeit-Sekunden pro Spielstunde bei 1×
 const canvas = document.getElementById('view');
@@ -38,8 +39,8 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.42).normalize();
 // Tag und Nacht: tagsüber exakt das bisherige Licht, abends warm, nachts dunkelblau – Lampen und Neon leuchten dann
-setTheme(load()?.map ?? 'gruen');
-const DAY = { sky: new THREE.Color(THEME === 'wueste' ? 0xc4dde8 : 0x9fd4ec), hemi: new THREE.Color(0xcfeefb), sun: new THREE.Color(0xfff0d0) };
+setTheme(load()?.map ?? 'gruen'); setTreeTheme(THEME);
+const DAY = { sky: new THREE.Color(THEME_SKY[THEME] ?? 0x9fd4ec), hemi: new THREE.Color(0xcfeefb), sun: new THREE.Color(0xfff0d0) };
 const DUSK = { sky: new THREE.Color(0xe8a878), hemi: new THREE.Color(0xf0c8a8), sun: new THREE.Color(0xffa860) };
 const NIGHT = { sky: new THREE.Color(0x111a30), hemi: new THREE.Color(0x4a5a90), sun: new THREE.Color(0x8aa0e0) };
 const tmpC = new THREE.Color();
@@ -75,7 +76,7 @@ const mats = makeMaterials();
 const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
 
 // ---------- Welt ----------
-if (THEME === 'wueste') { hemi.groundColor.set(0xb89a68); scene.background.copy(DAY.sky); }
+if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a }[THEME]); scene.background.copy(DAY.sky); }
 const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const lab3d = createLab3d(mats);
@@ -101,7 +102,11 @@ const api = {
   fly: (k) => { if (k === 'plantage') return flyFarm(); const p = PLACES[k]; if (p) flyTo(p.x, p.z, 110); },
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
-  newGame: (map = THEME) => { wipe(); s = E.newGame(); s.map = map; if (map !== THEME) { save(s); try { sessionStorage.setItem('rif.creator', '1'); } catch { /* egal */ } location.reload(); return; } shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good')); },
+  advanceWorld: () => { const r = E.advanceWorld(s); if (!r.ok) return r; stash(s); setMaxWorld(r.next.world); s = r.next; speed = 0; save(s); try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return r; },
+  visitWorld: (w) => { if (w === (s.world ?? 0)) return; const t = loadSlot(w); if (!t) return; stash(s); s = t; speed = 0; save(s); location.reload(); },
+  maxWorld: () => Math.max(maxWorld(), s.world ?? 0),
+  hasWorld: (w) => w === (s.world ?? 0) || !!loadSlot(w),
+  newGame: (map = 'gruen') => { wipe(); try { for (let w = 0; w < 5; w++) localStorage.removeItem(slotKey(w)); localStorage.removeItem(META); } catch { /* egal */ } s = E.newGame(); s.map = map; if (map !== THEME) { save(s); try { sessionStorage.setItem('rif.creator', '1'); } catch { /* egal */ } location.reload(); return; } shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in ${worldOf(s).town}, ${s.player?.name ?? ''}!`, 'good')); },
   buildSound: () => buildSound(),
   labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.scroll = 0; } },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
@@ -364,7 +369,9 @@ pauses.add('intro');
 ui.updateGoal();
 const startTip = () => ui.toast('Tippe auf Gebäude und Felder, um sie zu verwalten.', 'info', 'plantage', 4500);
 let pendingCreator = false; try { pendingCreator = !!sessionStorage.getItem('rif.creator'); sessionStorage.removeItem('rif.creator'); } catch { /* egal */ }
-if (pendingCreator) { pauses.delete('intro'); flyFarm(); ui.showCreator(true, () => { save(s); startTip(); ui.toast(`Willkommen in Marsa Taziri, ${s.player?.name ?? ''}!`, 'good'); }); }
+let arrive = false; try { arrive = !!sessionStorage.getItem('rif.arrive'); sessionStorage.removeItem('rif.arrive'); } catch { /* egal */ }
+if (arrive) { pauses.delete('intro'); flyFarm(); ui.toast(`Willkommen in ${worldOf(s).town} – ${worldOf(s).name}. Neue Farm, neues Glück!`, 'good'); }
+else if (pendingCreator) { pauses.delete('intro'); flyFarm(); ui.showCreator(true, () => { save(s); startTip(); ui.toast(`Willkommen in ${worldOf(s).town}, ${s.player?.name ?? ''}!`, 'good'); }); }
 else ui.showIntro(hadSave,
   (map) => { pauses.delete('intro'); if (hadSave || map !== THEME) api.newGame(map); else { s.map = map; ui.showCreator(true, () => { save(s); startTip(); }); } },
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });

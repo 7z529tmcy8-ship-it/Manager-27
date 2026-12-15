@@ -3,7 +3,25 @@
 
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
-export function setTheme(t) { THEME = t === 'wueste' ? 'wueste' : 'gruen'; }
+export function setTheme(t) {
+  THEME = ['wueste', 'lagune', 'russland', 'tropen'].includes(t) ? t : 'gruen';
+  const P = PALETTES[THEME]; if (P) Object.assign(C, P);
+}
+// Farbpaletten der späteren Welten (überschreiben die Grundfarben C)
+const PALETTES = {
+  lagune: { grass: 0x5f8f3a, redGrass: 0x6a7f3a, olive: 0x4a7a3a, field: [0x3f8a2e, 0x47902f, 0x4f9a34, 0x579f38, 0x5fa83c], redSoil: 0x5a4a34, plaza: 0xd8d0c0,
+    sand: [0xf0e6c8, 0xece0c0], coastSand: 0xd8c8a0, dirt: [0x8a7a5a, 0x827252], mud: 0x5a5038, ocean: 0x2a8a8a, shallow: 0x5ac8b8, river: 0x4a8a6a,
+    adobe: [0xf2d8c8, 0xc8e0e8, 0xf0e8c0, 0xe8c8d8, 0xd0e8d0, 0xf4f0e8] },
+  russland: { grass: 0xe6ecf0, redGrass: 0xd4dee6, olive: 0x4a5a4e, field: [0xdfe6ec, 0xd8e0e6, 0xe4eaee, 0xd2dae2, 0xe8eef2], redSoil: 0x5a4a3a, plaza: 0xb8b4ac,
+    sand: [0xd8d4c8, 0xd0ccc0], coastSand: 0xb8b4a8, dirt: [0x7a6a5a, 0x726252], mud: 0x5a4a3a, ocean: 0x2a5a7a, shallow: 0x5a8aa0, river: 0x4a7a90,
+    adobe: [0x8a5a3a, 0x7a4a2e, 0x9a6a44, 0x6a3e26, 0xa87a50, 0x8a6a4a] },
+  tropen: { grass: 0x4ab83a, redGrass: 0x5aa83a, olive: 0x2a8a3a, field: [0x3faa2e, 0x47b033, 0x4fb836, 0x57bc3a, 0x5fc23e], redSoil: 0x7a4a2a, plaza: 0xe8d8b8,
+    sand: [0xf6ecc8, 0xf8f0d0], coastSand: 0xe8d8a8, dirt: [0xa86a3c, 0xa06236], mud: 0x7a5234, ocean: 0x10a0c0, shallow: 0x40e0d0, river: 0x30b0b0,
+    adobe: [0xf4e4c4, 0xe8a868, 0x88c8b8, 0xf0d070, 0xe89090, 0xd8e8f0] },
+};
+/** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
+export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8 };
+export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a };
 export const TILE = 2;            // Meter pro Bodenkachel
 export const N = 280;             // Kacheln je Seite → 560 m
 export const HALF = (N * TILE) / 2;
@@ -113,6 +131,8 @@ export function heightAt(x, z) {
   // Rif-Gebirge im Norden: einzelne Gipfel hinter den Hügeln
   for (const [px, pz, ph, pr] of [[-150, -235, 16, 42], [-30, -255, 20, 50], [110, -230, 14, 40], [230, -180, 10, 36], [-240, -150, 11, 38]]) h += ph * Math.exp(-((x - px) ** 2 + (z - pz) ** 2) / (2 * pr * pr));
   h += 4 * Math.max(0, fbm(x / 34, z / 34, 2)) * Math.min(1, Math.max(0, -z - 150) / 60);
+  if (THEME === 'lagune') h = 1.2 + (h - 1.2) * 0.45;
+  if (THEME === 'tropen') h += 26 * Math.exp(-((x + 30) ** 2 + (z + 235) ** 2) / (2 * 34 * 34));
   // Wüste: Dünen abseits von Fluss und Küste
   if (THEME === 'wueste') { const dr = Math.abs(x - riverX(z)) - riverHalf(z), dc = coastZ(x) - z; const w = smooth(14, 40, dr) * smooth(25, 60, dc); h += w * (1.6 * Math.abs(Math.sin(x / 13 + fbm(x / 40, z / 40) * 3)) + 1.2 * Math.max(0, fbm(x / 28, z / 28, 2))); }
   // Zum Kartenrand hin sanft auslaufen

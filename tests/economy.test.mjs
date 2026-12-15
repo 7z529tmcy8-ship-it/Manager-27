@@ -7,17 +7,17 @@ import { load, save } from '../src/sim/save.js';
 const days = (s, n) => { for (let i = 0; i < n * 24; i++) E.tickHour(s); };
 
 test('neues Spiel: Startbetrieb mit 2 Feldern, 4 Leuten, Geld', () => {
-  const s = E.newGame(1);
+  const s = ng(1);
   assert.equal(s.fields.length, 2); assert.equal(s.workers.length, 4); assert.ok(s.cash > 0);
 });
 
 test('Standard-Regler: Betrieb verdient langsam Geld', () => {
-  const s = E.newGame(2); const c0 = s.cash; days(s, 20);
+  const s = ng(2); const c0 = s.cash; days(s, 20);
   assert.ok(s.cash > c0, `Geld ${s.cash} > ${c0}`); assert.ok(s.stats.harvests > 0); assert.ok(s.history.length === 20);
 });
 
 test('Regler wirken sofort auf die Schätzung', () => {
-  const s = E.newGame(3); const a = E.estimate(s);
+  const s = ng(3); const a = E.estimate(s);
   const b = E.estimate(s, { ...s.sliders, lohn: 100 });
   assert.ok(b.costs.loehne > a.costs.loehne); assert.ok(b.satTarget > a.satTarget);
   const c = E.estimate(s, { ...s.sliders, risiko: 100 });
@@ -25,22 +25,22 @@ test('Regler wirken sofort auf die Schätzung', () => {
 });
 
 test('Folgen kommen erst mit der Zeit', () => {
-  const s = E.newGame(4); const sat0 = s.satisfaction; s.sliders.lohn = 100;
+  const s = ng(4); const sat0 = s.satisfaction; s.sliders.lohn = 100;
   E.tickHour(s); assert.ok(s.satisfaction - sat0 < 5, 'nicht sofort');
   days(s, 5); assert.ok(s.satisfaction > sat0 + 15, 'aber nach Tagen');
 });
 
 test('Sparen bei Wartung ruiniert die Ausrüstung', () => {
-  const s = E.newGame(5); s.sliders.wartung = 0; days(s, 15); assert.ok(s.equipment < 25);
+  const s = ng(5); s.sliders.wartung = 0; days(s, 15); assert.ok(s.equipment < 25);
 });
 
 test('Lager voll: Ernte verdirbt', () => {
-  const s = E.newGame(6); s.inventory = E.storageCap(s); s.fields[0].stage = 0.999; s.hour = 3;
+  const s = ng(6); s.inventory = E.storageCap(s); s.fields[0].stage = 0.999; s.hour = 3;
   const out = E.tickHour(s); assert.ok(out.some((n) => n.text.includes('verdorben')));
 });
 
 test('Kaufen: Parzelle, Ausbau, Immobilie, Reserve schützt Geld', () => {
-  const s = E.newGame(7); s.cash = 100000;
+  const s = ng(7); s.cash = 100000;
   assert.ok(E.buyField(s).ok); assert.equal(s.fields.length, 3);
   assert.ok(E.buyUpgrade(s, 'lager').ok); assert.equal(E.storageCap(s), 480);
   assert.ok(E.buyProperty(s, 'dorfhaus').ok);
@@ -49,24 +49,24 @@ test('Kaufen: Parzelle, Ausbau, Immobilie, Reserve schützt Geld', () => {
 });
 
 test('Personal einstellen und entlassen', () => {
-  const s = E.newGame(8); s.cash = 5000;
+  const s = ng(8); s.cash = 5000;
   assert.ok(E.hireWorker(s).ok); assert.equal(s.workers.length, 5);
   assert.ok(E.fireWorker(s, s.workers[0].id).ok); assert.equal(s.workers.length, 4);
 });
 
 test('Schulden über dem Rahmen führen zur Pleite', () => {
-  const s = E.newGame(9); s.debt = 1e6; days(s, 4); assert.equal(s.bankrupt, true);
+  const s = ng(9); s.debt = 1e6; days(s, 4); assert.equal(s.bankrupt, true);
 });
 
 test('Kredit aufnehmen und tilgen', () => {
-  const s = E.newGame(10); assert.ok(E.takeLoan(s, 10000).ok); assert.equal(s.loan, 10000);
+  const s = ng(10); assert.ok(E.takeLoan(s, 10000).ok); assert.equal(s.loan, 10000);
   assert.ok(E.repayLoan(s, 4000).ok); assert.equal(s.loan, 6000);
   assert.equal(E.takeLoan(s, 1e7).ok, false);
 });
 
 test('Lagen: jede Lage startet und endet ohne Fehler und ohne Entscheidung', () => {
   for (const [id, d] of Object.entries(LAGEN)) {
-    const s = E.newGame(30); s.attention = 70; s.satisfaction = 30; s.inventory = 150; s.day = 12; s.history.push({ income: 5000 }); s.fields.push({ stage: 0.5, strain: 'beldia' });
+    const s = ng(30); s.attention = 70; s.satisfaction = 30; s.inventory = 150; s.day = 12; s.history.push({ income: 5000 }); s.fields.push({ stage: 0.5, strain: 'beldia' });
     const l = { id, since: s.day, progress: 0 }; assert.ok(d.start(s, l).length > 5, id);
     if (d.days) l.until = E.absHour(s) + 1; else l.progress = 99.9;
     s.lagen.push(l);
@@ -76,37 +76,37 @@ test('Lagen: jede Lage startet und endet ohne Fehler und ohne Entscheidung', () 
 });
 
 test('Ermittlung: hohe Aufmerksamkeit führt im Hintergrund zur Durchsuchung, niedrige stellt sie ein', () => {
-  const a = E.newGame(31); a.attention = 95; a.lagen.push({ id: 'ermittlung', since: 1, progress: 50 });
+  const a = ng(31); a.attention = 95; a.lagen.push({ id: 'ermittlung', since: 1, progress: 50 });
   const inv = (a.inventory = 200); for (let h = 0; h < 200 && a.lagen.length; h++) { a.attention = 95; simHour(a); }
   assert.equal(a.lagen.length, 0); assert.ok(a.inventory < inv);
-  const b = E.newGame(32); b.attention = 5; b.lagen.push({ id: 'ermittlung', since: 1, progress: 10 });
+  const b = ng(32); b.attention = 5; b.lagen.push({ id: 'ermittlung', since: 1, progress: 10 });
   for (let h = 0; h < 200 && b.lagen.some((l) => l.id === 'ermittlung'); h++) { b.attention = 5; simHour(b); }
   assert.ok(!b.lagen.some((l) => l.id === 'ermittlung')); assert.ok(b.log.some((n) => n.text.includes('eingestellt')));
 });
 
 test('Unmut: Spieler reagiert über den Lohn-Regler', () => {
-  const s = E.newGame(33); s.satisfaction = 30; s.lagen.push({ id: 'unmut', since: 1, progress: 40 });
+  const s = ng(33); s.satisfaction = 30; s.lagen.push({ id: 'unmut', since: 1, progress: 40 });
   s.sliders.lohn = 100; s.sliders.personal = 20;
   for (let h = 0; h < 24 * 8 && s.lagen.some((l) => l.id === 'unmut'); h++) simHour(s);
   assert.ok(!s.lagen.some((l) => l.id === 'unmut')); assert.ok(s.workers.length === 4, 'kein Streik');
 });
 
 test('Im normalen Spiel entstehen Lagen und Nachrichten, das Spiel hält nie an', () => {
-  const s = E.newGame(34); let started = 0;
+  const s = ng(34); let started = 0;
   for (let h = 0; h < 24 * 40; h++) { const n0 = s.lagen.length; simHour(s); if (s.lagen.length > n0) started++; }
   assert.ok(started >= 3, `Lagen: ${started}`); assert.equal(s.event, null); assert.ok(s.day >= 40);
   assert.ok(unread(s) > 0); markRead(s); assert.equal(unread(s), 0);
 });
 
 test('Anwesen: Luxus-Ausbau bringt Ruf', () => {
-  const s = E.newGame(35); s.cash = 300000;
+  const s = ng(35); s.cash = 300000;
   assert.ok(E.buyUpgrade(s, 'anwesen').ok); assert.ok(E.buyUpgrade(s, 'anwesen').ok); assert.equal(s.upgrades.anwesen, 2);
   const r0 = s.reputation; s.quality = 55; s.satisfaction = 50; E.endOfDay(s); assert.ok(s.reputation > r0);
 });
 
 test('Speichern und Laden', () => {
   const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
-  const s = E.newGame(14); days(s, 3); save(s, st);
+  const s = ng(14); days(s, 3); save(s, st);
   const t = load(st); assert.equal(t.day, s.day); assert.equal(Math.round(t.cash), Math.round(s.cash)); assert.equal(t.workers.length, s.workers.length);
 });
 
@@ -114,7 +114,7 @@ import { STRAINS } from '../src/sim/data.js';
 import { checkGoals, GOALS } from '../src/sim/goals.js';
 
 test('Sorten: freischalten, pflanzen, unterschiedliche Erträge', () => {
-  const s = E.newGame(20); s.cash = 100000; s.reputation = 100;
+  const s = ng(20); s.cash = 100000; s.reputation = 100;
   assert.equal(E.unlockStrain(s, 'gelato').ok, true);
   assert.equal(E.plantStrain(s, 0, 'gelato').ok, true); assert.equal(s.fields[0].stage, 0);
   assert.equal(E.plantStrain(s, 1, 'amnesia').ok, false, 'noch nicht gekauft');
@@ -124,7 +124,7 @@ test('Sorten: freischalten, pflanzen, unterschiedliche Erträge', () => {
 });
 
 test('Ziele: Einstieg und Belohnung', () => {
-  const s = E.newGame(21);
+  const s = ng(21);
   assert.equal(checkGoals(s), null);
   s.flags.tFeld = true; assert.equal(checkGoals(s).id, 'feld');
   s.flags.tRegler = true; checkGoals(s); s.stats.soldKg = 5; checkGoals(s);
@@ -133,27 +133,27 @@ test('Ziele: Einstieg und Belohnung', () => {
 });
 
 test('Kreuzungslabor: neue Sorte mit eigenem Namen, wird gespeichert und geladen', () => {
-  const s = E.newGame(40); s.cash = 50000;
+  const s = ng(40); s.cash = 50000;
   const r = E.crossStrains(s, 'beldia', 'skunk1', 'Rif Rakete');
   assert.ok(r.ok); assert.ok(s.strains.includes(r.strain.id)); assert.equal(s.custom.length, 1);
   assert.equal(E.crossStrains(s, 'beldia', 'skunk1', 'Rif Rakete').ok, false, 'Name doppelt');
   assert.ok(E.plantStrain(s, 0, r.strain.id).ok);
   const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
-  save(s, st); E.newGame(1); const t = load(st);
+  save(s, st); ng(1); const t = load(st);
   assert.equal(t.custom[0].name, 'Rif Rakete');
   assert.ok(E.fieldYield(t, t.fields[0]) > 0);
 });
 
 test('Ernte meldet eine Animation, Haschpresse erhöht den Wert', () => {
-  const s = E.newGame(41); s.fields[0].stage = 0.9999; s.hour = 3;
+  const s = ng(41); s.fields[0].stage = 0.9999; s.hour = 3;
   const out = E.tickHour(s); assert.ok(out.some((n) => n.kind === 'anim' && n.field === 0));
-  const a = E.newGame(42); a.cash = 1e5; E.buyUpgrade(a, 'presse'); a.fields[0].stage = 0.9999; a.inventory = 0; a.hour = 3; E.tickHour(a);
+  const a = ng(42); a.cash = 1e5; E.buyUpgrade(a, 'presse'); a.fields[0].stage = 0.9999; a.inventory = 0; a.hour = 3; E.tickHour(a);
   assert.ok(a.invMult > 0.9 * 1.15);
 });
 
 import * as SH from '../src/sim/shop.js';
 test('Online-Shop: eröffnen, Bestellungen, Versand, Bewertungen, Umsatz', () => {
-  const s = E.newGame(50); s.cash = 50000; s.inventory = 200;
+  const s = ng(50); s.cash = 50000; s.inventory = 200;
   assert.ok(SH.openShop(s, { name: 'Rif Store', mode: 'darknet', theme: 'dark' }).ok);
   const sh = s.shop; assert.ok(sh.open); assert.ok(Object.values(sh.products).some((p) => p.online));
   let ships = 0;
@@ -162,15 +162,15 @@ test('Online-Shop: eröffnen, Bestellungen, Versand, Bewertungen, Umsatz', () =>
   assert.ok(s.history.some((d) => d.d.income.online > 0)); assert.ok(sh.reviews.length > 0);
 });
 test('Online-Shop: Tarn-Modus ist unauffälliger, teure Preise senken die Bestellungen', () => {
-  const a = E.newGame(51); a.cash = 50000; SH.openShop(a, { name: 'A', mode: 'darknet' });
-  const b = E.newGame(51); b.cash = 50000; SH.openShop(b, { name: 'B', mode: 'tarn' });
+  const a = ng(51); a.cash = 50000; SH.openShop(a, { name: 'A', mode: 'darknet' });
+  const b = ng(51); b.cash = 50000; SH.openShop(b, { name: 'B', mode: 'tarn' });
   assert.ok(SH.shopEstimate(b).attn < SH.shopEstimate(a).attn);
   const before = SH.shopEstimate(a).orders; SH.productOf(a, 'beldia').price = 1.8; assert.ok(SH.shopEstimate(a).orders < before);
 });
 
 import { maxFields, fieldRects, LAND } from '../src/sim/data.js';
 test('Land: kaufen erweitert die Felder bis 30, Reihenfolge nach Kauf', () => {
-  const s = E.newGame(60); s.cash = 5e6;
+  const s = ng(60); s.cash = 5e6;
   for (let i = 0; i < 6; i++) E.buyField(s);
   assert.equal(E.buyField(s).ok, false); assert.equal(maxFields(s), 8);
   assert.ok(E.buyLand(s, 'nord').ok); assert.equal(maxFields(s), 14); assert.equal(fieldRects(s)[8].parcel, 'nord');
@@ -182,7 +182,7 @@ test('Land: kaufen erweitert die Felder bis 30, Reihenfolge nach Kauf', () => {
   assert.ok(s.fields.every((f) => f.stage >= 0));
 });
 test('Gewächshaus: schneller, wetterfest', () => {
-  const s = E.newGame(61); s.cash = 1e5;
+  const s = ng(61); s.cash = 1e5;
   assert.ok(E.buildGreenhouse(s, 0).ok); assert.ok(E.buildGreenhouse(s, 0).ok); assert.equal(s.fields[0].gh, 2);
   E.addMod(s, 'growth', -0.35, 100, 'Hitzewelle');
   const r = fieldRects(s);
@@ -190,8 +190,10 @@ test('Gewächshaus: schneller, wetterfest', () => {
 });
 
 import * as LAB from '../src/sim/lab.js';
+// Alte Tests laufen in der letzten Welt (keine Stufen-Grenzen); die Welten haben eigene Tests
+const ng = (...a) => Object.assign(E.newGame(...a), { world: 4 });
 test('Untergrund-Labor: bauen, Gene ändern, Synthese mit Stabilität', () => {
-  const s = E.newGame(70); s.cash = 1e6;
+  const s = ng(70); s.cash = 1e6;
   assert.equal(LAB.startSynthesis(s, 'beldia', { ertrag: 1 }, 'basis', 'Test').ok, false, 'ohne Labor');
   assert.ok(LAB.buildRoom(s).ok); assert.ok(LAB.buildRoom(s).ok); LAB.hireScientist(s, 2);
   const soft = LAB.design(s, 'beldia', { ertrag: 1 }, 'basis'), hard = LAB.design(s, 'beldia', { ertrag: 2, potenz: 2 }, 'gold');
@@ -206,18 +208,18 @@ test('Untergrund-Labor: bauen, Gene ändern, Synthese mit Stabilität', () => {
 
 
 test('Tiefbrunnen, Solarfeld, Fuhrpark wirken', () => {
-  const s = E.newGame(81); s.cash = 1e6;
+  const s = ng(81); s.cash = 1e6;
   const base = E.estimate(s);
   for (const k of ['brunnen', 'solar', 'fuhrpark']) assert.ok(E.buyUpgrade(s, k).ok, k);
   const e = E.estimate(s);
   const noSolar = { ...s, upgrades: { ...s.upgrades, solar: 0 } };
   assert.ok(e.costs.betrieb < E.estimate(noSolar).costs.betrieb * 0.85, 'Solar senkt Betriebskosten');
   assert.ok(e.salesCap > base.salesCap * 1.2, 'Fuhrpark erhöht Verkauf');
-  assert.ok(E.fieldGrow(s, s.fields[0]) > E.fieldGrow(E.newGame(81), E.newGame(81).fields[0]), 'Brunnen gibt Wachstum');
+  assert.ok(E.fieldGrow(s, s.fields[0]) > E.fieldGrow(ng(81), ng(81).fields[0]), 'Brunnen gibt Wachstum');
 });
 
 test('Extras: Lagerhalle bekommt Hochregale, Bedingungen und Effekte', () => {
-  const s = E.newGame(82); s.cash = 1e6;
+  const s = ng(82); s.cash = 1e6;
   assert.equal(E.buyExtra(s, 'hochregal').ok, false, 'braucht Lager Stufe 1');
   E.buyUpgrade(s, 'lager');
   const cap0 = E.storageCap(s);
@@ -232,7 +234,7 @@ test('Extras: Lagerhalle bekommt Hochregale, Bedingungen und Effekte', () => {
 
 test('Wachschutz: Wachen nehmen automatisch die stärkste Waffe', async () => {
   const D = await import('../src/sim/data.js');
-  const s = E.newGame(83); s.cash = 1e6;
+  const s = ng(83); s.cash = 1e6;
   assert.ok(E.hireGuard(s).ok); assert.ok(E.hireGuard(s).ok);
   assert.equal(E.hireGuard(s).ok, false, 'max 2 ohne Sicherung');
   assert.equal(E.buyArm(s, 'gewehr').ok, false, 'Gewehr braucht Sicherung 2');
@@ -246,7 +248,7 @@ test('Wachschutz: Wachen nehmen automatisch die stärkste Waffe', async () => {
 });
 
 test('Außengelände: kaufen, Typ wählen, ausbauen, Effekte', () => {
-  const s = E.newGame(84); s.cash = 1e6;
+  const s = ng(84); s.cash = 1e6;
   assert.equal(E.buildPlot(s, 'ost', 'lager').ok, false, 'erst kaufen');
   assert.ok(E.buyPlot(s, 'ost').ok); assert.equal(E.buyPlot(s, 'ost').ok, false);
   const cap0 = E.storageCap(s);
@@ -264,7 +266,7 @@ test('Außengelände: kaufen, Typ wählen, ausbauen, Effekte', () => {
 
 test('Residenz: Grundstück, Bauteile mit Bedingungen, Autos, Prestige wirkt', async () => {
   const D = await import('../src/sim/data.js');
-  const s = E.newGame(85); s.cash = 9e6;
+  const s = ng(85); s.cash = 9e6;
   assert.equal(E.buildResPart(s, 'haus').ok, false, 'erst Grundstück');
   assert.ok(E.buyResidenz(s).ok);
   assert.equal(E.buildResPart(s, 'ostfluegel').ok, false, 'Flügel braucht Haus');
@@ -278,7 +280,7 @@ test('Residenz: Grundstück, Bauteile mit Bedingungen, Autos, Prestige wirkt', a
 });
 
 test('Nachtclub: Stufen, Pool, Einnahmen nur nachts, Gestaltung', () => {
-  const s = E.newGame(86); s.cash = 3e8;
+  const s = ng(86); s.cash = 3e8;
   assert.equal(E.buildClubPool(s).ok, false);
   assert.ok(E.buildClub(s).ok); assert.equal(s.club.level, 1);
   s.hour = 12; let c0 = s.cash; E.tickHour(s); const dayGain = s.today.income.club ?? 0;
@@ -293,7 +295,7 @@ test('Nachtclub: Stufen, Pool, Einnahmen nur nachts, Gestaltung', () => {
 
 test('Spätspiel: 15 Stufen, Marina, Palast-Teile, große Außengelände', async () => {
   const D = await import('../src/sim/data.js');
-  const s = E.newGame(87); s.cash = 2e9;
+  const s = ng(87); s.cash = 2e9;
   for (const k of Object.keys(D.UPGRADES)) if (!['anwesen', 'ernte', 'sprinkler'].includes(k)) assert.equal(D.UPGRADES[k].levels.length, 16, k);
   const costs = D.UPGRADES.lager.levels.map((l) => l.cost);
   for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1], 'Preise steigen');
@@ -309,7 +311,7 @@ test('Spätspiel: 15 Stufen, Marina, Palast-Teile, große Außengelände', async
 
 test('Mischkessel: mischen ohne Kosten, Abkühlung, Mutationen, Fehlschläge, verwerfen', async () => {
   const LAB = await import('../src/sim/lab.js');
-  const s = E.newGame(88); s.cash = 1e6;
+  const s = ng(88); s.cash = 1e6;
   assert.equal(LAB.mixStrains(s, ['beldia', 'beldia']).ok, false, 'braucht Labor');
   LAB.buildRoom(s); s.strains.push('khardala', 'skunk1');
   const cash = s.cash; let made = 0, junk = 0, muts = 0;
@@ -328,7 +330,7 @@ test('Mischkessel: mischen ohne Kosten, Abkühlung, Mutationen, Fehlschläge, ve
 
 test('Online-Shop: eigener Server spart Gebühren, Stammkunden-Programm, Versandhaus bis Stufe 9', async () => {
   const SH = await import('../src/sim/shop.js');
-  const s = E.newGame(89); s.cash = 1e7;
+  const s = ng(89); s.cash = 1e7;
   SH.openShop(s, { name: 'Test', mode: 'darknet', vpn: true });
   const c0 = SH.shopEstimate(s).costs;
   assert.ok(SH.buyServer(s).ok); assert.equal(SH.buyServer(s).ok, false);
@@ -341,7 +343,7 @@ test('Online-Shop: eigener Server spart Gebühren, Stammkunden-Programm, Versand
 
 test('Mischkessel: Zeug aus der Kiste ist gratis und braucht mindestens eine Sorte', async () => {
   const LAB = await import('../src/sim/lab.js');
-  const s = E.newGame(90); s.cash = 1e6; LAB.buildRoom(s);
+  const s = ng(90); s.cash = 1e6; LAB.buildRoom(s);
   assert.equal(LAB.mixStrains(s, ['it:honig', 'it:chili']).ok, false, 'nur Zeug geht nicht');
   const cash = s.cash; let ok = 0;
   for (let i = 0; i < 40; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, ['beldia', 'it:kristalle', 'it:pillen']); assert.ok(r.ok, r.why); if (!r.junk) ok++; if (s.custom.length > 30) s.custom.length = 0; }
@@ -350,7 +352,7 @@ test('Mischkessel: Zeug aus der Kiste ist gratis und braucht mindestens eine Sor
 
 test('Eigene Sorten: verwerfen und rückgängig machen', async () => {
   const LAB = await import('../src/sim/lab.js');
-  const s = E.newGame(91); s.cash = 1e6; LAB.buildRoom(s);
+  const s = ng(91); s.cash = 1e6; LAB.buildRoom(s);
   const made = []; for (let i = 0; i < 12 && made.length < 3; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, ['beldia', 'khardala']); if (r.strain) made.push(r.strain); }
   const st = made[0]; assert.ok(LAB.discardCustom(s, st.id).ok); assert.ok(!s.strains.includes(st.id));
   LAB.restoreCustom(s, [st]); assert.ok(s.strains.includes(st.id) && s.custom.some((c) => c.id === st.id));
@@ -360,7 +362,7 @@ test('Eigene Sorten: verwerfen und rückgängig machen', async () => {
 test('Mehr Grundstücke und Gewächshaus bis Stufe 6', async () => {
   const D = await import('../src/sim/data.js');
   assert.equal(D.PLOT_ORDER.length, 10); assert.equal(D.GREENHOUSE.length, 7);
-  const s = E.newGame(92); s.cash = 1e8;
+  const s = ng(92); s.cash = 1e8;
   for (const id of ['westhang', 'feigenhof', 'weinberg', 'palmen', 'steinfeld']) { assert.ok(E.buyPlot(s, id).ok, id); assert.ok(E.buildPlot(s, id, 'farm').ok); }
   for (let i = 0; i < 6; i++) assert.ok(E.buildGreenhouse(s, 0).ok); assert.equal(E.buildGreenhouse(s, 0).ok, false);
   assert.ok(E.fieldYield(s, s.fields[0]) > E.fieldYield(s, s.fields[1]) * 1.4);
@@ -368,7 +370,7 @@ test('Mehr Grundstücke und Gewächshaus bis Stufe 6', async () => {
 
 test('Rinderfarm: Tarngeschäft mit Fleisch-Einnahmen bis Schinken-Manufaktur', async () => {
   const D = await import('../src/sim/data.js');
-  const s = E.newGame(93); s.cash = 1e8;
+  const s = ng(93); s.cash = 1e8;
   E.buyPlot(s, 'tal'); assert.ok(E.buildPlot(s, 'tal', 'ranch').ok);
   const d0 = E.estimate(s).attnDecay; s.hour = 10; E.tickHour(s);
   assert.ok((s.today.income.fleisch ?? 0) > 0, 'Fleisch bringt Geld');
@@ -378,7 +380,7 @@ test('Rinderfarm: Tarngeschäft mit Fleisch-Einnahmen bis Schinken-Manufaktur', 
 });
 
 test('Überfall auf El Mansouri: kostenlos, Sieg bringt Beute und Ruhe, Abkühlung', () => {
-  const s = E.newGame(94); s.cash = 1e6;
+  const s = ng(94); s.cash = 1e6;
   const cash = s.cash, su = E.raidSetup(s);
   assert.ok(su.lives >= 2 && su.need >= 14);
   const r = E.raidResult(s, true);
@@ -392,7 +394,7 @@ test('Überfall auf El Mansouri: kostenlos, Sieg bringt Beute und Ruhe, Abkühlu
 
 test('Erntemaschinen, Sprinkler, Hasch-Linien und eigene Marke', async () => {
   const SH = await import('../src/sim/shop.js');
-  const s = E.newGame(91); s.cash = 5e7;
+  const s = ng(91); s.cash = 5e7;
   const f = s.fields[0], y0 = E.fieldYield(s, f), g0 = E.fieldGrow(s, f, null);
   s.upgrades.ernte = 3; assert.ok(E.fieldYield(s, f) > y0 * 1.13, 'Mähdrescher bringt mehr Ertrag');
   s.upgrades.sprinkler = 4; assert.ok(E.fieldGrow(s, f, null) > g0 + 0.16, 'Sprinkler beschleunigt');
@@ -419,7 +421,7 @@ test('Erntemaschinen, Sprinkler, Hasch-Linien und eigene Marke', async () => {
 
 test('Schmuggel-Bucht: Boote verkaufen nachts ins Ausland', async () => {
   const D = await import('../src/sim/data.js');
-  const s = E.newGame(93); s.cash = 5e7;
+  const s = ng(93); s.cash = 5e7;
   assert.equal(E.buildFleet(s).ok, true); assert.equal(s.fleet.level, 1);
   s.inventory = 500; s.attention = 0;
   let exp = 0, caughtBefore = s.fleet.caught;
@@ -430,4 +432,26 @@ test('Schmuggel-Bucht: Boote verkaufen nachts ins Ausland', async () => {
   assert.equal(s.fleet.level, D.FLEET_LEVELS.length);
   assert.equal(E.buildFleet(s).ok, false);
   assert.ok(E.fleetEstimate(s).kg > 0);
+});
+
+test('Welten: Stufen-Grenzen, Weiterziehen mit Startgeld', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(95); s.cash = 1e9;
+  assert.equal(s.world, 0);
+  for (let i = 0; i < 6; i++) E.buyUpgrade(s, 'lager');
+  assert.equal(s.upgrades.lager, 4, 'Welt 1: nur bis Stufe 4');
+  const r = E.buyUpgrade(s, 'lager'); assert.equal(r.ok, false); assert.ok(r.locked); assert.match(r.why, /Welt 2/);
+  assert.equal(E.buyResidenz(s).ok, false, 'Residenz erst in Welt 2');
+  assert.equal(E.buildMarina(s).ok, false);
+  assert.equal(D.allowedLevel(s, 6), 2, 'Gewächshaus bis 2');
+  assert.equal(D.worldFor(15, 8), 2); assert.equal(D.worldFor(15, 15), 4);
+  // weiterziehen
+  s.cash = 6e6; const worth0 = E.netWorth(s);
+  const a = E.advanceWorld(s); assert.equal(a.ok, true);
+  const n = a.next; assert.equal(n.world, 1); assert.equal(n.map, 'wueste'); assert.equal(n.upgrades.lager, 0);
+  assert.ok(n.cash >= 30000 && n.cash <= worth0 * 0.1 + 1, 'Startgeld 10 %');
+  assert.equal(n.archive.length, 1);
+  n.cash = 1e9; for (let i = 0; i < 9; i++) E.buyUpgrade(n, 'lager'); assert.equal(n.upgrades.lager, 7);
+  assert.equal(E.buyResidenz(n).ok, true, 'Welt 2: Residenz geht');
+  n.world = 4; assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
 });

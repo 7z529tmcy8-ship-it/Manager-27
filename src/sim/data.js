@@ -332,6 +332,22 @@ export const MARINA_LEVELS = [
   { name: 'Yachthafen mit Clubhaus', cost: 200000000, p: 50, text: 'Eigener Hafen mit Clubhaus, zweiter Superyacht, Jetskis und Lichtern.' },
 ];
 
+// ---------- Welten: jede Welt hat eine Obergrenze für Ausbau-Stufen ----------
+// cap = höchste Gebäude-Stufe (von 15). Alles andere wird anteilig begrenzt.
+export const WORLDS = [
+  { id: 'gruen', name: 'Marokko – Rif', theme: 'gruen', cap: 4, cost: 0, town: 'Marsa Taziri', text: 'Grüne Hügel, Olivenhaine und das Rif-Gebirge. Hier fängt alles an.' },
+  { id: 'wueste', name: 'Marokko – Wüste', theme: 'wueste', cap: 7, cost: 5e6, town: 'Ksar Tamdult', text: 'Sanddünen, rote Felsen und eine Oase am Fluss. Residenz und Nachtclub werden möglich.' },
+  { id: 'lagune', name: 'Florida-Lagune', theme: 'lagune', cap: 10, cost: 5e7, town: 'Mangrove Key', text: 'Sumpf, Mangroven und warme Lagunen. Jetzt geht auch die Privat-Marina.' },
+  { id: 'russland', name: 'Russland – Taiga', theme: 'russland', cap: 13, cost: 5e8, town: 'Beresowka', text: 'Schnee, Birkenwälder und Holzhäuser. Fast alles lässt sich ausbauen.' },
+  { id: 'tropen', name: 'Tropen-Insel', theme: 'tropen', cap: 15, cost: 5e9, town: 'Isla Verde', text: 'Dschungel, Vulkan und türkises Meer. Keine Grenzen mehr.' },
+];
+export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
+/** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */
+export const allowedLevel = (s, len) => Math.ceil(len * worldOf(s).cap / 15 - 1e-9);
+/** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
+export const worldFor = (len, lvl) => Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl));
+export const worldLabel = (w) => `Welt ${w + 1}: ${WORLDS[w].name}`;
+
 // ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------
 // cap = kg pro Nacht, price = Preis gegenüber dem Inlandsverkauf, risk = Chance, dass die Küstenwache eine Fahrt abfängt
 export const COVE = { x: -227, z0: 108, z1: 130, pier: 150 };

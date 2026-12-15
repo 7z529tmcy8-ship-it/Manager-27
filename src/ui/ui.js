@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, WORLDS, worldOf, worldFor, allowedLevel, worldLabel } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -181,7 +181,35 @@ export function createUI(api) {
   const seg = (name, opts) => `<div class="seg">${opts.map(([k, l]) => `<button data-sub="${name}:${k}" class="${sub[name] === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const dots = (n, max) => (max > 6 ? `<span class="lvl">${n}<small>/${max}</small></span>` : `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`);
 
+  /** Welt-Grenze für eine Kauf-Aktion: Index der nötigen Welt oder null */
+  function lockWorld(s, a, arg) {
+    const cur = s.world ?? 0, g = (len, lvl) => { const w = worldFor(len, lvl); return w > cur ? w : null; }, need = (w) => (w > cur ? w : null);
+    if (a === 'up') { const u = UPGRADES[arg]; return u ? g(u.levels.length - 1, (s.upgrades[arg] ?? 0) + 1) : null; }
+    if (a === 'gh') return g(GREENHOUSE.length - 1, (s.fields[+arg]?.gh ?? 0) + 1);
+    if (a === 'land') return g(LAND_ORDER.length, (s.land ?? []).length + 1);
+    if (a === 'plot') return g(PLOT_ORDER.length, Object.keys(s.plots ?? {}).length + 1);
+    if (a === 'pbuild') { const [id, type] = String(arg).split(':'), o = s.plots?.[id], T = PLOT_TYPES[type || o?.type]; return T ? g(T.levels.length, (o?.level ?? 0) + 1) : null; }
+    if (a === 'resbuy') return need(1);
+    if (a === 'respart') return g(Object.keys(RES_PARTS).length, (s.res?.parts ?? []).length + 1);
+    if (a === 'clubbuild') return need(1) ?? g(CLUB_LEVELS.length, (s.club?.level ?? 0) + 1);
+    if (a === 'marina') return need(2) ?? g(MARINA_LEVELS.length, (s.marina?.level ?? 0) + 1);
+    if (a === 'fleet') return g(FLEET_LEVELS.length, (s.fleet?.level ?? 0) + 1);
+    if (a === 'brand') return g(BRAND_LEVELS.length - 1, (s.brand?.level ?? 0) + 1);
+    if (a === 'room') return g(LAB.ROOMS.length - 1, (s.lab?.level ?? 0) + 1);
+    return null;
+  }
+  /** Gesperrte Kauf-Knöpfe durch „ab Welt X“ ersetzen */
+  function markLocks(root = body) {
+    const s = api.s;
+    root.querySelectorAll('button[data-act]').forEach((bt) => {
+      const w = lockWorld(s, bt.dataset.act, bt.dataset.arg);
+      if (w == null) return;
+      const sp = document.createElement('span'); sp.className = 'wlock'; sp.title = worldLabel(w);
+      sp.innerHTML = `${icon('welt', 14)} ab Welt ${w + 1}`; bt.replaceWith(sp);
+    });
+  }
   function bind() {
+    markLocks();
     body.querySelectorAll('[data-slider]').forEach((inp) => {
       inp.addEventListener('input', () => {
         const k = inp.dataset.slider; api.s.sliders[k] = +inp.value;
@@ -195,6 +223,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.sub.split(':'); sub[n] = k; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
+    body.querySelector('[data-worlds]')?.addEventListener('click', () => api.select({ kind: 'worlds' }, false));
     body.querySelector('[data-brandopen]')?.addEventListener('click', () => api.select({ kind: 'brand' }, true));
     body.querySelector('[data-fleetopen]')?.addEventListener('click', () => api.select({ kind: 'fleet' }, true));
     body.querySelectorAll('[data-plotfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'plot', id: b.dataset.plotfly }, true)));
@@ -248,9 +277,16 @@ export function createUI(api) {
   }
 
   // ---------- Reiter ----------
+  function worldCardHTML(s) {
+    const w = s.world ?? 0, W = worldOf(s), N = WORLDS[w + 1], free = Math.max(0, E.freeCash(s)), pct = N ? Math.min(100, free / N.cost * 100) : 100;
+    return `<div class="wcard w-${W.theme}" data-worlds="1"><div class="wc-top"><b>Welt ${w + 1} von ${WORLDS.length}</b><span>${W.name}</span></div>
+      <div class="wc-sub">Gebäude bis Stufe ${W.cap}${N ? ` · nächste Welt: ${N.name}` : ' · keine Grenzen mehr'}</div>
+      ${N ? `<div class="wc-bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="wc-sub">${dh(free)} von ${dh(N.cost)}</div>` : ''}</div>`;
+  }
   function renderWelt(s) {
     setHead(s.company || 'Marsa Taziri', 'welt');
     body.innerHTML = `
+      ${worldCardHTML(s)}
       <div class="places">${Object.entries(PLACES).map(([k, p]) => `<button data-fly="${k}">${p.name}</button>`).join('')}</div>
       <div class="kpis">
         ${kpi('gem', 'Qualität', 'quality', 'qualityW')}${kpi('gear', 'Ausrüstung', 'equip', 'equipW')}${kpi('herz', 'Stimmung', 'sat', 'satW')}
@@ -595,7 +631,8 @@ export function createUI(api) {
   function upgradeRow(s, k, u) {
     const L = s.upgrades[k], next = u.levels[L + 1];
     const xs = Object.entries(EXTRAS).filter(([, x]) => x.b === k), xo = xs.filter(([id]) => (s.ext ?? []).includes(id)).length;
-    return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, u.levels.length - 1)}${xs.length ? ` <span class="xchip" data-xb="${k}">Extras ${xo}/${xs.length}</span>` : ''}</div><div class="s ell">${next ? `${next.look ? `<b class="look">Neu: ${next.look}</b> · ` : ''}Stufe ${L + 1}: ${u.effect(next)}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
+    const cap = Math.min(u.levels.length - 1, allowedLevel(s, u.levels.length - 1));
+    return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, cap)}${xs.length ? ` <span class="xchip" data-xb="${k}">Extras ${xo}/${xs.length}</span>` : ''}</div><div class="s ell">${next && L < cap ? `${next.look ? `<b class="look">Neu: ${next.look}</b> · ` : ''}Stufe ${L + 1}: ${u.effect(next)}` : next ? `Grenze dieser Welt: ${u.effect(u.levels[L])}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
       ${next ? `<button class="btn" data-act="up" data-arg="${k}" data-cost="${next.cost}">${dh(next.cost)}</button>` : '<span class="small muted">max.</span>'}</div>`;
   }
 
@@ -739,6 +776,26 @@ export function createUI(api) {
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
+    } else if (d.kind === 'worlds') {
+      const cur = s.world ?? 0, max = api.maxWorld?.() ?? cur;
+      setHead('Welten', 'welt');
+      let h = `<p class="muted" style="margin:0 0 10px">Jede Welt hat eine Grenze, wie weit du ausbauen kannst. Für die nächste Welt zahlst du viel Geld und fängst dort mit einer neuen Farm an – mit 10 % deines Vermögens als Startgeld. Alte Welten bleiben gespeichert und du kannst sie besuchen.</p><div class="list">`;
+      WORLDS.forEach((W, i) => {
+        const here = i === cur, have = i <= max && (api.hasWorld?.(i) ?? false), next = i === max + 1 && cur === max;
+        h += `<div class="item wrow w-${W.theme} ${here ? 'here' : ''}"><div class="ic"><span class="wdot"></span></div><div class="grow"><div class="t">${i + 1}. ${W.name} <span class="small muted">· bis Stufe ${W.cap}</span></div><div class="s">${W.text}</div></div>
+          ${here ? '<span class="small good">du bist hier</span>' : have ? `<button class="btn small ghost" data-visit="${i}">Besuchen</button>` : next ? `<button class="btn small" data-advance="1">${dh(W.cost)}</button>` : `<span class="small muted">${dh(W.cost)}</span>`}</div>`;
+      });
+      h += '</div>';
+      if ((s.archive ?? []).length) h += `<div class="sec">Deine Reise</div><div class="impact">${s.archive.map((a) => `<div class="full"><span>${WORLDS[a.world].name}</span><b>${dh(a.worth)} nach ${a.day} Tagen</b></div>`).join('')}</div>`;
+      body.innerHTML = h;
+      body.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => { if (confirm(`Zu ${WORLDS[+b.dataset.visit].name} wechseln? Diese Welt wird gespeichert.`)) api.visitWorld(+b.dataset.visit); }));
+      body.querySelector('[data-advance]')?.addEventListener('click', () => {
+        const N = WORLDS[cur + 1];
+        if (E.freeCash(s) < N.cost) { toast(`Du brauchst ${dh(N.cost)} freies Geld.`, 'bad'); return; }
+        const start = Math.max(30000, Math.round((E.netWorth(s) - N.cost) * 0.1));
+        if (!confirm(`Nach ${N.name} ziehen?\n\nDu zahlst ${dh(N.cost)} und fängst dort mit einer neuen Farm an.\nStartgeld: etwa ${dh(start)} (10 % deines Vermögens).\nDeine jetzige Farm bleibt gespeichert.`)) return;
+        const r = api.advanceWorld(); if (r && !r.ok && r.why) toast(r.why, 'bad');
+      });
     } else if (d.kind === 'fleet') {
       const F = s.fleet ?? { level: 0 }, L = FLEET_LEVELS[F.level - 1], est = E.fleetEstimate(s);
       setHead('Schmuggel-Bucht', 'boot');
@@ -848,7 +905,8 @@ export function createUI(api) {
       if (d.id === 'haus') h += `<div class="split" style="margin-bottom:10px"><div class="stat"><span>Vermögen</span><b data-v="worth"></b></div><div class="stat"><span>Ergebnis/Tag</span><b data-v="profitDay"></b></div></div>`;
       if (u) {
         const L = s.upgrades[uk] ?? 0, next = u.levels[L + 1];
-        h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${u.levels.length - 1} ${dots(L, u.levels.length - 1)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
+        const capL = Math.min(u.levels.length - 1, allowedLevel(s, u.levels.length - 1));
+        h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${capL} ${dots(L, capL)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
           ${next ? `<button class="btn wide" data-act="up" data-arg="${uk}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
         h += extrasHTML(s, uk);
         if (uk === 'presse') h += hashHTML(s);
@@ -901,7 +959,7 @@ export function createUI(api) {
       <p class="muted" style="margin:2px 0 12px">Marsa Taziri, an der Küste des Rif. Ein kleiner Hof, ein knappes Budget, vier Leute – und Nachbarn, die genau hinsehen. Baue aus der Plantage ein Imperium, ohne dass dir Bank, Rivalen oder Polizei den Boden wegziehen.</p>
       <div class="stack">${hasSave ? '<button class="btn wide" id="i-cont">Weiterspielen</button><button class="btn ghost wide" id="i-new">Neues Spiel</button>' : '<button class="btn wide" id="i-new">Spiel starten</button>'}</div>
       <p class="small muted" style="margin:12px 0 0">Fiktives Wirtschaftsspiel. Alle Personen, Orte und Firmen sind erfunden.</p>`);
-    $('i-new').onclick = () => { if (hasSave && !confirm('Neues Spiel starten? Der alte Spielstand wird überschrieben.')) return; chooseMap(onNew); };
+    $('i-new').onclick = () => { if (hasSave && !confirm('Neues Spiel starten? Alle Welten und der alte Spielstand werden überschrieben.')) return; onNew('gruen'); };
     if (hasSave) $('i-cont').onclick = () => { hideModal(); onContinue(); };
   }
   /** Kartenwahl beim neuen Spiel: gleiche Orte und Wege, andere Natur */

@@ -49,7 +49,11 @@ export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
   if (o.awning) { b.box(0, 9, d / 2 + 2, w - 2, 0.5, 4, o.awning, 'm', { tilt: -0.2 }); }
 }
 
+// In Russland werden Zier-Palmen zu Fichten und Birken, Agaven zu Schneebüschen
+let TREE_THEME = 'gruen';
+export const setTreeTheme = (t) => { TREE_THEME = t; };
 export function palm(b, h = 22, seed = 1) {
+  if (TREE_THEME === 'russland') return R(seed, 8) > 0.4 ? spruce(b, h + 2, seed) : birch(b, h, seed);
   let x = 0, z = 0;
   const lean = (R(seed, 1) - 0.5) * 0.35, dir = R(seed, 2) * Math.PI * 2;
   for (let y = 0; y < h; y += 2) {
@@ -77,6 +81,7 @@ export function bush(b, seed = 1) {
   for (let i = 0; i < n; i++) b.box((R(seed, i) - 0.5) * 5, 0, (R(seed, i + 9) - 0.5) * 5, 3 + R(seed, i + 3) * 3, 2 + R(seed, i + 4) * 2.5, 3 + R(seed, i + 5) * 3, K.bush[i & 1]);
 }
 export function agave(b, seed = 1) {
+  if (TREE_THEME === 'russland') { b.box(0, 0, 0, 4, 2, 4, 0x3a4a3e); b.box(0, 2, 0, 3, 0.6, 3, 0xf2f6fa); return; }
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + seed; b.box(Math.sin(a) * 1.2, 0, Math.cos(a) * 1.2, 1, 0.6, 5, K.agave, 'm', { tilt: -0.9, yaw: a }); }
 }
 /** Rind (Nase nach +z). col = Fell, spot = Flecken oder null */
@@ -291,4 +296,52 @@ export function plantModel(b, st, stage = 1, locked = false) {
     if (k > 0.5 && !locked) for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.17, 1.12, -0.06], [0.05, 1.4, 0.17], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [0.1, 1.55, 0.02]]) b.box(x * bw, y * H, z * bw, 0.07, 0.07, 0.07, 0xff8a3a);
     if (st.frost > 0.4 && !locked) for (let q = 0; q < Math.round(st.frost * 10); q++) { const a = q * 2.4; b.box(Math.sin(a) * 0.17 * bw, (1.05 + (q % 4) * 0.12) * H, Math.cos(a) * 0.17 * bw, 0.04, 0.04, 0.04, 0xffffff, 'e'); }
   }
+}
+
+// ---------- Bäume der anderen Welten ----------
+/** Fichte (Russland), mit Schnee auf den Ästen */
+export function spruce(b, h = 26, seed = 1, snow = true) {
+  b.box(0, 0, 0, 1.6, h * 0.3, 1.6, 0x5a4030);
+  const layers = 5, g = [0x2a4a32, 0x2f5236, 0x24402c];
+  for (let i = 0; i < layers; i++) {
+    const y = h * 0.18 + i * h * 0.16, w = 11 - i * 2 + R(seed, i) * 1.5;
+    b.box(0, y, 0, w, h * 0.17, w, g[i % 3]);
+    if (snow) b.box(0, y + h * 0.17, 0, w * 0.7, 0.5, w * 0.7, 0xf2f6fa);
+  }
+  b.box(0, h * 0.98, 0, 1.4, 2.4, 1.4, g[0]);
+}
+/** Birke: weißer Stamm mit dunklen Flecken, lichte Krone */
+export function birch(b, h = 24, seed = 1) {
+  b.box(0, 0, 0, 1.4, h * 0.75, 1.4, 0xe8e6e0);
+  for (let y = 2; y < h * 0.7; y += 3) b.box(R(seed, y) > 0.5 ? 0.45 : -0.45, y, 0, 0.6, 0.5, 1.45, 0x2a2a2a);
+  const c = [0xb8c860, 0xd8c040, 0x9ab84a][Math.floor(R(seed, 9) * 3)];
+  for (const [x, y, z, w, hh, d] of [[0, h * 0.62, 0, 7, 5, 7], [-2, h * 0.75, 1, 5, 4, 5], [2, h * 0.8, -1, 4, 4, 5], [0, h * 0.92, 0, 4, 3, 4]]) b.box(x, y, z, w, hh, d, c);
+}
+/** Mangrove: Stelzwurzeln, flache dunkle Krone (Lagune) */
+export function mangrove(b, seed = 1) {
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(seed, i); b.box(Math.sin(a) * 2.4, -1, Math.cos(a) * 2.4, 0.6, 4, 0.6, 0x6a5a40, 'm', { tilt: 0.45, yaw: a + Math.PI }); }
+  b.box(0, 2.5, 0, 1.4, 5, 1.4, 0x6a5a40);
+  for (const [x, y, z, w, hh, d] of [[0, 7, 0, 11, 3, 10], [-3, 8.5, 2, 6, 2.5, 6], [3, 8.5, -2, 6, 2.5, 6], [0, 10, 0, 5, 2, 5]]) b.box(x, y, z, w, hh, d, [0x2f5a2a, 0x3a6a30, 0x2a5026][(x + 3) % 3]);
+}
+/** Sumpfzypresse mit hängendem Moos (Lagune) */
+export function cypress(b, h = 30, seed = 1) {
+  b.box(0, 0, 0, 3.4, 2, 3.4, 0x6a5a48); b.box(0, 2, 0, 2, h * 0.7, 2, 0x6a5a48);
+  for (let i = 0; i < 4; i++) {
+    const y = h * 0.45 + i * h * 0.13, w = 8 - i * 1.4;
+    b.box((R(seed, i) - 0.5) * 2, y, (R(seed, i + 4) - 0.5) * 2, w, h * 0.12, w, [0x4a6a38, 0x56763e][i % 2]);
+    b.box(w / 2 - 0.5, y - 3, 0, 0.5, 3, 0.5, 0x9aa890); b.box(-w / 2 + 0.5, y - 2.4, 0.8, 0.5, 2.4, 0.5, 0x9aa890);
+  }
+}
+/** Dschungelbaum: hoher Stamm, breite Etagen-Krone, Lianen (Tropen) */
+export function jungleTree(b, h = 34, seed = 1) {
+  b.box(0, 0, 0, 2.6, h * 0.8, 2.6, 0x7a5a3a);
+  for (const a of [0, 1.6, 3.2, 4.8]) b.box(Math.sin(a) * 1.8, 0, Math.cos(a) * 1.8, 0.8, 3, 2.4, 0x7a5a3a, 'm', { yaw: a });
+  const g = [0x2a8a32, 0x34a03a, 0x228028];
+  for (const [x, y, z, w, hh, d] of [[0, h * 0.72, 0, 15, 4, 14], [-4, h * 0.82, 3, 9, 3.5, 9], [4, h * 0.85, -3, 9, 3.5, 8], [0, h * 0.95, 0, 8, 3, 8]]) b.box(x, y, z, w, hh, d, g[Math.floor(R(seed, x + y) * 3)]);
+  for (let i = 0; i < 3; i++) b.box(-6 + i * 6, h * 0.45, 5 - i * 4, 0.4, h * 0.27, 0.4, 0x3a7a2a);
+  if (R(seed, 7) > 0.5) b.box(5, h * 0.7, 4, 1.4, 1.4, 1.4, 0xe84a3a);
+}
+/** Großer Farn (Tropen-Unterholz) */
+export function fern(b, seed = 1) {
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + seed; b.box(Math.sin(a) * 2, 0.6, Math.cos(a) * 2, 1.4, 0.5, 6, [0x3aa040, 0x48b04a][i % 2], 'm', { tilt: -0.5, yaw: a }); }
 }

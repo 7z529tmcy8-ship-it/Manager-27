@@ -4,12 +4,18 @@ import { setCustom } from './data.js';
 
 export const KEY = 'rif-empire-v1';
 
-export function load(storage = globalThis.localStorage) {
+export const BACKUP = 'rif-empire-backup-vorwelten';
+export const META = 'rif-empire-meta';
+export const slotKey = (w) => `rif-empire-welt${w}`;
+
+export function load(storage = globalThis.localStorage, key = KEY) {
   try {
-    const raw = storage?.getItem(KEY);
+    const raw = storage?.getItem(key);
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (s?.v !== 1) return null;
+    // Spielstände von vor dem Welten-System: als Sicherung ablegen, dann neu anfangen
+    if (!s.wv) { try { if (!storage.getItem(BACKUP)) storage.setItem(BACKUP, raw); } catch { /* egal */ } return null; }
     // Fehlende Felder aus neueren Versionen ergänzen
     const base = newGame(s.seed);
     for (const k in base) if (!(k in s)) s[k] = base[k];
@@ -29,5 +35,11 @@ export function load(storage = globalThis.localStorage) {
 export function save(s, storage = globalThis.localStorage) {
   try { storage?.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
 }
+/** Welten: höchste freigeschaltete Welt */
+export function maxWorld(storage = globalThis.localStorage) { try { return JSON.parse(storage?.getItem(META) ?? '{}').max ?? 0; } catch { return 0; } }
+export function setMaxWorld(w, storage = globalThis.localStorage) { try { storage?.setItem(META, JSON.stringify({ max: Math.max(w, maxWorld(storage)) })); } catch { /* egal */ } }
+/** Aktuelle Welt ablegen und eine andere laden (null, wenn es dort noch keinen Stand gibt) */
+export function stash(s, storage = globalThis.localStorage) { try { storage?.setItem(slotKey(s.world ?? 0), JSON.stringify(s)); return true; } catch { return false; } }
+export const loadSlot = (w, storage = globalThis.localStorage) => load(storage, slotKey(w));
 
 export function wipe(storage = globalThis.localStorage) { try { storage?.removeItem(KEY); } catch { /* egal */ } }

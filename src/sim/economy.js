@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -18,7 +18,7 @@ const emptyDay = () => ({ income: { verkauf: 0, online: 0, immobilien: 0, sonsti
 
 export function newGame(seed = (Date.now() % 1e9) | 0) {
   const s = {
-    v: 1, seed, rng: seed | 0, day: 1, hour: 7,
+    v: 1, wv: 1, world: 0, archive: [], seed, rng: seed | 0, day: 1, hour: 7,
     cash: 30000, loan: 0, debt: 0, overLimitDays: 0,
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
@@ -65,6 +65,7 @@ export function buyBrand(s) {
   s.brand ??= { level: 0, sym: 'stern', col: 0 };
   const next = BRAND_LEVELS[s.brand.level + 1];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = gate(s, BRAND_LEVELS.length - 1, s.brand.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau');
   s.brand.level++;
@@ -76,6 +77,24 @@ export function setBrand(s, sym, col) {
   if (sym != null && BRAND_SYMBOLS[sym]) s.brand.sym = sym;
   if (col != null && BRAND_COLORS[col]) s.brand.col = col;
   return { ok: true };
+}
+/** Welt-Grenze: Stufe lvl von len erlaubt? Sonst Grund */
+export function gate(s, len, lvl) {
+  if (lvl <= allowedLevel(s, len)) return null;
+  return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
+}
+export function needWorld(s, w) { return (s.world ?? 0) >= w ? null : { ok: false, locked: true, why: `Erst in ${worldLabel(w)}.` }; }
+/** In die nächste Welt ziehen: kostet viel Geld, neue Farm mit 10 % vom Vermögen als Startgeld */
+export function advanceWorld(s) {
+  const w = (s.world ?? 0) + 1, W = WORLDS[w];
+  if (!W) return { ok: false, why: 'Das ist schon die letzte Welt.' };
+  if (freeCash(s) < W.cost) return { ok: false, why: `Zu wenig freies Geld (${W.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, W.cost, 'kaeufe');
+  const worth = netWorth(s), n = newGame();
+  n.world = w; n.map = W.theme; n.cash = Math.max(n.cash, Math.round(worth * 0.1));
+  n.company = s.company; n.player = s.player; n.custom = s.custom ?? [];
+  n.archive = [...(s.archive ?? []), { world: s.world ?? 0, worth, day: s.day }];
+  return { ok: true, next: n, start: n.cash };
 }
 export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')) + plotSum(s, 'lager', (L, p) => L.cap * (1 + (p.bonus.lager ?? 0))));
 // ---------- Außengelände ----------
@@ -95,6 +114,7 @@ export function plotFarmKg(s, id) {
 export function buyPlot(s, id) {
   const p = PLOTS[id]; s.plots ??= {};
   if (!p || s.plots[id]) return { ok: false };
+  { const g = gate(s, Object.keys(PLOTS).length, Object.keys(s.plots).length + 1); if (g) return g; }
   if (freeCash(s) < p.cost) return { ok: false, why: `Zu wenig freies Geld (${p.cost.toLocaleString('de-DE')} DH).` };
   pay(s, p.cost, 'kaeufe');
   s.plots[id] = { type: null, level: 0, strain: 'beldia', since: s.day };
@@ -107,6 +127,7 @@ export function buildPlot(s, id, type) {
   if (o.type && type && o.type !== type) return { ok: false, why: 'Hier steht schon etwas anderes.' };
   const next = T.levels[o.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = gate(s, T.levels.length, o.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe');
   o.type = type ?? o.type; o.level++;
@@ -118,6 +139,7 @@ const resOf = (s) => (s.res ??= { owned: false, style: 'palast', parts: [], cars
 export function buyResidenz(s) {
   const r = resOf(s);
   if (r.owned) return { ok: false };
+  { const g = needWorld(s, 1); if (g) return g; }
   if (freeCash(s) < RES.cost) return { ok: false, why: `Zu wenig freies Geld (${RES.cost.toLocaleString('de-DE')} DH).` };
   pay(s, RES.cost, 'kaeufe'); r.owned = true;
   note(s, 'Grundstück für deine Residenz gekauft – direkt am Meer.', 'good', 'luxus');
@@ -127,6 +149,7 @@ export function buildResPart(s, id) {
   const r = resOf(s), P = RES_PARTS[id];
   if (!r.owned || !P) return { ok: false, why: 'Erst das Grundstück kaufen.' };
   if (r.parts.includes(id)) return { ok: false, why: 'Schon gebaut.' };
+  { const g = gate(s, Object.keys(RES_PARTS).length, r.parts.length + 1); if (g) return g; }
   if (P.need && !r.parts.includes(P.need)) return { ok: false, why: `Braucht zuerst: ${RES_PARTS[P.need].name}.` };
   if (freeCash(s) < P.cost) return { ok: false, why: `Zu wenig freies Geld (${P.cost.toLocaleString('de-DE')} DH).` };
   pay(s, P.cost, 'kaeufe'); r.parts.push(id);
@@ -166,6 +189,7 @@ export const clubIncome = (s) => (s.club?.owned ? CLUB_LEVELS[s.club.level - 1].
 export function buildClub(s) {
   const c = clubOf(s), next = CLUB_LEVELS[c.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = needWorld(s, 1) ?? gate(s, CLUB_LEVELS.length, c.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); c.owned = true; c.level++;
   note(s, c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
@@ -173,8 +197,9 @@ export function buildClub(s) {
 }
 export function buildMarina(s) {
   const m = (s.marina ??= { level: 0 }), next = MARINA_LEVELS[m.level];
-  if (!s.res?.owned) return { ok: false, why: 'Erst die Residenz am Meer kaufen.' };
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = needWorld(s, 2) ?? gate(s, MARINA_LEVELS.length, m.level + 1); if (g) return g; }
+  if (!s.res?.owned) return { ok: false, why: 'Erst die Residenz am Meer kaufen.' };
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); m.level++;
   note(s, `Privat-Marina: ${next.name} fertig.`, 'good', 'luxus');
@@ -183,6 +208,7 @@ export function buildMarina(s) {
 export function buildFleet(s) {
   const f = (s.fleet ??= { level: 0, trips: 0, caught: 0 }), next = FLEET_LEVELS[f.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = gate(s, FLEET_LEVELS.length, f.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau'); f.level++;
   note(s, `Schmuggel-Bucht: ${next.name}.`, 'good');
@@ -396,6 +422,7 @@ export function buyLand(s, id) {
   const L = LAND[id];
   s.land ??= [];
   if (!L || id === 'hof' || s.land.includes(id)) return { ok: false };
+  { const g = gate(s, LAND_ORDER.length, s.land.length + 1); if (g) return g; }
   if (freeCash(s) < L.cost) return { ok: false, why: `Zu wenig freies Geld (${L.cost.toLocaleString('de-DE')} DH).` };
   pay(s, L.cost, 'kaeufe'); s.land.push(id);
   note(s, `Land gekauft: ${L.name} – Platz für ${L.rects.length} neue Felder.`, 'good');
@@ -406,6 +433,7 @@ export function buildGreenhouse(s, i) {
   const f = s.fields[i]; if (!f) return { ok: false };
   const next = GREENHOUSE[(f.gh ?? 0) + 1];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = gate(s, GREENHOUSE.length - 1, (f.gh ?? 0) + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); f.gh = (f.gh ?? 0) + 1;
   note(s, `Feld ${i + 1}: ${next.name} gebaut.`, 'good');
@@ -519,6 +547,7 @@ export function buyField(s) {
 export function buyUpgrade(s, key) {
   const u = UPGRADES[key], next = u.levels[s.upgrades[key] + 1];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = gate(s, u.levels.length - 1, s.upgrades[key] + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe');
   s.upgrades[key]++;

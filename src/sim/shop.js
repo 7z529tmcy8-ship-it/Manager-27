@@ -2,7 +2,7 @@
 // Zwei Modi: Darknet (höhere Preise, mehr Risiko) und Tarn-Shop (wirkt wie ein Kräuterladen, weniger Risiko).
 // Alles abstrakte Spielmechanik.
 
-import { clamp, rand, pay, gain, note, freeCash } from './economy.js';
+import { clamp, rand, pay, gain, note, freeCash, gate } from './economy.js';
 import { strainOf, HASH_LINES, BRAND_LEVELS } from './data.js';
 
 export const SHOP_COST = 5000;
@@ -202,6 +202,7 @@ const loyal = (sh) => LOYALTY[sh.loyalty ?? 0] ?? LOYALTY[0];
 export function upgradePacking(s) {
   const sh = ensureShop(s), next = PACK_UP[(sh.capacity ?? 0) + 1];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  { const g = gate(s, PACK_UP.length - 1, (sh.capacity ?? 0) + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); sh.capacity = (sh.capacity ?? 0) + 1;
   note(s, `Versandhaus ausgebaut – Stufe ${sh.capacity}.`, 'good', 'markt');
