@@ -1,6 +1,9 @@
 // Die Region Marsa Taziri – von Hand angelegt: Küste mit Hafenbucht, Fluss, Hügel im Norden, Plantage, Dorf, Hafen,
 // Olivenhaine, Straßen. Rauschen sorgt nur für sanfte Unebenheiten, nicht für die Anordnung.
 
+// Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
+export let THEME = 'gruen';
+export function setTheme(t) { THEME = t === 'wueste' ? 'wueste' : 'gruen'; }
 export const TILE = 2;            // Meter pro Bodenkachel
 export const N = 280;             // Kacheln je Seite → 560 m
 export const HALF = (N * TILE) / 2;
@@ -109,6 +112,8 @@ export function heightAt(x, z) {
   // Rif-Gebirge im Norden: einzelne Gipfel hinter den Hügeln
   for (const [px, pz, ph, pr] of [[-150, -235, 16, 42], [-30, -255, 20, 50], [110, -230, 14, 40], [230, -180, 10, 36], [-240, -150, 11, 38]]) h += ph * Math.exp(-((x - px) ** 2 + (z - pz) ** 2) / (2 * pr * pr));
   h += 4 * Math.max(0, fbm(x / 34, z / 34, 2)) * Math.min(1, Math.max(0, -z - 150) / 60);
+  // Wüste: Dünen abseits von Fluss und Küste
+  if (THEME === 'wueste') { const dr = Math.abs(x - riverX(z)) - riverHalf(z), dc = coastZ(x) - z; const w = smooth(14, 40, dr) * smooth(25, 60, dc); h += w * (1.6 * Math.abs(Math.sin(x / 13 + fbm(x / 40, z / 40) * 3)) + 1.2 * Math.max(0, fbm(x / 28, z / 28, 2))); }
   // Zum Kartenrand hin sanft auslaufen
   const edge = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 40);
   if (edge > 0) h = lerp(h, 1.5, Math.min(1, edge / 36));
@@ -150,7 +155,9 @@ export const OLIVE_GROVES = [{ x: 140, z: -120, w: 50, d: 50 }, { x: 70, z: -128
   { x: -230, z: -90, w: 40, d: 44 }, { x: 220, z: 70, w: 40, d: 30 }, { x: -200, z: 120, w: 36, d: 26 }];
 export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, d: 12 }];
 
+const DESERT = { sand: [0xe2c48a, 0xdcbb7e], dune: 0xe8cc94, rock: 0xb8724a, rock2: 0xa86440, dry: 0xc9a46a, oasis: [0x6aa040, 0x7aac46], yard: 0xcfae78 };
 export function groundColor(x, z, h) {
+  if (THEME === 'wueste') return desertColor(x, z, h);
   if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
   const d = coastZ(x) - z;
   if (d < 9) return C.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
@@ -167,4 +174,23 @@ export function groundColor(x, z, h) {
   if (n > 0.28) return C.olive;
   if (n < -0.3) return C.redGrass;
   return C.grass;
+}
+
+function desertColor(x, z, h) {
+  if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
+  const d = coastZ(x) - z;
+  if (d < 9) return C.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
+  if (d < 20) return C.coastSand;
+  for (const p of PLAZAS) if (inRect(x, z, p)) return C.plaza;
+  for (const r of FIELD_RECTS) if (inRect(x, z, r)) return C.redSoil;
+  if (inFarm(x, z)) return (fbm(x / 9, z / 9) > 0.1 ? DESERT.yard : 0xc8a46e);
+  for (const g of GREEN_FIELDS) if (inRect(x, z, g)) return C.field[Math.floor(rnd(g.x, g.z) * 5)];
+  for (const g of OLIVE_GROVES) if (inRect(x, z, g)) return DESERT.dry;
+  const dr = Math.abs(x - riverX(z)) - riverHalf(z);
+  if (dr < 2.5) return C.coastSand;
+  if (dr < 12) return DESERT.oasis[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];          // grüner Saum am Wasser (Oase)
+  const n = fbm(x / 26, z / 26, 2);
+  if (h > 8 && n < 0.15) return n < -0.1 ? DESERT.rock2 : DESERT.rock;                     // rote Felsen in den Bergen
+  if (n > 0.3) return DESERT.dry;
+  return h > 3.5 ? DESERT.dune : DESERT.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
 }

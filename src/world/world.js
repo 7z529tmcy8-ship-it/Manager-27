@@ -5,7 +5,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
 import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME } from './map.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const BED = -1.4;          // Grund unter Wasser
@@ -64,7 +64,7 @@ export function buildWorld(mats, scene) {
     deep.rotation.x = -Math.PI / 2; deep.position.set(0, SEA - 0.03, 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
   // Hinterland jenseits des Kartenrands (flach, im Dunst)
   for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + 110) / 2, 2000, HALF + 110], [HALF + 1000, (-HALF + 110) / 2, 2000, HALF + 110]]) {
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x7da84a, roughness: 1 }));
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: THEME === 'wueste' ? 0xd8b880 : 0x7da84a, roughness: 1 }));
     far.rotation.x = -Math.PI / 2; far.position.set(x, 1.4, z); root.add(far);
   }
 
@@ -208,7 +208,7 @@ export function buildWorld(mats, scene) {
     for (let x = g.x - g.w / 2 + 3; x < g.x + g.w / 2; x += 6) for (let z = g.z - g.d / 2 + 3; z < g.z + g.d / 2; z += 6) {
       const jx = x + (rnd(x, z) - 0.5) * 1.5, jz = z + (rnd(z, x) - 0.5) * 1.5;
       if (!free(jx, jz, 1)) continue;
-      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
+      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
     }
   }
   for (const g of GREEN_FIELDS) {
@@ -225,6 +225,16 @@ export function buildWorld(mats, scene) {
     const y = tileTop(jx, jz), r = rnd(jx * 1.3, jz * 0.7);
     const dr = Math.abs(jx - riverX(jz)) - riverHalf(jz), dc = coastZ(jx) - jz;
     const b = chunkOf(jx, jz), rot = rnd(jz, jx) * 6.28;
+    if (THEME === 'wueste') {
+      if ((dr < 12 && r < 0.5) || (dc < 26 && dc > 4 && r < 0.14)) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 12), Math.floor(r * 999)); trees++; }
+      else if (dr < 14 && r < 0.62) { b.at(jx, y, jz, rot); M.bush(b, r * 77); }
+      else if (y > 6 && r < 0.2) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
+      else if (r < 0.07) { b.at(jx, y, jz, rot); M.cactus(b, Math.floor(r * 9999)); }
+      else if (r < 0.13) { b.at(jx, y, jz, rot); M.shrub(b, r * 77); }
+      else if (r < 0.16) { b.at(jx, y, jz, rot); M.agave(b, r * 9); }
+      else if (r > 0.99) { b.at(jx, y, jz, rot); M.palm(b, 20, Math.floor(r * 500)); trees++; }
+      continue;
+    }
     if ((dr < 9 && r < 0.42) || (dc < 26 && dc > 4 && r < 0.12)) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 12), Math.floor(r * 999)); trees++; }
     else if (y > 6 && r < 0.13) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
     else if (y > 4 && r < 0.2) { b.at(jx, y, jz, rot); M.agave(b, r * 9); }

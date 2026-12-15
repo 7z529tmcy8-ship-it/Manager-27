@@ -79,6 +79,19 @@ export function bush(b, seed = 1) {
 export function agave(b, seed = 1) {
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + seed; b.box(Math.sin(a) * 1.2, 0, Math.cos(a) * 1.2, 1, 0.6, 5, K.agave, 'm', { tilt: -0.9, yaw: a }); }
 }
+/** Säulenkaktus mit Armen (Wüste) */
+export function cactus(b, seed = 1) {
+  const h = 8 + Math.floor(R(seed, 1) * 10), c = [0x4f7a3a, 0x5a8a42][Math.floor(R(seed, 2) * 2)];
+  b.box(0, 0, 0, 1.8, h, 1.8, c);
+  if (R(seed, 3) > 0.3) { const y = h * 0.4; b.box(1.6, y, 0, 1.6, 1.2, 1.2, c); b.box(2.2, y, 0, 1.2, h * 0.35, 1.2, c); }
+  if (R(seed, 4) > 0.5) { const y = h * 0.55; b.box(-1.6, y, 0, 1.6, 1.2, 1.2, c); b.box(-2.2, y, 0, 1.2, h * 0.3, 1.2, c); }
+  if (R(seed, 5) > 0.7) b.box(0, h, 0, 1.2, 0.6, 1.2, 0xf08aa0);
+}
+/** Trockener Wüstenbusch */
+export function shrub(b, seed = 1) {
+  const n = 2 + Math.floor(R(seed, 1) * 3);
+  for (let i = 0; i < n; i++) b.box((R(seed, i) - 0.5) * 4, 0, (R(seed, i + 9) - 0.5) * 4, 2 + R(seed, i + 3) * 2, 1 + R(seed, i + 4) * 1.5, 2 + R(seed, i + 5) * 2, [0x8a7a48, 0x9a8a52, 0x7a6a40][i % 3]);
+}
 export function rock(b, seed = 1) {
   b.box(0, -1, 0, 4 + R(seed, 1) * 6, 3 + R(seed, 2) * 3, 4 + R(seed, 3) * 5, K.rock[Math.floor(R(seed, 4) * 3)]);
   if (R(seed, 5) > 0.5) b.box(2, -1, 2, 3, 2, 3, K.rock[1]);

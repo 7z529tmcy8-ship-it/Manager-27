@@ -846,8 +846,15 @@ export function createUI(api) {
       <p class="muted" style="margin:2px 0 12px">Marsa Taziri, an der Küste des Rif. Ein kleiner Hof, ein knappes Budget, vier Leute – und Nachbarn, die genau hinsehen. Baue aus der Plantage ein Imperium, ohne dass dir Bank, Rivalen oder Polizei den Boden wegziehen.</p>
       <div class="stack">${hasSave ? '<button class="btn wide" id="i-cont">Weiterspielen</button><button class="btn ghost wide" id="i-new">Neues Spiel</button>' : '<button class="btn wide" id="i-new">Spiel starten</button>'}</div>
       <p class="small muted" style="margin:12px 0 0">Fiktives Wirtschaftsspiel. Alle Personen, Orte und Firmen sind erfunden.</p>`);
-    $('i-new').onclick = () => { if (hasSave && !confirm('Neues Spiel starten? Der alte Spielstand wird überschrieben.')) return; hideModal(); onNew(); };
+    $('i-new').onclick = () => { if (hasSave && !confirm('Neues Spiel starten? Der alte Spielstand wird überschrieben.')) return; chooseMap(onNew); };
     if (hasSave) $('i-cont').onclick = () => { hideModal(); onContinue(); };
+  }
+  /** Kartenwahl beim neuen Spiel: gleiche Orte und Wege, andere Natur */
+  function chooseMap(cb) {
+    modalHTML(`<div class="title-big" style="font-size:24px">Wähle deine Karte</div><p class="muted" style="margin:2px 0 12px">Gleiche Orte, Straßen und Grundstücke – nur die Natur ist anders.</p>
+      <div class="maps"><button class="mapc" data-map="gruen"><i class="mp-gruen"></i><b>Rif-Gebirge</b><span>Grüne Hügel, Olivenhaine, Wiesen und Felder.</span></button>
+      <button class="mapc" data-map="wueste"><i class="mp-wueste"></i><b>Wüste</b><span>Sanddünen, rote Felsen, Kakteen und eine grüne Oase am Fluss.</span></button></div>`);
+    document.querySelectorAll('[data-map]').forEach((b) => b.addEventListener('click', () => { hideModal(); cb(b.dataset.map); }));
   }
   function showBankrupt(s) {
     modalHTML(`<div class="intro-art">${icon('warn', 80)}</div><h3 class="ev-title">Pleite</h3>
