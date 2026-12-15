@@ -193,10 +193,12 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 #marker::before { content: ""; position: absolute; inset: 4px; background: var(--accent); border: 2px solid var(--outline); transform: rotate(45deg); border-radius: 3px; animation: bob 1s ease-in-out infinite; }
 @keyframes bob { 50% { translate: 0 -5px; } }
 
-#loading { position: absolute; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 50; transition: opacity .4s; }
-#loading div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#loading b { font-size: 26px; letter-spacing: .1em; } #loading span { color: var(--muted); }
-#loading.done { opacity: 0; pointer-events: none; }
+/* Startbild (Hochformat fürs Handy, Querformat fürs iPad / Querlage) */
+#splash { position: fixed; inset: 0; z-index: 9999; background: rgb(6,16,41); display: grid; place-items: center; transition: opacity .6s ease; }
+#splash picture, #splash img { width: 100%; height: 100%; }
+#splash img { object-fit: contain; display: block; }
+#splash.done { opacity: 0; pointer-events: none; }
+@media (orientation: landscape) { #splash { background: rgb(5,12,31); } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 

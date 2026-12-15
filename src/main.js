@@ -365,7 +365,8 @@ syncWorld();
 farm.updatePlants(s, 0);
 updateCamera(1);
 ui.updateTop();
-document.getElementById('loading').classList.add('done');
+// Startbild: mindestens 3 Sekunden ab Seitenaufruf, dann ausblenden (kein Ladebalken)
+setTimeout(() => { const sp = document.getElementById('splash'); sp?.classList.add('done'); setTimeout(() => sp?.remove(), 700); }, Math.max(0, 3000 - performance.now()));
 pauses.add('intro');
 ui.updateGoal();
 const startTip = () => ui.toast('Tippe auf Gebäude und Felder, um sie zu verwalten.', 'info', 'plantage', 4500);

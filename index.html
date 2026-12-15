@@ -11,8 +11,11 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="preload" as="image" href="assets/splash-hoch.jpg" media="(orientation: portrait)">
+  <link rel="preload" as="image" href="assets/splash-quer.jpg" media="(orientation: landscape)">
 </head>
 <body>
+  <div id="splash" aria-hidden="true"><picture><source media="(orientation: landscape)" srcset="assets/splash-quer.jpg"><img src="assets/splash-hoch.jpg" alt=""></picture></div>
   <div id="app">
     <canvas id="view"></canvas>
 
@@ -56,7 +59,6 @@
     </nav>
 
     <div id="modal" class="hidden"><div class="card" id="modal-card"></div></div>
-    <div id="loading"><div><b>RIF EMPIRE</b><span>Marsa Taziri wird gebaut …</span></div></div>
   </div>
   <script type="module" src="src/main.js"></script>
 </body>
