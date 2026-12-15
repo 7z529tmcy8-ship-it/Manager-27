@@ -163,6 +163,22 @@ export const ITEMS = {
   pulver:    { name: 'Weißes Pulver', col: [1, 1, 1], fx: { price: 1.05, attn: 1.25 }, chaos: 0.12, junk: 0.05, mut: 0.03, wild: true },
   pillen:    { name: 'Rote Pillen', col: [1, 0.2, 0.3], chaos: 0.1, junk: 0.06, mut: 0.1, wild: true },
   schleim:   { name: 'Grüner Schleim', col: [0.4, 1, 0.2], chaos: 0.1, junk: 0.04, pref: 'neon', wild: true },
+  lavendel:  { name: 'Lavendel', col: [0.65, 0.5, 1], fx: { attn: 0.93 } },
+  vanille:   { name: 'Vanille', col: [0.98, 0.9, 0.7], fx: { price: 1.04 }, pref: 'gold' },
+  zimt:      { name: 'Zimtstangen', col: [0.6, 0.35, 0.15], fx: { yield: 1.03 } },
+  kakao:     { name: 'Kakao', col: [0.4, 0.22, 0.12], fx: { growth: 0.95 } },
+  kokos:     { name: 'Kokosraspel', col: [0.96, 0.94, 0.9], fx: { yield: 1.04 } },
+  eis:       { name: 'Eiswürfel', col: [0.75, 0.92, 1], fx: { frost: 0.25 }, pref: 'frost' },
+  goldflock: { name: 'Goldflocken', col: [1, 0.85, 0.3], fx: { price: 1.08 }, pref: 'gold' },
+  duenger:   { name: 'Riesen-Dünger', col: [0.45, 0.6, 0.2], fx: { yield: 1.08 }, chaos: 0.04, pref: 'riese' },
+  energy:    { name: 'Energydrink', col: [0.2, 0.9, 0.95], fx: { growth: 0.9, attn: 1.05 }, chaos: 0.06 },
+  asche:     { name: 'Vulkanasche', col: [0.3, 0.28, 0.3], fx: { price: 1.03 }, chaos: 0.05, pref: 'feuer' },
+  knicklicht:{ name: 'Knicklicht', col: [0.9, 1, 0.2], mut: 0.07, pref: 'neon' },
+  nebel:     { name: 'Flasche Nebel', col: [0.85, 0.88, 0.95], fx: { attn: 0.9 }, mut: 0.05, pref: 'geist' },
+  mondstaub: { name: 'Mondstaub', col: [0.8, 0.8, 1], mut: 0.08, pref: 'geist' },
+  tinte:     { name: 'Tintenfisch-Tinte', col: [0.1, 0.1, 0.2], chaos: 0.08, pref: 'geist' },
+  batterie:  { name: 'Alte Batterie', col: [0.2, 0.6, 0.3], chaos: 0.12, junk: 0.1, mut: 0.08, wild: true },
+  sternfrucht:{ name: 'Sternfrucht', col: [1, 0.9, 0.3], fx: { price: 1.03, yield: 1.02 } },
 };
 export const isItem = (id) => typeof id === 'string' && id.startsWith('it:');
 export const itemOf = (id) => ITEMS[String(id).slice(3)];

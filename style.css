@@ -500,3 +500,7 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 .wrow.here { outline: 2px solid var(--wc); outline-offset: -2px; }
 .wlock { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: .72rem; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.06); color: #9aa6c0; }
 .wlock .vi { opacity: .8; }
+/* iPhone: langes Drücken auf Knöpfen und im Kessel öffnet kein Kopier-Menü und markiert keinen Text */
+button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.mix-chips { touch-action: manipulation; }
+.mix-go { position: sticky; bottom: -14px; z-index: 3; padding: 10px 0 22px; margin-bottom: -14px; background: linear-gradient(to top, var(--bg) 78%, transparent); }

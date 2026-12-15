@@ -372,7 +372,7 @@ export function createUI(api) {
   const mixOk = () => mixIds.length >= 2 && mixIds.some((id) => !LAB.isItem(id));
   function renderMix(s) {
     const lab = LAB.ensureLab(s), wait = LAB.mixReadyIn(s);
-    mixIds = mixIds.filter((id) => s.strains.includes(id));
+    mixIds = mixIds.filter((id) => LAB.isItem(id) ? !!LAB.itemOf(id) : s.strains.includes(id));
     if (mixRes) {
       if (mixRes.junk) {
         body.innerHTML = `<div class="reveal junk"><div class="rv-smoke"></div><b>Fehlschlag</b><span>${esc(mixRes.text)}</span></div><button class="btn wide" data-mixact="again">Nochmal mischen</button>`;
@@ -392,7 +392,7 @@ export function createUI(api) {
         <div class="mix-chips">${[...new Set(s.strains)].map((id) => { const x = strainOf(id); return `<button class="chip-s" data-mixadd="${id}">${strainIcon(x, 26)}<span>${esc(x.name)}</span><i class="${counts[id] ? '' : 'hidden'}" data-mixn="${id}">${counts[id] ?? 0}</i></button>`; }).join('')}</div>
         <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Zeug aus der Kiste <button class="btn ghost small" data-mixrand>Zufallsgriff</button></div>
         <div class="mix-chips items">${Object.entries(LAB.ITEMS).map(([k, x]) => { const id = `it:${k}`, c = x.col.map((v) => Math.round(v * 255)).join(','); return `<button class="chip-s item ${x.wild ? 'wild' : ''}" data-mixadd="${id}"><em style="background:rgb(${c});box-shadow:0 0 10px rgba(${c},.7)"></em><span>${x.name}</span><i class="${counts[id] ? '' : 'hidden'}" data-mixn="${id}">${counts[id] ?? 0}</i></button>`; }).join('')}</div>
-        <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost small" data-mixact="clear">Leeren</button><button class="btn grow hold" id="mix-hold" ${!mixOk() || wait > 0 ? 'disabled' : ''}><span>${wait > 0 ? `Kessel kühlt ab · ${wait} h` : !mixOk() ? 'Mindestens 1 Sorte + noch etwas' : 'Gedrückt halten zum Mischen'}</span></button></div>
+        <div class="row mix-go" style="gap:8px;margin-top:10px"><button class="btn ghost small" data-mixact="clear">Leeren</button><button class="btn grow hold" id="mix-hold" ${!mixOk() || wait > 0 ? 'disabled' : ''}><span>${wait > 0 ? `Kessel kühlt ab · ${wait} h` : !mixOk() ? 'Mindestens 1 Sorte + noch etwas' : 'Mischen!'}</span></button></div>
         <p class="small muted">Tippe Sorten und Zeug an, so oft du willst. Je mehr verschiedene Sachen drin sind, desto wilder das Ergebnis. Die rot umrandeten Sachen sind besonders riskant: große Chancen, aber oft nur Rauch. Alles kostet nichts.</p>`;
       kes = createKessel($('kessel')); kes.setColors(mixIds.map(budRGB));
     }
@@ -401,7 +401,7 @@ export function createUI(api) {
       const id = b.dataset.mixadd; mixIds.push(id); kes?.setColors(mixIds.map(budRGB));
       const n = mixIds.filter((x) => x === id).length, badge = body.querySelector(`[data-mixn="${id}"]`); if (badge) { badge.textContent = n; badge.classList.remove('hidden'); }
       $('k-count').textContent = `${mixIds.length} / ${LAB.MIX_MAX}`;
-      const hold = $('mix-hold'); if (hold && LAB.mixReadyIn(s) <= 0) { hold.disabled = !mixOk(); hold.firstChild.textContent = !mixOk() ? 'Mindestens 1 Sorte + noch etwas' : 'Gedrückt halten zum Mischen'; }
+      const hold = $('mix-hold'); if (hold && LAB.mixReadyIn(s) <= 0) { hold.disabled = !mixOk(); hold.firstChild.textContent = !mixOk() ? 'Mindestens 1 Sorte + noch etwas' : 'Mischen!'; }
       // Leuchtkugel fliegt in den Kessel
       const from = b.getBoundingClientRect(), to = $('kessel').getBoundingClientRect(), orb = document.createElement('i'), c = budRGB(id);
       orb.className = 'orb'; orb.style.cssText = `left:${from.left + from.width / 2}px;top:${from.top + from.height / 2}px;background:rgb(${c});box-shadow:0 0 14px rgb(${c})`;
@@ -421,7 +421,7 @@ export function createUI(api) {
     if (hold) {
       const stop = () => { cancelAnimationFrame(holdRaf); holdRaf = 0; if (kes) kes.setCharge(0); hold.style.setProperty('--p', '0%'); };
       const tick = () => {
-        const p = Math.min(1, (performance.now() - holdT) / 1600); kes?.setCharge(p); hold.style.setProperty('--p', `${p * 100}%`);
+        const p = Math.min(1, (performance.now() - holdT) / 1300); kes?.setCharge(p); hold.style.setProperty('--p', `${p * 100}%`);
         if (p < 1) { holdRaf = requestAnimationFrame(tick); return; }
         holdRaf = 0; hold.disabled = true;
         const r = LAB.mixStrains(s, mixIds);
@@ -431,10 +431,10 @@ export function createUI(api) {
         if (r.junk) { kes?.fizzle(); setTimeout(() => { mixRes = { junk: true, text: r.text }; render(); }, 900); }
         else { kes?.burst((r.strain.bud ?? [0.6, 0.9, 0.4]).map((v) => v * 255)); api.buildSound?.(); setTimeout(() => { mixRes = { id: r.strain.id }; render(); }, 650); }
       };
-      hold.addEventListener('pointerdown', (e) => { e.preventDefault(); if (hold.disabled || holdRaf) return; holdT = performance.now(); try { navigator.vibrate?.(10); } catch { /* egal */ } holdRaf = requestAnimationFrame(tick); });
-      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hold.addEventListener(ev, () => { if (holdRaf) stop(); });
-      hold.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !holdRaf && !hold.disabled) { holdT = performance.now(); holdRaf = requestAnimationFrame(tick); } });
-      hold.addEventListener('keyup', () => { if (holdRaf) stop(); });
+      // Einmal antippen reicht: der Kessel lädt sich selbst auf (kein Gedrückthalten – auf dem iPhone öffnet das sonst das Kopier-Menü)
+      const go = (e) => { e?.preventDefault?.(); if (hold.disabled || holdRaf) return; holdT = performance.now(); try { navigator.vibrate?.(10); } catch { /* egal */ } holdRaf = requestAnimationFrame(tick); };
+      hold.addEventListener('click', go);
+      hold.addEventListener('contextmenu', (e) => e.preventDefault());
     }
   }
   function renderLab(s) {
