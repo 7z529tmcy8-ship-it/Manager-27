@@ -21,6 +21,7 @@ export const SHIPPING = {
   kurier: { name: 'Kurier', cost: 6, days: 1, risk: 1.0, text: 'Ein Fahrer bringt die Pakete – schnell, aber auffällig.' },
   box: { name: 'Paketbox', cost: 3, days: 2, risk: 0.6, text: 'Abholung an Packstationen. Günstig, langsamer.' },
   drohne: { name: 'Express-Drohne', cost: 14, days: 0, risk: 0.45, text: 'Lieferung am selben Tag. Teuer, Kunden lieben es.' },
+  pizza: { name: 'Pizza-Roller', cost: 5, days: 0, risk: 0.55, text: 'Ware im Pizzakarton, ein Roller bringt sie noch am selben Tag. Sieht aus wie eine ganz normale Pizzalieferung.' },
 };
 export const PACKS = [100, 250, 500];
 export const BADGES = { '': 'Kein', neu: 'Neu', best: 'Bestseller', limit: 'Limitiert' };
@@ -71,7 +72,7 @@ export function shopEstimate(s) {
     const p = productOf(s, id), attract = Math.pow(1 / Math.max(0.3, p.price * (1 - p.discount / 100) * (1 - (sh.code?.pct ?? 0) / 100)), 1.7);
     conv += 0.06 * attract * (p.badge ? 1.08 : 1); avgPrice += salePrice(s, id);
   }
-  if (live.length) { conv = Math.min(0.32, conv / live.length * (0.6 + sh.rating / 5 * 0.6) * (sh.ship === 'drohne' ? 1.25 : sh.ship === 'box' ? 0.9 : 1)); avgPrice /= live.length; }
+  if (live.length) { conv = Math.min(0.32, conv / live.length * (0.6 + sh.rating / 5 * 0.6) * (sh.ship === 'drohne' ? 1.25 : sh.ship === 'pizza' ? 1.12 : sh.ship === 'box' ? 0.9 : 1)); avgPrice /= live.length; }
   conv *= 1 + (loyal(sh).conv ?? 0);
   const orders = visitors * conv, packs = orders * 4.2 * (1 + (loyal(sh).big ?? 0) * Math.min(0.5, (sh.regulars ?? 0) / Math.max(1, sh.customers ?? 1)));
   const ship = SHIPPING[sh.ship];
@@ -145,7 +146,7 @@ export function shopHour(s) {
       // Bewertung: Qualität, Wartezeit und Preis
       if (rand(s) < 0.45) {
         const wait = (s.day * 24 + s.hour - o.t) / 24, p = productOf(s, o.product);
-        let stars = 2.6 + s.quality / 100 * 2.4 - Math.max(0, wait - 1.5) * 0.7 - Math.max(0, p.price - 1.1) * 1.6 + (o.ship === 'drohne' ? 0.4 : 0) + (rand(s) - 0.5) * 1.2;
+        let stars = 2.6 + s.quality / 100 * 2.4 - Math.max(0, wait - 1.5) * 0.7 - Math.max(0, p.price - 1.1) * 1.6 + (o.ship === 'drohne' ? 0.4 : o.ship === 'pizza' ? 0.3 : 0) + (rand(s) - 0.5) * 1.2;
         stars = Math.max(1, Math.min(5, Math.round(stars)));
         const texts = { 5: ['Top Qualität, schnell da!', 'Wie immer perfekt.', 'Bester Shop im Rif.'], 4: ['Gute Ware, gerne wieder.', 'Passt, Lieferung ok.'], 3: ['Geht so, etwas teuer.', 'Okay, aber hat gedauert.'], 2: ['Zu lange gewartet.', 'Qualität war schon besser.'], 1: ['Nie wieder.', 'Kam viel zu spät an.'] };
         sh.reviews.unshift({ who: o.who, stars, text: texts[stars][Math.floor(rand(s) * texts[stars].length)], product: o.product, day: s.day });

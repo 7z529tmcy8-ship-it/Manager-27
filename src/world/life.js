@@ -385,6 +385,7 @@ export function createLife(mats, scene, world) {
   const VAN_ROUTE = [[-57, 26], [-47, 26], [-46, 0], [-30, -4], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
   const truckGeo = (() => { const b = new VB(); M.truck(b, 0xd8a040, 0x9a7a58); return b; })();
   const TRUCK_ROUTE = [[-22, -40], [-22, -12], [-28, -5], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
+  const pizzaGeo = (() => { const b = new VB(); M.pizzaScooter(b); return b; })();
   const planeGeo = (() => { const b = new VB(); M.cargoPlane(b, 0x2f5fa8); return b; })();
   function ship(mode, max = 1) {
     if (mode === 'heli') {
@@ -405,7 +406,13 @@ export function createLife(mats, scene, world) {
       couriers.push({ g, truck: true, drone: false, route: TRUCK_ROUTE, seg: 0, t: 0, dir: 1, speed: 7, lane: 1.4, pause: 0 });
       return;
     }
-    const vans = couriers.filter((c) => !c.drone && !c.truck).length, drones = couriers.filter((c) => c.drone).length;
+    if (mode === 'pizza') {
+      if (couriers.filter((c) => c.pizza).length >= 4) return;
+      const g = pizzaGeo.build(mats); root.add(g);
+      couriers.push({ g, pizza: true, drone: false, route: VAN_ROUTE, seg: 0, t: 0, dir: 1, speed: 11, lane: 0.8 + Math.random() * 0.5, pause: 0 });
+      return;
+    }
+    const vans = couriers.filter((c) => !c.drone && !c.truck && !c.pizza).length, drones = couriers.filter((c) => c.drone).length;
     if (mode === 'drohne') {
       if (drones >= 5) return;
       const g = droneGeo.build(mats); root.add(g);

@@ -365,7 +365,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -554,6 +554,12 @@ export function createFarm(mats, root) {
       b.box(-6, 0, 11, 8, 3, 5, 0x8a6440);
       for (let k = 0; k < 6 + L * 3; k++) b.box(-9 + (k % 4) * 2.2, 3 + Math.floor(k / 4) * 1.6, 11 + (k % 2) * 1.2 - 0.6, 1.8, 1.5, 1.8, k % 3 ? 0xc8a070 : 0xb89060);
       if (L >= 1) { b.at(p.x + 7, Y, p.z - 3, Math.PI / 2); M.pickup(b, 0xf2f2f2); }
+      // Pizza-Versand: Roller vor dem Versandhaus, Kartonstapel und Schild
+      if (s.shop.ship === 'pizza') {
+        for (let k = 0; k < 3; k++) { b.at(p.x - 2 + k * 1.3, Y, p.z - 6.5, Math.PI); M.pizzaScooter(b, false); }
+        b.at(p.x - 7.5, Y, p.z - 5, 0.2); M.pizzaBoxes(b, 6); b.at(p.x - 6.4, Y, p.z - 6.2, -0.3); M.pizzaBoxes(b, 4);
+        b.at(0, 0, 0, 0, 1); b.boxM(p.x + 3.5, Y, p.z - 6.6, 0.15, 2.6, 0.15, 0x3a3a3a); b.boxM(p.x + 3.5, Y + 2.6, p.z - 6.6, 1.8, 1.2, 0.15, 0xd8382a); b.boxM(p.x + 3.5, Y + 2.9, p.z - 6.7, 0.9, 0.6, 0.05, 0xf0c040, 'e');
+      }
       // Ausbaustufen 4–9
       if (L >= 4) { b.boxM(p.x - 6.5, Y, p.z, 3, 3.2, 4, 0xd8ccb0); b.boxM(p.x - 6.5, Y + 3.2, p.z, 3.3, 0.25, 4.3, 0x8a6440);
         b.boxM(p.x - 1, Y + 0.7, p.z - 3.2, 11, 0.25, 0.9, 0x3a3a3a); for (let x = p.x - 6; x <= p.x + 4; x += 2) { b.boxM(x, Y, p.z - 3.2, 0.15, 0.7, 0.8, 0x9a9a92, 'c'); b.boxM(x + 0.8, Y + 0.95, p.z - 3.2, 0.6, 0.45, 0.6, 0xc8a070); } }

@@ -413,3 +413,19 @@ export function jungleTree(b, h = 34, seed = 1) {
 export function fern(b, seed = 1) {
   for (let i = 0; i < 7; i++) { const a = i * 0.9 + seed; b.box(Math.sin(a) * 2, 0.6, Math.cos(a) * 2, 1.4, 0.5, 6, [0x3aa040, 0x48b04a][i % 2], 'm', { tilt: -0.5, yaw: a }); }
 }
+/** Pizza-Roller mit Fahrer und Warmhaltebox (Nase nach +z) */
+export function pizzaScooter(b, rider = true) {
+  b.box(0, 1.2, 0, 1.8, 0.8, 6, 0xd8382a); b.box(0, 2, 1.6, 1.6, 2.2, 1.4, 0xd8382a);
+  b.box(0, 4.2, 2.4, 3, 0.4, 0.4, 0x2a2a2a); b.box(0, 2.4, -0.6, 1.4, 0.6, 2.6, 0x2a2a2a);
+  for (const z of [2.6, -2.4]) b.box(0, 0, z, 0.8, 2.2, 2.2, 0x1d1d1d);
+  b.box(0, 3.4, 3.2, 0.8, 0.6, 0.3, 0xfff0b0, 'e');
+  // Warmhaltebox mit Pizza-Stück
+  b.box(0, 2.6, -2.6, 3, 3, 3, 0xd8382a); b.box(0, 5.6, -2.6, 3.1, 0.3, 3.1, 0xf2f2f2);
+  b.box(1.56, 3.4, -2.6, 0.1, 1.6, 1.6, 0xf0c040); b.box(1.6, 3.6, -2.6, 0.1, 0.8, 0.8, 0xd8382a);
+  b.box(-1.56, 3.4, -2.6, 0.1, 1.6, 1.6, 0xf0c040); b.box(-1.6, 3.6, -2.6, 0.1, 0.8, 0.8, 0xd8382a);
+  if (rider) { b.box(0, 2.6, -0.4, 1.6, 3, 1.2, 0xf2f2f2); b.box(0, 5.6, -0.2, 1.4, 1.4, 1.4, 0xd8382a); b.box(0, 5.6, 0.4, 1, 0.6, 0.3, 0x22303f, 'g'); }
+}
+/** Stapel Pizzakartons */
+export function pizzaBoxes(b, n = 5) {
+  for (let i = 0; i < n; i++) { b.box(0, i * 0.7, 0, 3.4, 0.65, 3.4, 0xe8d8b8); b.box(0, i * 0.7 + 0.66, 0, 1.6, 0.05, 1.6, 0xd8382a); }
+}
