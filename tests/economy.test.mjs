@@ -455,3 +455,20 @@ test('Welten: Stufen-Grenzen, Weiterziehen mit Startgeld', async () => {
   assert.equal(E.buyResidenz(n).ok, true, 'Welt 2: Residenz geht');
   n.world = 4; assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
 });
+
+test('Koka: erst ab Welt 3, auf normalen Feldern, eigene Mischungen, Koka-Tee im Shop', async () => {
+  const D = await import('../src/sim/data.js'), LAB = await import('../src/sim/lab.js'), SH = await import('../src/sim/shop.js');
+  const s = E.newGame(97); s.cash = 1e9; s.reputation = 100;
+  const k = D.STRAINS.find((x) => x.crop === 'koka');
+  const r1 = E.unlockStrain(s, k.id); assert.equal(r1.ok, false); assert.match(r1.why, /Welt 3/);
+  s.world = 2; assert.equal(E.unlockStrain(s, k.id).ok, true);
+  assert.equal(E.plantStrain(s, 0, k.id).ok, true); assert.equal(s.fields[0].strain, k.id);
+  const y0 = s.inventory; for (let h = 0; h < 24 * 8; h++) E.tickHour(s); assert.ok(s.today.harvestKg >= 0 && s.inventory >= 0);
+  assert.ok(SH.listable(s).includes(k.id)); assert.match(SH.productName(k.id), /^Koka-Tee/);
+  // Mischkessel: Koka nicht mit Hanf, Koka mit Koka ergibt Koka
+  LAB.buildRoom(s);
+  const bad = LAB.mixStrains(s, ['beldia', k.id]); assert.equal(bad.ok, false);
+  const k2 = D.STRAINS.filter((x) => x.crop === 'koka')[1]; E.unlockStrain(s, k2.id);
+  let made = null; for (let i = 0; i < 30 && !made; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, [k.id, k2.id]); if (r.ok && !r.junk) made = r.strain; }
+  assert.ok(made, 'eine Koka-Mischung entsteht'); assert.equal(made.crop, 'koka'); assert.match(made.name, /^Koka /);
+});

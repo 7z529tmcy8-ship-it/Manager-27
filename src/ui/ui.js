@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, WORLDS, worldOf, worldFor, allowedLevel, worldLabel } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -196,6 +196,8 @@ export function createUI(api) {
     if (a === 'fleet') return g(FLEET_LEVELS.length, (s.fleet?.level ?? 0) + 1);
     if (a === 'brand') return g(BRAND_LEVELS.length - 1, (s.brand?.level ?? 0) + 1);
     if (a === 'room') return g(LAB.ROOMS.length - 1, (s.lab?.level ?? 0) + 1);
+    if (a === 'unlock') return strainOf(arg).crop === 'koka' ? need(KOKA_WORLD) : null;
+    if (a === 'plant') return strainOf(String(arg).split(':')[1]).crop === 'koka' ? need(KOKA_WORLD) : null;
     return null;
   }
   /** Gesperrte Kauf-Knöpfe durch „ab Welt X“ ersetzen */
@@ -521,7 +523,8 @@ export function createUI(api) {
           : locked ? `<p class="small warnc">Der Saatgut-Händler verkauft erst ab Ruf ${st.rep}.</p>` : `<button class="btn wide" data-act="unlock" data-arg="${st.id}" data-cost="${st.cost}">Saatgut kaufen · ${dh(st.cost)}</button>`}</div>
         ${(s.custom ?? []).some((c) => c.id === st.id) ? `<button class="btn ghost wide" style="margin-top:8px" data-act="discard" data-arg="${st.id}">Sorte verwerfen</button>` : ''}`;
     }
-    const list = allStrains();
+    const bf0 = bookFilter ?? ((s.custom ?? []).length ? 'eigene' : 'alle');
+    const list = allStrains().filter((x) => (bf0 === 'koka') === (x.crop === 'koka'));
     const have = list.filter((x) => s.strains.includes(x.id)).length;
     // Wert einer Sorte: DH pro Tag und Feld bei deiner aktuellen Qualität und dem Marktpreis
     const val = (st) => Math.round(E.fieldYield(s, { strain: st.id, gh: 0 }) / (CYCLE_DAYS * st.growth) * s.market.price * st.price * (0.7 + s.quality / 100 * 0.6));
@@ -532,7 +535,7 @@ export function createUI(api) {
     const vbar = (v) => `<em class="vbar"><i style="width:${Math.max(6, Math.min(100, v / bestV * 100))}%"></i></em>`;
     const mine = s.custom ?? [];
     const bf = bookFilter ?? (mine.length ? 'eigene' : 'alle');
-    const tabsH = `<div class="seg" style="margin-bottom:8px"><button data-bf="eigene" class="${bf === 'eigene' ? 'on' : ''}">Eigene · ${mine.length}</button><button data-bf="alle" class="${bf === 'alle' ? 'on' : ''}">Alle Sorten</button></div>`;
+    const tabsH = `<div class="seg" style="margin-bottom:8px"><button data-bf="eigene" class="${bf === 'eigene' ? 'on' : ''}">Eigene · ${mine.length}</button><button data-bf="alle" class="${bf === 'alle' ? 'on' : ''}">Hanf</button><button data-bf="koka" class="${bf === 'koka' ? 'on' : ''}">Koka${(s.world ?? 0) < KOKA_WORLD ? ' · ab Welt 3' : ''}</button></div>`;
     const undoH0 = undoList?.length ? `<div class="undo"><span>${undoList.length === 1 ? `„${esc(undoList[0].name)}“ verworfen` : `${undoList.length} Sorten verworfen`}</span><button data-undo>Rückgängig</button></div>` : '';
     const undoH = undoH0 + bestH;
     if (bf === 'eigene') {
@@ -545,7 +548,8 @@ export function createUI(api) {
             ${n === s.fields.length ? '' : `<button class="myplant" data-act="plant" data-arg="all:${st.id}" title="Auf allen Feldern pflanzen">Pflanzen</button>`}
             <button class="mydel" data-del="${st.id}" ${planted ? 'disabled title="Wächst gerade"' : 'title="Verwerfen"'} aria-label="Verwerfen">×</button></div>`; }).join('')}</div>` : '<p class="small muted">Noch keine eigenen Sorten. Wirf im Mischkessel ein paar Sorten zusammen.</p>'}`;
     }
-    return tabsH + undoH + `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
+    const kokaH = bf === 'koka' ? `<div class="koka-hero"><b>Koka-Plantage</b><span>Koka-Sträucher wachsen auf deinen normalen Feldern. Die Blätter gehen an den Großhandel, als Koka-Tee in den Online-Shop und mit den Booten ins Ausland.${(s.world ?? 0) < KOKA_WORLD ? ' <em>Freigeschaltet ab Welt 3: Florida-Lagune.</em>' : ''}</span></div>` : '';
+    return tabsH + undoH + kokaH + `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
       <button class="stat lab-btn" style="width:100%;margin-bottom:8px" data-mixopen="1"><span>Untergrund-Labor</span><b>Mischkessel öffnen →</b></button>
       <div class="sgrid">${[...list].sort((a, b) => (s.strains.includes(b.id) - s.strains.includes(a.id)) || val(b) - val(a)).map((st) => {
         const own = s.strains.includes(st.id), locked = !own && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
@@ -892,7 +896,7 @@ export function createUI(api) {
         const T = PLOT_TYPES[o.type], next = T.levels[o.level];
         h += `<div class="impact"><div class="full"><span>Gebäude</span><b>${T.name} ${dots(o.level, T.levels.length)}</b></div><div class="full"><span>Jetzt</span><b>${T.effect(T.levels[o.level - 1])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${next.look ? `Neu: ${next.look} · ` : ''}${T.effect(next)}</b></div>` : ''}
           ${o.type === 'farm' ? `<div class="full"><span>Lieferung pro Tag</span><b>${Math.round(E.plotFarmKg(s, d.id))} kg</b></div>` : ''}</div>`;
-        if (o.type === 'farm') h += `<div class="sec">Sorte auf der Außenfarm</div><select class="sel" data-pstrain="${d.id}">${[...s.strains, ...(s.custom ?? []).map((c) => c.id)].filter((v, i, a) => a.indexOf(v) === i).map((id) => `<option value="${id}" ${id === o.strain ? 'selected' : ''}>${esc(strainOf(id).name)}</option>`).join('')}</select>`;
+        if (o.type === 'farm') h += `<div class="sec">Sorte auf der Außenfarm</div><select class="sel" data-pstrain="${d.id}">${[...s.strains, ...(s.custom ?? []).map((c) => c.id)].filter((v, i, a) => a.indexOf(v) === i && strainOf(v).crop !== 'koka').map((id) => `<option value="${id}" ${id === o.strain ? 'selected' : ''}>${esc(strainOf(id).name)}</option>`).join('')}</select>`;
         h += next ? `<button class="btn wide" style="margin-top:10px" data-act="pbuild" data-arg="${d.id}:" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>';
       }
       body.innerHTML = h;

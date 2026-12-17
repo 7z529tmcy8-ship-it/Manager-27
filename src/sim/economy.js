@@ -443,6 +443,7 @@ export function buildGreenhouse(s, i) {
 export function unlockStrain(s, id) {
   const st = STRAINS.find((x) => x.id === id);
   if (!st || s.strains.includes(id)) return { ok: false };
+  if (st.crop === 'koka') { const g = needWorld(s, 2); if (g) return g; }
   if (s.reputation < st.rep) return { ok: false, why: `Der Saatgut-Händler verlangt Ruf ${st.rep}.` };
   if (freeCash(s) < st.cost) return { ok: false, why: `Zu wenig freies Geld (${st.cost.toLocaleString('de-DE')} DH).` };
   pay(s, st.cost, 'kaeufe'); s.strains.push(id);
@@ -452,6 +453,7 @@ export function unlockStrain(s, id) {
 /** Sorte auf einem Feld (oder allen) wechseln: Feld wird neu bepflanzt, Wachstum beginnt von vorn */
 export function plantStrain(s, idx, id) {
   if (!s.strains.includes(id)) return { ok: false, why: 'Diese Sorte hast du noch nicht.' };
+  if (strainOf(id).crop === 'koka') { const g = needWorld(s, 2); if (g) return g; }
   const list = idx === 'all' ? s.fields : [s.fields[idx]].filter(Boolean);
   let n = 0;
   for (const f of list) if (f.strain !== id) { f.strain = id; f.stage = 0; n++; }

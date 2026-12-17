@@ -192,6 +192,7 @@ export function mixStrains(s, ids) {
   if (ids.length > MIX_MAX) return { ok: false, why: `Höchstens ${MIX_MAX} Sachen passen in den Kessel.` };
   if (its.some((x) => !x)) return { ok: false, why: 'Unbekanntes Zeug.' };
   if (sIds.some((id) => !s.strains.includes(id))) return { ok: false, why: 'Nur eigene Sorten können gemischt werden.' };
+  { const kinds = new Set(sIds.map((id) => strainOf(id).crop === 'koka')); if (kinds.size > 1) return { ok: false, why: 'Koka nur mit Koka mischen – Hanf und Koka vertragen sich nicht im Kessel.' }; }
   if (mixReadyIn(s) > 0) return { ok: false, why: `Der Kessel kühlt noch ${mixReadyIn(s)} h ab.` };
   if ((s.custom?.length ?? 0) >= MAX_CUSTOM) return { ok: false, why: `Dein Sortenbuch ist voll (${MAX_CUSTOM} eigene Sorten). Verwirf eine im Sortenbuch.` };
   lab.mixReady = absHour(s) + mixCooldown(s);
@@ -228,7 +229,7 @@ export function mixStrains(s, ids) {
   let name = '';
   for (let k = 0; k < 30 && (!name || [...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)); k++) name = `${NAME_A[Math.floor(rand(s) * NAME_A.length)]} ${mut ? MUTATIONS[mut].name.replace(/blüte|wuchs|könig|pflanze/i, '') || NAME_B[0] : NAME_B[Math.floor(rand(s) * NAME_B.length)]}`;
   if ([...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)) name += ` ${lab.made + 2}`;
-  st = { ...st, id: `m${Date.now().toString(36)}${Math.floor(rand(s) * 1e4)}`, name, rarity, mutation: mut, cost: 0, rep: 0,
+  st = { ...st, ...(P[0].crop === 'koka' ? { crop: 'koka', frost: 0 } : {}), id: `m${Date.now().toString(36)}${Math.floor(rand(s) * 1e4)}`, name: P[0].crop === 'koka' ? `Koka ${name}` : name, rarity, mutation: mut, cost: 0, rep: 0,
     origin: `Mischkessel · ${[...new Set([...P.map((p) => p.name), ...its.map((x) => x.name)])].slice(0, 3).join(' + ')}${distinct > 3 ? ' …' : ''}`,
     text: mut ? `${MUTATIONS[mut].name}: ${MUTATIONS[mut].text}` : `Aus dem Mischkessel: ${[...new Set([...P.map((p) => p.name), ...its.map((x) => x.name)])].join(', ')}.` };
   s.custom = [...(s.custom ?? []), st]; setCustom(s.custom); s.strains.push(st.id); lab.made++;

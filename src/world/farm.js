@@ -56,6 +56,16 @@ export function createFarm(mats, root) {
   const hb = new VB(); hb.at(0, 0, 0, 0, 1);
   for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [0.1, 1.55, 0.02]]) hb.box(x, y, z, 0.07, 0.07, 0.07, 0xff8a3a);
   const hairGeo = hb.geometry();
+  // Koka-Strauch: runder, dichter Busch mit kleinen ovalen Blättern, rote Beeren als eigene Instanzen
+  const kb = new VB(); kb.at(0, 0, 0, 0, 1);
+  kb.box(0, 0, 0, 0.12, 0.35, 0.12, 0x8a7a6a); kb.box(0.12, 0.1, 0.05, 0.08, 0.3, 0.08, 0x8a7a6a, 'm', { tilt: 0.4, yaw: 1.2 }); kb.box(-0.1, 0.1, -0.05, 0.08, 0.3, 0.08, 0x8a7a6a, 'm', { tilt: 0.4, yaw: -2 });
+  for (const [x, y, z, w, h, d, c] of [[0, 0.22, 0, 0.95, 0.3, 0.9, 0xa8a8a8], [0, 0.45, 0, 1.1, 0.35, 1.05, 0xc0c0c0], [0.12, 0.75, -0.08, 0.85, 0.3, 0.8, 0xd8d8d8], [-0.18, 0.72, 0.14, 0.62, 0.3, 0.6, 0xcccccc], [0.02, 0.98, 0.02, 0.5, 0.2, 0.5, 0xf0f0f0]]) kb.box(x, y, z, w, h, d, c);
+  for (let k = 0; k < 14; k++) { const a = k * 0.9 + (k % 2) * 0.3, rr = 0.5 + (k % 3) * 0.05, y = 0.3 + (k % 5) * 0.16; kb.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.18, 0.04, 0.3, k % 2 ? 0xf4f4f4 : 0xd8d8d8, 'm', { tilt: 0.55, yaw: a }); }
+  for (let k = 0; k < 6; k++) { const a = k * 1.05; kb.box(Math.sin(a) * 0.22, 1.12, Math.cos(a) * 0.22, 0.14, 0.04, 0.24, 0xffffff, 'm', { tilt: -0.35, yaw: a }); }
+  const kokaGeo = kb.geometry();
+  const kbb = new VB(); kbb.at(0, 0, 0, 0, 1);
+  for (let k = 0; k < 16; k++) { const a = k * 2.399, y = 0.38 + (k % 5) * 0.15, rr = 0.5 + 0.12 * Math.sin(y * 3) - (y > 0.9 ? 0.2 : 0); kbb.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.13, 0.13, 0.13, 0xffffff); }
+  const kokaBerryGeo = kbb.geometry();
   const plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const budMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
   const hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
@@ -68,6 +78,8 @@ export function createFarm(mats, root) {
   }
   const mk = (geo, mat, shadow) => { const m = new THREE.InstancedMesh(geo, mat, total); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
   const plants = mk(plantGeo, plantMat, true), buds = mk(budGeo, budMat, true), hairs = mk(hairGeo, hairMat, false);
+  const kokas = mk(kokaGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.02 }), true), berries = mk(kokaBerryGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), false);
+  { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let k = 0; k < total; k++) { kokas.setMatrixAt(k, z); berries.setMatrixAt(k, z); } }
   const tmp = new THREE.Object3D(), tint = new THREE.Color(), tint2 = new THREE.Color();
   const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -91,7 +103,7 @@ export function createFarm(mats, root) {
     // Nur bepflanzte Felder bekommen Instanzen – der Rest wird gar nicht gezeichnet
     dynOff.fill(-1); let n = 0;
     for (let f = 0; f < s.fields.length; f++) { const ri = fToR[f]; if (ri >= 0) { dynOff[ri] = n; n += plantsPerField[ri].length; } }
-    for (const m of [plants, buds, hairs]) m.count = n;
+    for (const m of [plants, buds, hairs, kokas, berries]) m.count = n;
   }
   const riOf = (s, f) => { maps(s); return fToR[f]; };
   function drawField(s, ri, time, ov) {
@@ -130,10 +142,19 @@ export function createFarm(mats, root) {
       const b = look.bud, bj = 0.92 + v * 0.16;
       tint2.setRGB(Math.min(1, b[0] * bj), Math.min(1, b[1] * bj), Math.min(1, b[2] * bj)).convertSRGBToLinear();
       buds.setColorAt(k, tint2);
+      // Koka: Strauch statt Hanf – Hanf-Teile verstecken, Busch und Beeren zeigen
+      if (look.crop === 'koka') {
+        tmp.position.set(pts[i][0], Y + lift, pts[i][1]); tmp.rotation.set(0, v * 6, Math.sin(time * 1.1 + pts[i][0] * 0.4) * 0.03 * g);
+        const kw = show ? (0.6 + g * 0.5) * look.w : 0.001, kh = show ? Math.min(sy, 1.9) * 1.05 + 0.05 : 0.001;
+        tmp.scale.set(kw, kh, kw); tmp.updateMatrix(); kokas.setMatrixAt(k, tmp.matrix);
+        tmp.scale.set(bloom > 0.05 ? kw : 0.001, bloom > 0.05 ? kh : 0.001, bloom > 0.05 ? kw : 0.001); tmp.updateMatrix(); berries.setMatrixAt(k, tmp.matrix);
+        kokas.setColorAt(k, tint); berries.setColorAt(k, tint2.setRGB(look.bud[0] * (0.4 + bloom * 0.6), look.bud[1] * (0.4 + bloom * 0.6) + (1 - bloom) * 0.3, look.bud[2] * (0.4 + bloom * 0.6)).convertSRGBToLinear());
+        tmp.scale.set(0.001, 0.001, 0.001); tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix); buds.setMatrixAt(k, tmp.matrix); hairs.setMatrixAt(k, tmp.matrix);
+      } else { tmp.scale.set(0.001, 0.001, 0.001); tmp.updateMatrix(); kokas.setMatrixAt(k, tmp.matrix); berries.setMatrixAt(k, tmp.matrix); }
     }
   }
   function flush() {
-    for (const m of [plants, buds, hairs]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const m of [plants, buds, hairs, kokas, berries]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   let plotPlants = null;
   /** Außenfarm-Pflanzen: Stadium folgt der Uhr (0 direkt nach der Lieferung um 16 Uhr, reif kurz davor) */
@@ -365,7 +386,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -407,6 +428,22 @@ export function createFarm(mats, root) {
     }
     // Schmuggel-Bucht westlich der Residenz
     { const b = new VB(), L = s.fleet?.level ?? 0; buildFleetStatic(b, L); pickGroup(b, { kind: 'fleet' }); fleetDyn = buildFleetBoats(L, mats); built.add(fleetDyn.group); }
+    // Koka-Trockenplatz: Planen mit ausgebreiteten Blättern, Körbe, Schutzdach
+    if (s.fields.some((f) => strainOf(f.strain).crop === 'koka')) {
+      const b = new VB(), x = -60.5, z = -6.5;
+      for (const [dx, col] of [[-1.9, 0x2f6fc0], [1.9, 0x3a8a8a]]) {
+        b.boxM(x + dx, Y, z, 3.4, 0.05, 5.2, col);
+        for (let k = 0; k < 46; k++) { const lx = x + dx + (rnd(k, dx) - 0.5) * 3, lz = z + (rnd(dx, k) - 0.5) * 4.8; b.boxM(lx, Y + 0.05, lz, 0.22, 0.03, 0.32, [0x4a9a3a, 0x5aac42, 0x6ab84a, 0x3f8a32][k % 4]); }
+      }
+      // Kleiner Unterstand mit Wellblechdach über den Körben, daneben ein Rechen
+      const sx = x - 1, sz = z - 5;
+      for (const [px, pz] of [[-1.7, -1], [1.7, -1], [-1.7, 1], [1.7, 1]]) b.boxM(sx + px, Y, sz + pz, 0.18, 2.4, 0.18, 0x7a5a3a);
+      b.boxM(sx, Y + 2.4, sz, 3.8, 0.1, 2.6, 0xa8b0b8, 'c'); for (let k = -1; k <= 1; k++) b.boxM(sx + k * 1.2, Y + 2.52, sz, 0.08, 0.05, 2.6, 0x8a9098, 'c');
+      for (const [bx, bz] of [[sx - 1, sz], [sx, sz], [sx + 1, sz - 0.2]]) { b.boxM(bx, Y, bz, 0.8, 0.7, 0.8, 0xa8844a); b.boxM(bx, Y + 0.7, bz, 0.7, 0.15, 0.7, 0x5aac42); }
+      b.boxM(sx + 2.6, Y, sz, 0.8, 1, 1, 0x8a6440); b.boxM(sx + 2.6, Y + 1, sz, 0.7, 0.12, 0.9, 0x6ab84a);
+      b.boxM(x, Y + 0.05, z + 2.9, 0.08, 0.06, 2.2, 0x8a6440);
+      pickGroup(b, { kind: 'building', id: 'trockner' });
+    }
     // Hasch-Linien: Ausstellungspaletten an der Presse
     if ((u.presse ?? 0) > 0 && (s.hashLines ?? []).length) { const b = new VB(); hashDisplay(b, s.hashLines, BRAND_AT.hash.x, Y, BRAND_AT.hash.z); pickGroup(b, { kind: 'building', id: 'presse' }); }
     // Unverkauftes Land: Wildwuchs, Grenzpflöcke, Verkaufsschild

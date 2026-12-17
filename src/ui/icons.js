@@ -126,6 +126,12 @@ export function strainIcon(st, size = 28, locked = false) {
   if (cache.has(k)) return cache.get(k);
   const hexOf = (c, f) => '#' + c.map((v) => Math.min(255, Math.round(v * 255 * f)).toString(16).padStart(2, '0')).join('');
   const leaf = (f) => (locked ? '#2a3348' : hexOf(st.late ?? st.tint, f)), bud = (f) => (locked ? '#323c54' : hexOf(st.bud, f));
+  if (st.crop === 'koka') {
+    const v = [...box(0, 0, 0, 2, 0, 2, locked ? '#1d2433' : '#8a5a38'), [1, 1, 1, locked ? '#2a3348' : '#6a5a48']];
+    for (const [x, y, z] of [[0, 2, 0], [1, 2, 0], [2, 2, 0], [0, 2, 1], [1, 2, 1], [2, 2, 1], [0, 2, 2], [1, 2, 2], [2, 2, 2], [0, 3, 1], [1, 3, 0], [1, 3, 1], [2, 3, 1], [1, 3, 2], [1, 4, 1]]) v.push([x, y, z, leaf(0.78 + y * 0.07 + ((x + z) % 2) * 0.06)]);
+    if (!locked) v.push([2, 3, 2, bud(1)], [0, 3, 2, bud(0.9)], [0, 3, 0, bud(0.95)]);
+    const svg = render(v, size); cache.set(k, svg); return svg;
+  }
   const H = st.h > 1.15 ? 6 : st.h < 0.9 ? 4 : 5, wide = st.w > 1.12;
   const v = [...box(0, 0, 0, 2, 0, 2, locked ? '#1d2433' : '#8a5a38'), [1, 1, 1, locked ? '#2a3348' : '#5a4a2a']];
   for (let y = 2; y < H; y++) {

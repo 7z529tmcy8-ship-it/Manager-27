@@ -351,6 +351,15 @@ export function helicopter(b) {
 export function plantModel(b, st, stage = 1, locked = false) {
   const g = 0.12 + Math.min(1, stage * 1.05) * 1.35, H = g * st.h, W = (0.55 + g * 0.55) * st.w;
   const mul = (c, f) => { const r = Math.min(255, Math.round(c[0] * 255 * f)), gg = Math.min(255, Math.round(c[1] * 255 * f)), bl = Math.min(255, Math.round(c[2] * 255 * f)); return (r << 16) | (gg << 8) | bl; };
+  if (st.crop === 'koka') {
+    // Koka-Strauch: runder Busch, kleine ovale Blätter, rote Beeren
+    const leaf = (f) => (locked ? 0x1d2433 : mul(st.tint, f)), K2 = Math.min(1.9, H) * 0.85, KW = (0.6 + g * 0.5) * st.w;
+    b.box(0, 0, 0, 0.12 * KW, 0.35 * K2, 0.12 * KW, locked ? 0x1d2433 : 0x6a5a48);
+    for (const [x, y, z, w, h, d, f] of [[0, 0.22, 0, 0.95, 0.3, 0.9, 0.7], [0, 0.45, 0, 1.1, 0.35, 1.05, 0.82], [0.12, 0.75, -0.08, 0.85, 0.3, 0.8, 0.95], [-0.18, 0.72, 0.14, 0.62, 0.3, 0.6, 0.9], [0.02, 0.98, 0.02, 0.5, 0.2, 0.5, 1.05]]) b.box(x * KW, y * K2, z * KW, w * KW, h * K2, d * KW, leaf(f));
+    for (let k = 0; k < 10; k++) { const a = k * 0.63 + (k % 2) * 0.3, rr = 0.52 + (k % 3) * 0.04; b.box(Math.sin(a) * rr * KW, (0.35 + (k % 4) * 0.17) * K2, Math.cos(a) * rr * KW, 0.16 * KW, 0.04, 0.26 * KW, leaf(k % 2 ? 1 : 0.88), 'm', { tilt: 0.5, yaw: a }); }
+    if (stage > 0.45 && !locked) for (const [x, y, z] of [[0.5, 0.55, 0.12], [-0.48, 0.5, -0.2], [0.18, 0.86, 0.42], [-0.22, 0.9, -0.38], [0.36, 0.42, -0.42], [-0.3, 0.4, 0.44], [0.05, 1.08, 0.18], [0.55, 0.78, -0.1]]) b.box(x * KW, y * K2, z * KW, 0.09 * KW, 0.09 * K2, 0.09 * KW, mul(st.bud, 1));
+    return;
+  }
   const late = st.late && stage > 0.7 ? st.late : st.tint;
   const leaf = (f) => (locked ? 0x1d2433 : mul(late, f)), bud = (f) => (locked ? 0x262f44 : mul(st.bud, f));
   b.box(0, 0, 0, 0.18 * W, 0.5 * H, 0.18 * W, locked ? 0x1d2433 : 0x6a5a3a);

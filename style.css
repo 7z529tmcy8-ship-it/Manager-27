@@ -506,3 +506,7 @@ canvas.chart { width: 100%; height: 110px; display: block; background: var(--car
 button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .mix-chips { touch-action: manipulation; }
 .mix-go { position: sticky; bottom: -14px; z-index: 3; padding: 10px 0 22px; margin-bottom: -14px; background: linear-gradient(to top, var(--bg) 78%, transparent); }
+/* Koka im Sortenbuch */
+.koka-hero { margin: 0 0 10px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(70,170,80,.28), rgba(200,40,40,.18) 70%, rgba(20,26,42,.9)); border: 1px solid rgba(110,200,110,.35); }
+.koka-hero b { display: block; font-size: 1.05rem; color: #9de08a; margin-bottom: 3px; }
+.koka-hero span { font-size: .8rem; color: #c8d4e0; } .koka-hero em { font-style: normal; color: #ffb84a; }

@@ -405,6 +405,7 @@ export const RARITY = {
 };
 const S = (id, name, origin, rarity, [growth, yld, price, attn, care], [cost, rep], tint, bud, late, h, w, frost, text) =>
   ({ id, name, origin, rarity, growth, yield: yld, price, attn, care, cost, rep, tint, bud, late, h, w, frost, text });
+const K = (id, name, origin, rarity, stats, price, tint, berry, h, w, text) => ({ ...S(id, name, origin, rarity, stats, price, tint, berry, null, h, w, 0, text), crop: 'koka' });
 export const STRAINS = [
   S('beldia', 'Beldia', 'Marokkanische Landsorte', 'gewoehnlich', [1.0, 1.0, 0.9, 0.8, 20], [0, 0], [0.38, 0.66, 0.22], [0.8, 0.84, 0.5], null, 1.0, 1.0, 0.2,
     'Die alte Pflanze des Rif. Locker gewachsen, genügsam und unauffällig.'),
@@ -452,8 +453,24 @@ export const STRAINS = [
     'Weiß wie Zuckerguss. Nur mit Top-Qualität rentabel.'),
   S('gelato', 'Gelato', 'Hybride', 'legendaer', [1.15, 0.95, 1.8, 1.1, 70], [26000, 55], [0.34, 0.5, 0.3], [0.82, 0.56, 0.88], [0.5, 0.32, 0.52], 0.95, 1.1, 0.8,
     'Die teuerste Sorte im Rif. Lila Blüten mit weißem Frost.'),
+  // ---------- Koka: Sträucher statt Hanf, ab Welt 3 (Florida). Werden als Blätter und Koka-Tee verkauft. ----------
+  K('k_anden', 'Anden-Grün', 'Koka · Hochland-Strauch', 'gewoehnlich', [1.0, 1.2, 1.15, 1.05, 25], [120000, 30], [0.3, 0.62, 0.22], [0.86, 0.16, 0.12], 0.95, 1.15,
+    'Robuster Strauch mit hellgrünen, glänzenden Blättern. Der Einstieg in den Koka-Anbau.'),
+  K('k_yungas', 'Yungas-Rot', 'Koka · Talsorte', 'selten', [0.95, 1.1, 1.35, 1.1, 35], [400000, 40], [0.24, 0.54, 0.2], [0.98, 0.12, 0.1], 1.05, 1.1,
+    'Trägt besonders viele leuchtend rote Beeren. Bringt gutes Geld.'),
+  K('k_nebel', 'Nebelwald', 'Koka · Bergsorte', 'selten', [1.15, 1.05, 1.45, 0.95, 40], [650000, 45], [0.16, 0.42, 0.2], [0.78, 0.18, 0.2], 1.3, 1.0,
+    'Hoch und dunkelgrün, wächst langsam im Nebel. Fällt wenig auf.'),
+  K('k_inka', 'Inka-Gold', 'Koka · Tempelsorte', 'episch', [1.0, 1.05, 1.7, 1.15, 50], [1500000, 55], [0.5, 0.64, 0.2], [1.0, 0.62, 0.12], 1.0, 1.2,
+    'Goldgrüne Blätter und orange Beeren. Sehr begehrt bei Teehändlern.'),
+  K('k_condor', 'Kondorblatt', 'Koka · Hangsorte', 'episch', [0.9, 1.35, 1.55, 1.15, 50], [2500000, 60], [0.22, 0.58, 0.3], [0.9, 0.2, 0.3], 1.15, 1.3,
+    'Breite Büsche mit riesigen Blättern. Der Ertragskönig.'),
+  K('k_sonne', 'Sonnentempel', 'Koka · Legende der Anden', 'legendaer', [1.05, 1.15, 2.0, 1.2, 65], [6000000, 70], [0.34, 0.66, 0.28], [1.0, 0.85, 0.3], 1.1, 1.2,
+    'Ein Strauch wie aus einer Sage. Die teuersten Blätter, die es gibt.'),
 ];
 export const START_STRAINS = ['beldia', 'khardala', 'skunk1'];
+/** Koka ist ab dieser Welt (Index) anbaubar */
+export const KOKA_WORLD = 2;
+export const isKoka = (st) => st?.crop === 'koka';
 /** Eigene Kreuzungen (aus dem Spielstand, beim Laden gesetzt) */
 export const CUSTOM = [];
 export const allStrains = () => [...STRAINS, ...CUSTOM];

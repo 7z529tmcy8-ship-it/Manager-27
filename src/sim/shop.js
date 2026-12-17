@@ -50,7 +50,7 @@ export function productOf(s, id) {
 }
 export const isHash = (id) => id === HASCH || String(id).startsWith(HASCH + ':');
 export const hashLineOf = (id) => HASH_LINES[String(id).split(':')[1]] ?? null;
-export const productName = (id) => (id === HASCH ? 'Hasch-Platte' : isHash(id) ? (hashLineOf(id)?.name ?? 'Hasch-Platte') : strainOf(id).name);
+export const productName = (id) => (id === HASCH ? 'Hasch-Platte' : isHash(id) ? (hashLineOf(id)?.name ?? 'Hasch-Platte') : strainOf(id).crop === 'koka' ? `Koka-Tee ${strainOf(id).name.replace(/^Koka /, '')}` : strainOf(id).name);
 /** Richtpreis pro 100 g, an dem Kunden den Preis messen */
 export function refPrice(s, id) {
   const sh = ensureShop(s), m = MODES[sh.mode];
