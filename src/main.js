@@ -8,6 +8,7 @@ import { createLife } from './world/life.js';
 import { PLACES, HALF, setTheme, THEME, THEME_SKY, themeColorMap } from './world/map.js';
 import { setTreeTheme } from './world/models.js';
 import { setColorMap } from './world/voxel.js';
+import { createAtollTraffic } from './world/atoll.js';
 import { createUI } from './ui/ui.js';
 import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
@@ -80,6 +81,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
 if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0 }[THEME]); scene.background.copy(DAY.sky); }
 const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
+const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : null;
 const lab3d = createLab3d(mats);
 let labView = false;
 const life = createLife(mats, scene, world);
@@ -343,6 +345,7 @@ function step(now) {
   updateCamera(dt);
   world.waterMat.userData.time.value = now / 1000;
   life.update(dt, s, sp, cam);
+  atollTraffic?.update(dt, now / 1000);
   plantT -= dt; if (plantT <= 0) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const arrived = farm.update(dt, now / 1000, s, s.hour + Math.min(0.999, acc / HOUR_SEC));
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
@@ -379,4 +382,4 @@ else ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, life, farm, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
