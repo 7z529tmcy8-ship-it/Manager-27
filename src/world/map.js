@@ -4,7 +4,7 @@
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
 export function setTheme(t) {
-  THEME = ['wueste', 'lagune', 'russland', 'tropen'].includes(t) ? t : 'gruen';
+  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll'].includes(t) ? t : 'gruen';
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
 }
 // Farbpaletten der späteren Welten (überschreiben die Grundfarben C)
@@ -15,6 +15,9 @@ const PALETTES = {
   russland: { grass: 0xe6ecf0, redGrass: 0xd4dee6, olive: 0x4a5a4e, field: [0xdfe6ec, 0xd8e0e6, 0xe4eaee, 0xd2dae2, 0xe8eef2], redSoil: 0x5a4a3a, plaza: 0xb8b4ac,
     sand: [0xd8d4c8, 0xd0ccc0], coastSand: 0xb8b4a8, dirt: [0x7a6a5a, 0x726252], mud: 0x5a4a3a, ocean: 0x2a5a7a, shallow: 0x5a8aa0, river: 0x4a7a90,
     adobe: [0x8a5a3a, 0x7a4a2e, 0x9a6a44, 0x6a3e26, 0xa87a50, 0x8a6a4a] },
+  atoll: { grass: 0x5cc24a, redGrass: 0x6ab84a, olive: 0x3a9a40, field: [0x48b034, 0x50b838, 0x58be3c, 0x60c440, 0x68ca44], redSoil: 0x8a5a38, plaza: 0xe8dcc0,
+    sand: [0xfaf3dc, 0xf4ecd0], coastSand: 0xeee2c0, dirt: [0xd8c8a0, 0xd0c098], mud: 0xc8b088, ocean: 0x0f7fb8, shallow: 0x3fe0d0, river: 0x3fe0d0,
+    adobe: [0xf28c8c, 0x8cd2e8, 0xf6d860, 0x9ce0a8, 0xf4b07a, 0xffffff] },
   tropen: { grass: 0x4ab83a, redGrass: 0x5aa83a, olive: 0x2a8a3a, field: [0x3faa2e, 0x47b033, 0x4fb836, 0x57bc3a, 0x5fc23e], redSoil: 0x7a4a2a, plaza: 0xe8d8b8,
     sand: [0xf6ecc8, 0xf8f0d0], coastSand: 0xe8d8a8, dirt: [0xa86a3c, 0xa06236], mud: 0x7a5234, ocean: 0x10a0c0, shallow: 0x40e0d0, river: 0x30b0b0,
     adobe: [0xf4e4c4, 0xe8a868, 0x88c8b8, 0xf0d070, 0xe89090, 0xd8e8f0] },
@@ -27,8 +30,8 @@ export function themeColorMap(t) {
   return m;
 }
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
-export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8 };
-export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a };
+export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8 };
+export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8 };
 export const TILE = 2;            // Meter pro Bodenkachel
 export const N = 280;             // Kacheln je Seite → 560 m
 export const HALF = (N * TILE) / 2;
@@ -122,7 +125,38 @@ export function roadAt(x, z) {
   return null;
 }
 
+// ---------- Welt 6 Karibik-Atoll: jeder Ort wird eine Insel, dazwischen Lagune, außen ein Riff-Ring ----------
+export const ATOLL = { x: -20, z: 0, r: 248 };
+let ISL = null;
+function islandsList() {
+  if (ISL) return ISL;
+  const L = [], add = (x0, z0, x1, z1, m) => L.push([x0, z0, x1, z1, m]);
+  add(FARM.x0, FARM.z0, FARM.x1, FARM.z1, 9);
+  for (const f of FLATS) add(f[0], f[1], f[2], f[3], 6);
+  for (const p of Object.values(PADS)) add(p.x0, p.z0, p.x1, p.z1, 6);
+  for (const g of GREEN_FIELDS) add(g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2, 5);
+  for (const g of OLIVE_GROVES) add(g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2, 4);
+  add(46, -26, 46, -26, 40); add(100, 74, 100, 74, 30);                      // Dorf und Hafenort
+  for (const r of ROADS) for (const p of [r.p[0], r.p[r.p.length - 1]]) add(p[0], p[1], p[0], p[1], 9);   // Inselchen an jedem Straßenende
+  return (ISL = L);
+}
+/** Abstand zur nächsten Insel-Kante (negativ = an Land) */
+export function islandDist(x, z) {
+  let d = 1e9;
+  for (const [x0, z0, x1, z1, m] of islandsList()) {
+    const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); if (ex > 80 || ez > 80) continue;
+    d = Math.min(d, (ex || ez ? Math.hypot(ex, ez) : -Math.min(x - x0, x1 - x, z - z0, z1 - z)) - m);   // innen: Abstand zur Kante (negativ)
+  }
+  d += fbm(x / 16, z / 16, 2) * 5;
+  const rr = Math.hypot(x - ATOLL.x, z - ATOLL.z), ring = Math.abs(rr - ATOLL.r) - 7 + Math.max(0, fbm(x / 26, z / 26, 2)) * 26;
+  const islet = (0.4 - fbm(x / 22 + 40, z / 22 - 30, 2)) * 60;              // kleine Sandinseln in der Lagune
+  return Math.min(d, ring, rr < ATOLL.r - 30 ? islet : 99);
+}
 export function waterAt(x, z) {
+  if (THEME === 'atoll') {
+    const d = islandDist(x, z); if (d < 0) return null;
+    return Math.hypot(x - ATOLL.x, z - ATOLL.z) > ATOLL.r + 10 ? 'meer' : d > 34 ? 'meer' : 'flach';
+  }
   const d = coastZ(x) - z;
   if (d < 0) return d > -16 ? 'flach' : 'meer';
   if (Math.abs(x - riverX(z)) < riverHalf(z) && z > -186) return 'fluss';
@@ -131,6 +165,12 @@ export function waterAt(x, z) {
 
 /** Geländehöhe (Oberkante Boden) in Metern, auf 0,5 m gerastert */
 export function heightAt(x, z) {
+  if (THEME === 'atoll') {
+    const d = islandDist(x, z);
+    let h = lerp(0.6, 1.6 + 1.2 * Math.max(0, fbm(x / 40, z / 40, 2)), smooth(0, 12, -d));
+    for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) { const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); const w = 1 - smooth(0, fe, Math.hypot(ex, ez)); if (w > 0) h = lerp(h, fh, w); }
+    return Number.isFinite(h) ? Math.max(0.5, Math.round(h * 2) / 2) : 0.5;
+  }
   let h = 1.4 + 2.0 * fbm(x / 70, z / 70, 3);
   h += Math.max(0, -z - 30) / 150 * 10;
   h += 4 * Math.exp(-((x + 160) ** 2 + (z - 10) ** 2) / (2 * 28 * 28));
@@ -186,6 +226,18 @@ export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, 
 const DESERT = { sand: [0xe2c48a, 0xdcbb7e], dune: 0xe8cc94, rock: 0xb8724a, rock2: 0xa86440, dry: 0xc9a46a, oasis: [0x6aa040, 0x7aac46], yard: 0xcfae78 };
 export function groundColor(x, z, h) {
   if (THEME === 'wueste') return desertColor(x, z, h);
+  if (THEME === 'atoll') {
+    if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
+    const d = islandDist(x, z);
+    if (d > -5) return C.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
+    if (d > -8) return C.coastSand;
+    for (const p of PLAZAS) if (inRect(x, z, p)) return C.plaza;
+    for (const r of FIELD_RECTS) if (inRect(x, z, r)) return C.redSoil;
+    if (inFarm(x, z)) return (fbm(x / 9, z / 9) > 0.1 ? C.redGrass : 0xc8b888);
+    for (const g of GREEN_FIELDS) if (inRect(x, z, g)) return C.field[Math.floor(rnd(g.x, g.z) * 5)];
+    const n = fbm(x / 26, z / 26, 2);
+    return n > 0.28 ? C.olive : n < -0.3 ? C.redGrass : C.grass;
+  }
   if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
   const d = coastZ(x) - z;
   if (d < 9) return C.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];

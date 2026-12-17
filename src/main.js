@@ -77,7 +77,7 @@ const mats = makeMaterials();
 const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
 
 // ---------- Welt ----------
-if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a }[THEME]); scene.background.copy(DAY.sky); }
+if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0 }[THEME]); scene.background.copy(DAY.sky); }
 const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const lab3d = createLab3d(mats);

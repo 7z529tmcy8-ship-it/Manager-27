@@ -12,7 +12,7 @@ const R = (seed, k) => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.54
 
 /** Lehmhaus: w/d in Voxeln, floors 1–3, Front = +z */
 export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
-  if (TREE_THEME === 'lagune' || TREE_THEME === 'russland' || TREE_THEME === 'tropen') return styledHouse(b, w, d, floors, color, seed, o);
+  if (TREE_THEME === 'lagune' || TREE_THEME === 'russland' || TREE_THEME === 'tropen' || TREE_THEME === 'atoll') return styledHouse(b, w, d, floors, color, seed, o);
   const H = floors * 12, dk = darker(color, 0.86);
   b.box(0, 0, 0, w + 1, 2, d + 1, dk);
   b.box(0, 0, 0, w, H, d, color);
@@ -70,7 +70,7 @@ function gableEnds(b, w, d, H, rise, col) {
 }
 /** Häuser der späteren Welten: Florida-Holzhaus, russisches Blockhaus, Tropen-Kolonialhaus */
 function styledHouse(b, w, d, floors, color, seed, o) {
-  const T = TREE_THEME, H = floors * 12, dk = darker(color, 0.82);
+  const T = TREE_THEME === 'atoll' ? 'lagune' : TREE_THEME, H = floors * 12, dk = darker(color, 0.82);
   const trim = T === 'russland' ? 0xf2efe6 : 0xffffff;
   // Sockel: Florida auf Pfählen, sonst Stein
   if (T === 'lagune') { b.box(0, 1.6, 0, w + 1, 0.6, d + 1, 0x8a7a64); for (let x = -w / 2; x <= w / 2; x += 4) for (const z of [-d / 2, d / 2]) b.box(x, 0, z, 0.8, 1.8, 0.8, 0x6a5a48); }
@@ -113,7 +113,7 @@ function styledHouse(b, w, d, floors, color, seed, o) {
   if (T === 'tropen' && w >= 14) { for (const x of [-w / 2 + 2, w / 2 - 2]) b.box(x, 2, d / 2 + 4, 0.6, 8, 0.6, 0x8a6a44); b.box(0, 10, d / 2 + 2.5, w, 0.6, 6, 0xc8a858, 'm', { tilt: -0.25 }); }
   // Dach
   const a = T === 'russland' ? 0.62 : T === 'lagune' ? 0.32 : 0.45;
-  const roofCol = T === 'russland' ? [0x3a5a4a, 0x8a3a2a, 0x4a5a6a][Math.floor(R(seed, 6) * 3)] : T === 'lagune' ? 0xb8c0c8 : 0xc8a858;
+  const roofCol = TREE_THEME === 'atoll' ? [0xd84a3a, 0x2f9a9a, 0xf2f2f2, 0x3a6ab0][Math.floor(R(seed, 6) * 4)] : T === 'russland' ? [0x3a5a4a, 0x8a3a2a, 0x4a5a6a][Math.floor(R(seed, 6) * 3)] : T === 'lagune' ? 0xb8c0c8 : 0xc8a858;
   const g = gable(b, w, d, H, a, roofCol, T === 'tropen' ? 3 : 2, T === 'russland');
   gableEnds(b, w, d, H, g.rise, T === 'russland' ? dk : color);
   if (T === 'russland') { b.box(w / 4, H, -d / 6, 2.4, g.rise + 4, 2.4, 0x7a6a62); b.box(w / 4, H + g.rise + 4, -d / 6, 2.8, 0.6, 2.8, 0xf2f6fa); }

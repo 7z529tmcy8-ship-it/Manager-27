@@ -5,7 +5,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
 import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist } from './map.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const BED = -1.4;          // Grund unter Wasser
@@ -80,12 +80,19 @@ export function buildWorld(mats, scene) {
     const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
     for (let s = 0; s < len; s += 1) {
       const x = ax + (bx - ax) * s / len, z = az + (bz - az) * s / len;
-      if (waterAt(x, z) !== 'fluss') continue;
+      if (THEME === 'atoll' ? !waterAt(x, z) : waterAt(x, z) !== 'fluss') continue;
       const b = chunkOf(x, z);
       b.at(x, 0, z, yaw, 1);
       b.box(0, 1.0, 0, 5.2, 0.35, 1.05, C.bridge);
       b.box(2.5, 1.35, 0, 0.25, 0.9, 1.05, 0x6a4a30); b.box(-2.5, 1.35, 0, 0.25, 0.9, 1.05, 0x6a4a30);
       if (Math.round(s) % 4 === 0) { b.box(2.4, -1.2, 0, 0.5, 2.2, 0.5, 0x5a4a34); b.box(-2.4, -1.2, 0, 0.5, 2.2, 0.5, 0x5a4a34); }
+      // Atoll: Hängebrücke – Holzpylone mit durchhängenden Seilen
+      if (THEME === 'atoll') {
+        const ph = Math.round(s) % 24, sag = Math.abs(ph - 12) / 12;
+        if (ph === 0) for (const sx of [2.7, -2.7]) { b.box(sx, 1.0, 0, 0.6, 6.5, 0.6, 0x7a5a3a); b.box(sx, 7.3, 0, 0.9, 0.4, 0.9, 0x5a3a22); }
+        for (const sx of [2.7, -2.7]) b.box(sx, 2.6 + sag * sag * 4.6, 0, 0.12, 0.12, 1.05, 0xd8c8a0);
+        if (Math.round(s) % 2 === 0) for (const sx of [2.7, -2.7]) b.box(sx, 1.35, 0, 0.08, 1.25 + sag * sag * 4.6, 0.08, 0xc8b890);
+      }
     }
   }
 
@@ -208,7 +215,7 @@ export function buildWorld(mats, scene) {
     for (let x = g.x - g.w / 2 + 3; x < g.x + g.w / 2; x += 6) for (let z = g.z - g.d / 2 + 3; z < g.z + g.d / 2; z += 6) {
       const jx = x + (rnd(x, z) - 0.5) * 1.5, jz = z + (rnd(z, x) - 0.5) * 1.5;
       if (!free(jx, jz, 1)) continue;
-      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else if (THEME === 'lagune') M.cypress(b, 26 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else if (THEME === 'russland') { if (rnd(jx, jz) > 0.4) M.spruce(b, 22 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.birch(b, 22, rnd(jx, z) * 99); } else if (THEME === 'tropen') M.jungleTree(b, 28 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
+      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste' || THEME === 'atoll') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else if (THEME === 'lagune') M.cypress(b, 26 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else if (THEME === 'russland') { if (rnd(jx, jz) > 0.4) M.spruce(b, 22 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.birch(b, 22, rnd(jx, z) * 99); } else if (THEME === 'tropen') M.jungleTree(b, 28 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
     }
   }
   for (const g of GREEN_FIELDS) {
@@ -225,6 +232,13 @@ export function buildWorld(mats, scene) {
     const y = tileTop(jx, jz), r = rnd(jx * 1.3, jz * 0.7);
     const dr = Math.abs(jx - riverX(jz)) - riverHalf(jz), dc = coastZ(jx) - jz;
     const b = chunkOf(jx, jz), rot = rnd(jz, jx) * 6.28;
+    if (THEME === 'atoll') {
+      const di = islandDist(jx, jz);
+      if ((di > -16 && r < 0.42) || r < 0.06) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 14), Math.floor(r * 999)); trees++; }
+      else if (r < 0.2 + Math.max(0, fbm(jx / 30, jz / 30)) * 0.25) { b.at(jx, y, jz, rot); if (r < 0.14) M.bush(b, r * 77); else M.fern(b, r * 9); }
+      else if (r > 0.97) { b.at(jx, y, jz, rot); M.jungleTree(b, 24 + Math.floor(rnd(jz, 3) * 8), r * 99); trees++; }
+      continue;
+    }
     if (THEME === 'lagune') {
       if ((dr < 10 && r < 0.5) || (dc < 14 && dc > 1 && r < 0.4)) { b.at(jx, y, jz, rot); M.mangrove(b, r * 99); trees++; }
       else if (dc < 30 && dc > 4 && r < 0.5 && r > 0.4) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 12), Math.floor(r * 999)); trees++; }
@@ -277,7 +291,7 @@ export function buildWorld(mats, scene) {
   /** Bodenhöhe für Figuren und Fahrzeuge (Brücken und Wasser beachtet) */
   function ground(x, z) {
     const w = waterAt(x, z);
-    if (w === 'fluss' && roadAt(x, z)) return 1.35;
+    if ((w === 'fluss' || (THEME === 'atoll' && w)) && roadAt(x, z)) return 1.35;
     if (w) return SEA;
     return tileTop(x, z);
   }
