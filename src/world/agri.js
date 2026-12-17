@@ -33,7 +33,7 @@ export function buildSprinklers(level, fields, mats) {
     if (level >= 4 && bows.length < 6 && fields.indexOf(r) % 2 === 0) bows.push(r);
   }
   if (heads.length) group.add(b.build(mats));
-  const P = level >= 3 ? 60 : 44, N = heads.length * P;
+  const P = level >= 5 ? 90 : level >= 3 ? 60 : 44, N = heads.length * P;
   const geo = new THREE.BufferGeometry(), arr = new Float32Array(N * 3);
   geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xc8ecff, map: dropTex(), size: 0.62, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
@@ -49,6 +49,20 @@ export function buildSprinklers(level, fields, mats) {
     });
   }
   group.add(rainbow);
+  // Stufe 6 Regenmacher: kleine Wolken über den Feldern, aus denen es regnet
+  const clouds = [], rainN = level >= 6 ? Math.min(10, fields.length) * 50 : 0, rainArr = new Float32Array(rainN * 3), rainGeo = new THREE.BufferGeometry();
+  if (rainN) {
+    const cb = new VB();
+    fields.slice(0, 10).forEach((r, i) => {
+      const y = r.y + 13.5 + (i % 3) * 0.6;
+      for (const [dx, dy, dz, w, h] of [[0, 0, 0, 3.2, 1.2], [-1.8, -0.2, 0.6, 2.2, 1], [1.9, -0.1, -0.4, 2.4, 1.1], [0.4, 0.9, 0.2, 2.2, 1], [-0.9, 0.6, -0.8, 1.6, 0.9], [1.2, 0.7, 0.9, 1.5, 0.8], [-2.8, -0.3, -0.5, 1.2, 0.7], [2.9, -0.2, 0.7, 1.3, 0.7]])
+        cb.boxM(r.x + dx, y + dy, r.z + dz, w, h, w * 0.85, dy > 0.5 ? 0xffffff : dy < 0 ? 0xdfe6ee : 0xf2f6fa);
+      clouds.push({ r, y });
+    });
+    group.add(cb.build(mats));
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainArr, 3));
+    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x9fdcff, size: 0.28, transparent: true, opacity: 0.8, depthWrite: false })); rain.frustumCulled = false; group.add(rain);
+  }
   function tick(time, hour) {
     // Fontänen: jeder Tropfen fliegt im Bogen nach außen, die Düse dreht sich langsam
     let k = 0;
@@ -61,6 +75,7 @@ export function buildSprinklers(level, fields, mats) {
       }
     }
     geo.attributes.position.needsUpdate = true;
+    if (rainN) { let q = 0; for (const c of clouds) for (let i = 0; i < 50; i++, q++) { const ph = (time * 0.8 + i * 0.137) % 1, sx = ((i * 7919) % 100) / 100 - 0.5, sz = ((i * 104729) % 100) / 100 - 0.5; rainArr[q * 3] = c.r.x + sx * 6; rainArr[q * 3 + 1] = c.y - ph * (c.y - c.r.y); rainArr[q * 3 + 2] = c.r.z + sz * 4; } rainGeo.attributes.position.needsUpdate = true; }
     rainbow.visible = hour >= 7 && hour <= 18;
   }
   return { group, tick };
@@ -84,13 +99,21 @@ function drone(b, x, z, col) {
   for (const [dx, dz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) { b.box(x + dx / 2, 0.4, z + dz / 2, 0.4, 0.4, 3.4, 0x3a3a3a, 'm', { yaw: Math.atan2(dx, dz) }); b.box(x + dx, 1, z + dz, 2.6, 0.15, 0.4, 0xd8d8d8, 'c'); }
   b.box(x, 1.3, z, 0.5, 0.3, 0.5, 0x3fe86a, 'e');
 }
+/** Ernte-Roboter: läuft auf zwei Beinen durchs Feld, Greifarme, leuchtende Augen */
+function robot(b, x, z) {
+  b.box(x, 4, z, 5, 5, 3.4, 0xe8eef2); b.box(x, 9, z, 3.4, 2.6, 2.6, 0xe8eef2); b.box(x, 9.8, z + 1.35, 2.4, 0.6, 0.1, 0x3fe0ff, 'e');
+  for (const s of [-1.6, 1.6]) { b.box(x + s, 0, z, 1.2, 4, 1.4, 0x5a6068); b.box(x + s * 2, 5, z + 1, 0.8, 0.8, 3.4, 0x5a6068); b.box(x + s * 2, 5, z + 2.8, 1.2, 1.2, 0.6, 0xf4b23a); }
+  b.box(x, 4.5, z - 2.4, 3, 3.6, 1.4, 0x6a8a3a); b.box(x, 11.6, z, 0.3, 1.4, 0.3, 0x5a6068); b.box(x, 13, z, 0.6, 0.6, 0.6, 0xff3a3a, 'e');
+}
 function machineModel(level) {
   const b = new VB(); b.at(0, 0, 0, 0);
   if (level === 1) { M.donkeyCart(b); for (let k = 0; k < 3; k++) b.box(-1 + k, 5.5, -2 + (k % 2), 1.6, 1.2, 1.6, 0x6a8a3a); }
   else if (level === 2) { b.at(0, 0, 6, 0); M.tractor(b, 0xb83a2a); b.at(0, 0, -8, 0); b.box(0, 2, 0, 9, 4, 12, 0x8a6440); b.box(0, 6, 0, 8, 2, 11, 0x6a8a3a); b.box(4.5, 0, 0, 1, 3, 3, 0x2a2a2a); b.box(-4.5, 0, 0, 1, 3, 3, 0x2a2a2a); b.box(0, 3, 7, 0.6, 0.6, 4, 0x3a3a3a); }
   else if (level === 3) combine(b, 0x6a9a3a, 0xd8b04a);
   else if (level === 4) { combine(b, 0xc0392b, 0x2a2a2a); b.box(0, 17.6, 6, 2, 0.8, 1, 0xffa030, 'e'); b.box(0, 2, -14, 12, 6, 6, 0xc0392b); }
-  else { drone(b, -8, 0, 0xf2f2f2); drone(b, 0, 6, 0xd8b04a); drone(b, 8, 0, 0xf2f2f2); }
+  else if (level === 5) { drone(b, -8, 0, 0xf2f2f2); drone(b, 0, 6, 0xd8b04a); drone(b, 8, 0, 0xf2f2f2); }
+  else if (level === 6) { for (const x of [-9, 0, 9]) robot(b, x, x === 0 ? 3 : 0); }
+  else { for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; drone(b, Math.cos(a) * 10, Math.sin(a) * 6, k % 2 ? 0xe8b84a : 0xf2f2f2); } drone(b, 0, 0, 0xe8b84a); }
   return b;
 }
 /** Bis zu drei Maschinen gleichzeitig, jede fährt mit der Ernte-Welle über ihr Feld */
@@ -106,12 +129,12 @@ export function buildHarvesters(level, mats) {
       const a = anims[ri]; if (!a) continue;
       const r = rects[ri], g = pool[u++], p = Math.min(1.2, Math.max(-0.2, a.t / a.dur * 1.15 - 0.05));
       g.visible = true;
-      g.position.set(r.x - r.w / 2 + p * r.w + 1.2, (r.y ?? 2) + (level === 5 ? 3.2 + Math.sin(time * 6) * 0.15 : 0), r.z);
+      g.position.set(r.x - r.w / 2 + p * r.w + 1.2, (r.y ?? 2) + (level === 5 || level === 7 ? 3.2 + Math.sin(time * 6) * 0.15 : level === 6 ? Math.abs(Math.sin(time * 5)) * 0.25 : 0), r.z);
       g.rotation.set(0, Math.PI / 2, level === 1 || level === 2 ? Math.sin(time * 9) * 0.015 : 0);
     }
     for (; u < pool.length; u++) pool[u].visible = false;
     park.visible = !!parkAt;
-    if (parkAt) { park.position.set(parkAt.x, parkAt.y + (level === 5 ? 0.6 : 0), parkAt.z); park.rotation.set(0, parkAt.rot ?? 0, 0); }
+    if (parkAt) { park.position.set(parkAt.x, parkAt.y + (level === 5 || level === 7 ? 0.6 : 0), parkAt.z); park.rotation.set(0, parkAt.rot ?? 0, 0); }
   }
   return { group, tick };
 }

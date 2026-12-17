@@ -114,6 +114,67 @@ export function buildMilestones(b, s, SP, Y, rects = []) {
   if (O >= 15) { const x = -136, z = -80; b.boxM(x, Yt, z, 2.6, 26, 2.6, 0xd8d6cc); b.boxM(x, Yt + 26, z, 3.6, 3, 3.6, 0xffe08a, 'e'); b.boxM(x, Yt + 29, z, 1, 2, 1, 0xd8d6cc); }
 }
 
+// ---------- Welt 6: Stufen 16–20 (vor allem nach oben gebaut, damit nichts mit den alten Bauten kollidiert) ----------
+const GOLD = 0xe8b84a;
+function dome(b, x, y, z, r, col, mat = 'm', steps = 5) { for (let k = 0; k < steps; k++) { const w = r * 2 * Math.cos((k / steps) * Math.PI / 2); b.boxM(x, y + k * r / steps, z, w, r / steps + 0.02, w, col, mat); } b.boxM(x, y + r, z, 0.15, r * 0.4, 0.15, col, mat); }
+function goldBand(b, x, y, z, w, d) { b.boxM(x, y, z, w + 0.3, 0.25, d + 0.3, GOLD, 'c'); }
+export function buildMilestones20(b, s, SP, Y) {
+  const u = s.upgrades, Yt = 3.5;
+  // Lager: Glaskuppel (17), Dachgarten + höherer Turm (20); Goldkante ab 16
+  { const L = u.lager, top = Y + 6.8;
+    if (L >= 16) goldBand(b, -48, top - 0.3, -10, 12, 16);
+    if (L >= 17) { dome(b, -48, top + 0.2, -12.5, 3.4, GLASS, 'g', 6); b.boxM(-48, top, -12.5, 7, 0.25, 7, STEEL, 'c'); }
+    if (L >= 18) for (const x of [-53, -43]) b.boxM(x, top, -3.5, 1.6, 1.6, 1.6, STEEL, 'c');
+    if (L >= 20) { b.boxM(-48, top, -5, 11, 0.4, 5, 0x6ab84a); for (let k = 0; k < 4; k++) { b.at(-52 + k * 2.6, top + 0.4, -5, k); M.bush(b, k * 13); } b.at(0, 0, 0, 0);
+      b.boxM(-57.5, Y + 15.4, -6, 6.4, 8, 6.4, 0xd8e4ec); for (let k = 1; k < 8; k += 2) b.boxM(-57.5, Y + 15.4 + k, -6, 6.5, 0.8, 6.5, GLASS, 'g'); b.boxM(-57.5, Y + 23.4, -6, 7, 0.4, 7, GOLD, 'c'); }
+  }
+  // Bewässerung: Glastank auf dem Turm (17), Goldkuppel mit Wasserring (20)
+  { const W = u.bewaesserung, bp = SP.bewaesserung;
+    if (W >= 17) { b.boxM(bp.x, Y + 12.4, bp.z, 2.6, 2.4, 2.6, GLASS, 'g'); b.boxM(bp.x, Y + 12.6, bp.z, 2.2, 1.6, 2.2, 0x3fb6bf, 'e'); }
+    if (W >= 20) { dome(b, bp.x, Y + 14.8, bp.z, 1.6, GOLD, 'c'); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; b.boxM(bp.x + Math.cos(a) * 2.4, Y + 12.4, bp.z + Math.sin(a) * 2.4, 0.2, 1.2 + (k % 2) * 0.6, 0.2, 0x8ae8ff, 'e'); } }
+  }
+  // Trockner: Spiegel auf dem Dach (17), Goldkuppeln (20)
+  { const T = u.trockner, tp = SP.trockner;
+    if (T >= 17) for (const z of [-4, -1.5, 1, 3.5]) b.boxM(tp.x - 1, Y + 4.9, tp.z + z, 2.6, 0.08, 1.8, 0xe0e8f0, 'c', { tilt: 0.5 });
+    if (T >= 20) for (const z of [-3.5, 0, 3.5]) dome(b, tp.x + 1.2, Y + 4.8, tp.z + z, 0.9, GOLD, 'c');
+  }
+  // Werkstatt: Roboterarme (17), hohe Kranbrücke (20)
+  { const K = u.werkstatt, kp = SP.werkstatt;
+    if (K >= 17) for (const x of [-2.5, 2.5]) { b.boxM(kp.x + x, Y + 3.6, kp.z, 0.8, 0.6, 0.8, 0xf4b23a); b.boxM(kp.x + x, Y + 4.2, kp.z, 0.35, 2, 0.35, 0xf4b23a, 'm', { tilt: 0.4 }); b.boxM(kp.x + x, Y + 5.8, kp.z + 0.7, 0.5, 0.5, 0.9, DARK); }
+    if (K >= 20) { for (const x of [-45, -31]) { b.boxM(x, Y, kp.z - 3, 0.8, 12, 0.8, 0xc0392b); b.boxM(x, Y, kp.z + 3, 0.8, 12, 0.8, 0xc0392b); } b.boxM(-38, Y + 12, kp.z - 3, 15, 1, 1, 0xc0392b); b.boxM(-38, Y + 12, kp.z + 3, 15, 1, 1, 0xc0392b); b.boxM(-36, Y + 11, kp.z, 2, 1.2, 7, 0x2a2a2a); b.boxM(-36, Y + 12.2, kp.z, 0.6, 0.6, 0.6, 0xffb84a, 'e'); }
+  }
+  // Unterkunft: Palmen und Schirme auf dem Dach (17), Dachpool (20)
+  { const UK = u.unterkunft, up = SP.unterkunft, uh = Y + Math.min(4, UK) * 3;
+    if (UK >= 17) { for (const x of [-42, -34]) { b.at(x, uh + 0.3, up.z, x); M.palm(b, 14, x); } b.at(0, 0, 0, 0); for (const x of [-40, -36]) { b.boxM(x, uh + 0.3, up.z + 1, 0.1, 1.6, 0.1, DARK); b.boxM(x, uh + 1.9, up.z + 1, 1.8, 0.12, 1.8, [0xff5a3c, 0x3fb6bf][x & 1 ? 0 : 1]); } }
+    if (UK >= 20) { b.boxM(-38, uh + 0.3, up.z - 1, 5, 0.6, 2.6, 0xf2f2f2); b.boxM(-38, uh + 0.75, up.z - 1, 4.4, 0.2, 2, 0x3fe0d0, 'e'); stringLights(b, -43, up.z - 2.5, -33, up.z - 2.5, uh + 2.5); }
+  }
+  // Presse: Edelstahl-Aufbau (17), Goldkuppel (20)
+  { const P = u.presse ?? 0, pp = SP.presse;
+    if (P >= 17) { b.boxM(pp.x - 1.5, Y + 4.6, pp.z, 3, 3.2, 3, 0xd8dce0, 'c'); for (let k = 0; k < 3; k++) b.boxM(pp.x - 1.5, Y + 5 + k, pp.z + 1.55, 2.6, 0.3, 0.1, GLASS, 'g'); }
+    if (P >= 20) dome(b, pp.x - 1.5, Y + 7.8, pp.z, 1.8, GOLD, 'c', 6);
+  }
+  // Sicherung: Radarturm (17), Leuchtfeuer an den Ecken (20)
+  { const S = u.sicherung;
+    if (S >= 17) { const x = FARM.x1 - 6, z = FARM.z0 + 6; b.boxM(x, Y, z, 1.2, 14, 1.2, 0xd8d6cc); b.boxM(x, Y + 14, z, 2.4, 1, 2.4, DARK); b.boxM(x, Y + 15, z, 4, 1.8, 0.3, 0xe8e8e8, 'c', { tilt: 0.3 }); b.boxM(x, Y + 13.5, z, 0.4, 0.4, 0.4, 0xff3a3a, 'e'); }
+    if (S >= 20) for (const [x, z] of [[FARM.x0, FARM.z0], [FARM.x1, FARM.z0], [FARM.x0, FARM.z1], [FARM.x1, FARM.z1]]) { b.boxM(x, Y + 10.4, z, 1.6, 1.4, 1.6, 0xfff2b0, 'e'); b.boxM(x, Y + 11.8, z, 2, 0.3, 2, GOLD, 'c'); }
+  }
+  // Tiefbrunnen: Glas-Wasserturm (17), Quell-Tempel mit Goldkuppel (20)
+  { const B = u.brunnen ?? 0, x = -127, z = -75;
+    if (B >= 17) { b.boxM(x, Yt + 4.5, z, 4, 4, 4, GLASS, 'g'); b.boxM(x, Yt + 4.7, z, 3.4, 3, 3.4, 0x3fb6bf, 'e'); }
+    if (B >= 20) { dome(b, x, Yt + 8.5, z, 2.4, GOLD, 'c', 6); for (const [dx, dz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.boxM(x + dx, Yt + 4.5, z + dz, 0.5, 4, 0.5, 0xf2f2f2); }
+  }
+  // Solar: aufgeständerte Paneele (17), Spiegelkranz um den Solarturm (20)
+  { const O = u.solar ?? 0;
+    if (O >= 17) for (let c = 0; c < 4; c++) { const x = -148 + c * 5; for (const dz of [-1.5, 1.5]) b.boxM(x, Yt, -95 + dz, 0.2, 3, 0.2, STEEL, 'c'); b.boxM(x, Yt + 3, -95, 4.6, 0.15, 3.4, 0x2a4a8a, 'c', { tilt: -0.25 }); }
+    if (O >= 20) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, x = -136 + Math.cos(a) * 7, z = -80 + Math.sin(a) * 7; b.boxM(x, Yt, z, 0.2, 1.2, 0.2, STEEL, 'c'); b.boxM(x, Yt + 1.2, z, 1.6, 0.1, 1.6, 0xe8f0f8, 'c', { tilt: 0.6, yaw: -a + Math.PI / 2 }); }
+  }
+  // Fuhrpark: Wasserflugzeug-Rampe (17), Terminal (20)
+  { const F = u.fuhrpark ?? 0, Yp = 2.5;
+    if (F >= 17) { b.boxM(-200, Yp - 0.6, -30, 10, 0.3, 14, 0x8a6440, 'm', { tilt: -0.12 }); for (let z = -36; z <= -24; z += 4) for (const x of [-204.5, -195.5]) b.boxM(x, Yp - 2, z, 0.4, 2.6, 0.4, 0x6a5034); }
+    if (F >= 20) { b.boxM(-196, Yp, -60, 22, 6, 8, 0xf2f2f2); b.boxM(-196, Yp + 1, -55.9, 20, 4, 0.2, GLASS, 'g'); b.boxM(-196, Yp + 6, -60, 24, 0.5, 10, GOLD, 'c'); b.boxM(-196, Yp + 6.5, -55.8, 12, 1.2, 0.2, 0x1d2433); b.boxM(-196, Yp + 6.7, -55.7, 11, 0.8, 0.1, 0x8ad0ff, 'e'); }
+  }
+}
+
 /** Großer vierstrahliger Frachtjet (eigenes Design), Nase nach +z */
 function jet(b) {
   b.box(0, 4, 0, 14, 14, 100, 0xf2f2ee); b.box(0, 6, 52, 11, 10, 6, 0xf2f2ee); b.box(0, 7, 56, 7, 6, 3, 0xe2e2dc);
