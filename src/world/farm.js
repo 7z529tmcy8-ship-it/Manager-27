@@ -89,7 +89,7 @@ export function createFarm(mats, root) {
   const frost = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
   frost.frustumCulled = false; group.add(frost);
 
-  const GH_TOP = [99, 2.5, 2.9, 4.0, 99, 99, 99];   // freie Höhe unter dem Dach je Gewächshaus-Stufe
+  const GH_TOP = [99, 2.5, 2.9, 4.0, 99, 99, 99, 99, 99];   // freie Höhe unter dem Dach je Gewächshaus-Stufe
   const anims = [];         // laufende Ernte-Wellen je Feld
   let lastS = null;
   /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */

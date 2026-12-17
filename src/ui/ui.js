@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -184,8 +184,8 @@ export function createUI(api) {
   /** Welt-Grenze für eine Kauf-Aktion: Index der nötigen Welt oder null */
   function lockWorld(s, a, arg) {
     const cur = s.world ?? 0, g = (len, lvl) => { const w = worldFor(len, lvl); return w > cur ? w : null; }, need = (w) => (w > cur ? w : null);
-    if (a === 'up') { const u = UPGRADES[arg]; return u ? g(u.levels.length - 1, (s.upgrades[arg] ?? 0) + 1) : null; }
-    if (a === 'gh') return g(GREENHOUSE.length - 1, (s.fields[+arg]?.gh ?? 0) + 1);
+    if (a === 'up') { const u = UPGRADES[arg]; return u ? g(u.base ?? u.levels.length - 1, (s.upgrades[arg] ?? 0) + 1) : null; }
+    if (a === 'gh') return g(GH_BASE, (s.fields[+arg]?.gh ?? 0) + 1);
     if (a === 'land') return g(LAND_ORDER.length, (s.land ?? []).length + 1);
     if (a === 'plot') return g(PLOT_ORDER.length, Object.keys(s.plots ?? {}).length + 1);
     if (a === 'pbuild') { const [id, type] = String(arg).split(':'), o = s.plots?.[id], T = PLOT_TYPES[type || o?.type]; return T ? g(T.levels.length, (o?.level ?? 0) + 1) : null; }
@@ -649,7 +649,7 @@ export function createUI(api) {
   function upgradeRow(s, k, u) {
     const L = s.upgrades[k], next = u.levels[L + 1];
     const xs = Object.entries(EXTRAS).filter(([, x]) => x.b === k), xo = xs.filter(([id]) => (s.ext ?? []).includes(id)).length;
-    const cap = Math.min(u.levels.length - 1, allowedLevel(s, u.levels.length - 1));
+    const cap = Math.min(u.levels.length - 1, allowedLevel(s, u.base ?? u.levels.length - 1));
     return `<div class="item"><div class="ic">${icon(u.icon, 24)}</div><div class="grow"><div class="t">${u.name} ${dots(L, cap)}${xs.length ? ` <span class="xchip" data-xb="${k}">Extras ${xo}/${xs.length}</span>` : ''}</div><div class="s ell">${next && L < cap ? `${next.look ? `<b class="look">Neu: ${next.look}</b> · ` : ''}Stufe ${L + 1}: ${u.effect(next)}` : next ? `Grenze dieser Welt: ${u.effect(u.levels[L])}` : `Maximal: ${u.effect(u.levels[L])}`}</div></div>
       ${next ? `<button class="btn" data-act="up" data-arg="${k}" data-cost="${next.cost}">${dh(next.cost)}</button>` : '<span class="small muted">max.</span>'}</div>`;
   }
@@ -923,7 +923,7 @@ export function createUI(api) {
       if (d.id === 'haus') h += `<div class="split" style="margin-bottom:10px"><div class="stat"><span>Vermögen</span><b data-v="worth"></b></div><div class="stat"><span>Ergebnis/Tag</span><b data-v="profitDay"></b></div></div>`;
       if (u) {
         const L = s.upgrades[uk] ?? 0, next = u.levels[L + 1];
-        const capL = Math.min(u.levels.length - 1, allowedLevel(s, u.levels.length - 1));
+        const capL = Math.min(u.levels.length - 1, allowedLevel(s, u.base ?? u.levels.length - 1));
         h += `<div class="impact"><div class="full"><span>Stufe</span><b>${L} von ${capL} ${dots(L, capL)}</b></div><div class="full"><span>Jetzt</span><b>${u.effect(u.levels[L])}</b></div>${next ? `<div class="full"><span>Nächste Stufe</span><b class="good">${u.effect(next)}</b></div>` : ''}</div>
           ${next ? `<button class="btn wide" data-act="up" data-arg="${uk}" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button>` : '<p class="small muted">Höchste Stufe erreicht.</p>'}`;
         h += extrasHTML(s, uk);

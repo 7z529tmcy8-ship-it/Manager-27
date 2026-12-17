@@ -38,7 +38,11 @@ export const GREENHOUSE = [
   { name: 'Lichtgerüst', cost: 90000, grow: 0.5, yield: 0.28, text: 'Die Halle wird zum offenen Stahlgerüst mit Pflanzenlampen – man sieht jede Pflanze, nachts leuchtet das Feld.' },
   { name: 'Hydro-Becken', cost: 260000, grow: 0.65, yield: 0.38, text: 'Die Pflanzen stehen in leuchtenden Wasserbecken mit Blubbern, darüber das Lichtgerüst.' },
   { name: 'Terrassen', cost: 750000, grow: 0.85, yield: 0.5, text: 'Das Feld wird in drei Stufen hochgebaut – mit Wasserbecken und Lichtgerüst.' },
+  { name: 'Biodom', cost: 300e6, grow: 1.05, yield: 0.62, text: 'Eine gläserne Kuppel aus Sechsecken über dem Feld. Tropenklima das ganze Jahr.' },
+  { name: 'Schwebegarten', cost: 1500e6, grow: 1.25, yield: 0.75, text: 'Die Beete schweben auf Plattformen über dem Feld, Wasser rieselt von oben.' },
 ];
+/** Gewächshaus-Stufen vor Welt 6 */
+export const GH_BASE = 6;
 
 export const SLIDERS = {
   lohn:       { name: 'Löhne', low: 'Mindestlohn', high: 'Großzügig', tab: 'personal' },
@@ -164,6 +168,35 @@ extendTo15('brunnen', 28e6, (k, p) => ({ heat: 1, grow: +(p.grow + 0.015).toFixe
 extendTo15('solar', 38e6, (k, p) => ({ save: +(p.save + 0.025).toFixed(3), lab: +(p.lab + 0.08).toFixed(2) }));
 const FP_NAMES = { 5: 'Piste mit Werkstatt-Halle', 7: 'Zwei Hangars', 9: 'Flugfeld mit Tower', 11: 'Frachtjet', 13: 'Großhangar', 15: 'Privatflughafen' };
 extendTo15('fuhrpark', 150e6, (k, p) => ({ cap: +(p.cap + 0.18).toFixed(2), name: FP_NAMES[k] ?? p.name }));
+
+// ---------- Welt 6 (Karibik-Atoll): Gebäude bis Stufe 20, mehr Anbau-Technik ----------
+// base = höchste Stufe vor Welt 6 – alles darüber gibt es erst im Atoll
+for (const u of Object.values(UPGRADES)) u.base = u.levels.length - 1;
+export const MAX_LEVEL_ATOLL = 20;
+const LOOKS20 = {
+  lager: { 17: 'Gläserne Lagerkuppel', 20: 'Lager-Arkologie mit Dachgarten' }, bewaesserung: { 17: 'Entsalzungsanlage', 20: 'Wasserpalast mit Fontänen' },
+  trockner: { 17: 'Sonnentrockner-Spiegel', 20: 'Goldene Reifekammern' }, werkstatt: { 17: 'Roboter-Werkstatt', 20: 'Maschinenhalle mit Kranbrücke' },
+  unterkunft: { 17: 'Strandbungalows', 20: 'Ferienanlage mit Pool' }, presse: { 17: 'Edelstahl-Presswerk', 20: 'Manufaktur mit Goldkuppel' },
+  sicherung: { 17: 'Radarturm', 20: 'Festung mit Leuchtfeuer' }, brunnen: { 17: 'Wasserturm aus Glas', 20: 'Quell-Tempel' },
+  solar: { 17: 'Schwimmende Paneele', 20: 'Sonnenturm-Kraftwerk' }, fuhrpark: { 17: 'Wasserflugzeug-Rampe', 20: 'Insel-Flughafen mit Terminal' },
+};
+function extendTo20(key, mult, fn) {
+  const u = UPGRADES[key], L = u.levels, last = L.length - 1, c0 = L[last].cost, r = Math.pow(mult, 1 / (MAX_LEVEL_ATOLL - last));
+  for (let k = last + 1; k <= MAX_LEVEL_ATOLL; k++) L.push({ ...fn(k, L[k - 1]), cost: Math.round(c0 * r ** (k - last) / 1e6) * 1e6 });
+  for (const [k, t] of Object.entries(LOOKS20[key] ?? {})) if (L[k]) L[k].look = t;
+}
+extendTo20('lager', 40, (k, p) => ({ cap: Math.round(p.cap * 1.3 / 50) * 50 }));
+extendTo20('bewaesserung', 40, (k, p) => ({ grow: +(p.grow + 0.03).toFixed(3) }));
+extendTo20('trockner', 40, (k, p) => ({ q: p.q + 1.5 }));
+extendTo20('werkstatt', 40, (k, p) => ({ auto: 1, wear: +((p.wear ?? 0) + 0.05).toFixed(2) }));
+extendTo20('unterkunft', 40, (k, p) => ({ beds: p.beds + 15, sat: p.sat + 1 }));
+extendTo20('presse', 40, (k, p) => ({ bonus: +(p.bonus + 0.05).toFixed(2) }));
+extendTo20('sicherung', 40, (k, p) => ({ calm: +(p.calm + 0.12).toFixed(2) }));
+extendTo20('brunnen', 40, (k, p) => ({ heat: 1, grow: +(p.grow + 0.015).toFixed(3) }));
+extendTo20('solar', 40, (k, p) => ({ save: +Math.min(0.8, p.save + 0.025).toFixed(3), lab: +(p.lab + 0.08).toFixed(2) }));
+extendTo20('fuhrpark', 40, (k, p) => ({ cap: +(p.cap + 0.2).toFixed(2), name: { 17: 'Wasserflugzeug-Rampe', 20: 'Insel-Flughafen' }[k] ?? p.name }));
+UPGRADES.ernte.levels.push({ cost: 400e6, yield: 0.32, name: 'Ernte-Roboter' }, { cost: 2000e6, yield: 0.4, name: 'Schwarm-Ernte' });
+UPGRADES.sprinkler.levels.push({ cost: 300e6, grow: 0.22, name: 'Nebelanlage' }, { cost: 1500e6, grow: 0.28, name: 'Regenmacher' });
 
 // ---------- Hasch-Manufaktur: Edel-Linien neben der normalen Platte ----------
 // need = nötige Presse-Stufe, press = Bonus auf den Wert der Ernte, price = Preisfaktor im Online-Shop (normale Platte: 1,55)
@@ -339,13 +372,14 @@ export const WORLDS = [
   { id: 'wueste', name: 'Marokko – Wüste', theme: 'wueste', cap: 7, cost: 5e6, town: 'Ksar Tamdult', text: 'Sanddünen, rote Felsen und eine Oase am Fluss. Residenz und Nachtclub werden möglich.' },
   { id: 'lagune', name: 'Florida-Lagune', theme: 'lagune', cap: 10, cost: 5e7, town: 'Mangrove Key', text: 'Sumpf, Mangroven und warme Lagunen. Jetzt geht auch die Privat-Marina.' },
   { id: 'russland', name: 'Russland – Taiga', theme: 'russland', cap: 13, cost: 5e8, town: 'Beresowka', text: 'Schnee, Birkenwälder und Holzhäuser. Fast alles lässt sich ausbauen.' },
-  { id: 'tropen', name: 'Tropen-Insel', theme: 'tropen', cap: 15, cost: 5e9, town: 'Isla Verde', text: 'Dschungel, Vulkan und türkises Meer. Keine Grenzen mehr.' },
+  { id: 'tropen', name: 'Tropen-Insel', theme: 'tropen', cap: 15, cost: 5e9, town: 'Isla Verde', text: 'Dschungel, Vulkan und türkises Meer. Alle bisherigen Stufen voll ausbaubar.' },
+  { id: 'atoll', name: 'Karibik-Atoll', theme: 'atoll', cap: 20, cost: 5e10, town: 'Coral Cay', text: 'Inseln in einer türkisen Lagune, verbunden durch Hängebrücken, Fähren und Wasserflugzeuge. Gebäude bis Stufe 20.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 /** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */
-export const allowedLevel = (s, len) => Math.ceil(len * worldOf(s).cap / 15 - 1e-9);
+export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
-export const worldFor = (len, lvl) => Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl));
+export const worldFor = (len, lvl) => (lvl > len ? WORLDS.length - 1 : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
 export const worldLabel = (w) => `Welt ${w + 1}: ${WORLDS[w].name}`;
 
 // ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------

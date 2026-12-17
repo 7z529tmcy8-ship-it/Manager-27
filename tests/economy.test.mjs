@@ -296,7 +296,7 @@ test('Nachtclub: Stufen, Pool, Einnahmen nur nachts, Gestaltung', () => {
 test('Spätspiel: 15 Stufen, Marina, Palast-Teile, große Außengelände', async () => {
   const D = await import('../src/sim/data.js');
   const s = ng(87); s.cash = 2e9;
-  for (const k of Object.keys(D.UPGRADES)) if (!['anwesen', 'ernte', 'sprinkler'].includes(k)) assert.equal(D.UPGRADES[k].levels.length, 16, k);
+  for (const k of Object.keys(D.UPGRADES)) if (!['anwesen', 'ernte', 'sprinkler'].includes(k)) { assert.equal(D.UPGRADES[k].base, 15, k); assert.equal(D.UPGRADES[k].levels.length, 21, k); }
   const costs = D.UPGRADES.lager.levels.map((l) => l.cost);
   for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1], 'Preise steigen');
   for (let i = 0; i < 15; i++) assert.ok(E.buyUpgrade(s, 'lager').ok);
@@ -361,7 +361,7 @@ test('Eigene Sorten: verwerfen und rückgängig machen', async () => {
 
 test('Mehr Grundstücke und Gewächshaus bis Stufe 6', async () => {
   const D = await import('../src/sim/data.js');
-  assert.equal(D.PLOT_ORDER.length, 10); assert.equal(D.GREENHOUSE.length, 7);
+  assert.equal(D.PLOT_ORDER.length, 10); assert.equal(D.GREENHOUSE.length, 9); assert.equal(D.GH_BASE, 6);
   const s = ng(92); s.cash = 1e8;
   for (const id of ['westhang', 'feigenhof', 'weinberg', 'palmen', 'steinfeld']) { assert.ok(E.buyPlot(s, id).ok, id); assert.ok(E.buildPlot(s, id, 'farm').ok); }
   for (let i = 0; i < 6; i++) assert.ok(E.buildGreenhouse(s, 0).ok); assert.equal(E.buildGreenhouse(s, 0).ok, false);
@@ -485,4 +485,21 @@ test('Rezeptbuch: kaufen, einfüllen, Wirkung garantiert', async () => {
   s.world = 1; LAB.buyRecipe(s, 'meisterstueck'); s.strains.push('skunk1');
   const g = LAB.recipeFill(s, 'meisterstueck');
   if (g.ids) for (let i = 0; i < 10; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, g.ids); assert.equal(r.junk, undefined, 'kein Fehlschlag'); assert.ok(['episch', 'legendaer', 'mythisch'].includes(r.strain.rarity)); s.custom = []; }
+});
+
+test('Welt 6 Atoll: Gebäude bis 20, Gewächshaus bis 8, vorher gesperrt', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(101); s.cash = 1e13; s.world = 4;
+  for (let i = 0; i < 25; i++) E.buyUpgrade(s, 'lager');
+  assert.equal(s.upgrades.lager, 15, 'Welt 5: bis 15');
+  const r = E.buyUpgrade(s, 'lager'); assert.equal(r.ok, false); assert.match(r.why, /Welt 6/);
+  for (let i = 0; i < 9; i++) E.buildGreenhouse(s, 0); assert.equal(s.fields[0].gh, 6);
+  s.world = 5;
+  for (let i = 0; i < 9; i++) E.buyUpgrade(s, 'lager'); assert.equal(s.upgrades.lager, 20);
+  for (let i = 0; i < 3; i++) E.buildGreenhouse(s, 0); assert.equal(s.fields[0].gh, 8);
+  for (let i = 0; i < 9; i++) { E.buyUpgrade(s, 'ernte'); E.buyUpgrade(s, 'sprinkler'); }
+  assert.equal(s.upgrades.ernte, 7); assert.equal(s.upgrades.sprinkler, 6);
+  const costs = D.UPGRADES.lager.levels.map((l) => l.cost); for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1]);
+  assert.equal(D.WORLDS[5].cost, 5e10);
+  for (let h = 0; h < 48; h++) E.tickHour(s);
 });

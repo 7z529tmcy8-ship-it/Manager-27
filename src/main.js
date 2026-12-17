@@ -107,7 +107,7 @@ const api = {
   visitWorld: (w) => { if (w === (s.world ?? 0)) return; const t = loadSlot(w); if (!t) return; stash(s); s = t; speed = 0; save(s); location.reload(); },
   maxWorld: () => Math.max(maxWorld(), s.world ?? 0),
   hasWorld: (w) => w === (s.world ?? 0) || !!loadSlot(w),
-  newGame: (map = 'gruen') => { wipe(); try { for (let w = 0; w < 5; w++) localStorage.removeItem(slotKey(w)); localStorage.removeItem(META); } catch { /* egal */ } s = E.newGame(); s.map = map; if (map !== THEME) { save(s); try { sessionStorage.setItem('rif.creator', '1'); } catch { /* egal */ } location.reload(); return; } shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in ${worldOf(s).town}, ${s.player?.name ?? ''}!`, 'good')); },
+  newGame: (map = 'gruen') => { wipe(); try { for (let w = 0; w < 8; w++) localStorage.removeItem(slotKey(w)); localStorage.removeItem(META); } catch { /* egal */ } s = E.newGame(); s.map = map; if (map !== THEME) { save(s); try { sessionStorage.setItem('rif.creator', '1'); } catch { /* egal */ } location.reload(); return; } shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in ${worldOf(s).town}, ${s.player?.name ?? ''}!`, 'good')); },
   buildSound: () => buildSound(),
   labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.scroll = 0; } },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
