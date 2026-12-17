@@ -92,7 +92,7 @@ export function advanceWorld(s) {
   pay(s, W.cost, 'kaeufe');
   const worth = netWorth(s), n = newGame();
   n.world = w; n.map = W.theme; n.cash = Math.max(n.cash, Math.round(worth * 0.1));
-  n.company = s.company; n.player = s.player; n.custom = s.custom ?? [];
+  n.company = s.company; n.player = s.player;   // eigene Sorten bleiben in der alten Welt – die neue fängt bei null an
   n.archive = [...(s.archive ?? []), { world: s.world ?? 0, worth, day: s.day }];
   return { ok: true, next: n, start: n.cash };
 }

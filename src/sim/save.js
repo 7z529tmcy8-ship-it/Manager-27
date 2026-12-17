@@ -26,7 +26,8 @@ export function load(storage = globalThis.localStorage, key = KEY) {
     s.lagen ??= []; s.flags ??= {};
     s.nid ??= 0; for (const n of s.log) { if (!n.id) n.id = ++s.nid; n.cat ??= 'betrieb'; }
     s.readId ??= s.nid;
-    s.custom ??= []; setCustom(s.custom); s.land ??= []; s.ext ??= []; s.hashLines ??= []; s.recipes ??= []; s.brand ??= { level: 0, sym: 'stern', col: 0 }; s.plots ??= {}; s.rival ??= { beaten: 0 }; s.map ??= 'gruen'; s.marina ??= { level: 0 }; s.fleet ??= { level: 0, trips: 0, caught: 0 }; s.club ??= { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }; s.res ??= { owned: false, style: 'palast', parts: [], cars: [], colors: { wall: 0, roof: 4, accent: 0, pool: 0 } }; s.sec ??= { guards: [], arms: {}, nid: 1 }; delete s.vel;
+    s.custom ??= []; s.custom = s.custom.filter((c) => s.strains.includes(c.id)); setCustom(s.custom);   // Reste aus einer anderen Welt entfernen
+    s.land ??= []; s.ext ??= []; s.hashLines ??= []; s.recipes ??= []; s.brand ??= { level: 0, sym: 'stern', col: 0 }; s.plots ??= {}; s.rival ??= { beaten: 0 }; s.map ??= 'gruen'; s.marina ??= { level: 0 }; s.fleet ??= { level: 0, trips: 0, caught: 0 }; s.club ??= { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }; s.res ??= { owned: false, style: 'palast', parts: [], cars: [], colors: { wall: 0, roof: 4, accent: 0, pool: 0 } }; s.sec ??= { guards: [], arms: {}, nid: 1 }; delete s.vel;
     s.lagen = s.lagen.filter((l) => l.id !== 'pruefung');
     return s;
   } catch { return null; }

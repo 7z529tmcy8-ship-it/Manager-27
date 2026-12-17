@@ -514,3 +514,16 @@ test('Hof-Aufbau: Bauplätze überlappen nicht, nichts steht auf der Hauptstraß
   const regs = [...Object.values(D.LAND).map((l) => ({ id: l.id, ...l.region })), ...Object.entries(D.PLOTS).map(([id, p]) => ({ id, x0: p.x - p.w / 2, x1: p.x + p.w / 2, z0: p.z - p.d / 2, z1: p.z + p.d / 2 })), { id: 'res', x0: D.RES.x0, x1: D.RES.x1, z0: D.RES.z0, z1: D.RES.z1 }];
   for (let i = 0; i < regs.length; i++) for (let j = i + 1; j < regs.length; j++) assert.ok(!ov(regs[i], regs[j]), `${regs[i].id} / ${regs[j].id}`);
 });
+
+test('Weiterziehen: eigene Sorten der alten Welt tauchen in der neuen nicht auf', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  const s = E.newGame(103); s.cash = 1e7; LAB.buildRoom(s);
+  let made = null; for (let i = 0; i < 20 && !made; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, ['beldia', 'khardala', 'it:honig']); if (r.ok && !r.junk) made = r.strain; }
+  assert.ok(made); s.cash = 6e6;
+  const n = E.advanceWorld(s).next;
+  assert.equal((n.custom ?? []).length, 0); assert.ok(!n.strains.includes(made.id));
+  // Alte Spielstände mit Resten werden beim Laden aufgeräumt
+  const mem = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; }, removeItem(k) { delete this.d[k]; } };
+  n.custom = [made]; save(n, mem); const back = load(mem);
+  assert.equal(back.custom.length, 0);
+});
