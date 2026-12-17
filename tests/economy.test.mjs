@@ -472,3 +472,17 @@ test('Koka: erst ab Welt 3, auf normalen Feldern, eigene Mischungen, Koka-Tee im
   let made = null; for (let i = 0; i < 30 && !made; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, [k.id, k2.id]); if (r.ok && !r.junk) made = r.strain; }
   assert.ok(made, 'eine Koka-Mischung entsteht'); assert.equal(made.crop, 'koka'); assert.match(made.name, /^Koka /);
 });
+
+test('Rezeptbuch: kaufen, einfüllen, Wirkung garantiert', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  const s = E.newGame(99); s.cash = 1e7; LAB.buildRoom(s);
+  assert.equal(LAB.buyRecipe(s, 'kronjuwel').ok, false, 'erst ab Welt 3');
+  assert.equal(LAB.buyRecipe(s, 'goldrausch').ok, true);
+  assert.equal(LAB.buyRecipe(s, 'goldrausch').ok, false, 'nicht doppelt');
+  const f = LAB.recipeFill(s, 'goldrausch'); assert.ok(f.ids);
+  assert.equal(LAB.matchRecipe(s, f.ids).id, 'goldrausch');
+  for (let i = 0; i < 12; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, f.ids); assert.equal(r.ok, true); if (!r.junk) assert.equal(r.mutation, 'gold'); }
+  s.world = 1; LAB.buyRecipe(s, 'meisterstueck'); s.strains.push('skunk1');
+  const g = LAB.recipeFill(s, 'meisterstueck');
+  if (g.ids) for (let i = 0; i < 10; i++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, g.ids); assert.equal(r.junk, undefined, 'kein Fehlschlag'); assert.ok(['episch', 'legendaer', 'mythisch'].includes(r.strain.rarity)); s.custom = []; }
+});

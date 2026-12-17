@@ -1,7 +1,7 @@
 // Untergrund-Labor: Räume ausbauen, Wissenschaftler einstellen, im DNA-Editor eigene Sorten entwerfen.
 // Jede Gen-Änderung kostet Stabilität; die Synthese dauert und kann scheitern. Reine Spielmechanik.
 
-import { clamp, rand, pay, note, freeCash, absHour, gate } from './economy.js';
+import { clamp, rand, pay, note, freeCash, absHour, gate, needWorld } from './economy.js';
 import { strainOf, setCustom, STRAINS, UPGRADES } from './data.js';
 
 export const ROOMS = [
@@ -180,6 +180,51 @@ export const ITEMS = {
   batterie:  { name: 'Alte Batterie', col: [0.2, 0.6, 0.3], chaos: 0.12, junk: 0.1, mut: 0.08, wild: true },
   sternfrucht:{ name: 'Sternfrucht', col: [1, 0.9, 0.3], fx: { price: 1.03, yield: 1.02 } },
 };
+// ---------- Rezeptbuch: gekaufte Rezepte garantieren eine Mutation oder eine Mindest-Seltenheit ----------
+// n = Anzahl verschiedener eigener Sorten, items = nötiges Zeug aus der Kiste, world = ab welcher Welt (Index)
+export const RECIPES = [
+  { id: 'goldrausch', name: 'Goldrausch', crop: 'hanf', n: 2, items: ['goldflock', 'honig'], mut: 'gold', cost: 20000, world: 0 },
+  { id: 'eiszeit', name: 'Eiszeit', crop: 'hanf', n: 2, items: ['eis', 'minze'], mut: 'frost', cost: 20000, world: 0 },
+  { id: 'neonnacht', name: 'Neon-Nacht', crop: 'hanf', n: 2, items: ['knicklicht', 'glitzer'], mut: 'neon', cost: 30000, world: 0 },
+  { id: 'feuerkuss', name: 'Feuerkuss', crop: 'hanf', n: 2, items: ['chili', 'asche'], mut: 'feuer', cost: 30000, world: 0 },
+  { id: 'geisterstunde', name: 'Geisterstunde', crop: 'hanf', n: 2, items: ['mondstaub', 'nebel'], mut: 'geist', cost: 45000, world: 0 },
+  { id: 'riesenwuchs', name: 'Riesenwuchs', crop: 'hanf', n: 2, items: ['duenger', 'kokos'], mut: 'riese', cost: 45000, world: 0 },
+  { id: 'meisterstueck', name: 'Meisterstück', crop: 'hanf', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 120000, world: 1 },
+  { id: 'kronjuwel', name: 'Kronjuwel', crop: 'hanf', n: 4, items: ['goldflock', 'safran', 'sternfrucht'], min: 3, safe: true, cost: 400000, world: 2 },
+  { id: 'mythos', name: 'Mythos', crop: 'hanf', n: 3, items: ['mondstaub', 'knicklicht', 'kristalle'], min: 3, anyMut: true, safe: true, cost: 900000, world: 3 },
+  { id: 'andensonne', name: 'Andensonne', crop: 'koka', n: 2, items: ['goldflock', 'sternfrucht'], mut: 'gold', cost: 150000, world: 2 },
+  { id: 'nebelgeist', name: 'Nebelgeist', crop: 'koka', n: 2, items: ['nebel', 'lavendel'], mut: 'geist', cost: 150000, world: 2 },
+  { id: 'kokakoenig', name: 'Koka-König', crop: 'koka', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 300000, world: 2 },
+];
+const RAR_NAME = ['Gewöhnlich', 'Selten', 'Episch', 'Legendär', 'Mythisch'];
+/** Kurzbeschreibung der Wirkung */
+export const recipeEffect = (r) => [r.mut ? `${MUTATIONS[r.mut].name} garantiert` : r.anyMut ? 'Mutation garantiert' : '', r.min ? `mind. ${RAR_NAME[r.min]}` : '', r.safe ? 'kein Fehlschlag' : ''].filter(Boolean).join(' · ');
+export function buyRecipe(s, id) {
+  const r = RECIPES.find((x) => x.id === id);
+  if (!r) return { ok: false };
+  s.recipes ??= [];
+  if (s.recipes.includes(id)) return { ok: false, why: 'Hast du schon.' };
+  { const g = needWorld(s, r.world); if (g) return g; }
+  if (freeCash(s) < r.cost) return { ok: false, why: `Zu wenig freies Geld (${r.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, r.cost, 'kaeufe'); s.recipes.push(id);
+  note(s, `Rezeptbuch: „${r.name}“ gekauft.`, 'good', 'betrieb');
+  return { ok: true };
+}
+/** Welches gekaufte Rezept passt zum Kessel-Inhalt? (das genaueste) */
+export function matchRecipe(s, ids) {
+  const sIds = [...new Set((ids ?? []).filter((id) => !isItem(id)))], its = new Set((ids ?? []).filter(isItem).map((id) => String(id).slice(3)));
+  const crop = sIds.length && sIds.every((id) => strainOf(id).crop === 'koka') ? 'koka' : 'hanf';
+  return RECIPES.filter((r) => (s.recipes ?? []).includes(r.id) && r.crop === crop && sIds.length >= r.n && r.items.every((k) => its.has(k)))
+    .sort((a, b) => b.items.length + b.n - a.items.length - a.n)[0] ?? null;
+}
+/** Zutaten für ein Rezept: die besten eigenen Sorten der passenden Art plus das Zeug */
+export function recipeFill(s, id) {
+  const r = RECIPES.find((x) => x.id === id); if (!r) return null;
+  const own = [...new Set(s.strains)].filter((x) => (strainOf(x).crop === 'koka') === (r.crop === 'koka'));
+  if (own.length < r.n) return { why: `Du brauchst ${r.n} verschiedene ${r.crop === 'koka' ? 'Koka-Sorten' : 'Hanf-Sorten'}.` };
+  const best = own.map(strainOf).sort((a, b) => b.price * b.yield / b.growth - a.price * a.yield / a.growth).slice(0, r.n).map((x) => x.id);
+  return { ids: [...best, ...r.items.map((k) => `it:${k}`)] };
+}
 export const isItem = (id) => typeof id === 'string' && id.startsWith('it:');
 export const itemOf = (id) => ITEMS[String(id).slice(3)];
 
@@ -203,7 +248,8 @@ export function mixStrains(s, ids) {
   const jit = () => (rand(s) + rand(s) + rand(s) - 1.5) * 2 * chaos;   // grob normalverteilt, wilder mit mehr Zeug
   // Fehlschlag?
   const junk = 0.05 + 0.025 * (distinct - 1) - lab.level * 0.01 + sum('junk');
-  if (rand(s) < junk) { lab.fails = (lab.fails ?? 0) + 1; return { ok: true, junk: true, text: ['Grüner Rauch. Riecht nach nassem Teppich.', 'Der Kessel hustet einen braunen Klumpen aus.', 'Blubb. Das war wohl nichts.', 'Eine Stinkwolke zieht durchs Labor.', 'Es zischt, es knallt – übrig bleibt eine schwarze Pfütze.'][Math.floor(rand(s) * 5)] }; }
+  const rec = matchRecipe(s, ids);
+  if (!rec?.safe && rand(s) < junk) { lab.fails = (lab.fails ?? 0) + 1; return { ok: true, junk: true, text: ['Grüner Rauch. Riecht nach nassem Teppich.', 'Der Kessel hustet einen braunen Klumpen aus.', 'Blubb. Das war wohl nichts.', 'Eine Stinkwolke zieht durchs Labor.', 'Es zischt, es knallt – übrig bleibt eine schwarze Pfütze.'][Math.floor(rand(s) * 5)] }; }
   const colMix = (k) => [0, 1, 2].map((c) => clamp((P.reduce((a, p) => a + (p[k] ?? p.tint)[c], 0) + its.reduce((a, x) => a + x.col[c] * (k === 'bud' ? 1 : 0.5), 0)) / (n + its.length * (k === 'bud' ? 1 : 0.5)) + (rand(s) - 0.5) * Math.min(0.5, chaos) * 0.9, 0, 1));
   let st = {
     growth: clamp(avg('growth') * (1 + jit()), 0.6, 1.6), yield: clamp(avg('yield') * (1 + jit()), 0.6, 2.2), price: clamp(avg('price') * (1 + jit() * 1.1), 0.6, 2.8),
@@ -213,9 +259,9 @@ export function mixStrains(s, ids) {
   for (const x of its) for (const [k, v] of Object.entries(x.fx ?? {})) st[k] = k === 'frost' ? clamp(st.frost + v, 0, 1) : k === 'care' ? st.care + v : st[k] * v;
   // Mutation?
   let mut = null;
-  if (rand(s) < 0.1 + 0.02 * Math.min(8, distinct) + lab.level * 0.02 + sum('mut')) {
+  if (rec?.mut || rec?.anyMut || rand(s) < 0.1 + 0.02 * Math.min(8, distinct) + lab.level * 0.02 + sum('mut')) {
     const keys = Object.keys(MUTATIONS), prefs = its.map((x) => x.pref).filter(Boolean);
-    mut = prefs.length && rand(s) < 0.6 ? prefs[Math.floor(rand(s) * prefs.length)] : keys[Math.floor(rand(s) * keys.length)];
+    mut = rec?.mut ?? (prefs.length && rand(s) < 0.6 ? prefs[Math.floor(rand(s) * prefs.length)] : keys[Math.floor(rand(s) * keys.length)]);
     const m = MUTATIONS[mut];
     for (const [k, v] of Object.entries(m.fx)) st[k] = k === 'frost' ? v : k === 'care' ? Math.max(5, st.care + v) : st[k] * v;
     if (m.tint) st.tint = m.tint; if (m.bud) st.bud = m.bud;
@@ -225,6 +271,8 @@ export function mixStrains(s, ids) {
   let tier = score > 1.4 ? 3 : score > 1.22 ? 2 : score > 1.08 ? 1 : 0;
   if (mut) tier = Math.max(1, tier + 1);
   if (tier >= 4 && !(mut && score > 1.3)) tier = 3;
+  if (rec?.min) tier = Math.max(tier, rec.min);
+  if (rec && !rec.anyMut) tier = Math.min(tier, 3);   // Mythisch gibt es per Rezept nur mit „Mythos“
   const rarity = TIERS[Math.min(4, tier)];
   let name = '';
   for (let k = 0; k < 30 && (!name || [...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)); k++) name = `${NAME_A[Math.floor(rand(s) * NAME_A.length)]} ${mut ? MUTATIONS[mut].name.replace(/blüte|wuchs|könig|pflanze/i, '') || NAME_B[0] : NAME_B[Math.floor(rand(s) * NAME_B.length)]}`;
@@ -234,7 +282,7 @@ export function mixStrains(s, ids) {
     text: mut ? `${MUTATIONS[mut].name}: ${MUTATIONS[mut].text}` : `Aus dem Mischkessel: ${[...new Set([...P.map((p) => p.name), ...its.map((x) => x.name)])].join(', ')}.` };
   s.custom = [...(s.custom ?? []), st]; setCustom(s.custom); s.strains.push(st.id); lab.made++;
   note(s, `Mischkessel: ${name} (${({ gewoehnlich: 'Gewöhnlich', selten: 'Selten', episch: 'Episch', legendaer: 'Legendär', mythisch: 'Mythisch' })[rarity]})${mut ? ` – Mutation ${MUTATIONS[mut].name}!` : ''}`, 'good', 'betrieb');
-  return { ok: true, strain: st, mutation: mut };
+  return { ok: true, strain: st, mutation: mut, recipe: rec?.name ?? null };
 }
 export function renameCustom(s, id, name) {
   const c = (s.custom ?? []).find((x) => x.id === id); const nm = String(name ?? '').replace(/[<>&"]/g, '').trim().slice(0, 24);

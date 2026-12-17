@@ -510,3 +510,16 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .koka-hero { margin: 0 0 10px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(70,170,80,.28), rgba(200,40,40,.18) 70%, rgba(20,26,42,.9)); border: 1px solid rgba(110,200,110,.35); }
 .koka-hero b { display: block; font-size: 1.05rem; color: #9de08a; margin-bottom: 3px; }
 .koka-hero span { font-size: .8rem; color: #c8d4e0; } .koka-hero em { font-style: normal; color: #ffb84a; }
+/* Rezeptbuch im Mischkessel */
+.k-rec { position: absolute; left: 10px; bottom: 10px; padding: 4px 9px; border-radius: 999px; font-size: .72rem; font-weight: 800; background: #f4b23a; color: #1d2433; box-shadow: 0 0 14px rgba(244,178,58,.6); }
+.recbook { margin: 8px 0 6px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.rec-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: none; border: 0; color: var(--text); font-weight: 700; cursor: pointer; }
+.rec-head span { display: flex; align-items: center; gap: 6px; } .rec-head em { margin-left: auto; font-style: normal; color: var(--muted); font-size: .8rem; } .rec-head i { font-style: normal; color: var(--muted); }
+.rec-list { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; max-height: 300px; overflow-y: auto; }
+.rec { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--card2); }
+.rec.have { box-shadow: inset 3px 0 0 #f4b23a; }
+.rec-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rec-t b { font-size: .88rem; } .rec-t b small { font-size: .65rem; padding: 1px 5px; border-radius: 6px; background: rgba(110,200,110,.25); color: #9de08a; margin-left: 4px; }
+.rec-fx { font-size: .72rem; color: #f4b23a; font-weight: 700; }
+.rec-in { font-size: .7rem; color: var(--muted); line-height: 1.5; }
+.rec-in i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin: 0 3px 0 2px; vertical-align: 0; }

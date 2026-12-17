@@ -196,6 +196,7 @@ export function createUI(api) {
     if (a === 'fleet') return g(FLEET_LEVELS.length, (s.fleet?.level ?? 0) + 1);
     if (a === 'brand') return g(BRAND_LEVELS.length - 1, (s.brand?.level ?? 0) + 1);
     if (a === 'room') return g(LAB.ROOMS.length - 1, (s.lab?.level ?? 0) + 1);
+    if (a === 'recipe') { const rc = LAB.RECIPES.find((x) => x.id === arg); return rc ? need(rc.world) : null; }
     if (a === 'unlock') return strainOf(arg).crop === 'koka' ? need(KOKA_WORLD) : null;
     if (a === 'plant') return strainOf(String(arg).split(':')[1]).crop === 'koka' ? need(KOKA_WORLD) : null;
     return null;
@@ -248,6 +249,7 @@ export function createUI(api) {
     else if (a === 'marina') r = E.buildMarina(s);
     else if (a === 'hashline') r = E.buyHashLine(s, arg);
     else if (a === 'fleet') r = E.buildFleet(s);
+    else if (a === 'recipe') r = LAB.buyRecipe(s, arg);
     else if (a === 'brand') r = E.buyBrand(s);
     else if (a === 'discard') { const st = (s.custom ?? []).find((x) => x.id === arg); r = LAB.discardCustom(s, arg); if (r.ok) { book = null; bookFilter = 'eigene'; undoList = [st]; } }
     else if (a === 'clubbuild') r = E.buildClub(s);
@@ -369,7 +371,7 @@ export function createUI(api) {
   const SIMPLE_GENES = [['ertrag', 'Ertrag'], ['potenz', 'Potenz (Preis)'], ['tempo', 'Wachstumstempo']];
   function labRoom(r) { labRoomSel = r; labMode = 'overview'; if (tab !== 'labor') openTab('labor'); else render(); }
   // ---------- Mischkessel ----------
-  let mixIds = [], mixRes = null, kes = null, holdT = 0, holdRaf = 0;
+  let mixIds = [], recipeOpen = false, mixRes = null, kes = null, holdT = 0, holdRaf = 0;
   const budRGB = (id) => (LAB.isItem(id) ? LAB.itemOf(id).col : strainOf(id).bud ?? [0.5, 0.8, 0.4]).map((v) => Math.round(v * 255));
   const mixOk = () => mixIds.length >= 2 && mixIds.some((id) => !LAB.isItem(id));
   function renderMix(s) {
@@ -390,7 +392,13 @@ export function createUI(api) {
       }
     } else {
       const counts = {}; mixIds.forEach((id) => (counts[id] = (counts[id] ?? 0) + 1));
-      body.innerHTML = `<div class="kessel-wrap"><canvas id="kessel"></canvas><span class="k-count" id="k-count">${mixIds.length} / ${LAB.MIX_MAX}</span></div>
+      const own = s.recipes ?? [], recNow = LAB.matchRecipe(s, mixIds);
+      const recH = `<div class="recbook ${recipeOpen ? 'open' : ''}"><button class="rec-head" data-recopen><span>${icon('news', 18)} Rezeptbuch</span><em>${own.length} / ${LAB.RECIPES.length}</em><i>${recipeOpen ? '▴' : '▾'}</i></button>
+        ${recipeOpen ? `<div class="rec-list">${LAB.RECIPES.map((rc) => { const have = own.includes(rc.id);
+          return `<div class="rec ${have ? 'have' : ''}"><div class="rec-t"><b>${rc.name}${rc.crop === 'koka' ? ' <small>Koka</small>' : ''}</b><span class="rec-fx">${LAB.recipeEffect(rc)}</span>
+            <span class="rec-in">${rc.n} ${rc.crop === 'koka' ? 'Koka-Sorten' : 'Sorten'} + ${rc.items.map((k) => { const x = LAB.ITEMS[k], c = x.col.map((v) => Math.round(v * 255)).join(','); return `<i style="--c:rgb(${c})"></i>${esc(x.name)}`; }).join(' + ')}</span></div>
+            ${have ? `<button class="btn small" data-recfill="${rc.id}">Einfüllen</button>` : `<button class="btn small ghost" data-act="recipe" data-arg="${rc.id}" data-cost="${rc.cost}">${dh(rc.cost)}</button>`}</div>`; }).join('')}</div>` : ''}</div>`;
+      body.innerHTML = `<div class="kessel-wrap"><canvas id="kessel"></canvas><span class="k-count" id="k-count">${mixIds.length} / ${LAB.MIX_MAX}</span><span class="k-rec ${recNow ? '' : 'hidden'}" id="k-rec">Rezept: ${recNow ? esc(recNow.name) : ''}</span></div>${recH}
         <div class="mix-chips">${[...new Set(s.strains)].map((id) => { const x = strainOf(id); return `<button class="chip-s" data-mixadd="${id}">${strainIcon(x, 26)}<span>${esc(x.name)}</span><i class="${counts[id] ? '' : 'hidden'}" data-mixn="${id}">${counts[id] ?? 0}</i></button>`; }).join('')}</div>
         <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Zeug aus der Kiste <button class="btn ghost small" data-mixrand>Zufallsgriff</button></div>
         <div class="mix-chips items">${Object.entries(LAB.ITEMS).map(([k, x]) => { const id = `it:${k}`, c = x.col.map((v) => Math.round(v * 255)).join(','); return `<button class="chip-s item ${x.wild ? 'wild' : ''}" data-mixadd="${id}"><em style="background:rgb(${c});box-shadow:0 0 10px rgba(${c},.7)"></em><span>${x.name}</span><i class="${counts[id] ? '' : 'hidden'}" data-mixn="${id}">${counts[id] ?? 0}</i></button>`; }).join('')}</div>
@@ -403,6 +411,7 @@ export function createUI(api) {
       const id = b.dataset.mixadd; mixIds.push(id); kes?.setColors(mixIds.map(budRGB));
       const n = mixIds.filter((x) => x === id).length, badge = body.querySelector(`[data-mixn="${id}"]`); if (badge) { badge.textContent = n; badge.classList.remove('hidden'); }
       $('k-count').textContent = `${mixIds.length} / ${LAB.MIX_MAX}`;
+      { const rn = LAB.matchRecipe(s, mixIds), el = $('k-rec'); if (el) { el.textContent = rn ? `Rezept: ${rn.name}` : ''; el.classList.toggle('hidden', !rn); } }
       const hold = $('mix-hold'); if (hold && LAB.mixReadyIn(s) <= 0) { hold.disabled = !mixOk(); hold.firstChild.textContent = !mixOk() ? 'Mindestens 1 Sorte + noch etwas' : 'Mischen!'; }
       // Leuchtkugel fliegt in den Kessel
       const from = b.getBoundingClientRect(), to = $('kessel').getBoundingClientRect(), orb = document.createElement('i'), c = budRGB(id);
@@ -410,6 +419,11 @@ export function createUI(api) {
       document.body.appendChild(orb); requestAnimationFrame(() => { orb.style.transform = `translate(${to.left + to.width / 2 - from.left - from.width / 2}px, ${to.top + to.height * 0.55 - from.top - from.height / 2}px) scale(0.4)`; orb.style.opacity = '0.2'; });
       setTimeout(() => orb.remove(), 520);
       try { navigator.vibrate?.(8); } catch { /* egal */ }
+    }));
+    body.querySelector('[data-recopen]')?.addEventListener('click', () => { recipeOpen = !recipeOpen; render(); });
+    body.querySelectorAll('[data-recfill]').forEach((b) => b.addEventListener('click', () => {
+      const f = LAB.recipeFill(s, b.dataset.recfill); if (!f?.ids) { toast(f?.why ?? 'Geht nicht.', 'bad'); return; }
+      mixIds = f.ids.slice(0, LAB.MIX_MAX); recipeOpen = false; render(); toast('Zutaten sind im Kessel – jetzt mischen!', 'good');
     }));
     body.querySelector('[data-mixrand]')?.addEventListener('click', () => { const keys = Object.keys(LAB.ITEMS); body.querySelector(`[data-mixadd="it:${keys[Math.floor(Math.random() * keys.length)]}"]`)?.click(); });
     body.querySelectorAll('[data-mixact]').forEach((b) => b.addEventListener('click', () => {
