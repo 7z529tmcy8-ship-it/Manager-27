@@ -12,6 +12,9 @@ function col(hex) {
   return c;
 }
 
+// Verschiebung für alles, was gerade gebaut wird (Gebäude auf neuen Bauplatz setzen)
+const SHIFT = { x: 0, z: 0 };
+export const setShift = (dx = 0, dz = 0) => { SHIFT.x = dx; SHIFT.z = dz; };
 // Farben je Welt umfärben (nur Quader, nicht das Gelände)
 let CMAP = null;
 export const setColorMap = (m) => { CMAP = m; };
@@ -37,7 +40,7 @@ const FACES = [
 export class VB {
   constructor() { this.parts = {}; this.at(0, 0, 0); }
   /** Ursprung (Meter), Drehung um y (Bogenmaß), Maßstab (Meter pro Einheit) */
-  at(x, y, z, rot = 0, unit = VOX) { this.ox = x; this.oy = y; this.oz = z; this.cr = Math.cos(rot); this.sr = Math.sin(rot); this.u = unit; return this; }
+  at(x, y, z, rot = 0, unit = VOX) { this.ox = x + SHIFT.x; this.oy = y; this.oz = z + SHIFT.z; this.cr = Math.cos(rot); this.sr = Math.sin(rot); this.u = unit; return this; }
   part(m) { return (this.parts[m] ??= { pos: [], nor: [], col: [], idx: [] }); }
   /** Quader in lokalen Einheiten; tilt = Neigung um x (Bogenmaß), yaw = eigene Drehung um y */
   box(x, y, z, w, h, d, color, mat = 'm', opt) {

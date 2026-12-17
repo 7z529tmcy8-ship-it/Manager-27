@@ -12,13 +12,13 @@ export const fieldCost = (n) => Math.round(9000 * (1 + Math.max(0, n - 2) * 0.45
 // ---------- Land: Hof + kaufbare Landstücke (Meter, Weltkoordinaten) ----------
 const R = (x, z, w, d, y = 2) => ({ x, z, w, d, y });
 export const LAND = {
-  hof: { id: 'hof', name: 'Hof', region: { x0: -118, z0: -56, x1: -30, z1: 36 }, cost: 0,
-    rects: [[1, 1], [1, 2], [0, 1], [0, 2], [1, 0], [1, 3], [0, 0], [0, 3]].map(([c, r]) => R(-101 + c * 25, -40 + r * 19, 22, 15)) },
+  hof: { id: 'hof', name: 'Hof', region: { x0: -155, z0: -56, x1: -30, z1: 28 }, cost: 0,
+    rects: [[1, 1], [1, 2], [0, 1], [0, 2], [1, 0], [1, 3], [0, 0], [0, 3]].map(([c, r]) => R(-140 + c * 25, -40 + r * 19, 22, 15)) },
   fluss: { id: 'fluss', name: 'Flussufer', region: { x0: -30, z0: 2, x1: 14, z1: 38 }, cost: 25000, grow: 0.1,
     text: 'Fruchtbarer Boden am Fluss. Pflanzen hier wachsen 10 % schneller.', rects: [R(-17, 12, 20, 14), R(2, 12, 16, 14), R(-17, 28, 20, 14), R(2, 28, 16, 14)] },
-  west: { id: 'west', name: 'Westebene', region: { x0: -172, z0: -56, x1: -118, z1: 12 }, cost: 40000,
-    text: 'Weite, ebene Fläche westlich vom Hof. Viel Platz für sechs Felder.', rects: [R(-133, -21, 22, 15), R(-133, -2, 22, 15), R(-158, -21, 22, 15), R(-158, -2, 22, 15), R(-133, -40, 22, 15), R(-158, -40, 22, 15)] },
-  sued: { id: 'sued', name: 'Südwiese', region: { x0: -118, z0: 36, x1: -50, z1: 74 }, cost: 55000,
+  west: { id: 'west', name: 'Westebene', region: { x0: -209, z0: -30, x1: -155, z1: 28 }, cost: 40000,
+    text: 'Weite, ebene Fläche westlich vom Hof. Viel Platz für sechs Felder.', rects: [R(-170, -1, 22, 15), R(-170, 18, 22, 15), R(-195, -1, 22, 15), R(-195, 18, 22, 15), R(-170, -20, 22, 15), R(-195, -20, 22, 15)] },
+  sued: { id: 'sued', name: 'Südwiese', region: { x0: -118, z0: 28, x1: -50, z1: 74 }, cost: 55000,
     text: 'Sonnige Wiese Richtung Küste. Sechs Felder mit Meeresbrise.', rects: [R(-62, 46, 20, 13), R(-84, 46, 20, 13), R(-106, 46, 20, 13), R(-62, 63, 20, 13), R(-84, 63, 20, 13), R(-106, 63, 20, 13)] },
   nord: { id: 'nord', name: 'Bergterrasse', region: { x0: -66, z0: -110, x1: -30, z1: -56 }, cost: 80000, price: 0.12,
     text: 'Terrassen am Hang. Die Höhenlage macht die Ernte 12 % wertvoller.', rects: [R(-57, -68, 14, 13, 3), R(-40, -68, 14, 13, 3), R(-57, -84, 14, 13, 4.5), R(-40, -84, 14, 13, 4.5), R(-57, -100, 14, 13, 6), R(-40, -100, 14, 13, 6)] },
@@ -266,8 +266,8 @@ export const armsAttn = (s) => loadout(s).reduce((a, w) => a + (w.arm ? ARMS[w.a
 // bonus: attn (Auffälligkeit der Außenfarm ×), yield (Ertrag +), lager (Lagerplatz +), logi (Logistik +), price (Preis +)
 export const PLOTS = {
   // Alle Grundstücke liegen direkt am Anwesen. Grenzen sie an Hof, Land oder Residenz, wachsen sie mit einer gemeinsamen Mauer zusammen.
-  kueste:    { name: 'Westwiese', x: -145, z: 20, w: 54, d: 16, y: 2.5, cost: 28000, bonus: { logi: 0.2 }, perk: 'Direkt am Hof: Logistikzentrum +20 %',
-    road: [], text: 'Schmaler Streifen zwischen Hof, Westebene und Residenz.' },
+  kueste:    { name: 'Westwiese', x: -236, z: 20, w: 54, d: 16, y: 2.5, cost: 28000, bonus: { logi: 0.2 }, perk: 'Direkt am Hof: Logistikzentrum +20 %',
+    road: [], text: 'Langer Streifen am Westrand, zwischen Westfeld und Palmengarten.' },
   ost:       { name: 'Nordterrasse', x: -48, z: -125, w: 36, d: 30, y: 6.5, cost: 36000, bonus: { lager: 0.3 }, perk: 'Kühl am Berg: Lager +30 %',
     road: [[-72, -57], [-62, -72], [-60, -108]], text: 'Terrasse oberhalb der Bergterrasse.' },
   tal:       { name: 'Flussgarten', x: -8, z: 56, w: 44, d: 36, y: 2, cost: 40000, bonus: { yield: 0.15 }, perk: 'Flusswasser: Außenfarm +15 % Ertrag',
@@ -280,12 +280,12 @@ export const PLOTS = {
     road: [[-67, 100], [-67, 95]], text: 'Saftige Wiese südlich der Südwiese.' },
   feigenhof: { name: 'Strandgarten', x: -15, z: 84, w: 30, d: 20, y: 1.5, cost: 120000, bonus: { price: 0.03 }, perk: 'Alter Feigengarten: +3 % Preis',
     road: [[-15, 101], [-15, 95]], text: 'Feigenbäume zwischen Flussgarten und Strand.' },
-  weinberg:  { name: 'Westfeld', x: -196, z: -9, w: 48, d: 42, y: 3, cost: 160000, bonus: { yield: 0.2 }, perk: 'Bester Boden: Außenfarm +20 % Ertrag',
-    road: [[-118, -50], [-172, -50], [-196, -31]], text: 'Großes Feld westlich der Westebene, nah am Flugfeld.' },
+  weinberg:  { name: 'Westfeld', x: -233, z: -9, w: 48, d: 42, y: 3, cost: 160000, bonus: { yield: 0.2 }, perk: 'Bester Boden: Außenfarm +20 % Ertrag',
+    road: [[-155, -31.5], [-215, -31.5]], text: 'Großes Feld westlich der Westebene, nah am Flugfeld.' },
   palmen:    { name: 'Palmengarten', x: -208, z: 45, w: 44, d: 34, y: 2.5, cost: 220000, bonus: { lager: 0.2, logi: 0.15 }, perk: 'Lager +20 %, Logistik +15 %',
     road: [[-182, 94], [-200, 80], [-208, 63]], text: 'Palmenhain direkt westlich der Residenz.' },
   steinfeld: { name: 'Pistenrand', x: -161, z: -78, w: 22, d: 44, y: 3.5, cost: 280000, bonus: { logi: 0.25 }, perk: 'Zwischen Technik und Flugfeld: Logistik +25 %',
-    road: [[-118, -57], [-150, -57]], text: 'Streifen zwischen Westebene, Technik-Platz und Flugfeld.' },
+    road: [], text: 'Streifen zwischen Hof, Technik-Platz und Flugfeld.' },
 };
 export const PLOT_TYPES = {
   farm: { name: 'Außenfarm', icon: 'plantage', text: 'Eigene Felder mit Pächter-Crew. Liefert jeden Tag Ware ins Lager.',

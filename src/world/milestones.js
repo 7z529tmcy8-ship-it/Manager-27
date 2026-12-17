@@ -25,8 +25,9 @@ function stringLights(b, ax, az, bx, bz, y) {
 }
 
 /** Fügt die Meilenstein-Bauten aller Gebäude in b ein. */
-export function buildMilestones(b, s, SP, Y, rects = []) {
+export function buildMilestones(b, s, SP, Y, rects = [], sh = () => {}) {
   const u = s.upgrades;
+  sh('lager');
   // ---------- Lagerhalle (Halle: x -54..-42, z -18..-2, Dach bei ~Y+6,8) ----------
   const L = u.lager, top = Y + 6.8;
   if (L >= 6) { b.boxM(-48, top, -7, 9, 2.6, 5, 0xe8e4da); b.boxM(-48, top + 0.6, -4.45, 8.4, 1.4, 0.1, GLASS, 'g'); b.boxM(-48, top + 2.6, -7, 9.4, 0.25, 5.4, STEEL, 'c'); }
@@ -46,13 +47,15 @@ export function buildMilestones(b, s, SP, Y, rects = []) {
     for (let z = -17.5; z <= -2.5; z += 1.5) for (const x of [-54.2, -41.8]) b.boxM(x, top - 0.2, z, 0.2, 0.2, 0.2, LAMP, 'e');
     b.boxM(-57.5, Y + 15.4, -6, 0.3, 4, 0.3, 0xc0c0c0, 'c'); b.boxM(-57.5, Y + 19.4, -6, 0.6, 0.6, 0.6, 0xff3a3a, 'e');
   }
+  sh('bewaesserung');
   // ---------- Bewässerung (Turm bei -60/-50) ----------
   const W = u.bewaesserung, bp = SP.bewaesserung;
   if (W >= 3) { b.boxM(bp.x + 5, Y, bp.z - 1.5, 3.4, 2.6, 2.6, 0xc2a06a); b.boxM(bp.x + 5, Y + 2.6, bp.z - 1.5, 3.8, 0.3, 3, 0x8a6440); b.boxM(bp.x + 2.5, Y + 0.5, bp.z - 1.5, 2, 0.4, 0.4, STEEL, 'c'); }
   if (W >= 6) { const x = bp.x - 5, z = bp.z - 3; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, Y, z + dz, 0.25, 6, 0.25, 0x8a6a44); b.boxM(x, Y + 6, z, 3, 2.4, 3, 0xd8d6cc, 'c'); b.boxM(x, Y + 8.4, z, 2.2, 0.5, 2.2, 0x3a6ab0); }
-  if (W >= 9) for (const r of rects.slice(0, s.fields.length).filter((r) => r.parcel === 'hof')) { b.boxM(r.x, Y + 0.02, r.z - r.d / 2 - 0.6, r.w, 0.35, 0.6, 0x8a8478); b.boxM(r.x, Y + 0.25, r.z - r.d / 2 - 0.6, r.w - 0.2, 0.12, 0.35, 0x3fa0c8, 'g'); }
-  if (W >= 12) { tank(b, bp.x + 6, Y, bp.z + 3.5, 1.3, 3.2, 0xb8c4cc); tank(b, bp.x + 9, Y, bp.z + 3.5, 1.3, 3.2, 0xb8c4cc); b.boxM(bp.x + 7.5, Y + 2.8, bp.z + 3.5, 2, 0.25, 0.25, STEEL, 'c'); }
+  sh(); if (W >= 9) for (const r of rects.slice(0, s.fields.length).filter((r) => r.parcel === 'hof')) { b.boxM(r.x, Y + 0.02, r.z - r.d / 2 - 0.6, r.w, 0.35, 0.6, 0x8a8478); b.boxM(r.x, Y + 0.25, r.z - r.d / 2 - 0.6, r.w - 0.2, 0.12, 0.35, 0x3fa0c8, 'g'); }
+  sh('bewaesserung'); if (W >= 12) { tank(b, bp.x + 6, Y, bp.z + 3.5, 1.3, 3.2, 0xb8c4cc); tank(b, bp.x + 9, Y, bp.z + 3.5, 1.3, 3.2, 0xb8c4cc); b.boxM(bp.x + 7.5, Y + 2.8, bp.z + 3.5, 2, 0.25, 0.25, STEEL, 'c'); }
   if (W >= 15) { b.boxM(bp.x, Y + 9.5, bp.z, 3.2, 0.3, 3.2, 0x3fb6bf, 'e'); b.boxM(bp.x, Y + 9.9, bp.z, 0.8, 1.6, 0.8, 0xf2f2f2); b.boxM(bp.x, Y + 11.5, bp.z, 1.1, 0.7, 1.1, 0xffe08a, 'e'); }
+  sh('trockner');
   // ---------- Trockenhaus (Halle x -49..-45, z 9..19) ----------
   const T = u.trockner, tp = SP.trockner;
   if (T >= 3) for (const z of [-3, 0, 3]) { b.boxM(tp.x, Y + 3.8, tp.z + z, 1.2, 0.9, 1.2, STEEL, 'c'); b.boxM(tp.x, Y + 4.7, tp.z + z, 1, 0.1, 1, DARK); }
@@ -60,6 +63,7 @@ export function buildMilestones(b, s, SP, Y, rects = []) {
   if (T >= 9) for (const z of [10.5, 14, 17.5]) { for (let k = 0; k < 4; k++) { const w = 2.6 * Math.cos(k / 4 * Math.PI / 2); b.boxM(-57, Y + 3.9 + k * 0.4, z, w, 0.42, w, 0xe8e4da); } }
   if (T >= 12) { b.boxM(-57, Y, 22.5, 5, 3.4, 4, 0xd8d6cc); b.boxM(-57, Y + 0.5, 24.55, 4.4, 2.4, 0.1, 0xe8f2d0, 'g'); for (let k = 0; k < 4; k++) b.boxM(-58.5 + k, Y + 0.5, 24, 0.5, 0.6, 0.5, 0x5fae3e); }
   if (T >= 15) { chimney(b, -59, Y, 9, 11, 1); b.boxM(-54.4, Y + 2.6, 14, 0.15, 0.9, 5, 0x1d2433); b.boxM(-54.3, Y + 2.75, 14, 0.1, 0.6, 4.4, 0x6aff9a, 'e'); }
+  sh('werkstatt');
   // ---------- Werkstatt (x -42..-34, z 25.5..30.5) ----------
   const K = u.werkstatt, kp = SP.werkstatt;
   if (K >= 3) { b.boxM(kp.x + 5.5, Y, kp.z - 1, 0.3, 2.4, 0.3, 0xf4b23a); b.boxM(kp.x + 5.5, Y, kp.z + 1.6, 0.3, 2.4, 0.3, 0xf4b23a); b.boxM(kp.x + 5.5, Y + 1.6, kp.z + 0.3, 2, 0.15, 3.2, 0xf4b23a); b.at(kp.x + 5.5, Y + 1.75, kp.z + 0.3, 0); M.pickup(b, 0x3a6ab0); }
@@ -67,6 +71,7 @@ export function buildMilestones(b, s, SP, Y, rects = []) {
   if (K >= 9) for (let x = -41; x <= -35; x += 2) { b.boxM(x, Y + 3.3, kp.z, 2.1, 0.15, 5, 0x8a8a84, 'c', { tilt: 0 }); b.boxM(x + 0.7, Y + 3.45, kp.z, 0.1, 0.8, 4.6, GLASS, 'g'); }
   if (K >= 12) { for (const x of [-43.5, -32.5]) { b.boxM(x, Y, 22, 0.5, 7, 0.5, 0xf4b23a); b.boxM(x, Y, 30, 0.5, 7, 0.5, 0xf4b23a); b.boxM(x, Y + 7, 26, 0.6, 0.6, 8.5, 0xf4b23a); } b.boxM(-38, Y + 7.3, 26, 11.6, 0.6, 0.8, 0xf4b23a); b.boxM(-38, Y + 5.8, 26, 0.8, 1.5, 0.8, DARK); }
   if (K >= 15) { chimney(b, -33, Y, 25.5, 14); floodMast(b, -42.5, Y, 31, 10); }
+  sh('unterkunft');
   // ---------- Unterkünfte (x -43..-33, z -52..-48) ----------
   const UK = u.unterkunft, up = SP.unterkunft, uh = Y + Math.min(4, UK) * 3;
   if (UK >= 5) { for (let x = -41; x <= -35; x += 3) for (let f = 1; f < Math.min(4, UK); f++) { b.boxM(x, Y + f * 3, up.z + 2.6, 2.2, 0.2, 0.9, 0xd8c59a); b.boxM(x, Y + f * 3 + 0.2, up.z + 3.0, 2.2, 0.7, 0.08, 0x6a4a2e); } tank(b, -40, uh + 0.5, up.z, 0.6, 1.2, 0xe8e4da); tank(b, -36, uh + 0.5, up.z, 0.6, 1.2, 0xe8e4da); }
@@ -74,6 +79,7 @@ export function buildMilestones(b, s, SP, Y, rects = []) {
   if (UK >= 11) { b.at(-51, Y, -52.5, 0); M.adobeHouse(b, 22, 14, 3, 0xe0cca0, 71); }
   if (UK >= 13) { for (let x = -42; x <= -34; x += 2) b.boxM(x, uh + 0.5, up.z - 1, 1.2, 0.6, 1.2, 0x4f8a3a); b.boxM(-38, uh + 0.5, up.z + 1, 0.15, 2.4, 0.15, STEEL, 'c'); b.boxM(-38, uh + 2.9, up.z + 1, 1.4, 1.4, 0.2, 0xe8e4da, 'c'); }
   if (UK >= 15) { stringLights(b, -43, up.z + 4, -33, up.z + 4, Y + 3); stringLights(b, -43, up.z + 9, -33, up.z + 9, Y + 3); for (const x of [-44, -32]) { b.boxM(x, Y, up.z + 6.5, 0.2, 3, 0.2, DARK); b.boxM(x, Y + 3, up.z + 6.5, 0.45, 0.45, 0.45, LAMP, 'e'); } for (let x = -41.5; x <= -34.5; x += 1.75) for (let f = 0; f < Math.min(4, UK); f++) b.boxM(x, Y + f * 3 + 1.2, up.z + 2.3, 0.7, 0.8, 0.06, 0xffd890, 'e'); }
+  sh('presse');
   // ---------- Haschpresse (x -41..-35, z 9.75..14.25) ----------
   const P = u.presse ?? 0, pp = SP.presse;
   if (P >= 3) { b.boxM(pp.x, Y, 17.6, 6, 2.6, 3, 0xbd9a62); b.boxM(pp.x, Y + 2.6, 17.6, 6.4, 0.3, 3.4, 0x8a6440); }
@@ -81,6 +87,7 @@ export function buildMilestones(b, s, SP, Y, rects = []) {
   if (P >= 9) { b.boxM(pp.x, Y + 0.8, 6.5, 1.2, 0.3, 6, DARK); for (let k = 0; k < 4; k++) b.boxM(pp.x, Y + 1.1, 4.2 + k * 1.5, 0.8, 0.5, 0.8, 0xc8a070); for (const z of [4, 9]) b.boxM(pp.x, Y, z, 0.3, 0.8, 0.3, STEEL, 'c'); }
   if (P >= 12) chimney(b, pp.x - 2.5, Y + 4.5, pp.z - 1.5, 7, 0.9);
   if (P >= 15) { b.boxM(pp.x, Y + 4.6, pp.z + 2.4, 5, 0.9, 0.15, 0x1d2433); b.boxM(pp.x, Y + 4.75, pp.z + 2.5, 4.4, 0.6, 0.08, 0xffb84a, 'e'); }
+  sh();
   // ---------- Sicherung: Flutlicht ab 6, Suchscheinwerfer ab 15 ----------
   const S = u.sicherung;
   if (S >= 6) for (const [x, z] of [[FARM.x0 + 2, FARM.z0 + 2], [FARM.x1 - 2, FARM.z0 + 2], [FARM.x0 + 2, FARM.z1 - 2], [FARM.x1 - 2, FARM.z1 - 2]]) floodMast(b, x, Y, z, 10);
@@ -118,8 +125,9 @@ export function buildMilestones(b, s, SP, Y, rects = []) {
 const GOLD = 0xe8b84a;
 function dome(b, x, y, z, r, col, mat = 'm', steps = 5) { for (let k = 0; k < steps; k++) { const w = r * 2 * Math.cos((k / steps) * Math.PI / 2); b.boxM(x, y + k * r / steps, z, w, r / steps + 0.02, w, col, mat); } b.boxM(x, y + r, z, 0.15, r * 0.4, 0.15, col, mat); }
 function goldBand(b, x, y, z, w, d) { b.boxM(x, y, z, w + 0.3, 0.25, d + 0.3, GOLD, 'c'); }
-export function buildMilestones20(b, s, SP, Y) {
+export function buildMilestones20(b, s, SP, Y, sh = () => {}) {
   const u = s.upgrades, Yt = 3.5;
+  sh('lager');
   // Lager: Glaskuppel (17), Dachgarten + höherer Turm (20); Goldkante ab 16
   { const L = u.lager, top = Y + 6.8;
     if (L >= 16) goldBand(b, -48, top - 0.3, -10, 12, 16);
@@ -128,31 +136,37 @@ export function buildMilestones20(b, s, SP, Y) {
     if (L >= 20) { b.boxM(-48, top, -5, 11, 0.4, 5, 0x6ab84a); for (let k = 0; k < 4; k++) { b.at(-52 + k * 2.6, top + 0.4, -5, k); M.bush(b, k * 13); } b.at(0, 0, 0, 0);
       b.boxM(-57.5, Y + 15.4, -6, 6.4, 8, 6.4, 0xd8e4ec); for (let k = 1; k < 8; k += 2) b.boxM(-57.5, Y + 15.4 + k, -6, 6.5, 0.8, 6.5, GLASS, 'g'); b.boxM(-57.5, Y + 23.4, -6, 7, 0.4, 7, GOLD, 'c'); }
   }
+  sh('bewaesserung');
   // Bewässerung: Glastank auf dem Turm (17), Goldkuppel mit Wasserring (20)
   { const W = u.bewaesserung, bp = SP.bewaesserung;
     if (W >= 17) { b.boxM(bp.x, Y + 12.4, bp.z, 2.6, 2.4, 2.6, GLASS, 'g'); b.boxM(bp.x, Y + 12.6, bp.z, 2.2, 1.6, 2.2, 0x3fb6bf, 'e'); }
     if (W >= 20) { dome(b, bp.x, Y + 14.8, bp.z, 1.6, GOLD, 'c'); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; b.boxM(bp.x + Math.cos(a) * 2.4, Y + 12.4, bp.z + Math.sin(a) * 2.4, 0.2, 1.2 + (k % 2) * 0.6, 0.2, 0x8ae8ff, 'e'); } }
   }
+  sh('trockner');
   // Trockner: Spiegel auf dem Dach (17), Goldkuppeln (20)
   { const T = u.trockner, tp = SP.trockner;
     if (T >= 17) for (const z of [-4, -1.5, 1, 3.5]) b.boxM(tp.x - 1, Y + 4.9, tp.z + z, 2.6, 0.08, 1.8, 0xe0e8f0, 'c', { tilt: 0.5 });
     if (T >= 20) for (const z of [-3.5, 0, 3.5]) dome(b, tp.x + 1.2, Y + 4.8, tp.z + z, 0.9, GOLD, 'c');
   }
+  sh('werkstatt');
   // Werkstatt: Roboterarme (17), hohe Kranbrücke (20)
   { const K = u.werkstatt, kp = SP.werkstatt;
     if (K >= 17) for (const x of [-2.5, 2.5]) { b.boxM(kp.x + x, Y + 3.6, kp.z, 0.8, 0.6, 0.8, 0xf4b23a); b.boxM(kp.x + x, Y + 4.2, kp.z, 0.35, 2, 0.35, 0xf4b23a, 'm', { tilt: 0.4 }); b.boxM(kp.x + x, Y + 5.8, kp.z + 0.7, 0.5, 0.5, 0.9, DARK); }
     if (K >= 20) { for (const x of [-45, -31]) { b.boxM(x, Y, kp.z - 3, 0.8, 12, 0.8, 0xc0392b); b.boxM(x, Y, kp.z + 3, 0.8, 12, 0.8, 0xc0392b); } b.boxM(-38, Y + 12, kp.z - 3, 15, 1, 1, 0xc0392b); b.boxM(-38, Y + 12, kp.z + 3, 15, 1, 1, 0xc0392b); b.boxM(-36, Y + 11, kp.z, 2, 1.2, 7, 0x2a2a2a); b.boxM(-36, Y + 12.2, kp.z, 0.6, 0.6, 0.6, 0xffb84a, 'e'); }
   }
+  sh('unterkunft');
   // Unterkunft: Palmen und Schirme auf dem Dach (17), Dachpool (20)
   { const UK = u.unterkunft, up = SP.unterkunft, uh = Y + Math.min(4, UK) * 3;
     if (UK >= 17) { for (const x of [-42, -34]) { b.at(x, uh + 0.3, up.z, x); M.palm(b, 14, x); } b.at(0, 0, 0, 0); for (const x of [-40, -36]) { b.boxM(x, uh + 0.3, up.z + 1, 0.1, 1.6, 0.1, DARK); b.boxM(x, uh + 1.9, up.z + 1, 1.8, 0.12, 1.8, [0xff5a3c, 0x3fb6bf][x & 1 ? 0 : 1]); } }
     if (UK >= 20) { b.boxM(-38, uh + 0.3, up.z - 1, 5, 0.6, 2.6, 0xf2f2f2); b.boxM(-38, uh + 0.75, up.z - 1, 4.4, 0.2, 2, 0x3fe0d0, 'e'); stringLights(b, -43, up.z - 2.5, -33, up.z - 2.5, uh + 2.5); }
   }
+  sh('presse');
   // Presse: Edelstahl-Aufbau (17), Goldkuppel (20)
   { const P = u.presse ?? 0, pp = SP.presse;
     if (P >= 17) { b.boxM(pp.x - 1.5, Y + 4.6, pp.z, 3, 3.2, 3, 0xd8dce0, 'c'); for (let k = 0; k < 3; k++) b.boxM(pp.x - 1.5, Y + 5 + k, pp.z + 1.55, 2.6, 0.3, 0.1, GLASS, 'g'); }
     if (P >= 20) dome(b, pp.x - 1.5, Y + 7.8, pp.z, 1.8, GOLD, 'c', 6);
   }
+  sh();
   // Sicherung: Radarturm (17), Leuchtfeuer an den Ecken (20)
   { const S = u.sicherung;
     if (S >= 17) { const x = FARM.x1 - 6, z = FARM.z0 + 6; b.boxM(x, Y, z, 1.2, 14, 1.2, 0xd8d6cc); b.boxM(x, Y + 14, z, 2.4, 1, 2.4, DARK); b.boxM(x, Y + 15, z, 4, 1.8, 0.3, 0xe8e8e8, 'c', { tilt: 0.3 }); b.boxM(x, Y + 13.5, z, 0.4, 0.4, 0.4, 0xff3a3a, 'e'); }

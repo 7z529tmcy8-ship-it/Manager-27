@@ -503,3 +503,14 @@ test('Welt 6 Atoll: Gebäude bis 20, Gewächshaus bis 8, vorher gesperrt', async
   assert.equal(D.WORLDS[5].cost, 5e10);
   for (let h = 0; h < 48; h++) E.tickHour(s);
 });
+
+test('Hof-Aufbau: Bauplätze überlappen nicht, nichts steht auf der Hauptstraße, Felder getrennt', async () => {
+  const D = await import('../src/sim/data.js');
+  const hof = D.LAND.hof.region, road = { x0: -103, x1: -30, z0: -8, z1: 0 };
+  const ov = (a, b) => Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) && Math.min(a.z1, b.z1) > Math.max(a.z0, b.z0);
+  // Felder des Hofs liegen westlich vom Weg am Feldrand (x -102.6) und innerhalb des Hofs
+  for (const r of D.LAND.hof.rects) { const b = { x0: r.x - r.w / 2, x1: r.x + r.w / 2, z0: r.z - r.d / 2, z1: r.z + r.d / 2 }; assert.ok(b.x1 <= -104 && b.x0 >= hof.x0 && b.z0 >= hof.z0 && b.z1 <= hof.z1, JSON.stringify(b)); assert.ok(!ov(b, road)); }
+  // Landstücke und Außengelände überlappen sich nicht
+  const regs = [...Object.values(D.LAND).map((l) => ({ id: l.id, ...l.region })), ...Object.entries(D.PLOTS).map(([id, p]) => ({ id, x0: p.x - p.w / 2, x1: p.x + p.w / 2, z0: p.z - p.d / 2, z1: p.z + p.d / 2 })), { id: 'res', x0: D.RES.x0, x1: D.RES.x1, z0: D.RES.z0, z1: D.RES.z1 }];
+  for (let i = 0; i < regs.length; i++) for (let j = i + 1; j < regs.length; j++) assert.ok(!ov(regs[i], regs[j]), `${regs[i].id} / ${regs[j].id}`);
+});

@@ -1,7 +1,7 @@
 // Die Plantage des Spielers: wird bei jedem Ausbau neu gebaut. Pflanzen sind Instanzen und wachsen live.
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { VB, disposeGroup } from './voxel.js';
+import { VB, disposeGroup, setShift } from './voxel.js';
 import * as M from './models.js';
 import { buildResidenz } from './residenz.js';
 import { buildMilestones, buildMilestones20 } from './milestones.js';
@@ -14,14 +14,26 @@ import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHO
 
 const Y = 2.0;
 // Standorte für Markenschilder, Hasch-Paletten und den Maschinen-Parkplatz
-const BRAND_AT = { lager: { x: -40, z: -2, r: Math.PI / 2 }, presse: { x: -31.5, z: 8, r: Math.PI / 2 }, versand: { x: -50, z: 38, r: 0 }, hash: { x: -44, z: 4 } };
-const PARK = { x: -60.5, y: 2.0, z: 3, rot: 0 };            // Höhe des Hofs (eingeebnet)
-// Gebäudeplätze im Hof (Mitte x, z)
-export const SPOTS = {
+const BRAND_AT = { lager: { x: -46, z: -12.5, r: 0 }, presse: { x: -52.5, z: 4.2, r: Math.PI }, versand: { x: -34, z: 4.2, r: Math.PI }, hash: { x: -65, z: 5.5 } };
+// Erntehof hinter der Villa: Maschinen-Parkplatz und Koka-Trockenplatz
+const PARK = { x: -77, y: 2.0, z: -50.5, rot: 0 };
+const DRY = { x: -88, z: -50.8 };            // Höhe des Hofs (eingeebnet)
+// Gebäude-Grundpositionen (so sind die Modelle gezeichnet). Der Hof ist doppelt so breit geworden:
+// MOVE setzt jedes Gebäude samt Ausbauten und Extras auf seinen Bauplatz an der Hauptstraße.
+const BASE = {
   haus: { x: -46, z: -36 }, lager: { x: -48, z: -10 }, trockner: { x: -47, z: 14 }, werkstatt: { x: -38, z: 28 },
   unterkunft: { x: -38, z: -50 }, bewaesserung: { x: -60, z: -50 }, presse: { x: -38, z: 12 }, versand: { x: -57, z: 30 }, labor: { x: -60, z: -17 },
   brunnen: { x: -111, z: -70 }, solar: { x: -100, z: -82 }, fuhrpark: { x: -22, z: -44 }, piste: { x: -222, z: -50 },
 };
+export const MOVE = {
+  haus: { x: -39.2, z: 11.5 }, lager: { x: -5, z: -12 }, trockner: { x: -22.5, z: 0 }, werkstatt: { x: -51.5, z: -12.5 },
+  unterkunft: { x: 1, z: 0 }, bewaesserung: { x: -4, z: 0 }, presse: { x: -21, z: 1 }, versand: { x: 15, z: -12.5 }, labor: { x: 25.5, z: -13 },
+};
+/** Tatsächliche Gebäude-Mitten (für Figuren, Kamera, Partikel) */
+export const SPOTS = Object.fromEntries(Object.entries(BASE).map(([k, p]) => [k, { x: p.x + (MOVE[k]?.x ?? 0), z: p.z + (MOVE[k]?.z ?? 0) }]));
+/** Hauptstraße vom Tor nach Westen bis zu den Feldern */
+export const MAIN_ROAD = { x0: -103, x1: -30, z0: -8, z1: 0 };
+const sh = (k) => setShift(MOVE[k]?.x ?? 0, MOVE[k]?.z ?? 0);
 
 /** Anwesen: alle eigenen Flächen (Hof, Land, Residenz, Grundstücke). connected = hängt über gemeinsame Kanten am Hof. */
 const touches = (a, b) => (Math.abs(a.x1 - b.x0) < 0.6 || Math.abs(b.x1 - a.x0) < 0.6) && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1
@@ -239,7 +251,7 @@ export function createFarm(mats, root) {
   }
 
   // ---------- Lagerbestand: Ballen und Hasch-Platten auf Paletten ----------
-  const NS = 150, STACK0 = { x: -39.5, z: -16 };
+  const NS = 150, STACK0 = { x: -39.5 + MOVE.lager.x, z: -16 + MOVE.lager.z };
   const sb = new VB(); sb.at(0, 0, 0, 0, 1); sb.box(0, 0, 0, 0.9, 0.42, 0.6, 0xffffff); sb.box(0, 0.42, 0, 0.92, 0.04, 0.62, 0xd8d8d8);
   const stock = new THREE.InstancedMesh(sb.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), NS);
   stock.castShadow = true; stock.receiveShadow = true; stock.frustumCulled = false; group.add(stock);
@@ -400,7 +412,7 @@ export function createFarm(mats, root) {
     b.boxM(x0 - 0.05, Yr, r.z, 0.1, 2.6, 2.4, FR, fm); b.boxM(x0 - 0.08, Yr + 0.1, r.z, 0.06, 2.4, 2.1, 0x2a2f3a, 'g');
   }
 
-  function pickGroup(b, pick) { const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
+  function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
     const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
@@ -447,13 +459,13 @@ export function createFarm(mats, root) {
     { const b = new VB(), L = s.fleet?.level ?? 0; buildFleetStatic(b, L); pickGroup(b, { kind: 'fleet' }); fleetDyn = buildFleetBoats(L, mats); built.add(fleetDyn.group); }
     // Koka-Trockenplatz: Planen mit ausgebreiteten Blättern, Körbe, Schutzdach
     if (s.fields.some((f) => strainOf(f.strain).crop === 'koka')) {
-      const b = new VB(), x = -60.5, z = -6.5;
+      const b = new VB(), x = DRY.x, z = DRY.z;
       for (const [dx, col] of [[-1.9, 0x2f6fc0], [1.9, 0x3a8a8a]]) {
         b.boxM(x + dx, Y, z, 3.4, 0.05, 5.2, col);
         for (let k = 0; k < 46; k++) { const lx = x + dx + (rnd(k, dx) - 0.5) * 3, lz = z + (rnd(dx, k) - 0.5) * 4.8; b.boxM(lx, Y + 0.05, lz, 0.22, 0.03, 0.32, [0x4a9a3a, 0x5aac42, 0x6ab84a, 0x3f8a32][k % 4]); }
       }
       // Kleiner Unterstand mit Wellblechdach über den Körben, daneben ein Rechen
-      const sx = x - 1, sz = z - 5;
+      const sx = x - 7, sz = z;
       for (const [px, pz] of [[-1.7, -1], [1.7, -1], [-1.7, 1], [1.7, 1]]) b.boxM(sx + px, Y, sz + pz, 0.18, 2.4, 0.18, 0x7a5a3a);
       b.boxM(sx, Y + 2.4, sz, 3.8, 0.1, 2.6, 0xa8b0b8, 'c'); for (let k = -1; k <= 1; k++) b.boxM(sx + k * 1.2, Y + 2.52, sz, 0.08, 0.05, 2.6, 0x8a9098, 'c');
       for (const [bx, bz] of [[sx - 1, sz], [sx, sz], [sx + 1, sz - 0.2]]) { b.boxM(bx, Y, bz, 0.8, 0.7, 0.8, 0xa8844a); b.boxM(bx, Y + 0.7, bz, 0.7, 0.15, 0.7, 0x5aac42); }
@@ -479,7 +491,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'land', id: k });
     }
     // Wohnhaus (immer)
-    { const b = new VB(), p = SPOTS.haus, A = u.anwesen ?? 0;
+    { sh('haus'); const b = new VB(), p = BASE.haus, A = u.anwesen ?? 0;
       if (A === 0) { b.at(p.x, Y, p.z, Math.PI / 2); M.adobeHouse(b, 36, 26, 2, 0xd4bd90, 101); b.at(p.x + 6, Y, p.z + 6, 0); M.pickup(b, 0xe8e4da); }
       else {
         // Hofplatz aus Stein
@@ -522,7 +534,7 @@ export function createFarm(mats, root) {
 
     // Lagerhalle: wächst mit der Stufe
     {
-      const b = new VB(), p = SPOTS.lager, L = Math.min(5, u.lager);
+      sh('lager'); const b = new VB(), p = BASE.lager, L = Math.min(5, u.lager);
       const w = [24, 32, 40, 48, 56, 64][L], d = [20, 26, 32, 40, 44, 48][L], h = [12, 14, 16, 20, 22, 24][L];
       b.at(p.x, Y, p.z, Math.PI / 2);
       b.box(0, 0, 0, w + 1, 1, d + 1, 0x8a6a44);
@@ -537,7 +549,7 @@ export function createFarm(mats, root) {
     }
     // Trockenhaus
     {
-      const b = new VB(), p = SPOTS.trockner, L = Math.min(2, u.trockner);
+      sh('trockner'); const b = new VB(), p = BASE.trockner, L = Math.min(2, u.trockner);
       b.at(p.x, Y, p.z, Math.PI / 2);
       if (L === 0) { b.box(0, 0, 0, 14, 0.5, 10, 0x9a8a6a); for (const [x, z] of [[-6, -4], [6, -4], [-6, 4], [6, 4]]) b.box(x, 0, z, 0.8, 7, 0.8, 0x7a5a3a); b.box(0, 7, 0, 15, 0.5, 11, 0xd8c59a); }
       else {
@@ -551,7 +563,7 @@ export function createFarm(mats, root) {
     }
     // Werkstatt + Traktor
     {
-      const b = new VB(), p = SPOTS.werkstatt, L = Math.min(2, u.werkstatt);
+      sh('werkstatt'); const b = new VB(), p = BASE.werkstatt, L = Math.min(2, u.werkstatt);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 12, 7, 10, 0x9a7a58); b.box(0, 7, 0, 13, 0.6, 11, 0x7a5a3a); b.box(0, 0, 5.2, 6, 5, 0.3, 0x3a2a20); }
       else {
@@ -564,7 +576,7 @@ export function createFarm(mats, root) {
     }
     // Unterkünfte
     {
-      const b = new VB(), p = SPOTS.unterkunft, L = Math.min(4, u.unterkunft);
+      sh('unterkunft'); const b = new VB(), p = BASE.unterkunft, L = Math.min(4, u.unterkunft);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 18, 0.4, 12, 0xbd9a62); b.box(-4, 0, 0, 7, 6, 8, 0xe8dcc0); b.box(-4, 6, 0, 0.4, 2, 0.4, 0x7a5a3a); b.box(5, 0, 0, 7, 6, 8, 0xd8c070); }
       else { M.adobeHouse(b, L === 1 ? 28 : 40, 18, L, 0xd8c59a, 66); b.box(0, 0, 12, 10, 0.4, 6, 0xc8ad7a); b.box(0, 0, 13, 8, 3, 2, 0x8a6440); }
@@ -572,7 +584,7 @@ export function createFarm(mats, root) {
     }
     // Wasserturm (Bewässerung)
     {
-      const b = new VB(), p = SPOTS.bewaesserung, L = Math.min(2, u.bewaesserung);
+      sh('bewaesserung'); const b = new VB(), p = BASE.bewaesserung, L = Math.min(2, u.bewaesserung);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 6, 3, 6, 0xbd9a62); b.box(0, 3, 0, 4, 0.4, 4, 0x3fa0a8); b.box(3, 3, 0, 0.4, 5, 0.4, 0x7a5a3a); b.box(1.5, 8, 0, 3.4, 0.4, 0.4, 0x7a5a3a); }
       else {
@@ -586,7 +598,7 @@ export function createFarm(mats, root) {
     }
     // Haschpresse
     if ((u.presse ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.presse, L = Math.min(2, u.presse);
+      sh('presse'); const b = new VB(), p = BASE.presse, L = Math.min(2, u.presse);
       b.at(p.x, Y, p.z, 0);
       M.adobeHouse(b, L === 1 ? 20 : 26, 18, 1, 0xbd9a62, 88);
       b.box(0, 0, 9.2, 8, 8, 0.4, 0x3a2a20);
@@ -599,7 +611,7 @@ export function createFarm(mats, root) {
     }
     // Versandhaus des Online-Shops
     if (s.shop?.open) {
-      const b = new VB(), p = SPOTS.versand, L = s.shop.capacity ?? 0;
+      sh('versand'); const b = new VB(), p = BASE.versand, L = s.shop.capacity ?? 0;
       const acc = parseInt((['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433'][s.shop.color] ?? '#ff5a3c').slice(1), 16);
       const fl = L >= 6 ? 3 : L >= 2 ? 2 : 1, top = Y + fl * 3;
       b.at(p.x, Y, p.z, Math.PI);
@@ -625,7 +637,7 @@ export function createFarm(mats, root) {
     }
     // Tiefbrunnen mit Wasserbecken (Technik-Platz nördlich der Mauer)
     if ((u.brunnen ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.brunnen, L = Math.min(3, u.brunnen), Yt = 3.5;
+      const b = new VB(), p = BASE.brunnen, L = Math.min(3, u.brunnen), Yt = 3.5;
       b.at(p.x, Yt, p.z, 0);
       // Brunnenhaus mit Seilwinde
       b.box(0, 0, 0, 12, 4, 12, 0x9a9a92); b.box(0, 4, 0, 9, 0.5, 9, 0x2f7fa8, 'g');
@@ -642,7 +654,7 @@ export function createFarm(mats, root) {
     }
     // Solarfeld: Reihen mit Paneelen, ab Stufe 3 Batteriecontainer
     if ((u.solar ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.solar, L = Math.min(3, u.solar), Yt = 3.5, rows = [0, 2, 4, 6][L];
+      const b = new VB(), p = BASE.solar, L = Math.min(3, u.solar), Yt = 3.5, rows = [0, 2, 4, 6][L];
       for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) {
         b.at(p.x - 9 + c * 6, Yt, p.z + 10 - r * 4.2, 0);
         b.box(-6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c'); b.box(6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c');
@@ -655,7 +667,7 @@ export function createFarm(mats, root) {
     }
     // Fuhrpark östlich vom Tor
     if ((u.fuhrpark ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.fuhrpark, L = u.fuhrpark;
+      const b = new VB(), p = BASE.fuhrpark, L = u.fuhrpark;
       b.at(p.x, Y, p.z, 0);
       b.box(0, 0, 0, 62, 0.4, 100, 0x8a8478);
       for (let k = -2; k <= 2; k++) b.box(k * 12, 0.4, -20, 0.5, 0.1, 30, 0xe8e4da);
@@ -814,33 +826,42 @@ export function createFarm(mats, root) {
       updatePlotPlants(s, 0);
     }
     // Spätspiel-Meilensteine der Gebäude
-    { const b = new VB(); buildMilestones(b, s, SPOTS, Y, fieldRects(s)); buildMilestones20(b, s, SPOTS, Y); if (!b.empty) built.add(b.build(mats)); }
+    // Jeder Meilenstein landet beim eigenen Gebäude (Antippen wählt das Gebäude, Prüfung der Bauplätze sieht alles)
+    {
+      const rest = new VB(), parts = {}; let cur = rest;
+      const B = new Proxy({}, { get: (_, k) => { const v = cur[k]; return typeof v === 'function' ? v.bind(cur) : v; } });
+      const swap = (k) => { sh(k); cur = k ? (parts[k] ??= new VB()) : rest; };
+      buildMilestones(B, s, BASE, Y, fieldRects(s), swap); swap(); buildMilestones20(B, s, BASE, Y, swap); swap(); setShift();
+      for (const [k, v] of Object.entries(parts)) if (!v.empty) pickGroup(v, k === 'versand' ? { kind: 'shop' } : { kind: 'building', id: k });
+      if (!rest.empty) built.add(rest.build(mats));
+    }
     // Sichtbare Extras
     const X = new Set(s.ext ?? []);
     if (X.size) {
-      const b = new VB(), pl = SPOTS.lager, L = Math.min(5, u.lager), hh = [12, 14, 16, 20, 22, 24][L] * 0.25, dd = [20, 26, 32, 40, 44, 48][L] * 0.25 / 2;
+      sh('lager'); const b = new VB(), pl = BASE.lager, L = Math.min(5, u.lager), hh = [12, 14, 16, 20, 22, 24][L] * 0.25, dd = [20, 26, 32, 40, 44, 48][L] * 0.25 / 2;
       if (X.has('klima')) for (const z of [-3, 0, 3]) { b.boxM(pl.x + 1, Y + hh + 0.25, pl.z + z, 1.4, 0.9, 1.4, 0xd8d6cc, 'c'); b.boxM(pl.x + 1, Y + hh + 1.15, pl.z + z, 1, 0.1, 1, 0x3a3a3a); }
       if (X.has('stapler')) { b.at(pl.x + dd + 3, Y, pl.z + 4, Math.PI / 2); b.box(0, 0, 0, 5, 3, 7, 0xf4b23a); b.box(0, 3, -1, 4.6, 4, 0.3, 0x2a2a2a); b.box(-1.8, 0, 4.4, 0.4, 9, 0.6, 0x5a5a5a, 'c'); b.box(1.8, 0, 4.4, 0.4, 9, 0.6, 0x5a5a5a, 'c'); b.box(0, 0.6, 6, 4.4, 0.4, 3, 0x5a5a5a, 'c'); b.box(0, 1, 6, 4, 3, 3, 0xc8a070); }
       if (X.has('keller')) { b.boxM(pl.x + dd + 2, Y, pl.z - 6, 2.4, 0.25, 2, 0x5a5a5a, 'c'); b.boxM(pl.x + dd + 2, Y + 0.25, pl.z - 6, 0.2, 0.15, 1.6, 0x9a9a92, 'c'); }
       if (X.has('hochregal')) { b.boxM(pl.x - dd - 2.2, Y, pl.z, 3.6, hh * 0.8, 8, 0xc2a06a); b.boxM(pl.x - dd - 2.2, Y + hh * 0.8, pl.z, 4, 0.3, 8.4, 0x9a9a92, 'c'); }
       if (X.has('verpackung')) { b.boxM(pl.x + dd + 1, Y, pl.z - 2, 1.2, 1.2, 6, 0x5a5a5a, 'c'); for (let k = 0; k < 4; k++) b.boxM(pl.x + dd + 1, Y + 1.2, pl.z - 4.5 + k * 1.6, 0.8, 0.5, 0.8, 0xe8e4da); }
+      setShift();
       if (X.has('kameras')) for (const [x, z] of [[FARM.x0 + 1, FARM.z0 + 1], [FARM.x1 - 1, FARM.z0 + 1], [FARM.x0 + 1, FARM.z1 - 1], [FARM.x1 - 1, FARM.z1 - 1]]) { b.boxM(x, Y, z, 0.25, 5, 0.25, 0x5a5a5a, 'c'); b.boxM(x, Y + 5, z, 0.7, 0.45, 0.45, 0x2a2a2a); b.boxM(x, Y + 5.1, z + 0.25, 0.12, 0.12, 0.05, 0xff3a3a, 'e'); }
       if (X.has('hunde')) { const kx = FARM.x1 - 6, kz = FARM.gate.z + 8; b.boxM(kx, Y, kz, 3, 2, 2.4, 0x8a6440); b.boxM(kx, Y + 2, kz, 3.4, 0.3, 2.8, 0x6a4a2e); b.boxM(kx, Y, kz + 1.21, 1, 1.2, 0.05, 0x2a1a10); }
-      const pu = SPOTS.unterkunft;
-      if (X.has('kantine')) { b.boxM(pu.x + 9, Y, pu.z + 7, 7, 3, 5, 0xe8dcc0); b.boxM(pu.x + 9, Y + 3, pu.z + 7, 7.4, 0.3, 5.4, 0xc0392b); for (let k = 0; k < 3; k++) { b.boxM(pu.x + 6.5 + k * 2.5, Y, pu.z + 11, 1.6, 0.8, 1, 0x8a6440); } }
+      sh('unterkunft'); const pu = BASE.unterkunft;
+      if (X.has('kantine')) { b.boxM(pu.x - 12.5, Y, pu.z + 6, 6, 3, 4.6, 0xe8dcc0); b.boxM(pu.x - 12.5, Y + 3, pu.z + 6, 6.4, 0.3, 5, 0xc0392b); for (let k = 0; k < 3; k++) { b.boxM(pu.x - 14.5 + k * 2, Y, pu.z + 9.6, 1.4, 0.8, 0.9, 0x8a6440); } }
       if (X.has('hof')) for (let k = 0; k < 3; k++) { const x = pu.x - 8 + k * 4; b.boxM(x, Y, pu.z + 10, 0.2, 3.2, 0.2, 0x8a6440); b.boxM(x + 1.5, Y + 3.2, pu.z + 10.5, 3.6, 0.08, 3, [0xf4cc4a, 0xe8e4da, 0x3a8a5a][k]); }
-      const pw = SPOTS.werkstatt;
+      sh('werkstatt'); const pw = BASE.werkstatt;
       if (X.has('notstrom')) { b.boxM(pw.x + 6, Y, pw.z - 4, 3, 2, 1.8, 0x3a6a4a); b.boxM(pw.x + 6, Y + 2, pw.z - 4.4, 0.3, 1.2, 0.3, 0x5a5a5a, 'c'); }
       if (X.has('ersatz')) for (let k = 0; k < 3; k++) b.boxM(pw.x - 7, Y + k * 0.7, pw.z - 4, 2.4, 0.6, 1.4, [0x9a9a92, 0x5a5a5a, 0xb83a2a][k], 'c');
-      const pt = SPOTS.trockner;
+      sh('trockner'); const pt = BASE.trockner;
       if (X.has('ventilator')) for (const z of [-3, 3]) { b.boxM(pt.x, Y + 3.6, pt.z + z, 1.2, 0.6, 1.2, 0x9a9a92, 'c'); }
       if (X.has('glaeser')) for (let k = 0; k < 6; k++) b.boxM(pt.x + 5 + (k % 3) * 0.6, Y + Math.floor(k / 3) * 0.6, pt.z - 4, 0.45, 0.55, 0.45, 0x9ad0c0, 'g');
-      if (X.has('siebe') && (u.presse ?? 0) > 0) { const pp = SPOTS.presse; b.boxM(pp.x - 5, Y, pp.z + 3, 2, 1, 1.4, 0x8a6440); b.boxM(pp.x - 5, Y + 1, pp.z + 3, 1.6, 0.1, 1.2, 0xc0c0b8, 'c'); }
-      if (!b.empty) built.add(b.build(mats));
+      sh('presse'); if (X.has('siebe') && (u.presse ?? 0) > 0) { const pp = BASE.presse; b.boxM(pp.x - 5, Y, pp.z + 3, 2, 1, 1.4, 0x8a6440); b.boxM(pp.x - 5, Y + 1, pp.z + 3, 1.6, 0.1, 1.2, 0xc0c0b8, 'c'); }
+      setShift(); if (!b.empty) built.add(b.build(mats));
     }
     // Eingang zum Untergrund-Labor: Betonhäuschen mit Stahltür, Lüftung, Antenne
     if ((s.lab?.level ?? 0) > 0) {
-      const b = new VB(), p = SPOTS.labor, L = s.lab.level;
+      sh('labor'); const b = new VB(), p = BASE.labor, L = s.lab.level;
       b.at(p.x, Y, p.z, Math.PI / 2);
       b.box(0, 0, 0, 16, 1, 14, 0x7a7a72); b.box(0, 1, -1, 12, 10, 10, 0x9a9a92); b.box(0, 11, -1, 13, 0.8, 11, 0x6a6a64);
       b.box(0, 1, 4.1, 6, 8, 0.4, 0x5a5a5a, 'c'); b.box(0, 9.4, 4.2, 6.4, 0.6, 0.3, 0xe8c04a);
@@ -851,7 +872,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'labor' });
     }
     // Paletten unter dem Lagerbestand
-    { const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } built.add(b.build(mats)); }
+    { sh('lager'); const b = new VB(); for (let pal = 0; pal < 3; pal++) { b.boxM(-39.02 + pal * 2.4, Y, -14.4, 2.1, 0.18, 3.4, 0x8a6440); for (let q = 0; q < 3; q++) b.boxM(-39.02 + pal * 2.4, Y, -15.8 + q * 1.4, 2.1, 0.05, 0.3, 0x6a4a30); } setShift(); built.add(b.build(mats)); }
     // Sicherung: EINE gemeinsame Außenmauer um Hof, gekauftes Land und Residenz – innere Mauern entfallen, Tore wo Wege hinausführen
     {
       const b = new VB(), L = Math.min(2, u.sicherung), LS = u.sicherung, gate = FARM.gate, estate = !!s.res?.owned;
@@ -869,7 +890,7 @@ export function createFarm(mats, root) {
       for (const r of regs) if (r.plot && !lay.connected.has(r.id)) { const P = PLOTS[r.plot], g = P.road.at(-1); if (!g) continue;
         if (Math.abs(g[1] - P.z) > Math.abs(g[0] - P.x)) gates.push({ x: P.x, z: g[1] < P.z ? r.z0 : r.z1, w: 3, side: g[1] < P.z ? 'n' : 's', posts: true });
         else gates.push({ x: g[0] < P.x ? r.x0 : r.x1, z: P.z, w: 3, side: g[0] < P.x ? 'w' : 'e', posts: true }); }
-      if ((u.brunnen ?? 0) > 0 || (u.solar ?? 0) > 0) gates.push({ x: -100, z: FARM.z0, w: 2.6, side: 'n', posts: true });
+      if ((u.brunnen ?? 0) > 0 || (u.solar ?? 0) > 0) gates.push({ x: -102.6, z: FARM.z0, w: 2.6, side: 'n', posts: true });
       if ((u.fuhrpark ?? 0) >= 4) gates.push({ x: westX, z: -50, w: 2.8, side: 'w', posts: true });
       const isGate = (x, z, nx, nz) => gates.some((g) => (g.side === 'e' && nx === 1 || g.side === 'w' && nx === -1 ? Math.abs(x - g.x) < 0.5 && Math.abs(z - g.z) < g.w : (g.side === 's' && nz === 1 || g.side === 'n' && nz === -1) && Math.abs(z - g.z) < 0.5 && Math.abs(x - g.x) < g.w));
       const groundY = (x, z) => (inRegion(x, z, resReg, 0.5) && estate ? RES.y : Math.min(heightAt(x, z), inRegion(x, z, LAND.hof.region, 0.5) ? Y : 99));
@@ -929,18 +950,14 @@ export function createFarm(mats, root) {
           }
         }
       };
-      if (estate) path([[RES.x1 + 0.5, 31], [-66, 31]], 3, 0x5a5a5c, true);                         // Residenz ↔ Hof
-      if ((u.brunnen ?? 0) > 0 || (u.solar ?? 0) > 0) path([[-100, -50], [-100, -64], [-112, -66]], 2.6, 0x9a8a6a, false);   // Hof ↔ Technik
+      if (estate) path([[-124, 36], [-124, 26.3], [-102.6, 26.3], [-102.6, -4]], 2.6, 0x5a5a5c, true);   // Residenz ↔ Hof: zwischen den Feldern zur Hauptstraße
+      if ((u.brunnen ?? 0) > 0 || (u.solar ?? 0) > 0) path([[-102.6, -8], [-102.6, -64], [-112, -66]], 2.6, 0x9a8a6a, false);   // Hof ↔ Technik
       if ((u.fuhrpark ?? 0) >= 4) { const regs = [LAND.hof.region, ...(s.land ?? []).map((k) => LAND[k].region)]; const wx = Math.min(...regs.filter((r) => r.z0 <= -50 && r.z1 >= -50).map((r) => r.x0)); path([[-106, -50], [wx, -50], [-186, -50], [-198, -54]], 3.2, 0x5a5a5c, true); }
       if (!b.empty) built.add(b.build(mats));
     }
     // Der Hof wächst mit: Steinwege und Laternen, Arbeiterlager vor dem Tor, Fahrzeuge und Fahnen
     {
       const n = s.fields.length, b = new VB();
-      if (n >= 5) {
-        for (let z = -30; z <= 38; z += 2.2) b.boxM(-46, Y + 0.02, z, 5, 0.08, 2, (Math.round(z / 2.2) & 1) ? 0xd8c8a8 : 0xcbb894);
-        for (let z = -28; z <= 34; z += 9) for (const x of [-49, -43]) { b.boxM(x, Y, z, 0.2, 2.6, 0.2, 0x2a2a2a); b.boxM(x, Y + 2.6, z, 0.45, 0.45, 0.45, 0xfff0b0, 'e'); }
-      }
       if (n >= 9) {
         const cx = -24, cz = -22;
         for (let k = 0; k < 3; k++) { b.at(cx + k * 5 - 5, Y, cz - (k % 2) * 3, 0.2 * k); b.box(0, 0, 0, 12, 0.4, 16, 0x8a6440); b.box(-3, 0.4, 0, 0.5, 9, 16, [0xd8c8a0, 0x6a8a5a, 0xc0a070][k], 'm', { tilt: 0 }); b.box(0, 7, 0, 13, 0.6, 16.4, [0xd8c8a0, 0x6a8a5a, 0xc0a070][k]); b.box(0, 0.4, 0, 11, 7, 15, [0xe8d8b0, 0x7a9a6a, 0xd0b080][k]); }
@@ -973,11 +990,16 @@ export function createFarm(mats, root) {
       plane.position.set(gx + 0.12, Y + 3.25, gz); plane.rotation.y = Math.PI / 2;
       built.add(plane);
     }
-    // Hofplatz, Wege, Kleinkram
-    st.boxM(-46, Y, 4, 6, 0.06, 72, 0xb08a5a);
-    st.boxM(-38, Y, -4, 16, 0.06, 5, 0xb08a5a);
-    for (let i = 0; i < 6; i++) { st.at(-56 + (i % 3) * 2.5, Y, 2 + Math.floor(i / 3) * 2.5, i); st.box(0, 0, 0, 5, 3, 5, 0x9a7a58); }
-    st.at(-34, Y, -20, 0); M.palm(st, 22, 3); st.at(-34, Y, 8, 0); M.palm(st, 26, 9);
+    // Hauptstraße vom Tor zu den Feldern: Pflaster mit Bordstein, Allee aus Palmen und Laternen
+    {
+      const R = MAIN_ROAD, zc = (R.z0 + R.z1) / 2;
+      for (let x = R.x0; x < R.x1; x += 2) st.boxM(x + 1, Y, zc, 2, 0.07, R.z1 - R.z0, (Math.round(x / 2) & 1) ? 0xcfc2a4 : 0xc4b696);
+      for (const z of [R.z0 - 0.2, R.z1 + 0.2]) st.boxM((R.x0 + R.x1) / 2, Y, z, R.x1 - R.x0, 0.14, 0.4, 0xe8e0d0);
+      for (let x = R.x1 - 5, k = 0; x > R.x0 + 3; x -= 10, k++) for (const z of [R.z0 - 1.3, R.z1 + 1.3]) {
+        if (k % 2 === 0) { st.boxM(x, Y, z, 0.2, 3.2, 0.2, 0x2a2a2a); st.boxM(x, Y + 3.2, z, 0.5, 0.45, 0.5, 0xfff0b0, 'e'); }
+        else if (s.fields.length >= 5) { st.at(x, Y, z, x); M.palm(st, 20 + (k % 3) * 3, Math.round(x)); st.at(0, 0, 0, 0); }
+      }
+    }
     built.add(st.build(mats));
     return true;
   }

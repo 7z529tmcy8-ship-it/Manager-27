@@ -56,7 +56,7 @@ export const riverHalf = (z) => 3.6 + Math.max(0, z + 60) / 180 * 2.6;
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
 import { LAND, LAND_ORDER, PLOTS, RES, CLUB } from '../sim/data.js';
-export const FARM = { x0: -118, z0: -56, x1: -30, z1: 36, gate: { x: -30, z: -4 } };
+export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };
 export const inRegion = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
 /** Liegt der Punkt auf Hof oder einem (kaufbaren) Landstück? */
 export const inParcel = (x, z, pad = 0) => LAND_ORDER.some((k) => inRegion(x, z, LAND[k].region, pad));
@@ -88,8 +88,8 @@ const FLATS = [
   [-146, -148, -96, -96, 5.5],    // Gut El Mansouri
   [92, -126, 128, -92, 4],        // Gehöft am Olivenhain
   [-30, 2, 14, 38, 2.0, 6],        // Flussufer
-  [-172, -56, -118, 12, 2.0, 10],  // Westebene
-  [-118, 36, -50, 74, 2.0, 10],    // Südwiese
+  [-209, -30, -155, 28, 2.0, 10],  // Westebene
+  [-118, 28, -50, 74, 2.0, 10],    // Südwiese
   [-66, -76, -30, -56, 3.0, 1.5],  // Bergterrassen (Stufen)
   [-66, -92, -30, -76, 4.5, 1.5],
   [-66, -112, -30, -92, 6.0, 4],
@@ -215,7 +215,6 @@ export const GREEN_FIELDS = [
   { x: -150, z: -132, w: 30, d: 22 }, { x: -150, z: -104, w: 30, d: 18 }, { x: -118, z: -150, w: 26, d: 16 },
   { x: 92, z: -32, w: 26, d: 18 }, { x: 118, z: -34, w: 22, d: 18 }, { x: 100, z: 12, w: 28, d: 20 },
   // Weite Felder im Umland
-  { x: -250, z: -20, w: 28, d: 30 },
   { x: 200, z: 10, w: 36, d: 24 }, { x: 236, z: 10, w: 28, d: 24 }, { x: 214, z: -50, w: 40, d: 22 },
   { x: 20, z: -170, w: 34, d: 20 },
 ];
