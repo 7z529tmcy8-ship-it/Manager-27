@@ -1,9 +1,9 @@
 // Überfall-Minispiel auf das Gut El Mansouri: Männer tauchen an Fenstern und auf der Mauer auf –
 // antippen, bevor sie schießen. Comicartig, ohne Blut: Getroffene kippen einfach weg.
-export function openRaid({ lives, need, secs, speed, onEnd }) {
+export function openRaid({ lives, need, secs, speed, onEnd, acc = 'das Gut El Mansouri', leader = 'Driss El Mansouri', first = 'Driss', men = 'Männer von El Mansouri' }) {
   const wrap = document.createElement('div'); wrap.id = 'raid';
   wrap.innerHTML = `<canvas></canvas><div class="rd-hud"><b id="rd-score">0 / ${need}</b><span id="rd-lives"></span><b id="rd-time">${secs}</b></div>
-    <div class="rd-card" id="rd-card"><b>Überfall auf das Gut El Mansouri</b><span>Nachts, über die Mauer. Driss' Männer tauchen an Fenstern, Tür und Mauer auf. Tippe sie an, bevor sie schießen.</span>
+    <div class="rd-card" id="rd-card"><b>Überfall auf ${acc}</b><span>Nachts, über die Mauer. ${men[0].toUpperCase() + men.slice(1)} tauchen an Fenstern, Tür und Mauer auf. Tippe sie an, bevor sie schießen.</span>
       <span class="rd-meta">Ziel: ${need} Treffer · ${secs} Sekunden · ${lives} Leben (mehr Wachen und Waffen = mehr Leben)</span><button class="btn wide" id="rd-go">Los geht's</button><button class="btn ghost wide" id="rd-no">Doch nicht</button></div>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas'), g = cv.getContext('2d');
@@ -74,7 +74,7 @@ export function openRaid({ lives, need, secs, speed, onEnd }) {
   function end(win) {
     if (done) return; done = true; running = false;
     const card = wrap.querySelector('#rd-card'); card.style.display = '';
-    card.innerHTML = win ? `<b>Gut gestürmt!</b><span>Driss El Mansouri ist über die Hintertür geflohen. Seine Leute geben auf – für eine Weile hast du Ruhe vor ihm, und sein Tresor gehört dir.</span><button class="btn wide" id="rd-ok">Beute einsacken</button>`
+    card.innerHTML = win ? `<b>Gut gestürmt!</b><span>${leader} ist über die Hintertür geflohen. Seine Leute geben auf – für eine Weile hast du Ruhe vor ihm, und sein Tresor gehört dir.</span><button class="btn wide" id="rd-ok">Beute einsacken</button>`
       : `<b>Rückzug</b><span>${life <= 0 ? 'Zu viel Gegenwehr' : 'Die Zeit ist um'} – deine Leute ziehen sich zurück. In ein paar Tagen könnt ihr es nochmal versuchen.</span><button class="btn wide" id="rd-ok">Zurück</button>`;
     card.querySelector('#rd-ok').onclick = () => close(win);
   }

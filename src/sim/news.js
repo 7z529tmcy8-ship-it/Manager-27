@@ -3,7 +3,7 @@
 // Alles fiktiv und abstrakt.
 
 import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth, ext } from './economy.js';
-import { STRAINS, UPGRADES, protection } from './data.js';
+import { STRAINS, UPGRADES, protection, rivalOf } from './data.js';
 import { shopHour } from './shop.js';
 import { labHour } from './lab.js';
 
@@ -60,11 +60,11 @@ export const LAGEN = {
     end: () => ({ text: 'Den Tazis ist das Geld ausgegangen. Die Preise erholen sich.', kind: 'good' }),
   },
   konkurrenz: {
-    cat: 'unterwelt', title: 'Driss El Mansouri wirbt Händler ab', tab: 'finanzen', days: 8,
+    cat: 'unterwelt', title: (s) => `${rivalOf(s).leader} wirbt Händler ab`, tab: 'finanzen', days: 8,
     hint: 'Mehr Ruf und höhere Risikobereitschaft gleichen fehlende Händler aus.',
     chance: (s) => (s.day >= 6 && !(s.rival?.until > s.day) ? 0.03 : 0),
-    start: (s) => { addMod(s, 'demand', -0.15, 24 * 8, 'Konkurrenz'); return 'Der Großgrundbesitzer bietet deinen Händlern Rabatte. Die Nachfrage sinkt.'; },
-    end: () => ({ text: 'Driss hat sich mit seinen Händlern überworfen. Sie kommen zurück.', kind: 'good' }),
+    start: (s) => { addMod(s, 'demand', -0.15, 24 * 8, 'Konkurrenz'); return `${rivalOf(s).first} bietet deinen Händlern Rabatte. Die Nachfrage sinkt.`; },
+    end: (s) => ({ text: `${rivalOf(s).first} hat sich mit seinen Händlern überworfen. Sie kommen zurück.`, kind: 'good' }),
   },
   boom: {
     cat: 'markt', title: 'Nachfrage-Boom', tab: 'finanzen', days: 5,
@@ -107,7 +107,7 @@ const ONCE = [
       const P = protection(s), need = 4 + rand(s) * 14;
       if (P >= need) {
         s.reputation = clamp(s.reputation + 2); if ((s.sec?.arms.gewehr ?? 0) + (s.sec?.arms.flinte ?? 0) > 0) s.attention = clamp(s.attention + 4);
-        return { text: 'Nachts wollten Männer von El Mansouri das Lager ausräumen. Deine Wachen haben sie verjagt.', kind: 'good' };
+        return { text: `Nachts wollten ${rivalOf(s).men} das Lager ausräumen. Deine Wachen haben sie verjagt.`, kind: 'good' };
       }
       const lost = s.inventory * 0.3 * Math.max(0.2, 1 - P / need); s.inventory -= lost;
       return { text: `Überfall aufs Lager: ${Math.round(lost)} kg gestohlen. Mehr und besser ausgerüstete Wachen schützen.`, kind: 'bad' };
@@ -155,7 +155,7 @@ export function simHour(s) {
         const text = d.start(s, l);
         if (d.days) l.until = absHour(s) + d.days * 24;
         s.lagen.push(l); s.flags[`cd_${id}`] = s.day + (d.days ?? 4) + 5;
-        out.push(note(s, `${d.title}: ${text}`, d.cat === 'markt' && id === 'boom' ? 'good' : 'warn', d.cat));
+        out.push(note(s, `${typeof d.title === 'function' ? d.title(s) : d.title}: ${text}`, d.cat === 'markt' && id === 'boom' ? 'good' : 'warn', d.cat));
       }
     }
     for (const o of ONCE) if ((s.flags[`cd_${o.id}`] ?? 0) <= s.day && rand(s) < o.chance(s)) { s.flags[`cd_${o.id}`] = s.day + 6; push(o.run(s), o.cat); }

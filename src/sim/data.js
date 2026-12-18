@@ -377,6 +377,13 @@ export const WORLDS = [
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 /** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */
+// Gegner-Familie je Welt: Welt 1–3 El Mansouri, Welt 4 die Göttings, Welt 5–6 Familie Ayri
+export const RIVALS = [
+  { family: 'El Mansouri', leader: 'Driss El Mansouri', first: 'Driss', place: 'Gut El Mansouri', acc: 'das Gut El Mansouri', men: 'Männer von El Mansouri' },
+  { family: 'die Göttings', leader: 'Viktor Götting', first: 'Viktor', place: 'Hof Götting', acc: 'den Hof Götting', men: 'Leute der Göttings' },
+  { family: 'Familie Ayri', leader: 'Samir Ayri', first: 'Samir', place: 'Anwesen Ayri', acc: 'das Anwesen Ayri', men: 'Männer der Familie Ayri' },
+];
+export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : (s.world === 3 ? 1 : 2)];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
 export const worldFor = (len, lvl) => (lvl > len ? WORLDS.length - 1 : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));

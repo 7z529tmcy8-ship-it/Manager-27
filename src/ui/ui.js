@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -232,7 +232,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-plotfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'plot', id: b.dataset.plotfly }, true)));
     body.querySelector('[data-raid]')?.addEventListener('click', () => {
       const s = api.s, su = E.raidSetup(s); api.pauseFor('raid', true);
-      openRaid({ ...su, onEnd: (win) => { api.pauseFor('raid', false); if (win == null) return; const r = E.raidResult(s, win); api.changed(); updateTop(); if (r.win) { api.buildSound?.(); toast(`Beute: ${r.loot.toLocaleString('de-DE')} DH aus dem Tresor von El Mansouri.`, 'good', 'geld', 4500); } render(); } });
+      openRaid({ ...su, onEnd: (win) => { api.pauseFor('raid', false); if (win == null) return; const r = E.raidResult(s, win); api.changed(); updateTop(); if (r.win) { api.buildSound?.(); toast(`Beute: ${r.loot.toLocaleString('de-DE')} DH aus dem Tresor von ${rivalOf(s).leader}.`, 'good', 'geld', 4500); } render(); } });
     });
     body.querySelectorAll('[data-xb]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); api.select({ kind: 'building', id: b.dataset.xb }, true); }));
     body.querySelectorAll('[data-gosub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.gosub.split(':'); sub[n] = k; openTab(n); }));
@@ -311,7 +311,7 @@ export function createUI(api) {
       const d = LAGEN[l.id]; if (!d) return '';
       const timed = !!d.days, left = timed ? Math.max(0, Math.ceil((l.until - E.absHour(s)) / 24)) : 0;
       const danger = !timed && l.progress > 65;
-      return `<div class="lage ${timed ? 'timed' : danger ? 'bad' : ''}"><div class="top"><b>${d.title}</b><span>${CATS[d.cat]} · seit Tag ${l.since}</span></div>
+      return `<div class="lage ${timed ? 'timed' : danger ? 'bad' : ''}"><div class="top"><b>${typeof d.title === 'function' ? d.title(api.s) : d.title}</b><span>${CATS[d.cat]} · seit Tag ${l.since}</span></div>
         ${timed ? '' : `<div class="bar"><i data-w="lage_${l.id}" style="background:${danger ? 'var(--bad)' : 'var(--warn)'}"></i></div>`}
         ${compact ? '' : `<p>${d.hint}</p>`}
         <div class="foot"><span>${timed ? `noch etwa ${left} Tag${left === 1 ? '' : 'e'}` : `${d.bar}: <b data-v="lage_${l.id}t"></b>`}</span><button class="btn ghost small" data-goto="${d.tab}">Gegensteuern</button></div></div>`;
@@ -625,9 +625,9 @@ export function createUI(api) {
         return `<div class="item"><div class="ic">${icon(a.icon, 24)}</div><div class="grow"><div class="t">${a.name} <span class="small muted">· ${n} im Lager</span></div><div class="s">${a.text} Schutz +${a.power}.</div></div>
           ${n ? `<button class="btn ghost small" data-act="sellarm" data-arg="${id}">−</button>` : ''}${lock ? `<span class="small muted">ab Stufe ${a.need}</span>` : `<button class="btn small" data-act="arm" data-arg="${id}" data-cost="${a.cost}">${dh(a.cost)}</button>`}</div>`; }).join('')}</div>
       <p class="small muted">Jede Wache nimmt sich automatisch die stärkste freie Waffe aus dem Arsenal. Wachen schützen vor Überfällen und Sabotage. Schwere Waffen machen die Polizei neugierig.</p>
-      <div class="sec">Gut El Mansouri</div>
-      ${(() => { const q = E.rivalQuiet(s), wait = E.raidReadyIn(s), su = E.raidSetup(s);
-        return `<div class="item rival"><div class="ic">${icon('police', 24)}</div><div class="grow"><div class="t">${q ? 'Driss ist geflohen' : 'Driss El Mansouri'}</div><div class="s">${q ? `Noch ${s.rival.until - s.day} Tage Ruhe: keine Sabotage, keine Überfälle, kein Abwerben.` : 'Wirbt deine Händler ab, sabotiert Felder, überfällt dein Lager.'}${s.rival?.beaten ? ` · ${s.rival.beaten}× besiegt` : ''}</div></div>
+      <div class="sec">${rivalOf(s).place}</div>
+      ${(() => { const q = E.rivalQuiet(s), wait = E.raidReadyIn(s), su = E.raidSetup(s), R = rivalOf(s);
+        return `<div class="item rival"><div class="ic">${icon('police', 24)}</div><div class="grow"><div class="t">${q ? `${R.first} ist geflohen` : R.leader}</div><div class="s">${q ? `Noch ${s.rival.until - s.day} Tage Ruhe: keine Sabotage, keine Überfälle, kein Abwerben.` : 'Wirbt deine Händler ab, sabotiert Felder, überfällt dein Lager.'}${s.rival?.beaten ? ` · ${s.rival.beaten}× besiegt` : ''}</div></div>
           ${su.guards < 1 ? '<span class="small muted">erst Wachen</span>' : wait > 0 ? `<span class="small muted">in ${wait} Tag${wait > 1 ? 'en' : ''}</span>` : '<button class="btn small" data-raid>Überfall</button>'}</div>`; })()}
       <p class="small muted">Kostet nichts. Mehr Wachen und bessere Waffen geben dir mehr Leben im Minispiel. Ein Überfall ist laut – die Polizei wird aufmerksam.</p>`;
   }

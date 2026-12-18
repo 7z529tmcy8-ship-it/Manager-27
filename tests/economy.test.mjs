@@ -538,3 +538,11 @@ test('Exoten: entstehen selten mit passendem Zeug, per Rezept sicher', async () 
   const f = LAB.recipeFill(s, 'kristallnacht');
   for (let i = 0; i < 10; i++) { s.lab.mixReady = 0; s.custom = []; const r = LAB.mixStrains(s, f.ids); if (r.junk) continue; assert.equal(r.mutation, 'kristall'); assert.equal(r.strain.rarity, 'legendaer'); }
 });
+
+test('Gegner-Familie je Welt: 1–3 El Mansouri, 4 Göttings, 5–6 Ayri', async () => {
+  const D = await import('../src/sim/data.js');
+  const names = [0, 1, 2, 3, 4, 5].map((w) => D.rivalOf({ world: w }).leader);
+  assert.deepEqual(names, ['Driss El Mansouri', 'Driss El Mansouri', 'Driss El Mansouri', 'Viktor Götting', 'Samir Ayri', 'Samir Ayri']);
+  const s = E.newGame(); s.world = 3; s.rival = { beaten: 0 };
+  E.raidResult(s, true); assert.match(s.log[0].text, /Viktor Götting/);
+});
