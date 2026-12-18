@@ -949,6 +949,7 @@ export function createUI(api) {
         <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
         <div class="toggle"><span>Ton</span><button class="sw ${api.opts.sound ? 'on' : ''}" id="m-so" aria-label="Ton"></button></div>
         <div class="toggle"><span>Tag und Nacht</span><button class="sw ${api.opts.night !== false ? 'on' : ''}" id="m-nt" aria-label="Tag und Nacht"></button></div>
+        <button class="btn ghost wide" id="m-photo">Fotomodus</button>
         <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
         <button class="btn ghost wide" id="m-new">Neues Spiel</button>
@@ -957,6 +958,7 @@ export function createUI(api) {
     $('m-sh').onclick = (e) => { api.opts.shadows = !api.opts.shadows; e.target.classList.toggle('on', api.opts.shadows); api.applyOpts(); };
     $('m-hr').onclick = (e) => { api.opts.hires = !api.opts.hires; e.target.classList.toggle('on', api.opts.hires); api.applyOpts(); };
     $('m-help').onclick = showHelp;
+    $('m-photo').onclick = () => { hideModal(); api.pauseFor('menu', false); api.photo(true); };
     $('m-nt').onclick = (e) => { api.opts.night = !(api.opts.night !== false); e.target.classList.toggle('on', api.opts.night); api.applyOpts(); };
     $('m-so').onclick = (e) => { api.opts.sound = !api.opts.sound; e.target.classList.toggle('on', api.opts.sound); api.applyOpts(); };
     $('m-me').onclick = () => { hideModal(); api.pauseFor('menu', false); showCreator(false); };

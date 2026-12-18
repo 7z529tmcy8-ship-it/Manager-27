@@ -54,7 +54,7 @@ function nightOf(hf) {
   return 1;
 }
 function applyDayNight(hf) {
-  const n = opts.night ? nightOf(hf) : 0, sm = n * n * (3 - 2 * n);
+  const n = opts.night || photo.on ? nightOf(hf) : 0, sm = n * n * (3 - 2 * n);
   nightLevel = sm;
   const mix = (key) => (sm < 0.5 ? tmpC.copy(DAY[key]).lerp(DUSK[key], sm * 2) : tmpC.copy(DUSK[key]).lerp(NIGHT[key], (sm - 0.5) * 2));
   scene.background.copy(mix('sky')); scene.fog.color.copy(scene.background);
@@ -107,6 +107,7 @@ const api = {
   clearSelection: () => { selected = null; },
   advanceWorld: () => { const r = E.advanceWorld(s); if (!r.ok) return r; stash(s); setMaxWorld(r.next.world); s = r.next; speed = 0; save(s); try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return r; },
   visitWorld: (w) => { if (w === (s.world ?? 0)) return; const t = loadSlot(w); if (!t) return; stash(s); s = t; speed = 0; save(s); location.reload(); },
+  photo: (on) => setPhoto(on),
   maxWorld: () => Math.max(maxWorld(), s.world ?? 0),
   hasWorld: (w) => w === (s.world ?? 0) || !!loadSlot(w),
   newGame: (map = 'gruen') => { wipe(); try { for (let w = 0; w < 8; w++) localStorage.removeItem(slotKey(w)); localStorage.removeItem(META); } catch { /* egal */ } s = E.newGame(); s.map = map; if (map !== THEME) { save(s); try { sessionStorage.setItem('rif.creator', '1'); } catch { /* egal */ } location.reload(); return; } shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in ${worldOf(s).town}, ${s.player?.name ?? ''}!`, 'good')); },
@@ -152,9 +153,10 @@ function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * 7);
   cam.x += (cam.tx - cam.x) * k; cam.z += (cam.tz - cam.z) * k; cam.dist += (cam.tdist - cam.dist) * k;
   let dy = cam.tyaw - cam.yaw; cam.yaw += dy * k;
-  const p = pitchOf(cam.dist), y = world.ground(cam.x, cam.z);
+  const p = photo.on ? photo.pitch : pitchOf(cam.dist), y = world.ground(cam.x, cam.z);
   camera.position.set(cam.x + Math.sin(cam.yaw) * Math.cos(p) * cam.dist, y + Math.sin(p) * cam.dist, cam.z + Math.cos(cam.yaw) * Math.cos(p) * cam.dist);
-  camera.lookAt(cam.x, y, cam.z);
+  if (photo.on) camera.position.y = Math.max(camera.position.y, world.ground(camera.position.x, camera.position.z) + 1.2);
+  camera.lookAt(cam.x, y + (photo.on ? photo.lift : 0), cam.z);
   scene.fog.near = 120 + cam.dist * 1.2; scene.fog.far = 360 + cam.dist * 2.2;
   // Schatten folgt dem Blickpunkt
   const span = Math.min(150, 40 + cam.dist * 0.7);
@@ -169,7 +171,7 @@ function panBy(dx, dy) {
   cam.tx += (-dx * cy - dy * sy) * f; cam.tz += (dx * sy - dy * cy) * f;
   cam.tx = Math.max(-HALF + 10, Math.min(HALF - 10, cam.tx)); cam.tz = Math.max(-HALF + 10, Math.min(HALF - 10, cam.tz));
 }
-const zoomBy = (f) => { cam.tdist = Math.max(28, Math.min(650, cam.tdist * f)); };
+const zoomBy = (f) => { cam.tdist = Math.max(photo.on ? 6 : 28, Math.min(650, cam.tdist * f)); };
 
 // ---------- Eingabe ----------
 const ptrs = new Map();
@@ -205,7 +207,7 @@ canvas.addEventListener('pointermove', (e) => {
 function endPtr(e) {
   const p = ptrs.get(e.pointerId); if (!p) return;
   ptrs.delete(e.pointerId);
-  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) { if (labView) { const r = lab3d.pick(e.clientX, e.clientY, innerWidth, innerHeight); if (r) ui.labRoom(r); } else pickAt(e.clientX, e.clientY); }
+  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) { if (labView) { const r = lab3d.pick(e.clientX, e.clientY, innerWidth, innerHeight); if (r) ui.labRoom(r); } else if (!photo.on) pickAt(e.clientX, e.clientY); }
 }
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
@@ -217,7 +219,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase());
   if (e.key === ' ') { e.preventDefault(); api.setSpeed(speed ? 0 : lastSpeed); }
   if (['1', '2', '3', '4'].includes(e.key)) api.setSpeed([1, 2, 4, 4][+e.key - 1]);
-  if (e.key === 'Escape') ui.closeSheet();
+  if (e.key === 'Escape') { if (photo.on) setPhoto(false); else ui.closeSheet(); }
 });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 function keyInput(dt) {
@@ -316,6 +318,88 @@ function syncWorld() {
   dirty = false;
 }
 
+// ---------- Fotomodus ----------
+const photo = { on: false, hour: 12, pitch: 0.8, lift: 0, shoot: false, blob: null, url: '', back: null };
+const PH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><rect x="8" y="4" width="8" height="4" rx="1.5"/><circle cx="12" cy="13.5" r="4" class="lens"/></svg>';
+function photoUI() {
+  let el = document.getElementById('photo-ui'); if (el) return el;
+  el = document.createElement('div'); el.id = 'photo-ui';
+  el.innerHTML = `<div class="ph-panel">
+      <div class="ph-row"><span>Tageszeit</span><input type="range" id="ph-hour" min="0" max="23.9" step="0.1"><b id="ph-hour-v"></b></div>
+      <div class="ph-row"><span>Neigung</span><input type="range" id="ph-pitch" min="0.06" max="1.5" step="0.01"><b id="ph-pitch-v"></b></div>
+      <div class="ph-row"><span>Drehung</span><input type="range" id="ph-yaw" min="-3.1416" max="3.1416" step="0.01"><b></b></div>
+      <div class="ph-row"><span>Weite</span><input type="range" id="ph-dist" min="0" max="1" step="0.001"><b></b></div>
+      <div class="ph-btns"><button class="btn ghost small" id="ph-hide">Regler weg</button><button class="ph-shot" id="ph-shot" aria-label="Foto aufnehmen">${PH_ICON}</button><button class="btn ghost small" id="ph-exit">Fertig</button></div>
+    </div>
+    <button class="ph-show hidden" id="ph-show" aria-label="Regler zeigen">${PH_ICON}</button>
+    <div class="ph-flash"></div>
+    <div class="ph-prev hidden" id="ph-prev"><div class="card"><img id="ph-img" alt="Dein Foto"><div class="ph-pbtns"><button class="btn ghost" id="ph-again">Zurück</button><button class="btn" id="ph-share">Teilen / Sichern</button></div></div></div>`;
+  document.getElementById('app').appendChild(el);
+  const $ = (id) => document.getElementById(id);
+  const DMIN = 6, DMAX = 650, dTo = (v) => DMIN * Math.pow(DMAX / DMIN, v), dFrom = (d) => Math.log(d / DMIN) / Math.log(DMAX / DMIN);
+  const fmtH = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+  const sync = () => {
+    $('ph-hour').value = photo.hour; $('ph-hour-v').textContent = fmtH(photo.hour);
+    $('ph-pitch').value = photo.pitch; $('ph-pitch-v').textContent = `${Math.round(photo.pitch * 57.3)}°`;
+    $('ph-yaw').value = Math.atan2(Math.sin(cam.tyaw), Math.cos(cam.tyaw)); $('ph-dist').value = dFrom(cam.tdist);
+  };
+  const fill = () => el.querySelectorAll('input[type=range]').forEach((r) => r.style.setProperty('--p', `${((r.value - r.min) / (r.max - r.min)) * 100}%`));
+  el.addEventListener('input', fill);
+  photo.sync = () => { sync(); fill(); };
+  photo.syncDist = () => { const r = $('ph-dist'); if (document.activeElement === r) return; r.value = dFrom(cam.tdist); r.style.setProperty('--p', `${r.value * 100}%`); };
+  $('ph-hour').oninput = (e) => { photo.hour = +e.target.value; $('ph-hour-v').textContent = fmtH(photo.hour); };
+  $('ph-pitch').oninput = (e) => { photo.pitch = +e.target.value; photo.lift = photo.pitch < 0.35 ? (0.35 - photo.pitch) * 8 : 0; $('ph-pitch-v').textContent = `${Math.round(photo.pitch * 57.3)}°`; };
+  $('ph-yaw').oninput = (e) => { const v = +e.target.value, cur = cam.tyaw; cam.tyaw = cur + Math.atan2(Math.sin(v - cur), Math.cos(v - cur)); };
+  $('ph-dist').oninput = (e) => { cam.tdist = dTo(+e.target.value); };
+  $('ph-hide').onclick = () => { el.classList.add('bare'); $('ph-show').classList.remove('hidden'); };
+  $('ph-show').onclick = () => { el.classList.remove('bare'); $('ph-show').classList.add('hidden'); };
+  $('ph-exit').onclick = () => setPhoto(false);
+  $('ph-shot').onclick = () => { photo.shoot = true; };
+  $('ph-again').onclick = () => $('ph-prev').classList.add('hidden');
+  $('ph-share').onclick = async () => {
+    if (!photo.blob) return;
+    const name = `rif-empire-${s.company ? s.company.replace(/[^\w-]+/g, '-').toLowerCase() + '-' : ''}tag-${s.day}.png`;
+    const file = new File([photo.blob], name, { type: 'image/png' });
+    try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Rif Empire' }); return; } } catch (err) { if (err?.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = photo.url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    ui.toast('Foto gespeichert.', 'good', undefined, 2000);
+  };
+  return el;
+}
+function setPhoto(on) {
+  if (on === photo.on || (on && labView)) return;
+  const el = photoUI();
+  photo.on = on;
+  document.getElementById('app').classList.toggle('photo-mode', on);
+  el.classList.toggle('on', on); el.classList.remove('bare'); document.getElementById('ph-show').classList.add('hidden'); document.getElementById('ph-prev').classList.add('hidden');
+  if (on) {
+    ui.closeSheet(); selected = null;
+    photo.back = { dist: cam.tdist, yaw: cam.tyaw };
+    photo.hour = s.hour + Math.min(0.999, acc / HOUR_SEC); photo.pitch = pitchOf(cam.dist); photo.lift = 0;
+    pauses.add('photo'); photo.sync();
+  } else {
+    pauses.delete('photo');
+    if (photo.back) { cam.tdist = Math.max(28, photo.back.dist); cam.tyaw = photo.back.yaw; }
+  }
+  ui.updateTop();
+}
+function shootPhoto() {
+  // Ein Bild in höherer Auflösung rendern, sofort abgreifen, dann zurück
+  const pr = renderer.getPixelRatio(), hi = Math.min(3, Math.max(2, devicePixelRatio || 1), 4096 / Math.max(innerWidth, innerHeight));
+  renderer.setPixelRatio(hi); renderer.setSize(innerWidth, innerHeight, false);
+  renderer.render(scene, camera);
+  canvas.toBlob((b) => {
+    if (!b) return;
+    if (photo.url) URL.revokeObjectURL(photo.url);
+    photo.blob = b; photo.url = URL.createObjectURL(b);
+    document.getElementById('ph-img').src = photo.url;
+    document.getElementById('ph-prev').classList.remove('hidden');
+  }, 'image/png');
+  renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false);
+  const fl = document.querySelector('#photo-ui .ph-flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+  try { navigator.vibrate?.(20); } catch { /* egal */ }
+}
+
 // ---------- Spieltakt ----------
 let shopT = 0, acc = 0, uiT = 0, plantT = 0, saveDay = s.day, last = performance.now();
 function step(now) {
@@ -347,14 +431,16 @@ function step(now) {
   life.update(dt, s, sp, cam);
   atollTraffic?.update(dt, now / 1000);
   plantT -= dt; if (plantT <= 0) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
-  const arrived = farm.update(dt, now / 1000, s, s.hour + Math.min(0.999, acc / HOUR_SEC));
+  const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
+  const arrived = farm.update(dt, now / 1000, s, hourNow);
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
-  uiT -= dt; if (uiT <= 0) { uiT = 0.25; ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
-  applyDayNight(s.hour + Math.min(0.999, acc / HOUR_SEC));
+  applyDayNight(hourNow);
   if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, document.getElementById('topbar').offsetHeight + 46, document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0); renderer.render(lab3d.scene, lab3d.camera); }
+  else if (photo.shoot) { photo.shoot = false; shootPhoto(); }
   else renderer.render(scene, camera);
   requestAnimationFrame(step);
 }
