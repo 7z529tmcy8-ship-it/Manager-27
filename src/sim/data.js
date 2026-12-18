@@ -370,10 +370,10 @@ export const MARINA_LEVELS = [
 export const WORLDS = [
   { id: 'gruen', name: 'Marokko – Rif', theme: 'gruen', cap: 4, cost: 0, town: 'Marsa Taziri', text: 'Grüne Hügel, Olivenhaine und das Rif-Gebirge. Hier fängt alles an.' },
   { id: 'wueste', name: 'Marokko – Wüste', theme: 'wueste', cap: 7, cost: 5e6, town: 'Ksar Tamdult', text: 'Sanddünen, rote Felsen und eine Oase am Fluss. Residenz und Nachtclub werden möglich.' },
-  { id: 'lagune', name: 'Florida-Lagune', theme: 'lagune', cap: 10, cost: 5e7, town: 'Mangrove Key', text: 'Sumpf, Mangroven und warme Lagunen. Jetzt geht auch die Privat-Marina.' },
-  { id: 'russland', name: 'Russland – Taiga', theme: 'russland', cap: 13, cost: 5e8, town: 'Beresowka', text: 'Schnee, Birkenwälder und Holzhäuser. Fast alles lässt sich ausbauen.' },
-  { id: 'tropen', name: 'Tropen-Insel', theme: 'tropen', cap: 15, cost: 5e9, town: 'Isla Verde', text: 'Dschungel, Vulkan und türkises Meer. Alle bisherigen Stufen voll ausbaubar.' },
-  { id: 'atoll', name: 'Karibik-Atoll', theme: 'atoll', cap: 20, cost: 5e10, town: 'Coral Cay', text: 'Inseln in einer türkisen Lagune, verbunden durch Hängebrücken, Fähren und Wasserflugzeuge. Gebäude bis Stufe 20.' },
+  { id: 'lagune', name: 'Florida-Lagune', theme: 'lagune', cap: 10, cost: 2.5e7, town: 'Mangrove Key', text: 'Sumpf, Mangroven und warme Lagunen. Jetzt geht auch die Privat-Marina.' },
+  { id: 'russland', name: 'Russland – Taiga', theme: 'russland', cap: 13, cost: 7e7, town: 'Beresowka', text: 'Schnee, Birkenwälder und Holzhäuser. Fast alles lässt sich ausbauen.' },
+  { id: 'tropen', name: 'Tropen-Insel', theme: 'tropen', cap: 15, cost: 2e8, town: 'Isla Verde', text: 'Dschungel, Vulkan und türkises Meer. Alle bisherigen Stufen voll ausbaubar.' },
+  { id: 'atoll', name: 'Karibik-Atoll', theme: 'atoll', cap: 20, cost: 3.5e8, town: 'Coral Cay', text: 'Inseln in einer türkisen Lagune, verbunden durch Hängebrücken, Fähren und Wasserflugzeuge. Gebäude bis Stufe 20.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 /** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */

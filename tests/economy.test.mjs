@@ -453,7 +453,7 @@ test('Welten: Stufen-Grenzen, Weiterziehen mit Startgeld', async () => {
   assert.equal(n.archive.length, 1);
   n.cash = 1e9; for (let i = 0; i < 9; i++) E.buyUpgrade(n, 'lager'); assert.equal(n.upgrades.lager, 7);
   assert.equal(E.buyResidenz(n).ok, true, 'Welt 2: Residenz geht');
-  n.world = 4; assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
+  n.world = 5; assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
 });
 
 test('Koka: erst ab Welt 3, auf normalen Feldern, eigene Mischungen, Koka-Tee im Shop', async () => {
@@ -500,7 +500,7 @@ test('Welt 6 Atoll: Gebäude bis 20, Gewächshaus bis 8, vorher gesperrt', async
   for (let i = 0; i < 9; i++) { E.buyUpgrade(s, 'ernte'); E.buyUpgrade(s, 'sprinkler'); }
   assert.equal(s.upgrades.ernte, 7); assert.equal(s.upgrades.sprinkler, 6);
   const costs = D.UPGRADES.lager.levels.map((l) => l.cost); for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1]);
-  assert.equal(D.WORLDS[5].cost, 5e10);
+  assert.equal(D.WORLDS[5].cost, 3.5e8);
   for (let h = 0; h < 48; h++) E.tickHour(s);
 });
 
