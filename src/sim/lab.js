@@ -193,22 +193,22 @@ export const ITEMS = {
 // ---------- Rezeptbuch: gekaufte Rezepte garantieren eine Mutation oder eine Mindest-Seltenheit ----------
 // n = Anzahl verschiedener eigener Sorten, items = nötiges Zeug aus der Kiste, world = ab welcher Welt (Index)
 export const RECIPES = [
-  { id: 'goldrausch', name: 'Goldrausch', crop: 'hanf', n: 2, items: ['goldflock', 'honig'], mut: 'gold', cost: 20000, world: 0 },
-  { id: 'eiszeit', name: 'Eiszeit', crop: 'hanf', n: 2, items: ['eis', 'minze'], mut: 'frost', cost: 20000, world: 0 },
-  { id: 'neonnacht', name: 'Neon-Nacht', crop: 'hanf', n: 2, items: ['knicklicht', 'glitzer'], mut: 'neon', cost: 30000, world: 0 },
-  { id: 'feuerkuss', name: 'Feuerkuss', crop: 'hanf', n: 2, items: ['chili', 'asche'], mut: 'feuer', cost: 30000, world: 0 },
-  { id: 'geisterstunde', name: 'Geisterstunde', crop: 'hanf', n: 2, items: ['mondstaub', 'nebel'], mut: 'geist', cost: 45000, world: 0 },
-  { id: 'riesenwuchs', name: 'Riesenwuchs', crop: 'hanf', n: 2, items: ['duenger', 'kokos'], mut: 'riese', cost: 45000, world: 0 },
-  { id: 'meisterstueck', name: 'Meisterstück', crop: 'hanf', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 120000, world: 1 },
-  { id: 'kronjuwel', name: 'Kronjuwel', crop: 'hanf', n: 4, items: ['goldflock', 'safran', 'sternfrucht'], min: 3, safe: true, cost: 400000, world: 2 },
-  { id: 'mythos', name: 'Mythos', crop: 'hanf', n: 3, items: ['mondstaub', 'knicklicht', 'kristalle'], min: 3, anyMut: true, safe: true, cost: 900000, world: 3 },
-  { id: 'kristallnacht', name: 'Kristallnacht', crop: 'hanf', n: 2, items: ['quarz', 'eis'], mut: 'kristall', cost: 150000, world: 0 },
-  { id: 'prisma', name: 'Prisma', crop: 'hanf', n: 2, items: ['prisma', 'glitzer'], mut: 'regenbogen', cost: 150000, world: 0 },
-  { id: 'drachenei', name: 'Drachenei', crop: 'hanf', n: 2, items: ['pitaya', 'chili'], mut: 'drache', cost: 300000, world: 1 },
-  { id: 'neonrausch', name: 'Neonrausch', crop: 'hanf', n: 2, items: ['neonroehre', 'knicklicht'], mut: 'neonpuls', cost: 300000, world: 1 },
-  { id: 'andensonne', name: 'Andensonne', crop: 'koka', n: 2, items: ['goldflock', 'sternfrucht'], mut: 'gold', cost: 150000, world: 2 },
-  { id: 'nebelgeist', name: 'Nebelgeist', crop: 'koka', n: 2, items: ['nebel', 'lavendel'], mut: 'geist', cost: 150000, world: 2 },
-  { id: 'kokakoenig', name: 'Koka-König', crop: 'koka', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 300000, world: 2 },
+  { id: 'goldrausch', name: 'Goldrausch', crop: 'hanf', n: 2, items: ['goldflock', 'honig'], mut: 'gold', cost: 200000, world: 0 },
+  { id: 'eiszeit', name: 'Eiszeit', crop: 'hanf', n: 2, items: ['eis', 'minze'], mut: 'frost', cost: 200000, world: 0 },
+  { id: 'neonnacht', name: 'Neon-Nacht', crop: 'hanf', n: 2, items: ['knicklicht', 'glitzer'], mut: 'neon', cost: 300000, world: 0 },
+  { id: 'feuerkuss', name: 'Feuerkuss', crop: 'hanf', n: 2, items: ['chili', 'asche'], mut: 'feuer', cost: 300000, world: 0 },
+  { id: 'geisterstunde', name: 'Geisterstunde', crop: 'hanf', n: 2, items: ['mondstaub', 'nebel'], mut: 'geist', cost: 450000, world: 0 },
+  { id: 'riesenwuchs', name: 'Riesenwuchs', crop: 'hanf', n: 2, items: ['duenger', 'kokos'], mut: 'riese', cost: 450000, world: 0 },
+  { id: 'meisterstueck', name: 'Meisterstück', crop: 'hanf', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 1200000, world: 1 },
+  { id: 'kronjuwel', name: 'Kronjuwel', crop: 'hanf', n: 4, items: ['goldflock', 'safran', 'sternfrucht'], min: 3, safe: true, cost: 4000000, world: 2 },
+  { id: 'mythos', name: 'Mythos', crop: 'hanf', n: 3, items: ['mondstaub', 'knicklicht', 'kristalle'], min: 3, anyMut: true, safe: true, cost: 9000000, world: 3 },
+  { id: 'kristallnacht', name: 'Kristallnacht', crop: 'hanf', n: 2, items: ['quarz', 'eis'], mut: 'kristall', cost: 1500000, world: 0 },
+  { id: 'prisma', name: 'Prisma', crop: 'hanf', n: 2, items: ['prisma', 'glitzer'], mut: 'regenbogen', cost: 1500000, world: 0 },
+  { id: 'drachenei', name: 'Drachenei', crop: 'hanf', n: 2, items: ['pitaya', 'chili'], mut: 'drache', cost: 3000000, world: 1 },
+  { id: 'neonrausch', name: 'Neonrausch', crop: 'hanf', n: 2, items: ['neonroehre', 'knicklicht'], mut: 'neonpuls', cost: 3000000, world: 1 },
+  { id: 'andensonne', name: 'Andensonne', crop: 'koka', n: 2, items: ['goldflock', 'sternfrucht'], mut: 'gold', cost: 1500000, world: 2 },
+  { id: 'nebelgeist', name: 'Nebelgeist', crop: 'koka', n: 2, items: ['nebel', 'lavendel'], mut: 'geist', cost: 1500000, world: 2 },
+  { id: 'kokakoenig', name: 'Koka-König', crop: 'koka', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 3000000, world: 2 },
 ];
 const RAR_NAME = ['Gewöhnlich', 'Selten', 'Episch', 'Legendär', 'Mythisch'];
 /** Kurzbeschreibung der Wirkung */
