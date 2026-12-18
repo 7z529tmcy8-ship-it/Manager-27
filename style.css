@@ -523,3 +523,13 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .rec-fx { font-size: .72rem; color: #f4b23a; font-weight: 700; }
 .rec-in { font-size: .7rem; color: var(--muted); line-height: 1.5; }
 .rec-in i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin: 0 3px 0 2px; vertical-align: 0; }
+/* Exoten aus dem Mischkessel */
+.reveal.exotic { overflow: hidden; box-shadow: 0 0 0 2px #fff, 0 0 34px rgba(255,120,240,.55), 0 0 60px rgba(80,220,255,.35); }
+.reveal.exotic::before { content: ''; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; z-index: 0; pointer-events: none; opacity: .32;
+  background: conic-gradient(#ff3b3b, #ffb02a, #ffe03a, #46d46e, #3fc8f0, #6a5aff, #ff4fd8, #ff3b3b); animation: exo-spin 6s linear infinite; }
+.reveal.exotic > * { position: relative; z-index: 1; }
+.rv-exo { margin-top: -2px; padding: 4px 12px; border-radius: 999px; font-size: .72rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #1d2433;
+  background: linear-gradient(90deg, #ff8ad8, #ffe07a, #7af0ff, #b48aff); background-size: 300% 100%; animation: rv-shine 2.4s linear infinite; }
+.exo-tag { color: #1d2433 !important; font-weight: 800; background: linear-gradient(90deg, #ff8ad8, #ffe07a, #7af0ff) !important; }
+@keyframes exo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .reveal.exotic::before, .rv-exo { animation: none; } }

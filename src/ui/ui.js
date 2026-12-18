@@ -363,7 +363,8 @@ export function createUI(api) {
   function strainTags(s, st) {
     const days = (CYCLE_DAYS * st.growth).toFixed(1).replace('.', ',');
     const t = (v, label) => `<span class="${v > 1.04 ? 'g' : v < 0.96 ? 'b' : ''}">${label} ${Math.round(v * 100)} %</span>`;
-    return `<div class="tags"><span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span></div>`;
+    const ex = LAB.MUTATIONS[st.mutation]?.exotic ? `<span class="exo-tag">Exot · ${LAB.MUTATIONS[st.mutation].name}</span>` : '';
+    return `<div class="tags">${ex}<span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span></div>`;
   }
   // ---------- Untergrund-Labor (vereinfacht): Räume antippen, ein Knopf zum Entwerfen ----------
   const dna = { base: null, genes: {}, color: 'basis', name: '' };
@@ -382,8 +383,9 @@ export function createUI(api) {
         body.innerHTML = `<div class="reveal junk"><div class="rv-smoke"></div><b>Fehlschlag</b><span>${esc(mixRes.text)}</span></div><button class="btn wide" data-mixact="again">Nochmal mischen</button>`;
       } else {
         const st = strainOf(mixRes.id), rar = RARITY[st.rarity] ?? RARITY.gewoehnlich, M2 = st.mutation ? LAB.MUTATIONS[st.mutation] : null;
-        body.innerHTML = `<div class="reveal r-${st.rarity}" style="--rc:${rar.color}"><canvas id="mix-pv"></canvas>
-          <span class="rv-rar">${rar.name}</span><b class="rv-name">${esc(st.name)}</b>
+        const exo = M2?.exotic;
+        body.innerHTML = `<div class="reveal r-${st.rarity} ${exo ? 'exotic' : ''}" style="--rc:${rar.color}"><canvas id="mix-pv"></canvas>
+          ${exo ? `<span class="rv-exo">Exot · ${M2.name}</span>` : ''}<span class="rv-rar">${rar.name}</span><b class="rv-name">${esc(st.name)}</b>
           ${M2 ? `<div class="rv-mut">Mutation: <b>${M2.name}</b> – ${M2.text}</div>` : ''}</div>
           ${strainTags(s, st)}
           <div class="row" style="gap:8px;margin-top:8px"><input class="sel" id="mix-name" maxlength="24" value="${esc(st.name)}"><button class="btn small ghost" data-mixact="rename">Umbenennen</button></div>

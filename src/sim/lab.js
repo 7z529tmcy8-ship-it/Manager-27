@@ -136,7 +136,13 @@ export const MUTATIONS = {
   frost:  { name: 'Frostkönig', text: 'Eisblaue Blätter, dick mit Kristallen besetzt.', bud: [0.9, 1, 1], tint: [0.45, 0.68, 0.8], fx: { frost: 1, care: -10 } },
   geist:  { name: 'Geisterpflanze', text: 'Dunkel und fast geruchlos – fällt kaum auf.', bud: [0.4, 0.42, 0.45], tint: [0.1, 0.13, 0.12], fx: { attn: 0.55 } },
   feuer:  { name: 'Feuerblüte', text: 'Glutrote Buds, wächst im Eiltempo.', bud: [1, 0.35, 0.12], tint: [0.45, 0.2, 0.1], fx: { growth: 0.78 } },
+  // Exoten: eigenes Aussehen auf dem Feld, selten (etwa jede 15. Mischung mit passendem Zeug)
+  kristall:  { name: 'Kristallblüte', exotic: true, text: 'Aus den Blüten wachsen durchsichtige, leuchtende Kristalle.', bud: [0.75, 0.92, 1], tint: [0.32, 0.55, 0.6], fx: { price: 1.3, frost: 0.6 } },
+  regenbogen:{ name: 'Regenbogen', exotic: true, text: 'Jede Blütenetage in einer anderen Farbe – von Rot bis Violett.', bud: [1, 0.55, 0.3], tint: [0.36, 0.62, 0.3], fx: { price: 1.22, yield: 1.08 } },
+  drache:    { name: 'Drachenfrucht', exotic: true, text: 'Pinke Blüten mit grünen Stacheln, wie eine Drachenfrucht.', bud: [1, 0.25, 0.6], tint: [0.3, 0.6, 0.28], fx: { yield: 1.18, price: 1.12 } },
+  neonpuls:  { name: 'Neonpuls', exotic: true, text: 'Die Blüten leuchten und pulsieren im Takt.', bud: [0.2, 1, 0.9], tint: [0.12, 0.35, 0.4], fx: { price: 1.35, attn: 1.12 } },
 };
+export const isExotic = (st) => !!MUTATIONS[st?.mutation]?.exotic;
 const NAME_A = ['Atlas', 'Rif', 'Sahara', 'Nebel', 'Mond', 'Kasbah', 'Zeder', 'Saphir', 'Sturm', 'Wüsten', 'Taziri', 'Oasen', 'Kristall', 'Dünen', 'Medina', 'Mitternachts', 'Gewitter', 'Safran', 'Kobalt', 'Smaragd'];
 const NAME_B = ['Kush', 'Haze', 'Frost', 'Traum', 'Glut', 'Diesel', 'Blüte', 'Nebel', 'Sorbet', 'Fieber', 'Zauber', 'Krone', 'Funke', 'Wolke', 'Rausch', 'Juwel', 'Sturm', 'Glanz'];
 /** Wann der Kessel wieder bereit ist (absolute Spielstunde) und wie lange eine Abkühlung dauert */
@@ -179,6 +185,10 @@ export const ITEMS = {
   tinte:     { name: 'Tintenfisch-Tinte', col: [0.1, 0.1, 0.2], chaos: 0.08, pref: 'geist' },
   batterie:  { name: 'Alte Batterie', col: [0.2, 0.6, 0.3], chaos: 0.12, junk: 0.1, mut: 0.08, wild: true },
   sternfrucht:{ name: 'Sternfrucht', col: [1, 0.9, 0.3], fx: { price: 1.03, yield: 1.02 } },
+  quarz:     { name: 'Bergkristall', col: [0.85, 0.95, 1], pref: 'kristall' },
+  prisma:    { name: 'Prisma-Splitter', col: [1, 0.6, 0.9], pref: 'regenbogen' },
+  pitaya:    { name: 'Drachenfrucht', col: [1, 0.2, 0.55], fx: { yield: 1.03 }, pref: 'drache' },
+  neonroehre:{ name: 'Neonröhre', col: [0.2, 1, 0.9], pref: 'neonpuls' },
 };
 // ---------- Rezeptbuch: gekaufte Rezepte garantieren eine Mutation oder eine Mindest-Seltenheit ----------
 // n = Anzahl verschiedener eigener Sorten, items = nötiges Zeug aus der Kiste, world = ab welcher Welt (Index)
@@ -192,6 +202,10 @@ export const RECIPES = [
   { id: 'meisterstueck', name: 'Meisterstück', crop: 'hanf', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 120000, world: 1 },
   { id: 'kronjuwel', name: 'Kronjuwel', crop: 'hanf', n: 4, items: ['goldflock', 'safran', 'sternfrucht'], min: 3, safe: true, cost: 400000, world: 2 },
   { id: 'mythos', name: 'Mythos', crop: 'hanf', n: 3, items: ['mondstaub', 'knicklicht', 'kristalle'], min: 3, anyMut: true, safe: true, cost: 900000, world: 3 },
+  { id: 'kristallnacht', name: 'Kristallnacht', crop: 'hanf', n: 2, items: ['quarz', 'eis'], mut: 'kristall', cost: 150000, world: 0 },
+  { id: 'prisma', name: 'Prisma', crop: 'hanf', n: 2, items: ['prisma', 'glitzer'], mut: 'regenbogen', cost: 150000, world: 0 },
+  { id: 'drachenei', name: 'Drachenei', crop: 'hanf', n: 2, items: ['pitaya', 'chili'], mut: 'drache', cost: 300000, world: 1 },
+  { id: 'neonrausch', name: 'Neonrausch', crop: 'hanf', n: 2, items: ['neonroehre', 'knicklicht'], mut: 'neonpuls', cost: 300000, world: 1 },
   { id: 'andensonne', name: 'Andensonne', crop: 'koka', n: 2, items: ['goldflock', 'sternfrucht'], mut: 'gold', cost: 150000, world: 2 },
   { id: 'nebelgeist', name: 'Nebelgeist', crop: 'koka', n: 2, items: ['nebel', 'lavendel'], mut: 'geist', cost: 150000, world: 2 },
   { id: 'kokakoenig', name: 'Koka-König', crop: 'koka', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 300000, world: 2 },
@@ -260,8 +274,15 @@ export function mixStrains(s, ids) {
   // Mutation?
   let mut = null;
   if (rec?.mut || rec?.anyMut || rand(s) < 0.1 + 0.02 * Math.min(8, distinct) + lab.level * 0.02 + sum('mut')) {
-    const keys = Object.keys(MUTATIONS), prefs = its.map((x) => x.pref).filter(Boolean);
+    const keys = Object.keys(MUTATIONS).filter((k) => !MUTATIONS[k].exotic), prefs = its.map((x) => x.pref).filter((k) => k && !MUTATIONS[k]?.exotic);
     mut = rec?.mut ?? (prefs.length && rand(s) < 0.6 ? prefs[Math.floor(rand(s) * prefs.length)] : keys[Math.floor(rand(s) * keys.length)]);
+  }
+  // Exoten: mit passendem Zeug etwa jede 15. Mischung, sonst sehr selten (nicht bei Koka)
+  if (!rec?.mut && P[0].crop !== 'koka') {
+    const ex = its.map((x) => x.pref).filter((k) => MUTATIONS[k]?.exotic);
+    if (rand(s) < (ex.length ? 0.068 : 0.006)) mut = ex.length ? ex[Math.floor(rand(s) * ex.length)] : ['kristall', 'regenbogen', 'drache', 'neonpuls'][Math.floor(rand(s) * 4)];
+  }
+  if (mut) {
     const m = MUTATIONS[mut];
     for (const [k, v] of Object.entries(m.fx)) st[k] = k === 'frost' ? v : k === 'care' ? Math.max(5, st.care + v) : st[k] * v;
     if (m.tint) st.tint = m.tint; if (m.bud) st.bud = m.bud;
@@ -270,6 +291,7 @@ export function mixStrains(s, ids) {
   const TIERS = ['gewoehnlich', 'selten', 'episch', 'legendaer', 'mythisch'];
   let tier = score > 1.4 ? 3 : score > 1.22 ? 2 : score > 1.08 ? 1 : 0;
   if (mut) tier = Math.max(1, tier + 1);
+  if (MUTATIONS[mut]?.exotic) tier = Math.max(3, tier);
   if (tier >= 4 && !(mut && score > 1.3)) tier = 3;
   if (rec?.min) tier = Math.max(tier, rec.min);
   if (rec && !rec.anyMut) tier = Math.min(tier, 3);   // Mythisch gibt es per Rezept nur mit „Mythos“

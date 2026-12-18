@@ -527,3 +527,14 @@ test('Weiterziehen: eigene Sorten der alten Welt tauchen in der neuen nicht auf'
   n.custom = [made]; save(n, mem); const back = load(mem);
   assert.equal(back.custom.length, 0);
 });
+
+test('Exoten: entstehen selten mit passendem Zeug, per Rezept sicher', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  const s = E.newGame(107); s.cash = 1e8; LAB.buildRoom(s);
+  let ex = 0, n = 0;
+  for (let i = 0; i < 400; i++) { s.lab.mixReady = 0; s.custom = []; const r = LAB.mixStrains(s, ['beldia', 'khardala', 'it:quarz', 'it:prisma']); if (r.ok && !r.junk) { n++; if (LAB.MUTATIONS[r.mutation]?.exotic) { ex++; assert.ok(['kristall', 'regenbogen'].includes(r.mutation)); assert.ok(['legendaer', 'mythisch'].includes(r.strain.rarity)); } } }
+  assert.ok(ex > 0 && ex / n < 0.2, `Exoten ${ex}/${n}`);
+  assert.equal(LAB.buyRecipe(s, 'kristallnacht').ok, true);
+  const f = LAB.recipeFill(s, 'kristallnacht');
+  for (let i = 0; i < 10; i++) { s.lab.mixReady = 0; s.custom = []; const r = LAB.mixStrains(s, f.ids); if (r.junk) continue; assert.equal(r.mutation, 'kristall'); assert.equal(r.strain.rarity, 'legendaer'); }
+});

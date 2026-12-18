@@ -141,5 +141,10 @@ export function strainIcon(st, size = 28, locked = false) {
   }
   v.push([1, H, 1, bud(1.05)], [1, H + 1, 1, bud(1.12)]);
   if (!locked) v.push([2, H, 1, '#ff8a3a']);
+  // Exoten im Symbol
+  if (!locked && st.mutation === 'kristall') v.push([0, H, 1, '#d8f4ff'], [1, H + 2, 1, '#e8faff'], [2, H + 1, 1, '#bfeaff']);
+  if (!locked && st.mutation === 'regenbogen') ['#ff3b3b', '#ff8a2a', '#ffe03a', '#46d46e', '#3fc8f0', '#b469ff'].forEach((c, i) => v.push([1, H - 3 + i, 0, c]));
+  if (!locked && st.mutation === 'drache') v.push([0, H - 1, 0, '#5ad04a'], [2, H - 1, 2, '#5ad04a'], [0, H + 1, 2, '#8ae85a']);
+  if (!locked && st.mutation === 'neonpuls') v.push([1, H + 2, 1, '#3cffe0']);
   const svg = render(v, size); cache.set(k, svg); return svg;
 }

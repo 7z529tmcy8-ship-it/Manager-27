@@ -91,7 +91,22 @@ export function createFarm(mats, root) {
   const mk = (geo, mat, shadow) => { const m = new THREE.InstancedMesh(geo, mat, total); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
   const plants = mk(plantGeo, plantMat, true), buds = mk(budGeo, budMat, true), hairs = mk(hairGeo, hairMat, false);
   const kokas = mk(kokaGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.02 }), true), berries = mk(kokaBerryGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), false);
-  { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let k = 0; k < total; k++) { kokas.setMatrixAt(k, z); berries.setMatrixAt(k, z); } }
+  // Exoten aus dem Mischkessel: eigene Zusatzformen über den Blüten
+  const xb = (fn) => { const v = new VB(); v.at(0, 0, 0, 0, 1); fn(v); return v.geometry(); };
+  const kristallGeo = xb((v) => { for (let i = 0; i < 9; i++) { const a = i * 2.39, rr = 0.16 + (i % 3) * 0.06, y = 0.85 + (i % 4) * 0.17; v.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.07, 0.34 + (i % 3) * 0.1, 0.07, 0xffffff, 'm', { tilt: 0.5 + (i % 2) * 0.3, yaw: a }); } v.box(0, 1.55, 0, 0.09, 0.42, 0.09, 0xffffff); });
+  const RAINBOW = [0xff3b3b, 0xff8a2a, 0xffe03a, 0x46d46e, 0x3fc8f0, 0x4a6aff, 0xb469ff];
+  const regenGeo = xb((v) => { RAINBOW.forEach((c, i) => { const y = 0.72 + i * 0.13, w = 0.4 - i * 0.035; v.box(0, y, 0, w, 0.13, w, c); v.box(w * 0.75, y - 0.05, 0, w * 0.45, 0.12, w * 0.45, c); v.box(-w * 0.75, y - 0.02, 0, w * 0.45, 0.12, w * 0.45, c); }); });
+  const dracheGeo = xb((v) => { for (let i = 0; i < 16; i++) { const a = i * 2.39, y = 0.85 + (i % 5) * 0.15, rr = 0.17 - (y - 0.85) * 0.12; v.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.05, 0.05, 0.2, i % 2 ? 0x5ad04a : 0x8ae85a, 'm', { tilt: -0.5, yaw: a }); } });
+  const neonGeo = xb((v) => { v.box(0, 0.95, 0, 0.44, 0.7, 0.44, 0xffffff); v.box(0, 1.6, 0, 0.3, 0.26, 0.3, 0xffffff); v.box(0, 0.64, 0, 0.95, 0.3, 0.24, 0xffffff); v.box(0, 0.6, 0, 0.24, 0.3, 0.95, 0xffffff); });
+  const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const EXO = {
+    kristall: mk(kristallGeo, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.78, roughness: 0.05, metalness: 0.2, emissive: 0x4ab8ff, emissiveIntensity: 0.55 }), false),
+    regenbogen: mk(regenGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), true),
+    drache: mk(dracheGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), false),
+    neonpuls: mk(neonGeo, neonMat, false),
+  };
+  const EXO_LIST = Object.entries(EXO), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  { const z = ZERO; for (let k = 0; k < total; k++) { kokas.setMatrixAt(k, z); berries.setMatrixAt(k, z); for (const [, m] of EXO_LIST) m.setMatrixAt(k, z); } }
   const tmp = new THREE.Object3D(), tint = new THREE.Color(), tint2 = new THREE.Color();
   const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -115,7 +130,7 @@ export function createFarm(mats, root) {
     // Nur bepflanzte Felder bekommen Instanzen – der Rest wird gar nicht gezeichnet
     dynOff.fill(-1); let n = 0;
     for (let f = 0; f < s.fields.length; f++) { const ri = fToR[f]; if (ri >= 0) { dynOff[ri] = n; n += plantsPerField[ri].length; } }
-    for (const m of [plants, buds, hairs, kokas, berries]) m.count = n;
+    for (const m of [plants, buds, hairs, kokas, berries, ...Object.values(EXO)]) m.count = n;
   }
   const riOf = (s, f) => { maps(s); return fToR[f]; };
   function drawField(s, ri, time, ov) {
@@ -144,6 +159,10 @@ export function createFarm(mats, root) {
       const bloom = show ? smooth(0.45, 0.95, stage) : 0;
       tmp.scale.set(bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001, show ? sy : 0.001, bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001);
       tmp.updateMatrix(); buds.setMatrixAt(k, tmp.matrix);
+      // Exoten: Zusatzform mit der Blüte mitwachsen lassen
+      for (const [key, m] of EXO_LIST) m.setMatrixAt(k, key === look.mutation && bloom > 0.25 && look.crop !== 'koka' ? tmp.matrix : ZERO);
+      if (look.mutation === 'neonpuls') EXO.neonpuls.setColorAt(k, tint.setRGB(look.bud[0], look.bud[1], look.bud[2]));
+      if (look.mutation === 'kristall') EXO.kristall.setColorAt(k, tint.setRGB(0.85, 0.95, 1));
       if (bloom < 0.55) tmp.scale.set(0.001, 0.001, 0.001);
       tmp.updateMatrix(); hairs.setMatrixAt(k, tmp.matrix);
       // Farbe: Blätter färben sich zur Ernte hin (z. B. lila), Blüten in Sortenfarbe
@@ -166,7 +185,7 @@ export function createFarm(mats, root) {
     }
   }
   function flush() {
-    for (const m of [plants, buds, hairs, kokas, berries]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const m of [plants, buds, hairs, kokas, berries, ...Object.values(EXO)]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   let plotPlants = null;
   /** Außenfarm-Pflanzen: Stadium folgt der Uhr (0 direkt nach der Lieferung um 16 Uhr, reif kurz davor) */
@@ -297,6 +316,7 @@ export function createFarm(mats, root) {
     if (any) flush();
     updateStock(s, dt);
     clubDyn?.tick(time);
+    neonMat.opacity = 0.25 + 0.45 * Math.sin(time * 3.2) ** 2;     // Neonpuls: alle leuchten im Takt
     sprDyn?.tick(time, s.hour);
     harvDyn?.tick(anims, ALL_RECTS, time, any ? null : PARK);
     fleetDyn?.tick(time, hf);

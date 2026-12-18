@@ -372,6 +372,14 @@ export function plantModel(b, st, stage = 1, locked = false) {
     for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) b.box(x * bw, 0.68 * H, z * bw, 0.2 * bw, 0.26 * H, 0.2 * bw, bud(0.92));
     if (k > 0.5 && !locked) for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.17, 1.12, -0.06], [0.05, 1.4, 0.17], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [0.1, 1.55, 0.02]]) b.box(x * bw, y * H, z * bw, 0.07, 0.07, 0.07, 0xff8a3a);
     if (st.frost > 0.4 && !locked) for (let q = 0; q < Math.round(st.frost * 10); q++) { const a = q * 2.4; b.box(Math.sin(a) * 0.17 * bw, (1.05 + (q % 4) * 0.12) * H, Math.cos(a) * 0.17 * bw, 0.04, 0.04, 0.04, 0xffffff, 'e'); }
+    // Exoten aus dem Mischkessel
+    if (!locked && k > 0.3) {
+      const m = st.mutation;
+      if (m === 'kristall') { for (let i = 0; i < 9; i++) { const a = i * 2.39, rr = 0.16 + (i % 3) * 0.06, y = 0.85 + (i % 4) * 0.17; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.07 * bw, (0.34 + (i % 3) * 0.1) * H, 0.07 * bw, 0xbfeaff, 'g', { tilt: 0.5 + (i % 2) * 0.3, yaw: a }); } b.box(0, 1.55 * H, 0, 0.09 * bw, 0.42 * H, 0.09 * bw, 0xe0f6ff, 'e'); }
+      if (m === 'regenbogen') [0xff3b3b, 0xff8a2a, 0xffe03a, 0x46d46e, 0x3fc8f0, 0x4a6aff, 0xb469ff].forEach((c, i) => { const y = 0.72 + i * 0.13, w = 0.4 - i * 0.035; b.box(0, y * H, 0, w * bw, 0.13 * H, w * bw, c); b.box(w * 0.75 * bw, (y - 0.05) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); b.box(-w * 0.75 * bw, (y - 0.02) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); });
+      if (m === 'drache') for (let i = 0; i < 16; i++) { const a = i * 2.39, y = 0.85 + (i % 5) * 0.15, rr = 0.17 - (y - 0.85) * 0.12; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.05 * bw, 0.05 * H, 0.2 * bw, i % 2 ? 0x5ad04a : 0x8ae85a, 'm', { tilt: -0.5, yaw: a }); }
+      if (m === 'neonpuls') { b.box(0, 0.95 * H, 0, 0.46 * bw, 0.72 * H, 0.46 * bw, mul(st.bud, 1), 'e'); b.box(0, 1.6 * H, 0, 0.3 * bw, 0.26 * H, 0.3 * bw, mul(st.bud, 1.1), 'e'); }
+    }
   }
 }
 
