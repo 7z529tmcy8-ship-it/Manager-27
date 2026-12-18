@@ -8,9 +8,10 @@ import { buildMilestones, buildMilestones20 } from './milestones.js';
 import { buildClubModel, buildClubLot } from './club.js';
 import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
+import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
-import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE } from './map.js';
-import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS } from '../sim/data.js';
+import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT } from './map.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS } from '../sim/data.js';
 
 const Y = 2.0;
 // Standorte für Markenschilder, Hasch-Paletten und den Maschinen-Parkplatz
@@ -49,7 +50,7 @@ export function estateLayout(s) {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null;
+  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -320,6 +321,7 @@ export function createFarm(mats, root) {
     sprDyn?.tick(time, s.hour);
     harvDyn?.tick(anims, ALL_RECTS, time, any ? null : PARK);
     fleetDyn?.tick(time, hf);
+    if (portDyn) { const L = PORT_LEVELS[(s.port?.level ?? 0) - 1]; portDyn.tick(time, hf, !!L && s.day % L.every === 0, hf >= 19.5 || hf < 6 ? 1 : 0); }
     return updateParticles(dt);
   }
   const fieldCenter = (f) => (lastS ? fieldRects(lastS)[f] : ALL_RECTS[0]) ?? ALL_RECTS[0];
@@ -435,11 +437,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
-    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null;
+    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -477,6 +479,15 @@ export function createFarm(mats, root) {
     }
     // Schmuggel-Bucht westlich der Residenz
     { const b = new VB(), L = s.fleet?.level ?? 0; buildFleetStatic(b, L); pickGroup(b, { kind: 'fleet' }); fleetDyn = buildFleetBoats(L, mats); built.add(fleetDyn.group); }
+    // Frachthafen auf der Hafeninsel (nur Karibik-Atoll)
+    if (THEME === 'atoll') {
+      const b = new VB(), L = s.port?.level ?? 0;
+      buildPortStatic(b, L, { color: BRAND_COLORS[s.brand?.col ?? 0] });
+      const g = pickGroup(b, { kind: 'port' });
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(PORT.x1 - PORT.x0, 1, PORT.z1 - PORT.z0), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((PORT.x0 + PORT.x1) / 2, PORT.y + 0.4, (PORT.z0 + PORT.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
+      portDyn = buildPortDynamic(L, mats); built.add(portDyn.group);
+    }
     // Koka-Trockenplatz: Planen mit ausgebreiteten Blättern, Körbe, Schutzdach
     if (s.fields.some((f) => strainOf(f.strain).crop === 'koka')) {
       const b = new VB(), x = DRY.x, z = DRY.z;

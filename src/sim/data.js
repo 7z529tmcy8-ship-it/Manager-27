@@ -392,6 +392,19 @@ export const worldLabel = (w) => `Welt ${w + 1}: ${WORLDS[w].name}`;
 // ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------
 // cap = kg pro Nacht, price = Preis gegenüber dem Inlandsverkauf, risk = Chance, dass die Küstenwache eine Fahrt abfängt
 export const COVE = { x: -227, z0: 108, z1: 130, pier: 150 };
+// Frachthafen (nur Welt 6, Karibik-Atoll): eigene Hafeninsel vor dem Riff.
+// cap = kg pro Abfahrt, price = Preis gegenüber dem Inlandsverkauf, every = alle n Tage legt ein Frachter ab, ships = Liegeplätze
+export const PORT_WORLD = 5;
+export const PORT_LEVELS = [
+  { name: 'Holzsteg & Zollhaus', cost: 5e6, cap: 1500, price: 1.4, every: 4, ships: 1, text: 'Ein langer Holzsteg ins tiefe Wasser und ein kleines Zollhaus. Alle 4 Tage legt ein Küstenfrachter an.' },
+  { name: 'Betonkai', cost: 12e6, cap: 2500, price: 1.5, every: 4, ships: 1, text: 'Eine Kaimauer über die ganze Insel, Poller, Flutlicht und Lkw-Ring.' },
+  { name: 'Containerkräne', cost: 25e6, cap: 4000, price: 1.6, every: 3, ships: 1, text: 'Zwei riesige Containerbrücken laden größere Feederschiffe. Alle 3 Tage.' },
+  { name: 'Containerlager', cost: 45e6, cap: 6000, price: 1.7, every: 3, ships: 1, text: 'Stapelflächen, Zaun und Torhaus. Deine Ware verschwindet zwischen tausenden Containern.' },
+  { name: 'Hochstapel & Portalhubwagen', cost: 75e6, cap: 8000, price: 1.8, every: 2, ships: 1, text: 'Vier Container hoch, Portalkran und flinke Hubwagen. Alle 2 Tage ein Panamax-Frachter.' },
+  { name: 'Kontroll- & Leuchtturm', cost: 120e6, cap: 11000, price: 1.9, every: 2, ships: 1, text: 'Ein gläserner Kontrollturm und ein Leuchtturm auf der Mole. Nachts blinkt alles.' },
+  { name: 'Doppelterminal', cost: 180e6, cap: 15000, price: 2.0, every: 1, ships: 2, text: 'Zweiter Liegeplatz an einer neuen Mole, vier Kräne, große Lagerhalle. Jeden Tag legen Schiffe ab.' },
+  { name: 'Mega-Terminal', cost: 260e6, cap: 20000, price: 2.2, every: 1, ships: 2, text: 'Der größte Hafen der Karibik: Mega-Frachter, Halle mit deinem Logo, Hubschrauberlandeplatz.' },
+];
 export const FLEET_LEVELS = [
   { name: 'Umgebautes Fischerboot', cost: 250000, cap: 60, price: 1.3, risk: 0.1, boats: 1, text: 'Ein alter Kutter mit doppeltem Boden. Langsam, aber unauffällig.' },
   { name: 'Zwei Schnellboote', cost: 900000, cap: 150, price: 1.4, risk: 0.08, boats: 2, text: 'Zwei flache Motorboote, die nachts ohne Licht fahren.' },

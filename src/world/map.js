@@ -6,7 +6,14 @@ export let THEME = 'gruen';
 export function setTheme(t) {
   THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll'].includes(t) ? t : 'gruen';
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
+  // Welt 6: Hängebrücke vom Hafenort hinaus zur Hafeninsel
+  if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
 }
+// Frachthafen (nur Atoll): flache Insel in der Südost-Ecke außerhalb des Riffs, Kai im Süden
+export const PORT = { x0: 186, z0: 186, x1: 270, z1: 240, y: 2, berth: { x: 233, z: 250 }, berth2: { x: 172, z: 252 } };
+export const PORT_ROAD = { t: 'dirt', port: true, p: [[182, 56], [194, 104], [202, 150], [206, 186], [206, 196]] };
+export const inPort = (x, z, pad = 0) => x > PORT.x0 - pad && x < PORT.x1 + pad && z > PORT.z0 - pad && z < PORT.z1 + pad;
+const portDist = (x, z) => { const ex = Math.max(PORT.x0 - x, 0, x - PORT.x1), ez = Math.max(PORT.z0 - z, 0, z - PORT.z1); return ex || ez ? Math.hypot(ex, ez) : -Math.min(x - PORT.x0, PORT.x1 - x, z - PORT.z0, PORT.z1 - z); };
 // Farbpaletten der späteren Welten (überschreiben die Grundfarben C)
 const PALETTES = {
   lagune: { grass: 0x5f8f3a, redGrass: 0x6a7f3a, olive: 0x4a7a3a, field: [0x3f8a2e, 0x47902f, 0x4f9a34, 0x579f38, 0x5fa83c], redSoil: 0x5a4a34, plaza: 0xd8d0c0,
@@ -150,7 +157,7 @@ export function islandDist(x, z) {
   d += fbm(x / 16, z / 16, 2) * 5;
   const rr = Math.hypot(x - ATOLL.x, z - ATOLL.z), ring = Math.abs(rr - ATOLL.r) - 7 + Math.max(0, fbm(x / 26, z / 26, 2)) * 26;
   const islet = (0.4 - fbm(x / 22 + 40, z / 22 - 30, 2)) * 60;              // kleine Sandinseln in der Lagune
-  return Math.min(d, ring, rr < ATOLL.r - 30 ? islet : 99);
+  return Math.min(d, ring, rr < ATOLL.r - 30 ? islet : 99, portDist(x, z) + 0.01);
 }
 export function waterAt(x, z) {
   if (THEME === 'atoll') {
@@ -169,6 +176,7 @@ export function heightAt(x, z) {
     const d = islandDist(x, z);
     let h = lerp(0.6, 1.6 + 1.2 * Math.max(0, fbm(x / 40, z / 40, 2)), smooth(0, 12, -d));
     for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) { const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); const w = 1 - smooth(0, fe, Math.hypot(ex, ez)); if (w > 0) h = lerp(h, fh, w); }
+    if (inPort(x, z, 0.01)) return PORT.y;
     return Number.isFinite(h) ? Math.max(0.5, Math.round(h * 2) / 2) : 0.5;
   }
   let h = 1.4 + 2.0 * fbm(x / 70, z / 70, 3);
@@ -226,6 +234,7 @@ const DESERT = { sand: [0xe2c48a, 0xdcbb7e], dune: 0xe8cc94, rock: 0xb8724a, roc
 export function groundColor(x, z, h) {
   if (THEME === 'wueste') return desertColor(x, z, h);
   if (THEME === 'atoll') {
+    if (inPort(x, z)) return portColor(x, z);
     if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
     const d = islandDist(x, z);
     if (d > -5) return C.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
@@ -255,6 +264,12 @@ export function groundColor(x, z, h) {
   return C.grass;
 }
 
+/** Hafenboden: Beton, Asphaltring, Kai-Streifen */
+function portColor(x, z) {
+  // Schotter; Asphalt, Kai-Vorfeld und Markierungen kommen je Ausbaustufe als flache Platten dazu
+  const n = rnd(Math.floor(x / 2), Math.floor(z / 2));
+  return n < 0.33 ? 0xb8ae98 : n < 0.66 ? 0xb0a690 : 0xc0b6a0;
+}
 function desertColor(x, z, h) {
   if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
   const d = coastZ(x) - z;

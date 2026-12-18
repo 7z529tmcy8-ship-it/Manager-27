@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], hashLines: [], brand: { level: 0, sym: 'stern', col: 0 }, plots: {}, marina: { level: 0 }, fleet: { level: 0, trips: 0, caught: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], hashLines: [], brand: { level: 0, sym: 'stern', col: 0 }, plots: {}, marina: { level: 0 }, fleet: { level: 0, trips: 0, caught: 0 }, port: { level: 0, trips: 0, kg: 0, dh: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0, ernte: 0, sprinkler: 0 },
     workers: [], nextWorkerId: 1,
@@ -213,6 +213,24 @@ export function buildFleet(s) {
   pay(s, next.cost, 'ausbau'); f.level++;
   note(s, `Schmuggel-Bucht: ${next.name}.`, 'good');
   return { ok: true };
+}
+// ---------- Frachthafen (Welt 6) ----------
+export const portDay = (s) => { const L = PORT_LEVELS[(s.port?.level ?? 0) - 1]; return !!L && s.day % L.every === 0; };
+export function buildPort(s) {
+  const p = (s.port ??= { level: 0, trips: 0, kg: 0, dh: 0 }), next = PORT_LEVELS[p.level];
+  if ((s.world ?? 0) < PORT_WORLD) return { ok: false, why: 'Den Frachthafen gibt es erst im Karibik-Atoll (Welt 6).' };
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'ausbau'); p.level++;
+  note(s, `Frachthafen: ${next.name} fertig.`, 'good');
+  return { ok: true };
+}
+/** Erwartete Ladung beim nächsten Ablegen */
+export function portEstimate(s, e = estimate(s)) {
+  const L = PORT_LEVELS[(s.port?.level ?? 0) - 1];
+  if (!L) return { kg: 0, value: 0 };
+  const kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.8);
+  return { kg, value: kg * e.priceBase * L.price, L, inDays: (L.every - (s.day % L.every)) % L.every };
 }
 /** Erwarteter Export pro Nacht (kg, DH) – für Menü und Prognose */
 export function fleetEstimate(s, e = estimate(s)) {
@@ -636,6 +654,16 @@ export function tickHour(s) {
         gain(s, val, 'export'); s.today.soldKg += kg; s.attention = clamp(s.attention + kg * 0.002);
         out.push(note(s, `Boote zurück: ${Math.round(kg)} kg im Ausland verkauft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
       }
+    }
+  }
+  // Frachthafen: an Abfahrtstagen legen die Frachter um 18 Uhr ab
+  if (s.hour === 18 && (s.port?.level ?? 0) > 0 && portDay(s)) {
+    const L = PORT_LEVELS[s.port.level - 1], kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.8);
+    if (kg >= 1) {
+      const val = kg * e.priceBase * s.invMult * L.price;
+      s.inventory -= kg; s.port.trips = (s.port.trips ?? 0) + 1; s.port.kg = (s.port.kg ?? 0) + kg; s.port.dh = (s.port.dh ?? 0) + val;
+      gain(s, val, 'export'); s.today.soldKg += kg; s.attention = clamp(s.attention + kg * 0.0006);
+      out.push(note(s, `Frachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg in Containern verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
     }
   }
   // Rinderfarmen: sauberes Geld aus Fleisch, stündlich

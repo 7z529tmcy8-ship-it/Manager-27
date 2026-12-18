@@ -4,7 +4,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
-import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, C, inRect, inFarm, FIELD_RECTS,
+import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, C, inRect, inFarm, FIELD_RECTS,
   GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist } from './map.js';
 
 const SEA = 0.15;          // Wasseroberfläche
@@ -233,6 +233,7 @@ export function buildWorld(mats, scene) {
     const dr = Math.abs(jx - riverX(jz)) - riverHalf(jz), dc = coastZ(jx) - jz;
     const b = chunkOf(jx, jz), rot = rnd(jz, jx) * 6.28;
     if (THEME === 'atoll') {
+      if (inPort(jx, jz, 4)) continue;
       const di = islandDist(jx, jz);
       if ((di > -16 && r < 0.42) || r < 0.06) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 14), Math.floor(r * 999)); trees++; }
       else if (r < 0.2 + Math.max(0, fbm(jx / 30, jz / 30)) * 0.25) { b.at(jx, y, jz, rot); if (r < 0.14) M.bush(b, r * 77); else M.fern(b, r * 9); }

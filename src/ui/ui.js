@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -194,6 +194,7 @@ export function createUI(api) {
     if (a === 'clubbuild') return need(1) ?? g(CLUB_LEVELS.length, (s.club?.level ?? 0) + 1);
     if (a === 'marina') return need(2) ?? g(MARINA_LEVELS.length, (s.marina?.level ?? 0) + 1);
     if (a === 'fleet') return g(FLEET_LEVELS.length, (s.fleet?.level ?? 0) + 1);
+    if (a === 'port') return need(PORT_WORLD);
     if (a === 'brand') return g(BRAND_LEVELS.length - 1, (s.brand?.level ?? 0) + 1);
     if (a === 'room') return g(LAB.ROOMS.length - 1, (s.lab?.level ?? 0) + 1);
     if (a === 'recipe') { const rc = LAB.RECIPES.find((x) => x.id === arg); return rc ? need(rc.world) : null; }
@@ -229,6 +230,7 @@ export function createUI(api) {
     body.querySelector('[data-worlds]')?.addEventListener('click', () => api.select({ kind: 'worlds' }, false));
     body.querySelector('[data-brandopen]')?.addEventListener('click', () => api.select({ kind: 'brand' }, true));
     body.querySelector('[data-fleetopen]')?.addEventListener('click', () => api.select({ kind: 'fleet' }, true));
+    body.querySelector('[data-portopen]')?.addEventListener('click', () => api.select({ kind: 'port' }, true));
     body.querySelectorAll('[data-plotfly]').forEach((b) => b.addEventListener('click', () => api.select({ kind: 'plot', id: b.dataset.plotfly }, true)));
     body.querySelector('[data-raid]')?.addEventListener('click', () => {
       const s = api.s, su = E.raidSetup(s); api.pauseFor('raid', true);
@@ -249,6 +251,7 @@ export function createUI(api) {
     else if (a === 'marina') r = E.buildMarina(s);
     else if (a === 'hashline') r = E.buyHashLine(s, arg);
     else if (a === 'fleet') r = E.buildFleet(s);
+    else if (a === 'port') r = E.buildPort(s);
     else if (a === 'recipe') r = LAB.buyRecipe(s, arg);
     else if (a === 'brand') r = E.buyBrand(s);
     else if (a === 'discard') { const st = (s.custom ?? []).find((x) => x.id === arg); r = LAB.discardCustom(s, arg); if (r.ok) { book = null; bookFilter = 'eigene'; undoList = [st]; } }
@@ -276,7 +279,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -355,7 +358,7 @@ export function createUI(api) {
         return `<div class="item" data-plotfly="${k}"><div class="ic">${icon(o?.type ? PLOT_TYPES[o.type].icon : 'welt', 24)}</div><div class="grow"><div class="t">${P.name}${o?.type ? ` <span class="small muted">· ${PLOT_TYPES[o.type].name} ${dots(o.level, PLOT_TYPES[o.type].levels.length)}</span>` : ''}</div><div class="s ell">${o ? (o.type ? P.perk : 'Gekauft – noch nichts gebaut') : P.perk}</div></div>${o ? '<span class="small muted">›</span>' : `<span class="small">${dh(P.cost)}</span>`}</div>`; }).join('')}</div>
       <div class="sec">Geheim</div><div class="list"><div class="item" data-open="labor"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Untergrund-Labor ${dots(s.lab?.level ?? 0, 4)}</div><div class="s">${(s.lab?.level ?? 0) ? LAB.ROOMS[s.lab.level].name + ' · DNA-Editor' : 'Bunker unter dem Hof – eigene Sorten im DNA-Editor'}</div></div><button class="btn small">Öffnen</button></div></div>
       <div class="sec">Marke</div><div class="list"><div class="item" data-brandopen="1"><div class="ic">${(s.brand?.level ?? 0) ? logoSVG(s.brand, 26) : icon('marke', 24)}</div><div class="grow"><div class="t">Eigene Marke ${dots(s.brand?.level ?? 0, BRAND_LEVELS.length - 1)}</div><div class="s ell">${(s.brand?.level ?? 0) ? `${BRAND_LEVELS[s.brand.level].name} · +${Math.round(E.brandPrice(s) * 100)} % Preis, mehr Ruf` : 'Logo und Farbe auf der Ware – mehr Ruf, bessere Preise'}</div></div><span class="small muted">›</span></div></div>
-      <div class="sec">Export</div><div class="list"><div class="item" data-fleetopen="1"><div class="ic">${icon('boot', 26)}</div><div class="grow"><div class="t">Schmuggel-Bucht ${dots(s.fleet?.level ?? 0, FLEET_LEVELS.length)}</div><div class="s ell">${(s.fleet?.level ?? 0) ? `${FLEET_LEVELS[s.fleet.level - 1].name} · bis ${FLEET_LEVELS[s.fleet.level - 1].cap} kg pro Nacht` : `ab ${dh(FLEET_LEVELS[0].cost)} – Boote bringen Ware nachts ins Ausland`}</div></div><span class="small muted">›</span></div></div>
+      <div class="sec">Export</div><div class="list"><div class="item" data-fleetopen="1"><div class="ic">${icon('boot', 26)}</div><div class="grow"><div class="t">Schmuggel-Bucht ${dots(s.fleet?.level ?? 0, FLEET_LEVELS.length)}</div><div class="s ell">${(s.fleet?.level ?? 0) ? `${FLEET_LEVELS[s.fleet.level - 1].name} · bis ${FLEET_LEVELS[s.fleet.level - 1].cap} kg pro Nacht` : `ab ${dh(FLEET_LEVELS[0].cost)} – Boote bringen Ware nachts ins Ausland`}</div></div><span class="small muted">›</span></div>${(s.world ?? 0) >= PORT_WORLD ? `<div class="item" data-portopen="1"><div class="ic">${icon('boot', 26)}</div><div class="grow"><div class="t">Frachthafen ${dots(s.port?.level ?? 0, PORT_LEVELS.length)}</div><div class="s ell">${(s.port?.level ?? 0) ? `${PORT_LEVELS[s.port.level - 1].name} · bis ${PORT_LEVELS[s.port.level - 1].cap.toLocaleString('de-DE')} kg je Frachter` : `ab ${dh(PORT_LEVELS[0].cost)} – eigene Hafeninsel, Frachter in alle Welt`}</div></div><span class="small muted">›</span></div>` : `<div class="item"><div class="ic">${icon('boot', 26)}</div><div class="grow"><div class="t">Frachthafen</div><div class="s ell">Riesiger Containerhafen – nur im Karibik-Atoll</div></div><span class="small muted">ab Welt ${PORT_WORLD + 1}</span></div>`}</div>
       ${UP_GROUPS.map(([t, keys]) => `<div class="sec">${t}</div><div class="list">${keys.filter((k) => UPGRADES[k]).map((k) => upgradeRow(s, k, UPGRADES[k])).join('')}</div>`).join('')}`;
     }
     body.innerHTML = h;
@@ -823,6 +826,14 @@ export function createUI(api) {
       if (L) h += `<div class="impact"><div class="full"><span>Flotte</span><b>${L.name}</b></div><div class="full"><span>Ladung pro Nacht</span><b>bis ${L.cap} kg (60 % vom Lager)</b></div><div class="full"><span>Preis im Ausland</span><b class="good">+${Math.round((L.price - 1) * 100)} %</b></div><div class="full"><span>Risiko pro Fahrt</span><b class="${L.risk > 0.05 ? 'warnc' : ''}">${Math.round(L.risk * (0.6 + s.attention / 100) * 100)} %</b></div><div class="full"><span>Heute Nacht erwartet</span><b>${Math.round(est.kg)} kg · ${dh(est.value)}</b></div><div class="full"><span>Fahrten / abgefangen</span><b>${F.trips ?? 0} / ${F.caught ?? 0}</b></div></div>`;
       h += `<div class="sec">Ausbau</div><div class="list">${FLEET_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· ${l.cap} kg, +${Math.round((l.price - 1) * 100)} %</span></div><div class="s">${l.text}</div></div>${i < F.level ? '<span class="small good">da</span>' : i === F.level ? `<button class="btn small" data-act="fleet" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>
         <p class="small muted">Die Boote nehmen Ware aus dem Lager mit. Abgefangene Fahrten kosten die Ladung und bringen Aufmerksamkeit.</p>`;
+      body.innerHTML = h;
+    } else if (d.kind === 'port') {
+      const P = s.port ?? { level: 0 }, L = PORT_LEVELS[P.level - 1], est = E.portEstimate(s);
+      setHead('Frachthafen', 'boot');
+      let h = `<p class="muted" style="margin:0 0 10px">Deine eigene Hafeninsel vor dem Riff, verbunden über die Hängebrücke am Hafenort. An Abfahrtstagen kommt der Frachter früh am Morgen, die Kräne laden den ganzen Tag, um 18 Uhr legt er ab – die Ware verschwindet zwischen tausenden Containern.</p>`;
+      if (L) h += `<div class="impact"><div class="full"><span>Ausbau</span><b>${L.name}</b></div><div class="full"><span>Ladung je Abfahrt</span><b>bis ${L.cap.toLocaleString('de-DE')} kg (80 % vom Lager)</b></div><div class="full"><span>Preis in Übersee</span><b class="good">+${Math.round((L.price - 1) * 100)} %</b></div><div class="full"><span>Abfahrt</span><b>${L.every === 1 ? 'jeden Tag' : `alle ${L.every} Tage`} um 18 Uhr${L.ships > 1 ? ' · 2 Schiffe' : ''}</b></div><div class="full"><span>Nächste Abfahrt</span><b>${est.inDays === 0 ? (s.hour < 18 ? 'heute' : `in ${L.every} Tag${L.every > 1 ? 'en' : ''}`) : `in ${est.inDays} Tag${est.inDays > 1 ? 'en' : ''}`} · ${Math.round(est.kg).toLocaleString('de-DE')} kg ≈ ${dh(est.value)}</b></div><div class="full"><span>Bisher verschifft</span><b>${(P.trips ?? 0)} Fahrten · ${Math.round(P.kg ?? 0).toLocaleString('de-DE')} kg · ${dh(P.dh ?? 0)}</b></div></div>`;
+      h += `<div class="sec">Ausbau</div><div class="list">${PORT_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· ${l.cap.toLocaleString('de-DE')} kg, +${Math.round((l.price - 1) * 100)} %</span></div><div class="s">${l.text}</div></div>${i < P.level ? '<span class="small good">da</span>' : i === P.level ? `<button class="btn small" data-act="port" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>
+        <p class="small muted">Die Frachter nehmen Ware aus dem Lager mit. Je größer der Hafen, desto größer die Schiffe – und desto öfter legen sie ab.</p>`;
       body.innerHTML = h;
     } else if (d.kind === 'brand') {
       const B = s.brand ?? { level: 0, sym: 'stern', col: 0 }, next = BRAND_LEVELS[B.level + 1];

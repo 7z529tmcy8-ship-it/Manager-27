@@ -546,3 +546,18 @@ test('Gegner-Familie je Welt: 1–3 El Mansouri, 4 Göttings, 5–6 Ayri', async
   const s = E.newGame(); s.world = 3; s.rival = { beaten: 0 };
   E.raidResult(s, true); assert.match(s.log[0].text, /Viktor Götting/);
 });
+
+test('Frachthafen: nur Welt 6, Frachter verkauft an Abfahrtstagen mit Aufpreis', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(); s.cash = 1e10;
+  assert.equal(E.buildPort(s).ok, false, 'erst Welt 6');
+  s.world = 5;
+  for (let i = 0; i < 9; i++) E.buildPort(s);
+  assert.equal(s.port.level, D.PORT_LEVELS.length);
+  s.inventory = 30000; s.hour = 17; const c0 = s.cash, inv0 = s.inventory;
+  E.tickHour(s);   // 17 → 18 Uhr: Abfahrt (every = 1)
+  for (let h = 0; h < 2 && s.port.trips === 0; h++) E.tickHour(s);
+  assert.equal(s.port.trips, 1);
+  assert.ok(s.inventory <= inv0 - 19000, 'Ladung raus');
+  assert.ok(s.cash > c0, 'Geld rein');
+});
