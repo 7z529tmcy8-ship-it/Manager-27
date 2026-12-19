@@ -203,7 +203,8 @@ export function createShopApp(api) {
         <input type="range" min="0" max="80" step="5" value="${sh.stockPct ?? 25}" data-stock style="--p:${(sh.stockPct ?? 25) / 0.8}%">
         <p class="sa-note">So viel vom Lager bekommen die Händler nicht – es bleibt für Online-Bestellungen.</p></section>
       <section class="sa-card"><div class="sa-row"><div><b>Versandhaus</b><span class="sa-muted">Stufe ${sh.capacity ?? 0} von ${SH.PACK_UP.length - 1} · ${SH.capacity(s)} Pakete pro Tag</span></div>${next ? `<button class="sa-btn" data-pack>Ausbauen · ${dh(next.cost)}</button>` : '<span class="sa-ok">Max.</span>'}</div>
-        ${next ? `<p class="sa-note">Nächste Stufe: <b>${next.name}</b> · +${next.cap - (SH.PACK_UP[sh.capacity ?? 0].cap ?? 0)} Pakete pro Tag</p>` : '<p class="sa-note">Dein Logistik-Zentrum ist voll ausgebaut.</p>'}</section>`;
+        <div class="sa-pack"><i style="width:${(sh.capacity ?? 0) / (SH.PACK_UP.length - 1) * 100}%"></i></div>
+        ${next ? `<p class="sa-note">Nächste Stufe: <b>${next.name}</b> · +${next.cap - (SH.PACK_UP[sh.capacity ?? 0].cap ?? 0)} Pakete pro Tag<br>${SH.PACK_TEXT[(sh.capacity ?? 0) + 1] ?? ''}</p>` : '<p class="sa-note">Dein Fracht-Hub ist voll ausgebaut.</p>'}</section>`;
   }
 
   // ---------- Vorschau (Kundensicht) ----------

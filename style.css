@@ -592,3 +592,5 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .sa-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sa-bar i { height: 8px; border-radius: 4px; background: var(--sa-acc); min-width: 2px; } .sa-bar b { font-variant-numeric: tabular-nums; font-size: 12px; }
 .sa-regions div.next { opacity: 1; border-style: dashed; }
 .sa-warn { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: #fdecea; color: #b3362b; font-size: 12.5px; }
+.sa-pack { height: 6px; border-radius: 3px; background: rgba(140,150,170,.22); margin: 10px 0 2px; overflow: hidden; }
+.sa-pack i { display: block; height: 100%; background: var(--sa-acc, #3a7bff); border-radius: 3px; }

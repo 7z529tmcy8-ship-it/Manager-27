@@ -385,9 +385,10 @@ export function createLife(mats, scene, world) {
   const VAN_ROUTE = [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], [-30, -4], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
   const truckGeo = (() => { const b = new VB(); M.truck(b, 0xd8a040, 0x9a7a58); return b; })();
   const TRUCK_ROUTE = [[-22, -40], [-22, -12], [-28, -5], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
+  const shopTruckGeo = (() => { const b = new VB(); M.truck(b, 0x3a7bff, 0xe8e8e8); return b; })();
   const pizzaGeo = (() => { const b = new VB(); M.pizzaScooter(b); return b; })();
   const planeGeo = (() => { const b = new VB(); M.cargoPlane(b, 0x2f5fa8); return b; })();
-  function ship(mode, max = 1) {
+  function ship(mode, max = 1, lvl = 0) {
     if (mode === 'heli') {
       if (couriers.some((c) => c.heli)) return;
       const hb = new VB(); M.helicopter(hb); const g = hb.build(mats); root.add(g);
@@ -400,8 +401,14 @@ export function createLife(mats, scene, world) {
       couriers.push({ g, plane: true, t: 0, x: -186, v: 0 });
       return;
     }
+    if (mode === 'shoplkw') {
+      if (couriers.filter((c) => c.truck && c.shop).length >= max) return;
+      const g = shopTruckGeo.build(mats); root.add(g);
+      couriers.push({ g, truck: true, shop: true, drone: false, route: VAN_ROUTE, seg: 0, t: 0, dir: 1, speed: 7.5, lane: 1.3, pause: 0 });
+      return;
+    }
     if (mode === 'lkw') {
-      if (couriers.filter((c) => c.truck).length >= max) return;
+      if (couriers.filter((c) => c.truck && !c.shop).length >= max) return;
       const g = truckGeo.build(mats); root.add(g);
       couriers.push({ g, truck: true, drone: false, route: TRUCK_ROUTE, seg: 0, t: 0, dir: 1, speed: 7, lane: 1.4, pause: 0 });
       return;
@@ -414,12 +421,12 @@ export function createLife(mats, scene, world) {
     }
     const vans = couriers.filter((c) => !c.drone && !c.truck && !c.pizza).length, drones = couriers.filter((c) => c.drone).length;
     if (mode === 'drohne') {
-      if (drones >= 5) return;
+      if (drones >= 5 + (lvl >= 14 ? 7 : lvl >= 8 ? 2 : 0)) return;
       const g = droneGeo.build(mats); root.add(g);
       const a = Math.random() * Math.PI * 1.2 - 0.3;
       couriers.push({ g, drone: true, t: 0, x: SPOTS.versand.x, z: SPOTS.versand.z, dx: Math.cos(a), dz: -Math.abs(Math.sin(a)) - 0.3 });
     } else {
-      if (vans >= 2) return;
+      if (vans >= 2 + (lvl >= 5) + (lvl >= 10) + (lvl >= 14)) return;
       const g = vanGeo.build(mats); root.add(g);
       couriers.push({ g, drone: false, route: VAN_ROUTE, seg: 0, t: 0, dir: 1, speed: 8, lane: 1.1, pause: 0 });
     }

@@ -183,7 +183,7 @@ export function shopHour(s) {
     } else if (o.status === 'verpackt' && s.day * 24 + s.hour - o.packed >= 2) {
       o.status = 'verschickt'; o.sent = s.day * 24 + s.hour;
       out.push({ kind: 'ship', ship: o.ship });
-    } else if (o.status === 'verschickt' && s.day * 24 + s.hour - o.sent >= Math.max(3, (SHIPPING[o.ship].days + regionOf(sh).days) * 24)) {
+    } else if (o.status === 'verschickt' && s.day * 24 + s.hour - o.sent >= Math.max(3, (SHIPPING[o.ship].days + Math.max(0, regionOf(sh).days - fastShip(sh))) * 24)) {
       o.status = 'zugestellt';
       if (o.sampler && rand(s) < 0.5) sh.regulars++;
       // Bewertung: Qualität, Wartezeit und Preis
@@ -242,10 +242,19 @@ export function startCode(s, pct) {
   note(s, `Rabattaktion gestartet: Code RIF${pct} (−${pct} %) für 3 Tage.`, 'good', 'markt');
   return { ok: true };
 }
-// Versandhaus: 10 Stufen. name = was neu dazukommt, cap = zusätzliche Pakete pro Tag
+// Versandhaus: 16 Stufen (0–15). name = was neu dazukommt, cap = zusätzliche Pakete pro Tag
 export const PACK_UP = [{ cost: 0, cap: 0, name: 'Kein Ausbau' }, { cost: 6000, cap: 15, name: 'Packtisch und Lieferwagen' }, { cost: 15000, cap: 30, name: 'Zweites Stockwerk' }, { cost: 32000, cap: 45, name: 'Laderampe' },
   { cost: 70000, cap: 70, name: 'Anbau mit Förderband' }, { cost: 150000, cap: 100, name: 'Zweiter Lieferwagen und Vordach' }, { cost: 320000, cap: 140, name: 'Packhalle' },
-  { cost: 650000, cap: 190, name: 'Sortieranlage' }, { cost: 1300000, cap: 250, name: 'Drohnen-Dach' }, { cost: 2600000, cap: 330, name: 'Logistik-Zentrum mit Leuchtschrift' }];
+  { cost: 650000, cap: 190, name: 'Sortieranlage' }, { cost: 1300000, cap: 250, name: 'Drohnen-Dach' }, { cost: 2600000, cap: 330, name: 'Logistik-Zentrum mit Leuchtschrift' },
+  { cost: 5500000, cap: 480, name: 'Hochregallager' }, { cost: 11000000, cap: 700, name: 'Roboter-Packstraße' }, { cost: 22000000, cap: 1000, name: 'LKW-Hof mit Ladetoren' },
+  { cost: 45000000, cap: 1500, name: 'Frachtflieger-Vertrag' }, { cost: 90000000, cap: 2200, name: 'Verteilzentrum mit Drohnenschwarm' }, { cost: 180000000, cap: 3000, name: 'Fracht-Hub mit Leuchtturm' }];
+/** Was die Ausbaustufe sichtbar und spürbar ändert (für die Karte im Shop-Menü) */
+export const PACK_TEXT = ['', 'Erster Lieferwagen fährt aus.', 'Mehr Platz zum Packen.', 'Pakete werden direkt verladen.', 'Förderband vom Anbau zur Rampe.', 'Zweiter Lieferwagen.',
+  'Große Packhalle.', 'Pakete sortieren sich selbst.', 'Drohnen starten vom Dach.', 'Leuchtschrift mit deinem Shop-Namen.',
+  'Ein hohes Regallager neben der Halle – bis unters Dach voller Kisten.', 'Roboterarme packen auf dem Dach, ein Förderband läuft über die Brücke.', 'Eigene LKW fahren mit Shop-Paketen los.',
+  'Frachtflieger holen Pakete für weite Liefergebiete ab. −1 Tag Lieferzeit ab Kontinent.', 'Ein zweiter Turm, ein ganzer Drohnenschwarm.', 'Ein leuchtender Turm mit Lichtstrahl – das größte Versandhaus der Gegend.'];
+/** Weniger Liefertage durch Frachtflieger (ab Stufe 13, nur für Gebiete mit Zusatztagen) */
+export const fastShip = (sh) => ((sh.capacity ?? 0) >= 13 ? 1 : 0);
 export const SERVER_COST = 40000;
 // Stammkunden-Programm: rep = zusätzliche Chance auf Wiederkehrer, conv = mehr Kauflust, big = Wiederkehrer kaufen mehr
 export const LOYALTY = [{ name: 'Kein Programm' }, { name: 'Bronze-Karte', cost: 15000, rep: 0.1, conv: 0.05, big: 0.25 }, { name: 'Silber-Club', cost: 45000, rep: 0.18, conv: 0.1, big: 0.5 }, { name: 'Gold-VIP', cost: 120000, rep: 0.26, conv: 0.16, big: 0.8 }];

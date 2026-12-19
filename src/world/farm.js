@@ -33,6 +33,50 @@ export const MOVE = {
 };
 /** Tatsächliche Gebäude-Mitten (für Figuren, Kamera, Partikel) */
 export const SPOTS = Object.fromEntries(Object.entries(BASE).map(([k, p]) => [k, { x: p.x + (MOVE[k]?.x ?? 0), z: p.z + (MOVE[k]?.z ?? 0) }]));
+/** Versandhaus Stufe 10–15: Hochregallager, Roboter, LKW-Hof, Fracht, zweiter Turm, Leuchtturm (Weltkoordinaten) */
+function versandBig(b, p, Y, top, L, acc) {
+  const rx = p.x - 2, rz = p.z + 6.6, rh = 11.5;               // Hochregallager hinter der Halle
+  b.boxM(rx, Y, rz, 12, rh, 4.6, 0xb8bcc4); b.boxM(rx, Y + rh, rz, 12.4, 0.35, 5, 0x5a6270);
+  for (let k = 0; k < 4; k++) b.boxM(rx, Y + 1.6 + k * 2.6, rz, 12.1, 0.22, 4.7, 0x8a919c);
+  for (const sx of [-1, 1]) for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) {     // Kisten in den Regalen, seitlich sichtbar
+    b.boxM(rx + sx * 6.08, Y + 0.4 + r * 2.6, rz - 1 + c * 2, 0.12, 1.1, 1.6, (r + c) % 3 ? 0xc8a070 : acc);
+  }
+  for (let k = 0; k < 5; k++) b.boxM(rx - 4.8 + k * 2.4, Y + 0.9, rz - 2.36, 1.8, rh - 2, 0.08, 0x3a4a5a, 'w');
+  b.boxM(rx, Y + rh - 1.6, rz - 2.36, 8, 1.1, 0.12, acc, 'e');
+  if (L >= 11) {                                               // Roboter-Packstraße auf dem Dach + Förderbrücke
+    b.boxM(rx + 1, top - 1.6, p.z + 3.1, 1.2, 1, 2.4, 0x4a525e); b.boxM(rx + 1, top - 0.7, p.z + 3.1, 1.2, 0.1, 2.4, 0x2a2a2a);
+    for (const [x, a] of [[rx - 3.5, 0.6], [rx + 0.5, -0.5], [rx + 4, 0.4]]) {
+      const yy = Y + rh + 0.35; b.boxM(x, yy, rz, 1.1, 0.5, 1.1, 0x3a3a3a); b.boxM(x, yy + 0.5, rz, 0.5, 1.8, 0.5, 0xf08a20, 'm', { tilt: a });
+      b.boxM(x, yy + 2.1, rz + a * 1.2, 0.45, 0.45, 1.6, 0xf08a20); b.boxM(x, yy + 1.9, rz + a * 1.2 + 0.8, 0.6, 0.35, 0.3, 0x2a2a2a, 'c');
+    }
+    b.boxM(rx, Y + rh + 0.35, rz + 1.5, 10, 0.3, 0.9, 0x2a2a2a); for (let k = 0; k < 5; k++) b.boxM(rx - 4 + k * 2, Y + rh + 0.65, rz + 1.5, 0.8, 0.5, 0.6, 0xc8a070);
+  }
+  if (L >= 12) {                                               // LKW-Hof mit Ladetoren an der Ostseite
+    b.boxM(p.x + 7.6, Y + 0.02, p.z - 0.3, 6.2, 0.08, 7.6, 0x4a4d52);
+    for (let k = 0; k < 3; k++) b.boxM(p.x + 7.6, Y + 0.1, p.z - 3.6 + k * 3.3, 5.8, 0.02, 0.15, 0xe8e2d0);
+    for (const z of [p.z - 1.9, p.z + 1.4]) { b.boxM(p.x + 4.4, Y, z, 0.2, 2.6, 2.2, 0x2a2f3a); b.boxM(p.x + 4.45, Y + 2.6, z, 0.25, 0.3, 2.6, acc); }
+    b.at(p.x + 8.2, Y, p.z - 0.2, Math.PI); M.truck(b, acc, 0xe8e8e8);
+  }
+  if (L >= 13) {                                               // Frachtflieger-Vertrag: Container, Funkmast, Windsack
+    const cx = p.x - 10.5, cz = p.z + 6;
+    [[0, 0, 0xd8382a], [0, 1, 0x2f7fa8], [2.6, 0, 0x3a9a5a], [2.6, 1, acc], [5.2, 0, 0xe8b040]].forEach(([dz, l, c]) => { b.boxM(cx, Y + l * 2.5, cz - 2.6 + dz, 2.3, 2.4, 2.4, c); b.boxM(cx + 1.16, Y + l * 2.5 + 0.3, cz - 2.6 + dz, 0.04, 1.8, 2.0, M.darker(c)); });
+    b.boxM(cx + 1.8, Y, cz - 4.6, 0.25, 13, 0.25, 0xd8d8d8, 'c'); for (let k = 1; k < 5; k++) b.boxM(cx + 1.8, Y + k * 2.8, cz - 4.6, 1.2, 0.1, 0.1, 0xd8d8d8, 'c');
+    b.boxM(cx + 1.8, Y + 13, cz - 4.6, 0.35, 0.35, 0.35, 0xff3a2a, 'e'); b.boxM(cx + 2.6, Y + 11.5, cz - 4.6, 1.4, 0.5, 0.5, 0xf08a20, 'm', { yaw: 0.3 });
+  }
+  if (L >= 14) {                                               // Zweiter Turm mit Drohnen-Plattform
+    const tx = p.x + 9, tz = p.z + 7.2;
+    b.boxM(tx, Y, tz, 4.6, 15, 4.6, 0xe8e4dc); for (let k = 0; k < 5; k++) b.boxM(tx, Y + 1.5 + k * 2.7, tz - 2.32, 3.8, 1.2, 0.08, 0x3a4a5a, 'w');
+    b.boxM(tx, Y + 15, tz, 6.4, 0.3, 6.4, 0x2a2f3a); b.boxM(tx, Y + 15.32, tz, 4.2, 0.04, 0.4, 0xffffff); b.boxM(tx, Y + 15.32, tz, 0.4, 0.04, 4.2, 0xffffff);
+    for (const [dx, dz] of [[-2.9, -2.9], [2.9, -2.9], [-2.9, 2.9], [2.9, 2.9]]) b.boxM(tx + dx, Y + 15.3, tz + dz, 0.4, 0.3, 0.4, 0x3ccf7a, 'e');
+    b.boxM((rx + 6 + tx - 2.3) / 2, Y + 8, (rz + tz) / 2, tx - 2.3 - rx - 6, 1.2, 1.4, 0x9aa0aa);
+  }
+  if (L >= 15) {                                               // Fracht-Hub: Leuchtturm mit Lichtring auf dem Regallager
+    const bx = rx - 4.5, bz = rz, by = Y + rh + 0.35;
+    b.boxM(bx, by, bz, 1.8, 6, 1.8, 0xe8e4dc); for (let k = 0; k < 3; k++) b.boxM(bx, by + 1 + k * 1.8, bz, 1.9, 0.5, 1.9, acc);
+    b.boxM(bx, by + 6, bz, 2.6, 0.3, 2.6, 0x2a2f3a); b.boxM(bx, by + 6.3, bz, 1.4, 1.6, 1.4, 0xfff0b0, 'e'); b.boxM(bx, by + 7.9, bz, 2, 0.6, 2, 0x2a2f3a);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; b.boxM(rx + Math.cos(a) * 5.6, Y + rh + 0.4, rz + Math.sin(a) * 1.9, 0.5, 0.25, 0.5, acc, 'e'); }
+  }
+}
 /** Hauptstraße vom Tor nach Westen bis zu den Feldern */
 export const MAIN_ROAD = { x0: -103, x1: -30, z0: -8, z1: 0 };
 const sh = (k) => setShift(MOVE[k]?.x ?? 0, MOVE[k]?.z ?? 0);
@@ -721,10 +765,11 @@ export function createFarm(mats, root) {
       // Ausbaustufen 4–9
       if (L >= 4) { b.boxM(p.x - 6.5, Y, p.z, 3, 3.2, 4, 0xd8ccb0); b.boxM(p.x - 6.5, Y + 3.2, p.z, 3.3, 0.25, 4.3, 0x8a6440);
         b.boxM(p.x - 1, Y + 0.7, p.z - 3.2, 11, 0.25, 0.9, 0x3a3a3a); for (let x = p.x - 6; x <= p.x + 4; x += 2) { b.boxM(x, Y, p.z - 3.2, 0.15, 0.7, 0.8, 0x9a9a92, 'c'); b.boxM(x + 0.8, Y + 0.95, p.z - 3.2, 0.6, 0.45, 0.6, 0xc8a070); } }
-      if (L >= 5) { b.boxM(p.x, Y + 2.8, p.z - 2.9, 9, 0.2, 2, acc); for (const x of [p.x - 4.3, p.x + 4.3]) b.boxM(x, Y, p.z - 3.8, 0.15, 2.8, 0.15, 0x2a2a2a); b.at(p.x + 9.5, Y, p.z + 3, Math.PI / 2); M.pickup(b, acc); }
+      if (L >= 5) { b.boxM(p.x, Y + 2.8, p.z - 2.9, 9, 0.2, 2, acc); for (const x of [p.x - 4.3, p.x + 4.3]) b.boxM(x, Y, p.z - 3.8, 0.15, 2.8, 0.15, 0x2a2a2a); if (L < 12) { b.at(p.x + 9.5, Y, p.z + 3, Math.PI / 2); M.pickup(b, acc); } }
       if (L >= 7) { for (const x of [p.x - 2.5, p.x + 2]) { b.boxM(x, top + 0.5, p.z, 2, 1.6, 2, 0x9a9a92, 'c'); b.boxM(x, top + 2.1, p.z, 0.6, 1, 0.6, 0x5a5a5a, 'c'); } b.boxM(p.x - 5, top - 1.5, p.z - 1.5, 1, 0.8, 3, 0x9a9a92, 'c', { tilt: 0.5 }); }
       if (L >= 8) for (const x of [p.x - 3, p.x + 0.5, p.x + 3.4]) { b.boxM(x, top + 0.5, p.z + 1.1, 2.2, 0.1, 2.2, 0x2a2f3a); b.boxM(x, top + 0.6, p.z + 1.1, 1.6, 0.04, 0.3, 0xffffff); b.boxM(x, top + 0.6, p.z + 1.1, 0.3, 0.04, 1.6, 0xffffff); b.boxM(x, top + 0.7, p.z + 1.1, 0.8, 0.25, 0.8, 0x1d2433); b.boxM(x, top + 0.95, p.z + 1.1, 0.25, 0.12, 0.25, 0x3ccf7a, 'e'); }
       if (L >= 9) { b.boxM(p.x, top - 1.1, p.z - 2.15, 7, 0.9, 0.12, 0x1d2433); b.boxM(p.x, top - 0.95, p.z - 2.25, 6.4, 0.6, 0.06, acc, 'e'); for (const z of [p.z - 2.1, p.z + 2.1]) b.boxM(p.x, top + 0.45, z, 8.6, 0.1, 0.1, 0xfff0b0, 'e'); }
+      if (L >= 10) versandBig(b, p, Y, top, L, acc);
       pickGroup(b, { kind: 'shop' });
     }
     // Tiefbrunnen mit Wasserbecken (Technik-Platz nördlich der Mauer)
