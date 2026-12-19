@@ -30,12 +30,39 @@ const NAMES = ['Lina', 'Yassin', 'Marco', 'Sofia', 'Karim', 'Elena', 'Jonas', 'A
 const CITIES = ['Tanger', 'Casablanca', 'Rabat', 'Fès', 'Marrakesch', 'Agadir', 'Tétouan', 'Oujda'];
 export const HASCH = 'hasch';
 
+// Werbekanäle: Regler 0–100, Ausgaben steigen kubisch bis max DH/Tag. reach = Besucher, conv = Kauflust, attn = Spuren
+export const CHANNELS = {
+  social: { name: 'Social Media', max: 1.2e6, reach: 1, conv: 0, attn: 1, text: 'Posts, Storys und Gruppen. Solide Reichweite.' },
+  influencer: { name: 'Influencer', max: 2e6, reach: 0.7, conv: 0.1, attn: 1.3, text: 'Bekannte Gesichter empfehlen deinen Shop. Weniger Besucher, aber viel mehr Käufer.' },
+  flyer: { name: 'Flyer & Mundpropaganda', max: 2e5, reach: 0.45, conv: 0.03, attn: 0.35, text: 'Zettel in Cafés, Rabatte für Freunde. Günstig und unauffällig.' },
+  plakat: { name: 'Plakatwände', max: 3e6, reach: 1.4, conv: 0, attn: 1.6, text: 'Riesige Reichweite. Im Tarn-Shop kaum auffällig, im Darknet-Shop sehr.' },
+};
+export const chSpend = (v, k) => (v > 0 ? CHANNELS[k].max * Math.pow(v / 100, 3) : 0);
+export const adSpend = (sh) => Object.entries(sh.ch ?? {}).reduce((a, [k, v]) => a + (CHANNELS[k] ? chSpend(v, k) : 0), 0);
+const chPow = (v, k) => Math.pow(Math.log(1 + chSpend(v, k) / 600), 0.85);
+/** Zusätzliche Besucher je Kanal (als Faktor-Anteil) */
+export const chReach = (sh, k) => CHANNELS[k].reach * 2.2 * chPow(sh.ch?.[k] ?? 0, k);
+// Liefergebiete: reach = mehr Besucher, days = längere Lieferung, ship = Mehrkosten je Paket, risk = Spuren
+export const REGIONS = [
+  { name: 'Umland', cost: 0, reach: 0, days: 0, ship: 0, risk: 1, cities: null, text: 'Die Städte in der Nähe.' },
+  { name: 'Landesweit', cost: 50000, reach: 0.5, days: 0, ship: 2, risk: 1.05, cities: null, text: 'Lieferung ins ganze Land.' },
+  { name: 'Nachbarländer', cost: 400000, reach: 1, days: 1, ship: 6, risk: 1.15, cities: ['Sevilla', 'Lissabon', 'Algier', 'Málaga', 'Tunis'], text: 'Über die Grenze – ein Tag länger unterwegs.' },
+  { name: 'Kontinent', cost: 3000000, reach: 1.8, days: 1, ship: 12, risk: 1.25, cities: ['Paris', 'Berlin', 'Mailand', 'Amsterdam', 'Wien', 'Prag'], text: 'Kunden in vielen Ländern, gut versteckte Pakete.' },
+  { name: 'Weltweit', cost: 25000000, reach: 3, days: 2, ship: 20, risk: 1.4, cities: ['New York', 'Tokio', 'Sydney', 'Toronto', 'Dubai', 'São Paulo'], text: 'Bestellungen aus aller Welt. Lange Wege, große Nachfrage.' },
+];
+export const regionOf = (sh) => REGIONS[sh.region ?? 0] ?? REGIONS[0];
+export const MAX_BUNDLES = 3;
+
 export function ensureShop(s) {
   s.shop ??= {
     open: false, name: '', mode: 'darknet', theme: 'dark', color: 0, products: {}, ship: 'kurier', ads: 20, crypto: false, vpn: false,
     capacity: 0, stockPct: 25, code: null, orders: [], reviews: [], days: [], today: { visitors: 0, orders: 0, revenue: 0 }, customers: 0, regulars: 0, nextOrder: 1, rating: 4.2,
   };
-  return s.shop;
+  const sh = s.shop;
+  // Alte Spielstände: einziges Werbebudget (ads × 14 DH) wird zum Social-Media-Regler
+  if (!sh.ch) { const spend = (sh.ads ?? 20) * 14; sh.ch = { social: Math.round(100 * Math.cbrt(spend / CHANNELS.social.max) * 10) / 10, influencer: 0, flyer: 0, plakat: 0 }; }
+  sh.region ??= 0; sh.bundles ??= []; sh.sampler ??= false; sh.sold ??= {};
+  return sh;
 }
 
 /** Welche Produkte kann man einstellen? Sorten, die gerade wachsen, plus Hasch mit Presse */
@@ -65,8 +92,8 @@ export const capacity = (s) => 12 + s.workers.length * 3 + (PACK_UP[ensureShop(s
 export function shopEstimate(s) {
   const sh = ensureShop(s), m = MODES[sh.mode], th = THEMES[sh.theme] ?? THEMES.dark;
   const live = listable(s).filter((id) => productOf(s, id).online);
-  const adMul = 1 + sh.ads / 100 * 2.6;
-  const visitors = sh.open && live.length ? m.visitors * adMul * (0.45 + sh.rating / 5 * 0.75) * th.bonus * Math.min(1.6, 0.85 + live.length * 0.12) * (1 + s.reputation / 250) : 0;
+  const adMul = 1 + Object.keys(CHANNELS).reduce((a, k) => a + chReach(sh, k), 0), reg = regionOf(sh);
+  const visitors = sh.open && live.length ? m.visitors * adMul * (0.45 + sh.rating / 5 * 0.75) * th.bonus * Math.min(1.6, 0.85 + live.length * 0.12) * (1 + s.reputation / 250) * (1 + reg.reach) : 0;
   let conv = 0, avgPrice = 0;
   for (const id of live) {
     const p = productOf(s, id), attract = Math.pow(1 / Math.max(0.3, p.price * (1 - p.discount / 100) * (1 - (sh.code?.pct ?? 0) / 100)), 1.7);
@@ -74,12 +101,16 @@ export function shopEstimate(s) {
   }
   if (live.length) { conv = Math.min(0.32, conv / live.length * (0.6 + sh.rating / 5 * 0.6) * (sh.ship === 'drohne' ? 1.25 : sh.ship === 'pizza' ? 1.12 : sh.ship === 'box' ? 0.9 : 1)); avgPrice /= live.length; }
   conv *= 1 + (loyal(sh).conv ?? 0);
-  const orders = visitors * conv, packs = orders * 4.2 * (1 + (loyal(sh).big ?? 0) * Math.min(0.5, (sh.regulars ?? 0) / Math.max(1, sh.customers ?? 1)));
+  // Kanäle mit Kauflust, Bundles und Probierpaket
+  conv *= 1 + Object.keys(CHANNELS).reduce((a, k) => a + CHANNELS[k].conv * Math.min(1, chPow(sh.ch?.[k] ?? 0, k) / 6), 0);
+  const nb = liveBundles(s).length; conv *= (1 + nb * 0.05) * (sh.sampler ? 1.12 : 1); conv = Math.min(0.42, conv);
+  const orders = visitors * conv, packs = orders * 4.2 * (1 + (loyal(sh).big ?? 0) * Math.min(0.5, (sh.regulars ?? 0) / Math.max(1, sh.customers ?? 1))) * (1 + bundleShare(s) * 0.6);
   const ship = SHIPPING[sh.ship];
-  const costs = sh.open ? sh.ads * 14 + (sh.vpn && !sh.server ? 180 : 0) + orders * ship.cost + (sh.server ? 0 : 60) : 0;
+  const costs = sh.open ? adSpend(sh) + (sh.vpn && !sh.server ? 180 : 0) + orders * (ship.cost + reg.ship) + (sh.server ? 0 : 60) : 0;
   const revenue = packs * avgPrice * (sh.crypto ? 0.97 : 1);
-  const risk = m.risk * ship.risk * (sh.crypto ? 0.7 : 1) * (sh.vpn || sh.server ? 0.65 : 1);
-  return { visitors, conv, orders, packs, kg: packs / 10, revenue, costs, profit: revenue - costs, attn: orders * 0.09 * risk, capacity: capacity(s), avgPrice, live: live.length };
+  const risk = m.risk * ship.risk * (sh.crypto ? 0.7 : 1) * (sh.vpn || sh.server ? 0.65 : 1) * reg.risk;
+  const adAttn = Object.keys(CHANNELS).reduce((a, k) => a + chPow(sh.ch?.[k] ?? 0, k) * (k === 'plakat' && sh.mode === 'tarn' ? 0.35 : CHANNELS[k].attn), 0) * 0.12;
+  return { visitors, conv, orders, packs, kg: packs / 10, revenue, costs, profit: revenue - costs, attn: orders * 0.09 * risk + (sh.open ? adAttn : 0), capacity: capacity(s), avgPrice, live: live.length, adSpend: adSpend(sh), region: reg };
 }
 
 export function openShop(s, cfg) {
@@ -96,7 +127,8 @@ export function openShop(s, cfg) {
 function customer(s) {
   const sh = s.shop;
   if (sh.mode === 'darknet') return `${NICK[Math.floor(rand(s) * NICK.length)]}${Math.floor(rand(s) * 900 + 100)}`;
-  return `${NAMES[Math.floor(rand(s) * NAMES.length)]} · ${CITIES[Math.floor(rand(s) * CITIES.length)]}`;
+  const reg = regionOf(sh), far = reg.cities && rand(s) < Math.min(0.75, reg.reach / (1 + reg.reach)), list = far ? reg.cities : CITIES;
+  return `${NAMES[Math.floor(rand(s) * NAMES.length)]} · ${list[Math.floor(rand(s) * list.length)]}`;
 }
 
 /** Eine Spielstunde Shop. Gibt Ereignisse zurück (Versand für die 3D-Welt, wichtige Meldungen). */
@@ -105,7 +137,8 @@ export function shopHour(s) {
   if (!sh.open) return out;
   const e = shopEstimate(s);
   // Kosten laufen stündlich
-  const fixed = (sh.ads * 14 + (sh.vpn && !sh.server ? 180 : 0) + (sh.server ? 0 : 60)) / 24;
+  const fixed = (adSpend(sh) + (sh.vpn && !sh.server ? 180 : 0) + (sh.server ? 0 : 60)) / 24;
+  sh.today.spend = (sh.today.spend ?? 0) + fixed;
   pay(s, fixed, 'shop');
   // Tageskurve: abends mehr Besucher
   const curve = [0.3, 0.2, 0.15, 0.1, 0.1, 0.2, 0.4, 0.6, 0.8, 0.9, 1, 1.1, 1.2, 1.1, 1, 1, 1.1, 1.3, 1.5, 1.7, 1.8, 1.6, 1.1, 0.6][s.hour];
@@ -120,12 +153,21 @@ export function shopHour(s) {
     for (let q = 0; q < live.length; q++) { r -= weights[q]; if (r <= 0) { id = live[q]; break; } }
     const pack = PACKS[rand(s) < 0.45 ? 0 : rand(s) < 0.75 ? 1 : 2], qty = 1 + Math.floor(rand(s) * (pack === 500 ? 1.5 : 3));
     const repeat = sh.customers > 5 && rand(s) < Math.min(0.7, sh.regulars / Math.max(1, sh.customers) + 0.1 + (loyal(sh).rep ?? 0));
-    const grams = pack * qty * (repeat && loyal(sh).big ? 1 + Math.round(loyal(sh).big * 2) / 2 : 1), price = salePrice(s, id) * grams / 100 * (sh.crypto ? 0.97 : 1);
-    const o = { id: sh.nextOrder++, who: customer(s), product: id, grams, total: Math.round(price), status: 'neu', t: s.day * 24 + s.hour, ship: sh.ship, repeat };
+    let grams = pack * qty * (repeat && loyal(sh).big ? 1 + Math.round(loyal(sh).big * 2) / 2 : 1), price = salePrice(s, id) * grams / 100 * (sh.crypto ? 0.97 : 1), extra = {};
+    const bl = liveBundles(s), rb = rand(s);
+    if (bl.length && rb < bundleShare(s)) {   // Bundle: je Sorte 100 g (oder 250 g), mit Bundle-Rabatt
+      const B = bl[Math.floor(rand(s) * bl.length)], g = rand(s) < 0.3 ? 250 : 100;
+      grams = g * B.items.length; price = B.items.reduce((a, it) => a + salePrice(s, it) * g / 100, 0) * (1 - B.disc / 100) * (sh.crypto ? 0.97 : 1);
+      extra = { bundle: B.name, items: B.items }; id = B.items[0];
+    } else if (sh.sampler && !repeat && rb < bundleShare(s) + 0.14) {   // Probierpaket: 3 × 10 g, sehr günstig, macht oft Stammkunden
+      grams = 30; price = salePrice(s, id) * 0.3 * 0.6; extra = { sampler: true };
+    }
+    const o = { id: sh.nextOrder++, who: customer(s), product: id, grams, total: Math.round(price), status: 'neu', t: s.day * 24 + s.hour, ship: sh.ship, repeat, ...extra };
+    const so = (sh.sold[extra.bundle ? `bundle:${extra.bundle}` : id] ??= { g: 0, dh: 0, n: 0 }); so.g += grams; so.dh += price; so.n++;
     sh.orders.unshift(o); if (sh.orders.length > 60) sh.orders.length = 60;
     gain(s, price, 'online');
     sh.today.orders++; sh.today.revenue += price; sh.customers++; if (repeat) sh.regulars++;
-    pay(s, SHIPPING[sh.ship].cost, 'shop');
+    pay(s, SHIPPING[sh.ship].cost + regionOf(sh).ship, 'shop');
     s.attention = clamp(s.attention + e.attn / Math.max(1, e.orders));
     out.push({ kind: 'order', order: o });
   }
@@ -141,8 +183,9 @@ export function shopHour(s) {
     } else if (o.status === 'verpackt' && s.day * 24 + s.hour - o.packed >= 2) {
       o.status = 'verschickt'; o.sent = s.day * 24 + s.hour;
       out.push({ kind: 'ship', ship: o.ship });
-    } else if (o.status === 'verschickt' && s.day * 24 + s.hour - o.sent >= Math.max(3, SHIPPING[o.ship].days * 24)) {
+    } else if (o.status === 'verschickt' && s.day * 24 + s.hour - o.sent >= Math.max(3, (SHIPPING[o.ship].days + regionOf(sh).days) * 24)) {
       o.status = 'zugestellt';
+      if (o.sampler && rand(s) < 0.5) sh.regulars++;
       // Bewertung: Qualität, Wartezeit und Preis
       if (rand(s) < 0.45) {
         const wait = (s.day * 24 + s.hour - o.t) / 24, p = productOf(s, o.product);
@@ -161,11 +204,34 @@ export function shopHour(s) {
   if (waiting && s.hour === 12) { sh.rating = Math.max(1, sh.rating - 0.05 * waiting); if ((s.flags.warnShop ?? 0) <= s.day) { s.flags.warnShop = s.day + 2; out.push(note(s, `${waiting} Online-Bestellungen warten auf Ware. Lager auffüllen oder Produkte offline nehmen.`, 'warn', 'markt')); } }
   // Tagesabschluss
   if (s.hour === 23) {
-    sh.days.push({ day: s.day, visitors: Math.round(sh.today.visitors), orders: sh.today.orders, revenue: Math.round(sh.today.revenue) });
+    sh.days.push({ day: s.day, visitors: Math.round(sh.today.visitors), orders: sh.today.orders, revenue: Math.round(sh.today.revenue), spend: Math.round(sh.today.spend ?? 0) });
     if (sh.days.length > 14) sh.days.shift();
-    sh.today = { visitors: 0, orders: 0, revenue: 0 };
+    sh.today = { visitors: 0, orders: 0, revenue: 0, spend: 0 };
   }
   return out;
+}
+
+/** Bundles, deren Produkte alle online sind */
+export function liveBundles(s) { const sh = ensureShop(s), ok = new Set(listable(s).filter((id) => productOf(s, id).online)); return sh.bundles.filter((B) => B.items.every((it) => ok.has(it))); }
+export const bundleShare = (s) => Math.min(0.35, liveBundles(s).length * 0.12);
+export function addBundle(s, items, disc) {
+  const sh = ensureShop(s);
+  if (sh.bundles.length >= MAX_BUNDLES) return { ok: false, why: `Höchstens ${MAX_BUNDLES} Bundles.` };
+  const it = [...new Set(items)].filter((id) => listable(s).includes(id));
+  if (it.length < 2 || it.length > 3) return { ok: false, why: 'Wähle 2 oder 3 Produkte.' };
+  const names = ['Duo', 'Trio'], base = ['Probier', 'Genießer', 'Sammler', 'Rif', 'Atlas'][(sh.nextBundle ?? 0) % 5];
+  sh.nextBundle = (sh.nextBundle ?? 0) + 1;
+  sh.bundles.push({ name: `${base}-${names[it.length - 2]}`, items: it, disc: Math.max(0, Math.min(25, disc)) });
+  return { ok: true };
+}
+export const removeBundle = (s, i) => { ensureShop(s).bundles.splice(i, 1); return { ok: true }; };
+export function buyRegion(s) {
+  const sh = ensureShop(s), next = REGIONS[(sh.region ?? 0) + 1];
+  if (!next) return { ok: false, why: 'Du lieferst schon weltweit.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'kaeufe'); sh.region = (sh.region ?? 0) + 1;
+  note(s, `Online-Shop liefert jetzt: ${next.name}.`, 'good', 'markt');
+  return { ok: true };
 }
 
 export function startCode(s, pct) {

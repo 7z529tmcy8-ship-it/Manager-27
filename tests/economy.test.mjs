@@ -595,3 +595,25 @@ test('Baumhausimperium: nur Welt 7, 8 Stufen, gibt Prestige', async () => {
   assert.equal(D.CANOPY_LEVELS.reduce((a, l) => a + l.cost, 0), 1.077e9);
   assert.ok(D.prestige(s) >= p0 + 280, 'Prestige steigt');
 });
+
+test('Online-Shop: Werbekanäle bis Millionen, Bundles, Liefergebiete, alte Werbung übernommen', async () => {
+  const SH = await import('../src/sim/shop.js');
+  const s = E.newGame(5); s.cash = 1e9;
+  s.shop = { open: false, name: '', mode: 'darknet', theme: 'dark', color: 0, products: {}, ship: 'kurier', ads: 100, crypto: false, vpn: false, capacity: 0, stockPct: 25, code: null, orders: [], reviews: [], days: [], today: { visitors: 0, orders: 0, revenue: 0 }, customers: 0, regulars: 0, nextOrder: 1, rating: 4.2 };
+  const sh = SH.ensureShop(s);
+  assert.ok(Math.abs(SH.adSpend(sh) - 1400) < 60, 'altes Budget 1.400 DH/Tag bleibt');
+  SH.openShop(s, { name: 'Test' });
+  const v0 = SH.shopEstimate(s).visitors;
+  sh.ch.social = 100; sh.ch.plakat = 100;
+  const e = SH.shopEstimate(s);
+  assert.ok(e.adSpend >= 4e6, 'Millionen-Budget möglich'); assert.ok(e.visitors > v0 * 2, 'mehr Besucher');
+  assert.equal(SH.buyRegion(s).ok, true); assert.ok(SH.shopEstimate(s).visitors > e.visitors, 'Liefergebiet bringt Kunden');
+  s.fields[1] = { ...s.fields[0], strain: 'khardala' };
+  const ids = SH.listable(s); for (const id of ids) SH.productOf(s, id).online = true;
+  assert.equal(SH.addBundle(s, ids.slice(0, 2), 10).ok, true);
+  assert.equal(SH.liveBundles(s).length, 1);
+  s.inventory = 500; let bundle = 0;
+  for (let h = 0; h < 24 * 4; h++) { s.hour = h % 24; for (const o of SH.shopHour(s)) if (o.kind === 'order' && o.order.bundle) bundle++; }
+  assert.ok(bundle > 0, 'Bundles werden bestellt');
+  assert.ok(sh.days.length && sh.days.at(-1).spend > 0, 'Statistik zählt Werbekosten');
+});
