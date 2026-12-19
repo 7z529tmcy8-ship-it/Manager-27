@@ -6,8 +6,9 @@ export const K = {
   bush: [0x5a7a34, 0x667f38], rock: [0xa89a84, 0x988a74, 0xb8aa92], agave: 0x6a9a7a, skin: [0x9a6a48, 0x8a5a3a, 0xb07a52],
   boatBlue: 0x2a6fc0, boatRed: 0xc0392b, boatIn: 0x6a4a2e, plank: 0x8a6440, dark: 0x2a2a2a, accent: 0xff5a3c,
 };
-const darker = (c, f = 0.82) => (((c >> 16 & 255) * f) << 16) | (((c >> 8 & 255) * f) << 8) | ((c & 255) * f);
-export { darker };
+/** Nachtfarbe eines Fensters: meist warmes Licht, manche bleiben dunkel */
+const winCol = (seed, k) => { const q = R(seed, k * 1.7 + 3); return q < 0.62 ? [0xffd27a, 0xffc060, 0xffe2a8][Math.floor(q * 4.8) % 3] : 0x1a2028; };
+export const darker = (c, f = 0.82) => (((c >> 16 & 255) * f) << 16) | (((c >> 8 & 255) * f) << 8) | ((c & 255) * f);
 const R = (seed, k) => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /** Lehmhaus: w/d in Voxeln, floors 1–3, Front = +z */
@@ -31,12 +32,12 @@ export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
     for (let x = -w / 2 + 4; x <= w / 2 - 4; x += 7) {
       if (f === 0 && Math.abs(x - dx) < 5) continue;
       if (R(seed, x + f * 9) < 0.25) continue;
-      b.box(x, y, d / 2 + 0.15, 2, 3, 0.3, K.win);
+      b.box(x, y, d / 2 + 0.15, 2, 3, 0.3, winCol(seed, x + y), 'w');
       if (R(seed, x * 3 + f) > 0.6) b.box(x, y - 0.6, d / 2 + 0.3, 3, 0.6, 0.6, K.frame);
     }
     for (let z = -d / 2 + 4; z <= d / 2 - 4; z += 8) {
       if (R(seed, z + 50 + f) < 0.4) continue;
-      b.box(w / 2 + 0.15, y, z, 0.3, 3, 2, K.win); b.box(-w / 2 - 0.15, y, z, 0.3, 3, 2, K.win);
+      b.box(w / 2 + 0.15, y, z, 0.3, 3, 2, winCol(seed, z + y), 'w'); b.box(-w / 2 - 0.15, y, z, 0.3, 3, 2, winCol(seed, z - y), 'w');
     }
   }
   // Dachaufbauten
@@ -100,12 +101,12 @@ function styledHouse(b, w, d, floors, color, seed, o) {
     for (let x = -w / 2 + 4; x <= w / 2 - 4; x += 7) {
       if (f === 0 && Math.abs(x - dx) < 5) continue;
       if (R(seed, x + f * 9) < 0.25) continue;
-      b.box(x, y, d / 2 + 0.2, 2.4, 3, 0.3, T === 'lagune' ? 0x2a3a48 : K.win);
+      b.box(x, y, d / 2 + 0.2, 2.4, 3, 0.3, winCol(seed, x + f * 7), 'w');
       if (T === 'russland') { b.box(x, y - 0.5, d / 2 + 0.35, 3.4, 0.5, 0.4, trim); b.box(x, y + 3, d / 2 + 0.35, 3.6, 1, 0.4, trim); b.box(x - 1.5, y, d / 2 + 0.35, 0.4, 3, 0.4, 0x3a6ab0); b.box(x + 1.5, y, d / 2 + 0.35, 0.4, 3, 0.4, 0x3a6ab0); }
       else if (T === 'tropen') { const sc = [0x2f9a8a, 0x3a7ac0, 0xe86a4a][Math.floor(R(seed, x) * 3)]; b.box(x - 2, y - 0.2, d / 2 + 0.3, 1.2, 3.4, 0.3, sc); b.box(x + 2, y - 0.2, d / 2 + 0.3, 1.2, 3.4, 0.3, sc); }
       else b.box(x, y - 0.4, d / 2 + 0.3, 3, 0.4, 0.4, trim);
     }
-    for (let z = -d / 2 + 4; z <= d / 2 - 4; z += 8) { if (R(seed, z + 50 + f) < 0.4) continue; b.box(w / 2 + 0.2, y, z, 0.3, 3, 2, K.win); b.box(-w / 2 - 0.2, y, z, 0.3, 3, 2, K.win); }
+    for (let z = -d / 2 + 4; z <= d / 2 - 4; z += 8) { if (R(seed, z + 50 + f) < 0.4) continue; b.box(w / 2 + 0.2, y, z, 0.3, 3, 2, winCol(seed, z + f), 'w'); b.box(-w / 2 - 0.2, y, z, 0.3, 3, 2, winCol(seed, z - f + 9), 'w'); }
   }
   // Veranda (Florida) / Vordach (Tropen)
   if (T === 'lagune' && w >= 14) {

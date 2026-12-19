@@ -18,12 +18,25 @@ export const setShift = (dx = 0, dz = 0) => { SHIFT.x = dx; SHIFT.z = dz; };
 // Farben je Welt umfärben (nur Quader, nicht das Gelände)
 let CMAP = null;
 export const setColorMap = (m) => { CMAP = m; };
+/** Fenster: am Tag dunkles Glas, nachts leuchten sie in ihrer Eckfarbe (warm oder dunkel) – ohne echte Lichtquellen */
+function windowMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.1 });
+  m.userData.night = { value: 0 };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = m.userData.night;
+    sh.fragmentShader = 'uniform float uNight;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 winLit = diffuseColor.rgb; diffuseColor.rgb = mix(vec3(0.03, 0.045, 0.065), winLit * 0.15, uNight);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLit * uNight * 1.15;');
+  };
+  return m;
+}
 export function makeMaterials() {
   return {
     m: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 }),
     g: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.72 }),
     c: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.85 }),
     e: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    w: windowMaterial(),
   };
 }
 

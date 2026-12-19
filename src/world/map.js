@@ -260,11 +260,11 @@ export function groundColor(x, z, h) {
     for (const r of FIELD_RECTS) if (inRect(x, z, r)) return C.redSoil;
     if (inFarm(x, z)) return (fbm(x / 9, z / 9) > 0.1 ? C.redGrass : 0xc8b888);
     for (const g of GREEN_FIELDS) if (inRect(x, z, g)) return C.field[Math.floor(rnd(g.x, g.z) * 5)];
-    const n = fbm(x / 26, z / 26, 2);
+    const n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;   // gezackte, natürliche Übergänge
     return n > 0.28 ? C.olive : n < -0.3 ? C.redGrass : C.grass;
   }
   if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
-  const d = coastZ(x) - z;
+  const d = coastZ(x) - z + (rnd(Math.floor(x / 2), Math.floor(z / 2) * 5) - 0.5) * 4;
   if (d < 9) return C.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
   if (d < 20) return C.coastSand;
   for (const p of PLAZAS) if (inRect(x, z, p)) return C.plaza;
@@ -274,7 +274,7 @@ export function groundColor(x, z, h) {
   for (const g of OLIVE_GROVES) if (inRect(x, z, g)) return C.olive;
   const dr = Math.abs(x - riverX(z));
   if (dr < riverHalf(z) + 2.5) return C.coastSand;
-  const n = fbm(x / 26, z / 26, 2);
+  const n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;   // gezackte, natürliche Übergänge
   if (THEME === 'dschungel' && h > 6) return h < TEPUI.y - 0.5 ? (rnd(Math.floor(x / 2), Math.floor(z / 2)) < 0.5 ? 0x7a6a58 : 0x6a5a4a) : n > 0.1 ? 0x3a8a3a : n < -0.2 ? 0x8a7a62 : 0x4a9a42;
   if (h > 7 && n < 0.05) return C.redSoil;
   if (n > 0.28) return C.olive;
@@ -301,7 +301,7 @@ function desertColor(x, z, h) {
   const dr = Math.abs(x - riverX(z)) - riverHalf(z);
   if (dr < 2.5) return C.coastSand;
   if (dr < 12) return DESERT.oasis[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];          // grüner Saum am Wasser (Oase)
-  const n = fbm(x / 26, z / 26, 2);
+  const n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;   // gezackte, natürliche Übergänge
   if (h > 8 && n < 0.15) return n < -0.1 ? DESERT.rock2 : DESERT.rock;                     // rote Felsen in den Bergen
   if (n > 0.3) return DESERT.dry;
   return h > 3.5 ? DESERT.dune : DESERT.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];

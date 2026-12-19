@@ -30,12 +30,16 @@ export function buildWorld(mats, scene) {
   const CH = 30;
   const landMat = mats.m;
   const waterMat = makeWaterMaterial();
+  const WS = [0, 1, 2, 3].map((q) => { const a = new THREE.Color(C.shallow), c = new THREE.Color(C.ocean); return a.lerp(c, [0, 0.38, 0.7, 1][q]).getHex(); });
+  const waterStep = (q) => WS[q];
   for (let cj = 0; cj < N; cj += CH) for (let ci = 0; ci < N; ci += CH) {
     const land = new VB(), water = new VB();
     for (let j = cj; j < Math.min(N, cj + CH); j++) for (let i = ci; i < Math.min(N, ci + CH); i++) {
       const k = j * N + i, x = wx(i), z = wx(j), h = H[k];
       if (W[k]) {
         let col = W[k] === 1 ? C.ocean : W[k] === 2 ? C.shallow : C.river;
+        // Meer in Stufen: vom hellen Flachwasser über zwei Zwischentöne ins tiefe Blau
+        if (W[k] !== 3) { const dep = THEME === 'atoll' ? islandDist(x, z) : z - coastZ(x), u = Math.min(1, Math.max(0, (dep - 4) / 46)), step = Math.min(3, Math.floor(u * 4 + rnd(i, j) * 0.35)); col = waterStep(step); }
         // Gischt-Saum an der Küste
         if (W[k] === 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !W[(j + b) * N + i + a] && i + a >= 0 && i + a < N && j + b >= 0 && j + b < N)) col = 0x6cc8c8;
         if (W[k] === 1 && z - coastZ(x) > 40) continue;   // Tiefsee: eine große Fläche (unten)
@@ -70,17 +74,27 @@ export function buildWorld(mats, scene) {
 
   // ---------- Statische Objekte, nach Stücken gesammelt ----------
   const chunks = new Map();
+  const smallChunks = new Map();
+  const smallOf = (x, z) => { const key = `${Math.floor((x + HALF) / 60)}:${Math.floor((z + HALF) / 60)}`; let b = smallChunks.get(key); if (!b) smallChunks.set(key, (b = new VB())); return b; };
   const chunkOf = (x, z) => { const key = `${Math.floor((x + HALF) / 60)}:${Math.floor((z + HALF) / 60)}`; let b = chunks.get(key); if (!b) chunks.set(key, (b = new VB())); return b; };
   const mark = (x, z, r) => { for (let j = ti(z - r); j <= ti(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) if (i >= 0 && j >= 0 && i < N && j < N) occ[j * N + i] = 1; };
   const free = (x, z, r) => { for (let j = ti(z - r); j <= ti(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) { if (i < 0 || j < 0 || i >= N || j >= N) return false; const k = j * N + i; if (occ[k] || W[k]) return false; } return true; };
   for (const p of PLAZAS) mark(p.x, p.z, Math.max(p.w, p.d) / 2);
 
   // Brücken
+  const bridgeWater = (x, z) => (THEME === 'atoll' ? !!waterAt(x, z) : waterAt(x, z) === 'fluss');
   for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
     const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
     for (let s = 0; s < len; s += 1) {
       const x = ax + (bx - ax) * s / len, z = az + (bz - az) * s / len;
-      if (THEME === 'atoll' ? !waterAt(x, z) : waterAt(x, z) !== 'fluss') continue;
+      // Brückenkopf: gemauerter Sockel mit Laternen, wo Land in Brücke übergeht
+      if (!bridgeWater(x, z) && (bridgeWater(x + (bx - ax) / len, z + (bz - az) / len) || bridgeWater(x - (bx - ax) / len, z - (bz - az) / len))) {
+        const b = chunkOf(x, z), hy = Math.max(SEA, tileTop(x, z)); b.at(x, 0, z, yaw, 1);
+        b.box(0, SEA - 0.6, 0, 6.4, Math.max(0.2, 1.35 - SEA + 0.6), 1.6, THEME === 'russland' ? 0x8a8a88 : 0x9a8a70);
+        for (const sx of [3.1, -3.1]) { b.box(sx, 1.35, 0, 0.7, 1.4, 0.7, 0x7a6a54); b.box(sx, 2.75, 0, 0.2, 1.6, 0.2, 0x2a2a2a); b.box(sx, 4.3, 0, 0.5, 0.45, 0.5, 0xffe2a0, 'e'); }
+        b.at(0, 0, 0, 0); void hy;
+      }
+      if (!bridgeWater(x, z)) continue;
       const b = chunkOf(x, z);
       b.at(x, 0, z, yaw, 1);
       b.box(0, 1.0, 0, 5.2, 0.35, 1.05, C.bridge);
@@ -105,6 +119,18 @@ export function buildWorld(mats, scene) {
     const col = C.adobe[Math.floor(rnd(x, z) * C.adobe.length)];
     b.at(x, y, z, rot); M.adobeHouse(b, w, d, floors, opts.color ?? col, seed, opts);
     mark(x, z, Math.max(w, d) * VOX / 2 + 0.5);
+    // Hof/Garten hinter dem Haus (je Welt anders), nur wenn Platz ist und das Gelände eben
+    const dep = 14, cz0 = -(d / 2 + dep / 2) * VOX, gx = x + cz0 * Math.sin(rot), gz = z + cz0 * Math.cos(rot), gr = Math.max(w, dep) * VOX / 2;
+    if (!opts.noYard && rnd(x * 3, z * 5) < 0.6 && free(gx, gz, gr) && Math.abs(tileTop(gx, gz) - y) < 0.6) {
+      const g = smallOf(gx, gz); g.at(x, y, z, rot);
+      const wall = THEME === 'gruen' || THEME === 'wueste', z0 = -d / 2, z1 = -d / 2 - dep;
+      if (wall) { const wc = M.darker ? M.darker(col, 0.9) : col; for (const s of [-1, 1]) g.box(s * (w / 2 - 0.5), 0, (z0 + z1) / 2, 1, 6, dep, wc); g.box(0, 0, z1 + 0.5, w, 6, 1, wc); g.box(w / 4, 0, z1 + 0.5, 3, 6.1, 1.1, 0x6a4a2a);
+        g.at(x + (cz0 - 0.4) * Math.sin(rot), y, z + (cz0 - 0.4) * Math.cos(rot), rot); if (THEME === 'gruen') M.oliveTree(g, seed, 0.6); else M.palm(g, 12, seed); }
+      else if (THEME === 'russland') { for (let q = -w / 2; q <= w / 2; q += 2) g.box(q, 0, z1, 0.5, 3.2, 0.5, 0xf2efe6); for (let q = z1; q <= z0; q += 2) for (const s of [-1, 1]) g.box(s * w / 2, 0, q, 0.5, 3.2, 0.5, 0xf2efe6); g.box(0, 2.4, z1, w, 0.4, 0.3, 0xf2efe6); g.box(-w / 4, 0, (z0 + z1) / 2, 6, 3, 3, 0x7a5a3a); g.box(-w / 4, 3, (z0 + z1) / 2, 6.4, 0.6, 3.4, 0xf2f6fa); }
+      else if (THEME === 'lagune') { g.box(0, 0.6, (z0 + z1) / 2, w - 2, 0.5, dep - 2, 0x9a8a70); for (const [qx, qz] of [[-1, 0], [1, 0]]) g.box(qx * (w / 2 - 2), 0, z1 + 1, 0.7, 4, 0.7, 0x6a5a48); g.box(w / 4, 1.1, (z0 + z1) / 2, 3, 2.5, 1.2, 0xe8e4da); }
+      else { const hedge = THEME === 'dschungel' ? 0x8a7a40 : 0x3a8a3a; for (const s of [-1, 1]) g.box(s * (w / 2 - 0.6), 0, (z0 + z1) / 2, 1.2, 3, dep, hedge); g.box(0, 0, z1 + 0.6, w, 3, 1.2, hedge); for (let q = 0; q < 6; q++) g.box(-w / 2 + 3 + q * (w - 6) / 5, 3, z1 + 0.6, 1, 1, 1, [0xff4f8a, 0xffb02a, 0xb469ff][q % 3]); }
+      g.at(0, 0, 0, 0); mark(gx, gz, gr);
+    }
     houses.push({ x, z, r: Math.max(w, d) * VOX / 2, floors });
   }
   function cluster(cx, cz, radius, count, seed, faceCenter = true, maxFloors = 2) {
@@ -177,6 +203,35 @@ export function buildWorld(mats, scene) {
   // Brunnen auf dem Dorfplatz
   { const b = chunkOf(52, -22), y = tileTop(52, -22); b.at(52, y, -22, 0); b.box(0, 0, 0, 12, 3, 12, 0xbd9a62); b.box(0, 3, 0, 10, 0.4, 10, 0x3fb6bf, 'g'); b.box(0, 0, 0, 2, 8, 2, 0xd8c59a); b.box(0, 8, 0, 4, 1, 4, 0x2f5fa8); }
 
+  // ---------- Dorfplätze: Bänke, Laternen, Pflanzkübel; Brunnen je Welt ----------
+  const FOUNT = { gruen: [0x2f8a8a, 0xe8e0c8], wueste: [0xc89a5a, 0xd8b880], lagune: [0xf2f2f2, 0x3a8a8a], russland: [0x8a8a88, 0xd8e0e8], tropen: [0xe8d8b8, 0x2f9a8a], atoll: [0xf28c8c, 0x3fe0d0], dschungel: [0x6a5a40, 0x4a8a3a] }[THEME] ?? [0x2f8a8a, 0xe8e0c8];
+  function bench(b, x, z, yaw) { b.at(x, tileTop(x, z), z, yaw, 1); b.box(0, 0.4, 0, 1.6, 0.12, 0.5, 0x8a6a44); b.box(0, 0.5, -0.22, 1.6, 0.5, 0.1, 0x8a6a44); for (const s of [-0.7, 0.7]) b.box(s, 0, 0, 0.12, 0.42, 0.45, 0x3a3a3a); b.at(0, 0, 0, 0); }
+  function lamp(b, x, z, h = 3.6) { const y = tileTop(x, z); b.boxM(x, y, z, 0.18, h, 0.18, 0x2a2a2a); b.boxM(x, y + h, z, 0.42, 0.42, 0.42, 0xffe2a0, 'e'); b.boxM(x, y + h + 0.42, z, 0.55, 0.12, 0.55, 0x2a2a2a); }
+  function planterTree(b, x, z) { const y = tileTop(x, z); b.boxM(x, y, z, 1.4, 0.7, 1.4, FOUNT[1]); b.boxM(x, y + 0.7, z, 1.2, 0.1, 1.2, 0x4a3a2a); b.at(x, y + 0.7, z, 0); if (THEME === 'russland') M.spruce(b, 12, 3); else if (THEME === 'gruen') M.oliveTree(b, 3, 0.55); else M.palm(b, 12, 3); b.at(0, 0, 0, 0); }
+  for (const [pi, P] of PLAZAS.entries()) {
+    const b = smallOf(P.x, P.z);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(b, P.x + dx * (P.w / 2 - 0.6), P.z + dz * (P.d / 2 - 0.6));
+    for (let k = 0; k < 4; k++) { const sx = (k % 2 ? 1 : -1) * (P.w / 2 - 3.5), sz = (k < 2 ? -1 : 1) * (P.d / 2 - 0.9); if (!pi && Math.abs(P.x + sx - 38) < 5) continue; bench(b, P.x + sx, P.z + sz, sz < 0 ? 0 : Math.PI); }
+    if (pi) { const y = tileTop(P.x, P.z); b.boxM(P.x, y, P.z, 4.4, 0.8, 4.4, FOUNT[0]); b.boxM(P.x, y + 0.8, P.z, 3.8, 0.12, 3.8, 0x3fb6bf, 'g'); b.boxM(P.x, y, P.z, 0.6, 2.4, 0.6, FOUNT[1]); b.boxM(P.x, y + 2.4, P.z, 1.4, 0.3, 1.4, FOUNT[0]); }
+    planterTree(b, P.x - P.w / 2 + 1.2, P.z); planterTree(b, P.x + P.w / 2 - 1.2, P.z);
+  }
+  // Brunnen auf dem großen Dorfplatz: Schmuckrand und Fliesenband in Weltfarben
+  { const b = smallOf(52, -22), y = tileTop(52, -22); b.boxM(52, y, -22, 3.6, 0.35, 3.6, FOUNT[1]); for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b.boxM(52 + dx * 1.55, y + 0.75, -22 + dz * 1.55, dx ? 0.25 : 3, 0.25, dz ? 0.25 : 3, FOUNT[0]); b.boxM(52, y + 2.25, -22, 0.4, 0.5, 0.4, 0xd8f0ff, 'e'); }
+  // Parkplatz neben dem Dorfplatz mit abgestellten Autos
+  { const px = 46, pz = -10, y = tileTop(px, pz);
+    if (free(px, pz, 5)) { const b = chunkOf(px, pz); b.boxM(px, y + 0.02, pz, 14, 0.05, 7, 0x4a4a4e); for (let k = 0; k < 5; k++) b.boxM(px - 6 + k * 3, y + 0.07, pz, 0.15, 0.02, 6, 0xf2f2ee);
+      for (const [k, c] of [[0, 0xc0392b], [2, 0xe8e4da], [3, 0x2f5fa8]]) { b.at(px - 4.5 + k * 3, y, pz, 0); M.pickup(b, c); } b.at(0, 0, 0, 0); mark(px, pz, 7); } }
+  // Straßenlaternen an den Dorf- und Hafenstraßen (nur in Ortsnähe, nicht auf Brücken)
+  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
+    const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
+    for (let s = 6; s < len; s += 14) {
+      const x = ax + (bx - ax) * s / len + nx * 3.4, z = az + (bz - az) * s / len + nz * 3.4;
+      const nearTown = Math.hypot(x - 46, z + 26) < 70 || Math.hypot(x - 100, z - 74) < 55;
+      if (!nearTown || waterAt(x, z) || roadAt(x, z) || !free(x, z, 0.4)) continue;
+      lamp(smallOf(x, z), x, z, 3.8); mark(x, z, 0.6);
+    }
+  }
+
   // Gut El Mansouri (Rivale): große Mauer, Villa, Palmen
   {
     const cx = -122, cz = -122, b = chunkOf(cx, cz), y = tileTop(cx, cz);
@@ -224,6 +279,17 @@ export function buildWorld(mats, scene) {
     for (let z = g.z - g.d / 2 + 1; z < g.z + g.d / 2; z += 1.6) b.boxM(g.x, y, z, g.w - 2, 0.55 + rnd(g.x, z) * 0.15, 0.8, C.field[Math.floor(rnd(z, g.x) * 5)]);
     // Feldrand
     b.boxM(g.x, y, g.z - g.d / 2, g.w, 0.3, 0.4, 0x6a5a34); b.boxM(g.x, y, g.z + g.d / 2, g.w, 0.3, 0.4, 0x6a5a34);
+  }
+  // Flussufer: Steine, Schilf und kleine Sandbänke
+  if (THEME !== 'atoll') for (let z = -184; z < HALF - 10; z += 2.5) {
+    if (coastZ(riverX(z)) - z < 6) break;
+    for (const s of [-1, 1]) {
+      const x = riverX(z) + s * (riverHalf(z) + 0.8 + rnd(z, s) * 1.6); if (waterAt(x, z) || roadAt(x, z) || !free(x, z, 0.4)) continue;
+      const q = rnd(x * 2, z * 3), b = smallOf(x, z), y = tileTop(x, z);
+      if (q < 0.25) { b.at(x, y, z, q * 9); M.rock(b, q * 99); }
+      else if (q < 0.62) { for (let k = 0; k < 4; k++) b.boxM(x + (rnd(k, z) - 0.5) * 1.2, y, z + (rnd(z, k) - 0.5) * 1.2, 0.1, 0.9 + rnd(k, x) * 0.8, 0.1, THEME === 'russland' ? 0x9a9a6a : 0x5a8a3a); if (q < 0.4) b.boxM(x, y + 1.4, z, 0.16, 0.3, 0.16, 0x6a4a2a); }
+      else if (q > 0.93) b.boxM(x - s * 0.6, SEA - 0.05, z, 2.4, 0.3, 1.6, C.coastSand);
+    }
   }
   for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
     const jx = x + (rnd(x, z) - 0.5) * 4, jz = z + (rnd(z, x) - 0.5) * 4;
@@ -298,6 +364,9 @@ export function buildWorld(mats, scene) {
 
   let tris = 0;
   for (const b of chunks.values()) { tris += b.tris(); root.add(b.build(mats)); }
+  const smallDeco = new THREE.Group(); smallDeco.name = 'kleindeko';
+  for (const b of smallChunks.values()) { tris += b.tris(); smallDeco.add(b.build(mats, { shadow: false })); }
+  root.add(smallDeco);
   scene.add(root);
   console.info(`Welt: ${houses.length} Häuser, ${trees} Bäume, ${Math.round(tris / 1000)}k Dreiecke Deko, ${Math.round(performance.now() - t0)} ms`);
 
@@ -308,7 +377,7 @@ export function buildWorld(mats, scene) {
     if (w) return SEA;
     return tileTop(x, z);
   }
-  return { root, pickables, propertySpots, harborBoats, ground, waterMat, houses, sea: SEA, canopy };
+  return { root, pickables, propertySpots, harborBoats, ground, waterMat, houses, sea: SEA, canopy, smallDeco };
 }
 
 function makeWaterMaterial() {

@@ -74,11 +74,17 @@ export function createFarm(mats, root) {
   const kb = new VB(); kb.at(0, 0, 0, 0, 1);
   kb.box(0, 0, 0, 0.12, 0.35, 0.12, 0x8a7a6a); kb.box(0.12, 0.1, 0.05, 0.08, 0.3, 0.08, 0x8a7a6a, 'm', { tilt: 0.4, yaw: 1.2 }); kb.box(-0.1, 0.1, -0.05, 0.08, 0.3, 0.08, 0x8a7a6a, 'm', { tilt: 0.4, yaw: -2 });
   for (const [x, y, z, w, h, d, c] of [[0, 0.22, 0, 0.95, 0.3, 0.9, 0xa8a8a8], [0, 0.45, 0, 1.1, 0.35, 1.05, 0xc0c0c0], [0.12, 0.75, -0.08, 0.85, 0.3, 0.8, 0xd8d8d8], [-0.18, 0.72, 0.14, 0.62, 0.3, 0.6, 0xcccccc], [0.02, 0.98, 0.02, 0.5, 0.2, 0.5, 0xf0f0f0]]) kb.box(x, y, z, w, h, d, c);
-  for (let k = 0; k < 14; k++) { const a = k * 0.9 + (k % 2) * 0.3, rr = 0.5 + (k % 3) * 0.05, y = 0.3 + (k % 5) * 0.16; kb.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.18, 0.04, 0.3, k % 2 ? 0xf4f4f4 : 0xd8d8d8, 'm', { tilt: 0.55, yaw: a }); }
-  for (let k = 0; k < 6; k++) { const a = k * 1.05; kb.box(Math.sin(a) * 0.22, 1.12, Math.cos(a) * 0.22, 0.14, 0.04, 0.24, 0xffffff, 'm', { tilt: -0.35, yaw: a }); }
+  for (let k = 0; k < 9; k++) { const a = k * 1.4 + (k % 2) * 0.3, rr = 0.5 + (k % 3) * 0.05, y = 0.3 + (k % 5) * 0.16; kb.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.2, 0.04, 0.34, k % 2 ? 0xf4f4f4 : 0xd8d8d8, 'm', { tilt: 0.55, yaw: a }); }
+  for (let k = 0; k < 4; k++) { const a = k * 1.57; kb.box(Math.sin(a) * 0.22, 1.12, Math.cos(a) * 0.22, 0.16, 0.04, 0.26, 0xffffff, 'm', { tilt: -0.35, yaw: a }); }
   const kokaGeo = kb.geometry();
+  // Fern-Versionen (wenige Quader) – springen ein, wenn weit herausgezoomt ist
+  const lo = (fn) => { const v = new VB(); v.at(0, 0, 0, 0, 1); fn(v); return v.geometry(); };
+  const plantLo = lo((v) => { v.box(0, 0, 0, 0.18, 0.5, 0.18, 0x9a9a8a); v.box(0, 0.25, 0, 0.9, 0.35, 0.9, 0xb8b8b8); v.box(0, 0.55, 0, 0.7, 0.35, 0.7, 0xd8d8d8); v.box(0, 0.85, 0, 0.45, 0.45, 0.45, 0xf0f0f0); });
+  const budLo = lo((v) => { v.box(0, 1.0, 0, 0.34, 0.62, 0.34, 0xffffff); });
+  const kokaLo = lo((v) => { v.box(0, 0, 0, 0.12, 0.3, 0.12, 0x8a7a6a); v.box(0, 0.22, 0, 1, 0.5, 0.95, 0xb8b8b8); v.box(0, 0.7, 0, 0.8, 0.4, 0.78, 0xd8d8d8); v.box(0, 1.05, 0, 0.45, 0.2, 0.45, 0xf0f0f0); });
+  const berryLo = lo((v) => { for (const [x, y, z] of [[0.45, 0.5, 0], [-0.4, 0.7, 0.2], [0.1, 0.9, -0.42], [-0.1, 0.4, 0.46]]) v.box(x, y, z, 0.16, 0.16, 0.16, 0xffffff); });
   const kbb = new VB(); kbb.at(0, 0, 0, 0, 1);
-  for (let k = 0; k < 16; k++) { const a = k * 2.399, y = 0.38 + (k % 5) * 0.15, rr = 0.5 + 0.12 * Math.sin(y * 3) - (y > 0.9 ? 0.2 : 0); kbb.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.13, 0.13, 0.13, 0xffffff); }
+  for (let k = 0; k < 10; k++) { const a = k * 2.399, y = 0.38 + (k % 5) * 0.15, rr = 0.5 + 0.12 * Math.sin(y * 3) - (y > 0.9 ? 0.2 : 0); kbb.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.15, 0.15, 0.15, 0xffffff); }
   const kokaBerryGeo = kbb.geometry();
   const plantMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const budMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
@@ -115,6 +121,14 @@ export function createFarm(mats, root) {
     goldregen_d: mk(diaGeo, diaMat, false),
   };
   const goldTips = []; let goldAcc = 0;   // Spitzen der Goldregen-Pflanzen je Feld (für die fallenden Tropfen)
+  let lodFar = false;
+  /** Detailstufe der Pflanzen je nach Kameraabstand */
+  function setLod(far) {
+    if (far === lodFar) return; lodFar = far;
+    plants.geometry = far ? plantLo : plantGeo; buds.geometry = far ? budLo : budGeo; kokas.geometry = far ? kokaLo : kokaGeo; berries.geometry = far ? berryLo : kokaBerryGeo;
+    hairs.material.visible = !far;
+  }
+  plants.name = 'plants'; buds.name = 'buds'; hairs.name = 'hairs'; kokas.name = 'kokas'; berries.name = 'berries'; for (const [k, m] of Object.entries(EXO)) m.name = 'exo-' + k;
   const EXO_LIST = Object.entries(EXO), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   { const z = ZERO; for (let k = 0; k < total; k++) { kokas.setMatrixAt(k, z); berries.setMatrixAt(k, z); for (const [, m] of EXO_LIST) m.setMatrixAt(k, z); } }
   const tmp = new THREE.Object3D(), tint = new THREE.Color(), tint2 = new THREE.Color();
@@ -131,16 +145,20 @@ export function createFarm(mats, root) {
   let lastS = null;
   /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */
   // Feld-Index ↔ Rechteck (die Reihenfolge der Felder hängt davon ab, welches Land zuerst gekauft wurde)
-  let rmapKey = '', rToField = new Map(), fToR = [];
+  let rmapKey = '', rToField = new Map(), fToR = [], KOFF = 0;
   const dynOff = new Int32Array(ALL_RECTS.length).fill(-1);
   function maps(s) {
-    const key = `${(s.land ?? []).join(',')}|${s.fields.length}`;
+    const isK = s.fields.map((f) => strainOf(f.strain).crop === 'koka');
+    const key = `${(s.land ?? []).join(',')}|${s.fields.length}|${isK.map(Number).join('')}`;
     if (key === rmapKey) return;
     rmapKey = key; const fr = fieldRects(s); rToField = new Map(fr.map((r, i) => [r.key, i])); fToR = fr.map((r) => ALL_RECTS.findIndex((a) => a.key === r.key));
     // Nur bepflanzte Felder bekommen Instanzen – der Rest wird gar nicht gezeichnet
+    // Hanf-Felder zuerst, Koka-Felder dahinter: Hanf-Formen zeichnen nur den Hanf-Teil, Koka-Büsche haben einen eigenen Bereich
     dynOff.fill(-1); let n = 0;
-    for (let f = 0; f < s.fields.length; f++) { const ri = fToR[f]; if (ri >= 0) { dynOff[ri] = n; n += plantsPerField[ri].length; } }
-    for (const m of [plants, buds, hairs, kokas, berries, ...Object.values(EXO)]) m.count = n;
+    for (const want of [false, true]) for (let f = 0; f < s.fields.length; f++) { if (isK[f] !== want) continue; const ri = fToR[f]; if (ri >= 0) { dynOff[ri] = n; n += plantsPerField[ri].length; } if (!want) KOFF = n; }
+    if (!isK.some((k) => !k)) KOFF = 0;
+    for (const m of [plants, buds, hairs, ...Object.values(EXO)]) m.count = KOFF;
+    kokas.count = berries.count = n - KOFF;
   }
   const riOf = (s, f) => { maps(s); return fToR[f]; };
   function drawField(s, ri, time, ov) {
@@ -189,11 +207,11 @@ export function createFarm(mats, root) {
       if (look.crop === 'koka') {
         tmp.position.set(pts[i][0], Y + lift, pts[i][1]); tmp.rotation.set(0, v * 6, Math.sin(time * 1.1 + pts[i][0] * 0.4) * 0.03 * g);
         const kw = show ? (0.6 + g * 0.5) * look.w : 0.001, kh = show ? Math.min(sy, 1.9) * 1.05 + 0.05 : 0.001;
-        tmp.scale.set(kw, kh, kw); tmp.updateMatrix(); kokas.setMatrixAt(k, tmp.matrix);
-        tmp.scale.set(bloom > 0.05 ? kw : 0.001, bloom > 0.05 ? kh : 0.001, bloom > 0.05 ? kw : 0.001); tmp.updateMatrix(); berries.setMatrixAt(k, tmp.matrix);
-        kokas.setColorAt(k, tint); berries.setColorAt(k, tint2.setRGB(look.bud[0] * (0.4 + bloom * 0.6), look.bud[1] * (0.4 + bloom * 0.6) + (1 - bloom) * 0.3, look.bud[2] * (0.4 + bloom * 0.6)).convertSRGBToLinear());
+        tmp.scale.set(kw, kh, kw); tmp.updateMatrix(); kokas.setMatrixAt(k - KOFF, tmp.matrix);
+        tmp.scale.set(bloom > 0.05 ? kw : 0.001, bloom > 0.05 ? kh : 0.001, bloom > 0.05 ? kw : 0.001); tmp.updateMatrix(); berries.setMatrixAt(k - KOFF, tmp.matrix);
+        kokas.setColorAt(k - KOFF, tint); berries.setColorAt(k - KOFF, tint2.setRGB(look.bud[0] * (0.4 + bloom * 0.6), look.bud[1] * (0.4 + bloom * 0.6) + (1 - bloom) * 0.3, look.bud[2] * (0.4 + bloom * 0.6)).convertSRGBToLinear());
         tmp.scale.set(0.001, 0.001, 0.001); tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix); buds.setMatrixAt(k, tmp.matrix); hairs.setMatrixAt(k, tmp.matrix);
-      } else { tmp.scale.set(0.001, 0.001, 0.001); tmp.updateMatrix(); kokas.setMatrixAt(k, tmp.matrix); berries.setMatrixAt(k, tmp.matrix); }
+      }
     }
   }
   function flush() {
@@ -221,6 +239,11 @@ export function createFarm(mats, root) {
   }
   function updatePlants(s, time = 0) {
     lastS = s;
+    // Nur Zusatzformen zeichnen, die gerade gebraucht werden (spart sonst Millionen leere Dreiecke)
+    { const used = new Set(), koka = s.fields.some((f) => strainOf(f.strain).crop === 'koka'), hanf = s.fields.some((f) => strainOf(f.strain).crop !== 'koka');
+      for (const f of s.fields) { const m = strainOf(f.strain).mutation; if (m) used.add(m); }
+      kokas.visible = berries.visible = koka; plants.visible = buds.visible = hairs.visible = hanf || !s.fields.length;
+      for (const [key, m] of EXO_LIST) m.visible = used.has(key.split('_')[0]); }
     updatePlotPlants(s, time);
     for (let ri = 0; ri < ALL_RECTS.length; ri++) if (!anims[ri]) drawField(s, ri, time);
     flush();
@@ -1059,6 +1082,31 @@ export function createFarm(mats, root) {
       plane.position.set(gx + 0.12, Y + 3.25, gz); plane.rotation.y = Math.PI / 2;
       built.add(plane);
     }
+    // Umgebung wächst mit: je Ausbaustufe Schild, Laternen, Pflanzkübel, Poller, Abstellplatz – nur wo frei
+    {
+      const boxes = new Map();
+      for (const g of pickables) { const p = g.userData.pick; if (p?.kind !== 'building' || p.id === 'sicherung') continue; const bx = new THREE.Box3().setFromObject(g); if (!Number.isFinite(bx.min.x)) continue; const o = boxes.get(p.id); if (o) o.union(bx); else boxes.set(p.id, bx); }
+      const all = [...boxes.values()], frs = fieldRects(s), R = MAIN_ROAD;
+      const blocked = (x, z, pad = 0.6) => all.some((q) => x > q.min.x - pad && x < q.max.x + pad && z > q.min.z - pad && z < q.max.z + pad) || (x > R.x0 - 1.2 && x < R.x1 + 1.2 && z > R.z0 - 1.8 && z < R.z1 + 1.8) || frs.some((f) => Math.abs(x - f.x) < f.w / 2 + 0.8 && Math.abs(z - f.z) < f.d / 2 + 0.8) || !inRegion(x, z, LAND.hof?.region ?? { x0: FARM.x0, x1: FARM.x1, z0: FARM.z0, z1: FARM.z1 }) && !(s.land ?? []).some((k) => inRegion(x, z, LAND[k].region));
+      const SIGN = { haus: 0xc0392b, lager: 0x2f6fc0, trockner: 0xd8a040, werkstatt: 0x6a6a6a, unterkunft: 0x3a8a5a, bewaesserung: 0x2f9ab8, presse: 0x8a4ab0, brunnen: 0x2f9ab8 };
+      const env = new VB(); env.at(0, 0, 0, 0, 1); const taken = [];
+      const put = (x, z, r, fn) => { if (blocked(x, z, r) || taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + r)) return false; taken.push([x, z, r]); fn(x, z); return true; };
+      for (const [id, bx] of boxes) {
+        const L = u[id] ?? 0; if (L < 3 || !SIGN[id]) continue;
+        const c = [[bx.min.x - 1, bx.max.z + 1], [bx.max.x + 1, bx.max.z + 1], [bx.max.x + 1, bx.min.z - 1], [bx.min.x - 1, bx.min.z - 1]];
+        // Schild am Weg (ab 3), ab 8 mit Leuchtrahmen
+        for (const [x, z] of c) if (put(x, z, 0.8, (x, z) => { env.boxM(x, Y, z, 0.2, 2.2, 0.2, 0x3a3a3a); env.boxM(x, Y + 2.2, z, 1.6, 0.9, 0.12, SIGN[id]); env.boxM(x, Y + 2.35, z + 0.07, 1.1, 0.12, 0.02, 0xf2f2ee); env.boxM(x, Y + 2.6, z + 0.07, 0.8, 0.12, 0.02, 0xf2f2ee); if (L >= 8) env.boxM(x, Y + 3.12, z, 1.7, 0.1, 0.16, 0xfff0b0, 'e'); })) break;
+        // Laternen an den Ecken (ab 4: zwei, ab 10: vier)
+        let n = 0; for (const [x, z] of c) { if (n >= (L >= 10 ? 4 : L >= 4 ? 2 : 0)) break; if (put(x + (x < bx.min.x ? -0.6 : 0.6), z, 0.4, (x, z) => { env.boxM(x, Y, z, 0.16, 3.4, 0.16, 0x2a2a2a); env.boxM(x, Y + 3.4, z, 0.42, 0.4, 0.42, 0xffe2a0, 'e'); })) n++; }
+        // Pflanzkübel mit Blumen (ab 6)
+        if (L >= 6) for (const [x, z] of [[(bx.min.x + bx.max.x) / 2 - 2, bx.max.z + 1.2], [(bx.min.x + bx.max.x) / 2 + 2, bx.max.z + 1.2], [(bx.min.x + bx.max.x) / 2, bx.min.z - 1.2]]) put(x, z, 0.8, (x, z) => { env.boxM(x, Y, z, 1.3, 0.6, 0.8, 0x9a8a70); env.boxM(x, Y + 0.6, z, 1.1, 0.08, 0.6, 0x3a2a1a); for (let q = 0; q < 4; q++) env.boxM(x - 0.4 + q * 0.27, Y + 0.68, z, 0.18, 0.3, 0.18, [0xff4f8a, 0xffb02a, 0xb469ff, 0x3a8a3a][q]); });
+        // Poller entlang der Längsseite (ab 9)
+        if (L >= 9) for (let x = bx.min.x + 0.5; x < bx.max.x; x += 2) put(x, bx.max.z + 2.4, 0.3, (x, z) => { env.boxM(x, Y, z, 0.25, 0.8, 0.25, 0xd8b030); env.boxM(x, Y + 0.6, z, 0.27, 0.12, 0.27, 0x2a2a2a); });
+        // Abstellplatz mit Kleinwagen (ab 12)
+        if (L >= 12) for (const [x, z] of [[bx.max.x + 3.2, (bx.min.z + bx.max.z) / 2], [bx.min.x - 3.2, (bx.min.z + bx.max.z) / 2]]) if (put(x, z, 2.4, (x, z) => { env.boxM(x, Y, z, 2.8, 0.05, 4.8, 0x5a5a5e); env.boxM(x - 1.35, Y + 0.05, z, 0.1, 0.02, 4.6, 0xf2f2ee); env.boxM(x + 1.35, Y + 0.05, z, 0.1, 0.02, 4.6, 0xf2f2ee); env.at(x, Y + 0.05, z, 0); M.pickup(env, [0xe8e4da, 0x2f6fc0, 0xc0392b][L % 3]); env.at(0, 0, 0, 0, 1); })) break;
+      }
+      built.add(env.build(mats));
+    }
     // Hauptstraße vom Tor zu den Feldern: Pflaster mit Bordstein, Allee aus Palmen und Laternen
     {
       const R = MAIN_ROAD, zc = (R.z0 + R.z1) / 2;
@@ -1073,5 +1121,5 @@ export function createFarm(mats, root) {
     return true;
   }
 
-  return { group, rebuild, updatePlants, pickables, plants, harvestFx, update, fieldCenter, anims };
+  return { group, rebuild, updatePlants, pickables, plants, harvestFx, update, fieldCenter, anims, setLod };
 }

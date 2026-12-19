@@ -56,7 +56,7 @@ function nightOf(hf) {
 }
 function applyDayNight(hf) {
   const n = opts.night || photo.on ? nightOf(hf) : 0, sm = n * n * (3 - 2 * n);
-  nightLevel = sm;
+  nightLevel = sm; mats.w.userData.night.value = Math.max(0, (sm - 0.35) / 0.65);
   const mix = (key) => (sm < 0.5 ? tmpC.copy(DAY[key]).lerp(DUSK[key], sm * 2) : tmpC.copy(DUSK[key]).lerp(NIGHT[key], (sm - 0.5) * 2));
   scene.background.copy(mix('sky')); scene.fog.color.copy(scene.background);
   hemi.color.copy(mix('hemi')); hemi.intensity = 1.15 - 0.82 * sm;
@@ -437,6 +437,8 @@ function step(now) {
   atollTraffic?.update(dt, now / 1000);
   plantT -= dt; if (plantT <= 0) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
+  farm.setLod(cam.dist > 160);
+  if (world.smallDeco) world.smallDeco.visible = cam.dist < 230;   // Kleindeko nur aus der Nähe
   const arrived = farm.update(dt, now / 1000, s, hourNow);
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
