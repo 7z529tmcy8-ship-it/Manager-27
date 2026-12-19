@@ -748,7 +748,7 @@ export function createFarm(mats, root) {
     // Versandhaus des Online-Shops
     if (s.shop?.open) {
       sh('versand'); const b = new VB(), p = BASE.versand, L = s.shop.capacity ?? 0;
-      const acc = parseInt((['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433'][s.shop.color] ?? '#ff5a3c').slice(1), 16);
+      const acc = parseInt((['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433', '#e5484d', '#14b8a6', '#ec4899', '#84cc16'][s.shop.color] ?? '#ff5a3c').slice(1), 16);
       const fl = L >= 6 ? 3 : L >= 2 ? 2 : 1, top = Y + fl * 3;
       b.at(p.x, Y, p.z, Math.PI);
       M.adobeHouse(b, 22 + Math.min(3, L) * 4, 16, fl, 0xe8dcc0, 77);

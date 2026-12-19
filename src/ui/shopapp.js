@@ -4,6 +4,7 @@
 import * as SH from '../sim/shop.js';
 import { strainIcon, icon } from './icons.js';
 import { strainOf } from '../sim/data.js';
+import { siteHTML, siteLogo, createBrowser } from './shopsite.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('de-DE');
@@ -19,27 +20,28 @@ export function createShopApp(api) {
   root.innerHTML = `<header class="sa-head"><div class="sa-logo" id="sa-logo"></div><div class="sa-title"><b id="sa-name"></b><span id="sa-sub"></span></div>
       <button class="sa-view" id="sa-view">Shop ansehen</button><button class="sa-x" id="sa-x" aria-label="Schließen">×</button></header>
     <main id="sa-body"></main>
-    <nav class="sa-nav">${[['start', 'Start'], ['produkte', 'Produkte'], ['bestellungen', 'Aufträge'], ['marketing', 'Werbung'], ['statistik', 'Statistik'], ['einstellungen', 'Optionen']].map(([k, l]) => `<button data-sa="${k}">${l}</button>`).join('')}</nav>
-    <div id="sa-preview" class="hidden"></div>`;
+    <nav class="sa-nav">${[['start', 'Start'], ['produkte', 'Waren'], ['bestellungen', 'Aufträge'], ['seite', 'Seite'], ['marketing', 'Werbung'], ['statistik', 'Zahlen'], ['einstellungen', 'Optionen']].map(([k, l]) => `<button data-sa="${k}">${l}</button>`).join('')}</nav>
+`;
   document.getElementById('app').appendChild(root);
   const body = $('sa-body');
   let tab = 'start', ordFilter = 'alle', busy = false, seenOrder = 0, bSel = [], bDisc = 10;
   const setup = { name: '', mode: 'darknet', theme: 'dark', color: 0 };
 
   $('sa-x').onclick = close;
-  $('sa-view').onclick = preview;
+  const browser = createBrowser(api);
+  $('sa-view').onclick = () => browser.open();
   root.querySelectorAll('[data-sa]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.sa; body.scrollTop = 0; render(); }));
   // Während man an Reglern zieht oder tippt, nicht neu zeichnen
   body.addEventListener('pointerdown', (e) => { if (e.target.closest('input')) busy = true; });
   addEventListener('pointerup', () => { if (busy) { busy = false; render(); } });
 
   function open() { root.classList.remove('hidden'); render(); }
-  function close() { root.classList.add('hidden'); $('sa-preview').classList.add('hidden'); }
+  function close() { root.classList.add('hidden'); browser.close(); }
   const isOpen = () => !root.classList.contains('hidden');
 
   function head(s) {
     const sh = SH.ensureShop(s), col = SH.COLORS[sh.color] ?? SH.COLORS[0];
-    $('sa-logo').style.background = col; $('sa-logo').textContent = (sh.name || 'S').slice(0, 1).toUpperCase();
+    $('sa-logo').innerHTML = siteLogo(sh, 36);
     $('sa-name').textContent = sh.open ? sh.name : 'Online-Shop';
     $('sa-sub').innerHTML = sh.open ? `<i class="dot"></i>${SH.MODES[sh.mode].name} · <span class="stars">★</span> ${sh.rating.toFixed(1).replace('.', ',')}` : 'Noch nicht eröffnet';
     $('sa-view').style.display = sh.open ? '' : 'none';
@@ -53,7 +55,7 @@ export function createShopApp(api) {
     const s = api.s, sh = SH.ensureShop(s);
     head(s);
     const top = body.scrollTop;
-    body.innerHTML = !sh.open ? setupHTML(s) : { start: startHTML, produkte: prodHTML, bestellungen: ordHTML, marketing: mktHTML, statistik: statHTML, einstellungen: setHTML }[tab](s);
+    body.innerHTML = !sh.open ? setupHTML(s) : { start: startHTML, produkte: prodHTML, bestellungen: ordHTML, marketing: mktHTML, statistik: statHTML, einstellungen: setHTML, seite: siteEdHTML }[tab](s);
     bind(s); body.scrollTop = top;
     if (tab === 'start' && sh.open) chart(s);
     if (tab === 'statistik' && sh.open) statCharts(s);
@@ -190,8 +192,7 @@ export function createShopApp(api) {
     const tog = (k, l, d) => `<div class="sa-row sa-toggle"><div><b>${l}</b><span class="sa-muted">${d}</span></div><label class="sa-switch"><input type="checkbox" data-tg="${k}" ${sh[k] ? 'checked' : ''}><i></i></label></div>`;
     return `<section class="sa-card"><label class="sa-lab">Shop-Name</label><input class="sa-in" id="st-name" maxlength="22" value="${esc(sh.name)}">
         <label class="sa-lab">Art des Shops</label><div class="sa-opts">${Object.entries(SH.MODES).map(([k, m]) => `<button class="sa-opt ${sh.mode === k ? 'on' : ''}" data-mode="${k}"><b>${m.name}</b><span>${m.text}</span></button>`).join('')}</div>
-        <label class="sa-lab">Design</label><div class="sa-themes">${Object.entries(SH.THEMES).map(([k, t]) => `<button class="sa-theme ${sh.theme === k ? 'on' : ''}" data-theme="${k}" style="background:${t.bg};color:${t.text}"><i style="background:${t.card}"></i><i style="background:${t.card}"></i>${t.name}</button>`).join('')}</div>
-        <label class="sa-lab">Markenfarbe</label><div class="sa-colors">${SH.COLORS.map((c, i) => `<button class="${sh.color === i ? 'on' : ''}" data-col="${i}" style="background:${c}" aria-label="Farbe ${i + 1}"></button>`).join('')}</div></section>
+        <p class="sa-note">Design, Farben und Startseite stellst du im Tab „Seite“ ein.</p></section>
       <section class="sa-card"><b>Versand</b><div class="sa-ships">${Object.entries(SH.SHIPPING).map(([k, v]) => `<button class="sa-opt ${sh.ship === k ? 'on' : ''}" data-ship="${k}"><b>${v.name}</b><span>${v.text}</span><em>${dh(v.cost)} pro Paket · ${v.days ? `${v.days} Tag${v.days > 1 ? 'e' : ''}` : 'selber Tag'}</em></button>`).join('')}</div></section>
       <section class="sa-card"><div class="sa-row"><b>Liefergebiete</b><span class="sa-muted">${SH.regionOf(sh).name}</span></div>
         <div class="sa-regions">${SH.REGIONS.map((R, i) => `<div class="${(sh.region ?? 0) >= i ? 'on' : i === (sh.region ?? 0) + 1 ? 'next' : ''}"><b>${R.name}</b><span>${i ? `+${Math.round(R.reach * 100)} % Kunden${R.days ? ` · +${R.days} Tag${R.days > 1 ? 'e' : ''} Lieferung` : ''} · +${R.ship} DH/Paket` : 'Start'}</span><small>${R.text}</small>${i === (sh.region ?? 0) + 1 ? `<button class="sa-btn" data-region>${dh(R.cost)}</button>` : ''}</div>`).join('')}</div></section>
@@ -207,19 +208,24 @@ export function createShopApp(api) {
         ${next ? `<p class="sa-note">Nächste Stufe: <b>${next.name}</b> · +${next.cap - (SH.PACK_UP[sh.capacity ?? 0].cap ?? 0)} Pakete pro Tag<br>${SH.PACK_TEXT[(sh.capacity ?? 0) + 1] ?? ''}</p>` : '<p class="sa-note">Dein Fracht-Hub ist voll ausgebaut.</p>'}</section>`;
   }
 
-  // ---------- Vorschau (Kundensicht) ----------
-  function preview() {
-    const s = api.s, sh = s.shop, t = SH.THEMES[sh.theme], col = SH.COLORS[sh.color];
-    const items = SH.listable(s).filter((id) => SH.productOf(s, id).online);
-    const pv = $('sa-preview');
-    pv.innerHTML = `<div class="pv-phone" style="background:${t.bg};color:${t.text}">
-      <div class="pv-bar" style="background:${t.card}"><b style="color:${col}">${esc(sh.name)}</b><span>${sh.mode === 'tarn' ? 'Kräuter · Tee · Natur' : 'Premium aus dem Rif'}</span><button id="pv-x" style="color:${t.text}">×</button></div>
-      <div class="pv-hero" style="background:${col}"><b>${sh.code ? `Nur jetzt: −${sh.code.pct} % mit ${sh.code.name}` : sh.mode === 'tarn' ? 'Handverlesen aus den Bergen' : 'Frisch geerntet. Diskret geliefert.'}</b><span>${stars(sh.rating)} ${sh.rating.toFixed(1).replace('.', ',')} · ${fmt(sh.customers)} Kunden</span></div>
-      <div class="pv-grid">${items.map((id) => { const p = SH.productOf(s, id); return `<div class="pv-item" style="background:${t.card}">${p.badge ? `<em style="background:${col}">${SH.BADGES[p.badge]}</em>` : ''}${p.discount ? `<em class="r" style="background:#e5484d">−${p.discount} %</em>` : ''}<div class="pv-img">${prodIcon(id, 70)}</div><b>${sh.mode === 'tarn' && !SH.isHash(id) ? `Kräutermischung „${esc(SH.productName(id))}“` : esc(SH.productName(id))}</b><span style="color:${t.muted}">ab ${dh(SH.salePrice(s, id))} / 100 g</span><button style="background:${col}">In den Warenkorb</button></div>`; }).join('') || `<p style="color:${t.muted}">Keine Produkte online.</p>`}</div>
-      <div class="pv-foot" style="color:${t.muted}">Versand: ${SH.SHIPPING[sh.ship].name}${sh.crypto ? ' · Zahlung mit Krypto' : ''}</div></div>`;
-    pv.classList.remove('hidden');
-    $('pv-x').onclick = () => pv.classList.add('hidden');
-    pv.onclick = (e) => { if (e.target === pv) pv.classList.add('hidden'); };
+  // ---------- Webseiten-Baukasten ----------
+  function siteEdHTML(s) {
+    const sh = s.shop, st = SH.ensureSite(sh), free = Object.keys(SH.SITE_BLOCKS).filter((k) => !st.blocks.includes(k));
+    const opt = (key, obj, cur) => Object.entries(obj).map(([k, v]) => `<button class="${cur === k ? 'on' : ''}" data-site="${key}:${k}"${key === 'font' ? ` style="font-family:${v.css}"` : ''}>${v.name}</button>`).join('');
+    return `<section class="sa-card"><div class="sa-row"><b>Startseite</b><span class="sa-muted">${st.blocks.length} / ${SH.MAX_BLOCKS} Blöcke</span></div>
+        <p class="sa-note">Reihenfolge mit den Pfeilen ändern. Die Produktliste bleibt immer drin.</p>
+        <div class="sa-blocks">${st.blocks.map((k, i) => `<div class="sa-block"><span class="sa-bnum">${i + 1}</span><div class="sa-grow"><b>${SH.SITE_BLOCKS[k].name}</b><span class="sa-muted">${SH.SITE_BLOCKS[k].text}</span>
+          ${k === 'hero' ? `<input class="sa-in" data-stext="hero" maxlength="44" placeholder="Dein Spruch im Banner" value="${esc(st.hero)}">` : ''}${k === 'about' ? `<textarea class="sa-in" data-stext="about" maxlength="220" rows="3" placeholder="Erzähl etwas über deinen Shop">${esc(st.about)}</textarea>` : ''}</div>
+          <div class="sa-bctl"><button data-bmove="${k}:-1" ${i ? '' : 'disabled'} aria-label="Nach oben">▲</button><button data-bmove="${k}:1" ${i < st.blocks.length - 1 ? '' : 'disabled'} aria-label="Nach unten">▼</button>${SH.SITE_BLOCKS[k].fixed ? '' : `<button data-bdelb="${k}" aria-label="Entfernen">×</button>`}</div></div>`).join('')}</div>
+        ${free.length ? `<label class="sa-lab">Block hinzufügen</label><div class="sa-chips">${free.map((k) => `<button data-badd2="${k}">+ ${SH.SITE_BLOCKS[k].name}</button>`).join('')}</div>` : ''}</section>
+      <section class="sa-card"><b>Design</b>
+        <label class="sa-lab">Vorlage</label><div class="sa-themes">${Object.entries(SH.THEMES).map(([k, t]) => `<button class="sa-theme ${sh.theme === k ? 'on' : ''}" data-theme="${k}" style="background:${t.bg};color:${t.text}"><i style="background:${t.card}"></i><i style="background:${t.card}"></i>${t.name}</button>`).join('')}</div>
+        <label class="sa-lab">Akzentfarbe</label><div class="sa-colors">${SH.COLORS.map((c, i) => `<button class="${sh.color === i ? 'on' : ''}" data-col="${i}" style="background:${c}" aria-label="Farbe ${i + 1}"></button>`).join('')}</div>
+        <label class="sa-lab">Schrift</label><div class="sa-chips">${opt('font', SH.FONTS, st.font)}</div>
+        <label class="sa-lab">Ecken</label><div class="sa-chips">${opt('corner', SH.CORNERS, st.corner)}</div>
+        <label class="sa-lab">Produkte als</label><div class="sa-chips">${opt('layout', { raster: { name: 'Raster' }, liste: { name: 'Liste' } }, st.layout)}</div>
+        <label class="sa-lab">Logo</label><div class="sa-logos">${SH.LOGOS.map((k) => `<button class="${st.logo === k ? 'on' : ''}" data-site="logo:${k}">${siteLogo({ ...sh, site: { ...st, logo: k } }, 34)}</button>`).join('')}</div></section>
+      <section class="sa-card"><div class="sa-row"><b>Vorschau</b><button class="sa-btn" data-browse>Im Browser öffnen</button></div><div class="sa-mini"><div class="sa-mini-in">${siteHTML(s, 'home', [], true)}</div></div></section>`;
   }
 
   // ---------- Eingaben ----------
@@ -266,6 +272,12 @@ export function createShopApp(api) {
     st?.addEventListener('input', () => { sh.stockPct = +st.value; st.style.setProperty('--p', `${st.value / 0.8}%`); st.closest('.sa-card').querySelector('.sa-row b:last-child').textContent = `${st.value} %`; });
     body.querySelector('[data-server]')?.addEventListener('click', () => { const r = SH.buyServer(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
     body.querySelector('[data-loyal]')?.addEventListener('click', () => { const r = SH.buyLoyalty(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
+    body.querySelectorAll('[data-site]').forEach((b) => b.addEventListener('click', () => { const [k, v] = b.dataset.site.split(':'); SH.ensureSite(sh)[k] = v; act(); }));
+    body.querySelectorAll('[data-stext]').forEach((el) => el.addEventListener('change', () => { SH.ensureSite(sh)[el.dataset.stext] = el.value.trim(); act(); }));
+    body.querySelectorAll('[data-bmove]').forEach((b) => b.addEventListener('click', () => { const [k, d] = b.dataset.bmove.split(':'); SH.moveBlock(sh, k, +d); act(); }));
+    body.querySelectorAll('[data-bdelb]').forEach((b) => b.addEventListener('click', () => { const r = SH.removeBlock(sh, b.dataset.bdelb); if (!r.ok && r.why) api.toast(r.why, 'bad'); act(); }));
+    body.querySelectorAll('[data-badd2]').forEach((b) => b.addEventListener('click', () => { const r = SH.addBlock(sh, b.dataset.badd2); if (!r.ok && r.why) api.toast(r.why, 'bad'); act(); }));
+    body.querySelector('[data-browse]')?.addEventListener('click', () => browser.open());
     body.querySelector('[data-pack]')?.addEventListener('click', () => { const r = SH.upgradePacking(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
   }
 

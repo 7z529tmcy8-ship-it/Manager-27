@@ -16,7 +16,50 @@ export const THEMES = {
   street: { name: 'Street', bg: '#1a1410', card: '#2a2018', text: '#ffe9c8', muted: '#c8a982', bonus: 1.06 },
   souk: { name: 'Souk', bg: '#f3e6cf', card: '#fff8ec', text: '#3a2614', muted: '#8a6a44', bonus: 1.03 },
 };
-export const COLORS = ['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433'];
+export const COLORS = ['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433', '#e5484d', '#14b8a6', '#ec4899', '#84cc16'];
+// Webseiten-Baukasten: Startseite aus Blöcken, freies Design (rein optisch)
+export const SITE_BLOCKS = {
+  hero: { name: 'Banner', text: 'Großes Titelbild mit deinem Spruch.' },
+  best: { name: 'Bestseller', text: 'Die drei meistverkauften Produkte.' },
+  products: { name: 'Alle Produkte', text: 'Dein ganzes Sortiment.', fixed: true },
+  bundles: { name: 'Bundles', text: 'Deine Sparpakete.' },
+  countdown: { name: 'Rabatt-Countdown', text: 'Zeigt die laufende Rabattaktion mit Restzeit.' },
+  reviews: { name: 'Bewertungen', text: 'Die neuesten Kundenstimmen.' },
+  trust: { name: 'Vorteile', text: 'Versand, Bezahlung und Bewertung auf einen Blick.' },
+  about: { name: 'Über uns', text: 'Ein Text über deinen Shop.' },
+  faq: { name: 'Fragen & Antworten', text: 'Häufige Fragen zu Lieferung und Bezahlung.' },
+};
+export const MAX_BLOCKS = 8;
+export const FONTS = {
+  modern: { name: 'Modern', css: "system-ui, -apple-system, 'Segoe UI', sans-serif" },
+  klassisch: { name: 'Klassisch', css: "Georgia, 'Times New Roman', serif" },
+  technik: { name: 'Technik', css: 'ui-monospace, Menlo, Consolas, monospace' },
+  rund: { name: 'Verspielt', css: "'Trebuchet MS', 'Comic Sans MS', sans-serif" },
+};
+export const CORNERS = { rund: { name: 'Rund', r: 18 }, weich: { name: 'Weich', r: 9 }, eckig: { name: 'Eckig', r: 0 } };
+export const LOGOS = ['letter', 'leaf', 'gem', 'star', 'herz', 'drop', 'shield', 'olive'];
+export function ensureSite(sh) {
+  sh.site ??= { font: 'modern', corner: 'rund', layout: 'raster', logo: 'letter', hero: '', about: '', blocks: ['hero', 'best', 'products', 'reviews', 'trust'] };
+  if (!sh.site.blocks.includes('products')) sh.site.blocks.push('products');
+  return sh.site;
+}
+export function addBlock(sh, k) {
+  const st = ensureSite(sh);
+  if (!SITE_BLOCKS[k] || st.blocks.includes(k)) return { ok: false };
+  if (st.blocks.length >= MAX_BLOCKS) return { ok: false, why: `Höchstens ${MAX_BLOCKS} Blöcke auf der Startseite.` };
+  st.blocks.push(k); return { ok: true };
+}
+export function removeBlock(sh, k) { const st = ensureSite(sh); if (SITE_BLOCKS[k]?.fixed) return { ok: false, why: 'Die Produktliste bleibt immer drin.' }; st.blocks = st.blocks.filter((x) => x !== k); return { ok: true }; }
+export function moveBlock(sh, k, d) { const b = ensureSite(sh).blocks, i = b.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= b.length) return { ok: false }; [b[i], b[j]] = [b[j], b[i]]; return { ok: true }; }
+/** Preis eines Bundles im Shop (je Sorte 100 g) */
+export const bundlePrice = (s, B) => B.items.reduce((a, id) => a + salePrice(s, id), 0) * (1 - B.disc / 100);
+/** Fiktive Adresse des Shops */
+export function siteUrl(sh) {
+  const slug = (sh.name || 'shop').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '') || 'shop';
+  if (sh.mode === 'tarn') return `www.${slug}.shop`;
+  let h = 0; for (const c of slug) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `${slug.slice(0, 10)}${h.toString(36).slice(0, 6)}.onion`;
+}
 export const SHIPPING = {
   kurier: { name: 'Kurier', cost: 6, days: 1, risk: 1.0, text: 'Ein Fahrer bringt die Pakete – schnell, aber auffällig.' },
   box: { name: 'Paketbox', cost: 3, days: 2, risk: 0.6, text: 'Abholung an Packstationen. Günstig, langsamer.' },
@@ -61,7 +104,7 @@ export function ensureShop(s) {
   const sh = s.shop;
   // Alte Spielstände: einziges Werbebudget (ads × 14 DH) wird zum Social-Media-Regler
   if (!sh.ch) { const spend = (sh.ads ?? 20) * 14; sh.ch = { social: Math.round(100 * Math.cbrt(spend / CHANNELS.social.max) * 10) / 10, influencer: 0, flyer: 0, plakat: 0 }; }
-  sh.region ??= 0; sh.bundles ??= []; sh.sampler ??= false; sh.sold ??= {};
+  sh.region ??= 0; sh.bundles ??= []; sh.sampler ??= false; sh.sold ??= {}; ensureSite(sh);
   return sh;
 }
 

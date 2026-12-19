@@ -617,3 +617,16 @@ test('Online-Shop: Werbekanäle bis Millionen, Bundles, Liefergebiete, alte Werb
   assert.ok(bundle > 0, 'Bundles werden bestellt');
   assert.ok(sh.days.length && sh.days.at(-1).spend > 0, 'Statistik zählt Werbekosten');
 });
+
+test('Shop-Baukasten und Versandhaus bis Stufe 15', async () => {
+  const SH = await import('../src/sim/shop.js');
+  const sh = { name: 'Test Shop', mode: 'darknet' }; const st = SH.ensureSite(sh);
+  assert.ok(st.blocks.includes('products'));
+  assert.equal(SH.removeBlock(sh, 'products').ok, false, 'Produktliste bleibt');
+  assert.equal(SH.addBlock(sh, 'faq').ok, true); assert.equal(SH.addBlock(sh, 'faq').ok, false, 'kein Block doppelt');
+  const i = st.blocks.indexOf('faq'); SH.moveBlock(sh, 'faq', -1); assert.equal(st.blocks.indexOf('faq'), i - 1);
+  for (const k of Object.keys(SH.SITE_BLOCKS)) SH.addBlock(sh, k); assert.ok(st.blocks.length <= SH.MAX_BLOCKS);
+  assert.match(SH.siteUrl(sh), /\.onion$/); assert.match(SH.siteUrl({ name: 'Test Shop', mode: 'tarn' }), /^www\.testshop\.shop$/);
+  assert.equal(SH.PACK_UP.length, 16); assert.equal(SH.PACK_TEXT.length, 16);
+  for (let k = 1; k < SH.PACK_UP.length; k++) assert.ok(SH.PACK_UP[k].cost > SH.PACK_UP[k - 1].cost && SH.PACK_UP[k].cap > SH.PACK_UP[k - 1].cap);
+});
