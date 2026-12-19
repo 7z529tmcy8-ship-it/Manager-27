@@ -9,8 +9,9 @@ import { buildClubModel, buildClubLot } from './club.js';
 import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
+import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
-import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT } from './map.js';
+import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS } from '../sim/data.js';
 
 const Y = 2.0;
@@ -50,7 +51,7 @@ export function estateLayout(s) {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null;
+  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -336,6 +337,13 @@ export function createFarm(mats, root) {
     while (goldAcc > 1) { goldAcc -= 1; const tips = goldTips.filter((t) => t?.length); if (!tips.length) { goldAcc = 0; break; } const T = tips[Math.floor(Math.random() * tips.length)], j = Math.floor(Math.random() * (T.length / 3)) * 3; spawn({ mode: 3, x: T[j] + (Math.random() - 0.5) * 0.3, y: T[j + 1], z: T[j + 2] + (Math.random() - 0.5) * 0.3, life: 1.1 + Math.random() * 0.4, size: 0.07, col: [1, 0.86, 0.3] }); }
     harvDyn?.tick(anims, ALL_RECTS, time, any ? null : PARK);
     fleetDyn?.tick(time, hf);
+    canopyDyn?.tick(time, hf, s.day, dt);
+    if (canopyAnim) {   // Aufbau-Animation: wächst mit Überschwung aus dem Boden, Funken fliegen
+      const A = canopyAnim; A.t += dt; const u = Math.min(1, A.t / 1.4), e = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2);
+      A.g.scale.set(Math.max(0.01, e), Math.max(0.01, u < 0.6 ? u / 0.6 * e : e), Math.max(0.01, e));
+      if (u < 0.8) for (let q = 0; q < 3; q++) spawn({ mode: 0, gy: CANOPY.y, x: A.box.min.x + Math.random() * (A.box.max.x - A.box.min.x), y: A.box.min.y + Math.random() * (A.box.max.y - A.box.min.y) * u, z: A.box.min.z + Math.random() * (A.box.max.z - A.box.min.z), vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 3, life: 0.9, size: 0.3, col: [1, 0.85, 0.4] });
+      if (u >= 1) { A.g.scale.setScalar(1); canopyAnim = null; }
+    }
     if (portDyn) { const L = PORT_LEVELS[(s.port?.level ?? 0) - 1]; portDyn.tick(time, hf, !!L && s.day % L.every === 0, hf >= 19.5 || hf < 6 ? 1 : 0); }
     return updateParticles(dt);
   }
@@ -452,11 +460,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.canopy?.level ?? 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
-    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null;
+    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null; canopyDyn = null; canopyAnim = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -502,6 +510,21 @@ export function createFarm(mats, root) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(PORT.x1 - PORT.x0, 1, PORT.z1 - PORT.z0), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set((PORT.x0 + PORT.x1) / 2, PORT.y + 0.4, (PORT.z0 + PORT.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
       portDyn = buildPortDynamic(L, mats); built.add(portDyn.group);
+    }
+    // Baumhausimperium im Amazonas (Welt 7): jede Stufe eigene Gruppe, die neue setzt sich animiert zusammen
+    if (THEME === 'dschungel') {
+      const L = s.canopy?.level ?? 0, parts = buildCanopyStatic(L);
+      parts.forEach((vb, i) => {
+        const g = pickGroup(vb, { kind: 'canopy' });
+        if (i === 0) { const hit = new THREE.Mesh(new THREE.BoxGeometry(CANOPY.x1 - CANOPY.x0, 30, CANOPY.z1 - CANOPY.z0), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set((CANOPY.x0 + CANOPY.x1) / 2, CANOPY.y + 15, (CANOPY.z0 + CANOPY.z1) / 2); hit.userData.pick = { kind: 'canopy' }; g.add(hit); }
+        if (i === L && canopyPrev != null && L > canopyPrev) {
+          const box = new THREE.Box3().setFromObject(g), c = new THREE.Vector3(); box.getCenter(c); c.y = box.min.y;
+          g.children.forEach((m) => m.position.sub(c)); g.position.copy(c); g.scale.setScalar(0.01);
+          canopyAnim = { g, t: 0, box };
+        }
+      });
+      canopyPrev = L;
+      canopyDyn = buildCanopyDynamic(L, mats, s.player); built.add(canopyDyn.group);
     }
     // Koka-Trockenplatz: Planen mit ausgebreiteten Blättern, Körbe, Schutzdach
     if (s.fields.some((f) => strainOf(f.strain).crop === 'koka')) {

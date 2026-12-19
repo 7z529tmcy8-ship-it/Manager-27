@@ -348,10 +348,22 @@ export const RES_CARS = {
   pickup:  { name: 'Pick-up', cost: 45000, p: 0.5 },
 };
 export const CAR_COLORS = [['Rot', 0xc0392b], ['Schwarz', 0x1a1a1a], ['Weiß', 0xf2f2f2], ['Gold', 0xd8b04a], ['Blau', 0x2a5fc0], ['Grün', 0x2f8a4a], ['Lila', 0x7a4ab0], ['Orange', 0xf08a2a]];
+// Baumhausimperium (nur Welt 7, Amazonas): Luxusanwesen in Riesenbäumen unter dem Tafelberg
+export const CANOPY_WORLD = 6;
+export const CANOPY_LEVELS = [
+  { name: 'Baumhaus', cost: 5e6, p: 6, text: 'Holzplattform im ersten Riesenbaum, kleines Wohnhaus mit Palmstroh, Strickleiter.' },
+  { name: 'Dschungel-Lodge', cost: 12e6, p: 10, text: 'Zweites Baumhaus, Hängebrücke, Aussichtsterrasse mit Blick auf den Wasserfall.' },
+  { name: 'Canopy-Villa', cost: 25e6, p: 16, text: 'Luxuswohnhaus mit Glasfronten, schwebender Pool im dritten Baum.' },
+  { name: 'Baumkronen-Resort', cost: 50e6, p: 24, text: 'Wohntürme, Lounge im vierten Baum und eine private Seilbahn hinauf auf den Tafelberg.' },
+  { name: 'Sky Garden', cost: 85e6, p: 32, text: 'Exotische Schaugärten auf mehreren Ebenen, hängende Gärten an den Stämmen.' },
+  { name: 'Dschungelpalast', cost: 150e6, p: 45, text: 'Infinitypool mit Wasserfallterrasse, Goldverzierungen, Helipad ganz oben.' },
+  { name: 'Canopy City', cost: 250e6, p: 60, text: 'Ein privates Baumkronendorf mit Personal, Besuchern, Laternen und vielen Brücken.' },
+  { name: 'Amazonas-Krone', cost: 500e6, p: 90, text: 'Ein monumentaler Zentralbaum, gläserne Brücken, leuchtende Gärten und ein goldener Kronenpalast.' },
+];
 /** Prestige der Residenz */
 export function prestige(s) {
   const r = s.res, c = s.club;
-  const club = (c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0) + MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.p, 0);
+  const club = (c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0) + MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.p, 0) + CANOPY_LEVELS.slice(0, s.canopy?.level ?? 0).reduce((a, l) => a + l.p, 0);
   if (!r?.owned) return club;
   return club + r.parts.reduce((a, id) => a + (RES_PARTS[id]?.p ?? 0), 0) + r.cars.reduce((a, c2) => a + (RES_CARS[c2.type]?.p ?? 0), 0);
 }

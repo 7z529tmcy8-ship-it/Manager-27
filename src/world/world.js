@@ -4,7 +4,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
-import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, C, inRect, inFarm, FIELD_RECTS,
+import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
   GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist } from './map.js';
 
 const SEA = 0.15;          // Wasseroberfläche
@@ -255,6 +255,7 @@ export function buildWorld(mats, scene) {
       continue;
     }
     if (THEME === 'dschungel') {
+      if (inCanopy(jx, jz, 2)) continue;
       // Regenwald: dicht, Urwaldriesen, Unterholz; am Flussufer Bananen und Mangroven-artige Büsche
       const rain = 0.46 + Math.max(0, fbm(jx / 34, jz / 34)) * 0.36, BIG = VOX * 1.45;
       if (y > 18) { if (r < 0.3) { b.at(jx, y, jz, rot, BIG); M.jungleTree(b, 20 + Math.floor(rnd(jx, 2) * 8), r * 99); trees++; } else if (r < 0.4) { b.at(jx, y, jz, rot); M.fern(b, r * 9); } continue; }

@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -23,7 +23,7 @@ export function newGame(seed = (Date.now() % 1e9) | 0) {
     sliders: { lohn: 50, personal: 50, qualitaet: 40, wartung: 45, automation: 10, ausbau: 15, reserve: 15, risiko: 30 },
     fields: [{ stage: 0.35, strain: 'beldia' }, { stage: 0.72, strain: 'beldia' }],
     inventory: 60, invMult: 0.9, strains: [...START_STRAINS],
-    company: '', player: null, goal: 0, custom: [], land: [], ext: [], hashLines: [], brand: { level: 0, sym: 'stern', col: 0 }, plots: {}, marina: { level: 0 }, fleet: { level: 0, trips: 0, caught: 0 }, port: { level: 0, trips: 0, kg: 0, dh: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
+    company: '', player: null, goal: 0, custom: [], land: [], ext: [], hashLines: [], brand: { level: 0, sym: 'stern', col: 0 }, plots: {}, marina: { level: 0 }, fleet: { level: 0, trips: 0, caught: 0 }, port: { level: 0, trips: 0, kg: 0, dh: 0 }, canopy: { level: 0 }, club: { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }, res: { owned: false, style: 'palast', parts: [], cars: [], colors: { ...RES_STYLES.palast.colors } }, sec: { guards: [], arms: {}, nid: 1 },
     quality: 45, equipment: 68, satisfaction: 58, reputation: 32, attention: 12,
     upgrades: { lager: 0, bewaesserung: 0, trockner: 0, werkstatt: 0, unterkunft: 0, sicherung: 0, anwesen: 0, presse: 0, brunnen: 0, solar: 0, fuhrpark: 0, ernte: 0, sprinkler: 0 },
     workers: [], nextWorkerId: 1,
@@ -223,6 +223,16 @@ export function buildPort(s) {
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau'); p.level++;
   note(s, `Frachthafen: ${next.name} fertig.`, 'good');
+  return { ok: true };
+}
+// ---------- Baumhausimperium (Welt 7) ----------
+export function buildCanopy(s) {
+  const c = (s.canopy ??= { level: 0 }), next = CANOPY_LEVELS[c.level];
+  if ((s.world ?? 0) !== CANOPY_WORLD) return { ok: false, why: 'Das Baumhausimperium gibt es nur im Amazonas-Dschungel (Welt 7).' };
+  if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
+  if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, next.cost, 'kaeufe'); c.level++;
+  note(s, `Baumhausimperium: ${next.name} fertig.`, 'good', 'luxus');
   return { ok: true };
 }
 /** Erwartete Ladung beim nächsten Ablegen */

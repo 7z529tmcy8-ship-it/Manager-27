@@ -569,3 +569,9 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .reveal.exo-goldregen .rv-exo { background: linear-gradient(90deg, #fff3b0, #ffc83a, #fff3b0, #e0a020); background-size: 300% 100%; }
 @keyframes gold-fall { to { background-position: 0 60px, 23px 114px; } }
 @media (prefers-reduced-motion: reduce) { .reveal.exo-goldregen::after { animation: none; } }
+/* Baumhausimperium */
+.cp-head { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cp-head > div { background: var(--card2); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.cp-head span { font-size: .72rem; color: var(--muted); } .cp-head b { font-size: .95rem; }
+.cp-next { margin: 12px 0 4px; padding: 12px; border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, #2fa84a 22%, var(--card2)), var(--card2)); display: flex; flex-direction: column; gap: 6px; }
+.cp-next small { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; } .cp-next b { font-size: 1.05rem; } .cp-next span { color: var(--muted); font-size: .85rem; }

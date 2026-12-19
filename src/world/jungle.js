@@ -40,6 +40,9 @@ function caiman(b) {
   for (const [x, z] of [[-0.55, 0.7], [0.55, 0.7], [-0.55, -0.7], [0.55, -0.7]]) b.box(x, -0.1, z, 0.3, 0.2, 0.4, 0x2a3a1e);
 }
 
+/** Schauer in 3-Stunden-Blöcken, etwa jeder vierte Block (deterministisch je Spieltag) */
+export const rainAt = (day, hf) => { const blk = Math.floor((day * 24 + hf) / 3), u = ((day * 24 + hf) / 3) % 1; return hash(blk, 11) < 0.27 ? Math.min(1, Math.min(u, 1 - u) * 6) : 0; };
+
 export function createJungleLife(mats, scene, world) {
   const group = new THREE.Group(); scene.add(group);
   const ticks = [];
@@ -148,7 +151,6 @@ export function createJungleLife(mats, scene, world) {
   const fogMat = new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
   const banks = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fogMat); m.rotation.x = -Math.PI / 2; group.add(m); return { m, x: -230 + hash(i, 5) * 460, z: -180 + hash(i, 6) * 300, s: 60 + hash(i, 8) * 70 }; });
   /** Schauer in 3-Stunden-Blöcken, etwa jeder vierte Block (deterministisch je Spieltag) */
-  const rainAt = (day, hf) => { const blk = Math.floor((day * 24 + hf) / 3), u = ((day * 24 + hf) / 3) % 1; return hash(blk, 11) < 0.27 ? Math.min(1, Math.min(u, 1 - u) * 6) : 0; };
   let rainNow = 0;
   function update(dt, t, day, hf, cam, camera) {
     for (const f of ticks) f(dt, t, camera);

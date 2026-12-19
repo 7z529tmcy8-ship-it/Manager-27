@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD } from '../sim/data.js';
+import { UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -195,6 +195,7 @@ export function createUI(api) {
     if (a === 'marina') return need(2) ?? g(MARINA_LEVELS.length, (s.marina?.level ?? 0) + 1);
     if (a === 'fleet') return g(FLEET_LEVELS.length, (s.fleet?.level ?? 0) + 1);
     if (a === 'port') return need(PORT_WORLD);
+    if (a === 'canopy') return need(CANOPY_WORLD);
     if (a === 'brand') return g(BRAND_LEVELS.length - 1, (s.brand?.level ?? 0) + 1);
     if (a === 'room') return g(LAB.ROOMS.length - 1, (s.lab?.level ?? 0) + 1);
     if (a === 'recipe') { const rc = LAB.RECIPES.find((x) => x.id === arg); return rc ? need(rc.world) : null; }
@@ -252,6 +253,7 @@ export function createUI(api) {
     else if (a === 'hashline') r = E.buyHashLine(s, arg);
     else if (a === 'fleet') r = E.buildFleet(s);
     else if (a === 'port') r = E.buildPort(s);
+    else if (a === 'canopy') r = E.buildCanopy(s);
     else if (a === 'recipe') r = LAB.buyRecipe(s, arg);
     else if (a === 'brand') r = E.buyBrand(s);
     else if (a === 'discard') { const st = (s.custom ?? []).find((x) => x.id === arg); r = LAB.discardCustom(s, arg); if (r.ok) { book = null; bookFilter = 'eigene'; undoList = [st]; } }
@@ -279,7 +281,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -726,6 +728,7 @@ export function createUI(api) {
     const CB = s.club;
     body.innerHTML = prefix + `<div class="sec">Nachtclub</div>
       <div class="item" data-clubopen="1"><div class="ic">${icon('cafe', 26)}</div><div class="grow"><div class="t">${CB?.owned ? esc(CB.name) : 'Grundstück in Taziri'}</div><div class="s">${CB?.owned ? `${CLUB_LEVELS[CB.level - 1].name} · ${dh(E.clubIncome(s))} pro Nacht` : `ab ${dh(CLUB_LEVELS[0].cost)} – Neon, DJ, VIP-Lounge, Dachterrasse`}</div></div><span class="small muted">›</span></div>
+      ${(s.world ?? 0) === CANOPY_WORLD ? `<div class="sec">Baumhausimperium</div><div class="item" data-canopyopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.canopy?.level ?? 0) ? `${CANOPY_LEVELS[s.canopy.level - 1].name} ${dots(s.canopy.level, CANOPY_LEVELS.length)}` : 'Riesenbäume am Wasserfall'}</div><div class="s">${(s.canopy?.level ?? 0) ? `Stufe ${s.canopy.level} von ${CANOPY_LEVELS.length} · Prestige ${Math.round(prestige(s))}` : `ab ${dh(CANOPY_LEVELS[0].cost)} – Luxus in den Baumkronen unter dem Tafelberg`}</div></div><span class="small muted">›</span></div>` : ''}
       <div class="sec">Residenz am Meer</div>
       <div class="item" data-resopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${R?.owned ? `${RES_STYLES[R.style].name} · Prestige ${Math.round(prestige(s))}` : 'Grundstück mit Meerblick'}</div><div class="s">${R?.owned ? `${R.parts.length} von ${Object.keys(RES_PARTS).length} Bauteilen · ${R.cars.length} Autos` : `${dh(RES.cost)} – dann Haus, Pools, Garten, Zoo und mehr bauen`}</div></div><span class="small muted">›</span></div>
       ${R?.owned ? `<div class="item" data-marinaopen="1"><div class="ic">${icon('boot', 26)}</div><div class="grow"><div class="t">Privat-Marina</div><div class="s">${(s.marina?.level ?? 0) ? MARINA_LEVELS[s.marina.level - 1].name : `ab ${dh(MARINA_LEVELS[0].cost)} – Steg, Yachten, Mole, Clubhaus`}</div></div><span class="small muted">›</span></div>` : ''}
@@ -741,6 +744,7 @@ export function createUI(api) {
     body.querySelector('[data-marinaopen]')?.addEventListener('click', () => api.select({ kind: 'marina' }, true));
     body.querySelector('[data-clubopen]')?.addEventListener('click', () => api.select({ kind: 'club' }, true));
     body.querySelector('[data-resopen]')?.addEventListener('click', () => api.select({ kind: 'res' }, true));
+    body.querySelector('[data-canopyopen]')?.addEventListener('click', () => api.select({ kind: 'canopy' }, true));
     body.querySelector('[data-look]')?.addEventListener('click', () => api.select({ kind: 'building', id: 'haus' }, true));
   }
   function propRow(s, p) {
@@ -826,6 +830,16 @@ export function createUI(api) {
       if (L) h += `<div class="impact"><div class="full"><span>Flotte</span><b>${L.name}</b></div><div class="full"><span>Ladung pro Nacht</span><b>bis ${L.cap} kg (60 % vom Lager)</b></div><div class="full"><span>Preis im Ausland</span><b class="good">+${Math.round((L.price - 1) * 100)} %</b></div><div class="full"><span>Risiko pro Fahrt</span><b class="${L.risk > 0.05 ? 'warnc' : ''}">${Math.round(L.risk * (0.6 + s.attention / 100) * 100)} %</b></div><div class="full"><span>Heute Nacht erwartet</span><b>${Math.round(est.kg)} kg · ${dh(est.value)}</b></div><div class="full"><span>Fahrten / abgefangen</span><b>${F.trips ?? 0} / ${F.caught ?? 0}</b></div></div>`;
       h += `<div class="sec">Ausbau</div><div class="list">${FLEET_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· ${l.cap} kg, +${Math.round((l.price - 1) * 100)} %</span></div><div class="s">${l.text}</div></div>${i < F.level ? '<span class="small good">da</span>' : i === F.level ? `<button class="btn small" data-act="fleet" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>
         <p class="small muted">Die Boote nehmen Ware aus dem Lager mit. Abgefangene Fahrten kosten die Ladung und bringen Aufmerksamkeit.</p>`;
+      body.innerHTML = h;
+    } else if (d.kind === 'canopy') {
+      const L = s.canopy?.level ?? 0, cur = CANOPY_LEVELS[L - 1], next = CANOPY_LEVELS[L];
+      setHead('Baumhausimperium', 'hotel');
+      let h = `<div class="cp-head"><div><span>Ausbau</span><b>${L} / ${CANOPY_LEVELS.length}</b></div><div><span>Prestige</span><b>${Math.round(prestige(s))}</b></div><div><span>Stil</span><b>${L >= 7 ? 'Gold & Licht' : L >= 4 ? 'Edelholz & Glas' : L ? 'Holz & Palmstroh' : '–'}</b></div></div>`;
+      h += `<p class="muted" style="margin:10px 0">Riesenbäume direkt unter dem Tafelberg, gleich neben dem Wasserfall. Plattformen auf mehreren Höhen, Hängebrücken, später Seilbahn, Gärten und ein goldener Kronenpalast.</p>`;
+      if (cur) h += `<div class="impact"><div class="full"><span>Jetzt</span><b>${cur.name}</b></div><div class="full"><span>Prestige aus dem Anwesen</span><b class="good">+${CANOPY_LEVELS.slice(0, L).reduce((a, l) => a + l.p, 0)}</b></div></div>`;
+      if (next) h += `<div class="cp-next"><small>Nächste Stufe</small><b>${L + 1}. ${next.name}</b><span>${next.text}</span><button class="btn wide" data-act="canopy" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button></div>`;
+      else h += '<p class="small good">Amazonas-Krone – höchste Stufe erreicht.</p>';
+      h += `<div class="sec">Alle Stufen</div><div class="list">${CANOPY_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· Prestige +${l.p}</span></div><div class="s">${l.text}</div></div>${i < L ? '<span class="small good">da</span>' : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>`;
       body.innerHTML = h;
     } else if (d.kind === 'port') {
       const P = s.port ?? { level: 0 }, L = PORT_LEVELS[P.level - 1], est = E.portEstimate(s);

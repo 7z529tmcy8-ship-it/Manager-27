@@ -584,3 +584,14 @@ test('Welt 7 Dschungel: nach Karibik, Stufen über Basis bleiben „ab Welt 6“
   for (let i = 0; i < 20; i++) E.buyUpgrade(s, 'lager');
   assert.ok(s.upgrades.lager >= 16, 'bis Stufe 20 ausbaubar');
 });
+
+test('Baumhausimperium: nur Welt 7, 8 Stufen, gibt Prestige', async () => {
+  const D = await import('../src/sim/data.js');
+  const s = E.newGame(); s.cash = 2e9;
+  assert.equal(E.buildCanopy(s).ok, false, 'nur im Amazonas');
+  s.world = 6; const p0 = D.prestige(s);
+  for (let i = 0; i < 10; i++) E.buildCanopy(s);
+  assert.equal(s.canopy.level, 8);
+  assert.equal(D.CANOPY_LEVELS.reduce((a, l) => a + l.cost, 0), 1.077e9);
+  assert.ok(D.prestige(s) >= p0 + 280, 'Prestige steigt');
+});

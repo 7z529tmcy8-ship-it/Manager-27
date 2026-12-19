@@ -196,7 +196,7 @@ export function heightAt(x, z) {
   // Wüste: Dünen abseits von Fluss und Küste
   if (THEME === 'wueste') { const dr = Math.abs(x - riverX(z)) - riverHalf(z), dc = coastZ(x) - z; const w = smooth(14, 40, dr) * smooth(25, 60, dc); h += w * (1.6 * Math.abs(Math.sin(x / 13 + fbm(x / 40, z / 40) * 3)) + 1.2 * Math.max(0, fbm(x / 28, z / 28, 2))); }
   // Dschungel: flacher Regenwald, im Norden ein Tafelberg, von dem der Fluss als Wasserfall stürzt
-  if (THEME === 'dschungel') { h = 1.4 + (h - 1.4) * 0.35 + 1.2 * Math.max(0, fbm(x / 22, z / 22, 2)); const tep = tepuiMask(x, z); if (tep > 0) h = lerp(h, TEPUI.y, tep); }
+  if (THEME === 'dschungel') { h = 1.4 + (h - 1.4) * 0.35 + 1.2 * Math.max(0, fbm(x / 22, z / 22, 2)); const tep = tepuiMask(x, z); if (tep > 0) h = lerp(h, TEPUI.y, tep); const ex = Math.max(CANOPY.x0 - x, 0, x - CANOPY.x1), ez = Math.max(CANOPY.z0 - z, 0, z - CANOPY.z1); if (z > -189) h = lerp(h, CANOPY.y, 1 - smooth(0, 8, Math.hypot(ex, ez))); }
   // Zum Kartenrand hin sanft auslaufen
   const edge = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 40);
   if (edge > 0 && !(THEME === 'dschungel' && tepuiMask(x, z) > 0.5)) h = lerp(h, 1.5, Math.min(1, edge / 36));
@@ -212,6 +212,9 @@ export function heightAt(x, z) {
   return Math.max(0.5, Math.round(h * 2) / 2);
 }
 
+/** Baumhausimperium (nur Dschungel): Grundstück unter dem Tafelberg, westlich vom Wasserfall; Seilbahn-Station oben auf dem Berg */
+export const CANOPY = { x0: -66, x1: -8, z0: -186, z1: -142, y: 2.5, station: { x: -40, z: -206 } };
+export const inCanopy = (x, z, pad = 0) => THEME === 'dschungel' && ((x > CANOPY.x0 - pad && x < CANOPY.x1 + pad && z > CANOPY.z0 - pad && z < CANOPY.z1 + pad) || Math.hypot(x - CANOPY.station.x, z - CANOPY.station.z) < 9 + pad);
 /** Tafelberg im Dschungel (Norden), Kante direkt am Flussanfang */
 export const TEPUI = { x0: -70, x1: 95, z0: -262, z1: -189, y: 20 };
 function tepuiMask(x, z) {
