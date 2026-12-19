@@ -378,6 +378,12 @@ export function plantModel(b, st, stage = 1, locked = false) {
       if (m === 'kristall') { for (let i = 0; i < 9; i++) { const a = i * 2.39, rr = 0.16 + (i % 3) * 0.06, y = 0.85 + (i % 4) * 0.17; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.07 * bw, (0.34 + (i % 3) * 0.1) * H, 0.07 * bw, 0xbfeaff, 'g', { tilt: 0.5 + (i % 2) * 0.3, yaw: a }); } b.box(0, 1.55 * H, 0, 0.09 * bw, 0.42 * H, 0.09 * bw, 0xe0f6ff, 'e'); }
       if (m === 'regenbogen') [0xff3b3b, 0xff8a2a, 0xffe03a, 0x46d46e, 0x3fc8f0, 0x4a6aff, 0xb469ff].forEach((c, i) => { const y = 0.72 + i * 0.13, w = 0.4 - i * 0.035; b.box(0, y * H, 0, w * bw, 0.13 * H, w * bw, c); b.box(w * 0.75 * bw, (y - 0.05) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); b.box(-w * 0.75 * bw, (y - 0.02) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); });
       if (m === 'drache') for (let i = 0; i < 16; i++) { const a = i * 2.39, y = 0.85 + (i % 5) * 0.15, rr = 0.17 - (y - 0.85) * 0.12; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.05 * bw, 0.05 * H, 0.2 * bw, i % 2 ? 0x5ad04a : 0x8ae85a, 'm', { tilt: -0.5, yaw: a }); }
+      if (m === 'goldregen') {
+        b.box(0, 0.92 * H, 0, 0.44 * bw, 0.7 * H, 0.44 * bw, 0xf0b020); b.box(0, 1.2 * H, 0, 0.38 * bw, 0.42 * H, 0.38 * bw, 0xffc83a); b.box(0, 1.55 * H, 0, 0.28 * bw, 0.24 * H, 0.28 * bw, 0xffe060); b.box(0, 1.62 * H, 0, 0.18 * bw, 0.18 * H, 0.18 * bw, 0xfff2a8, 'e');
+        for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { b.box(x * bw, 0.62 * H, z * bw, 0.23 * bw, 0.3 * H, 0.23 * bw, 0xe0a018); b.box(x * bw, 0.86 * H, z * bw, 0.15 * bw, 0.08 * H, 0.15 * bw, 0xffe27a, 'e'); b.box(x * bw, 0.94 * H, z * bw, 0.05 * bw, 0.07 * H, 0.05 * bw, 0xffffff, 'e', { yaw: 0.785 }); }
+        b.box(0, 1.8 * H, 0, 0.08 * bw, 0.11 * H, 0.08 * bw, 0xf0faff, 'e', { yaw: 0.785 }); b.box(0, 1.9 * H, 0, 0.04 * bw, 0.05 * H, 0.04 * bw, 0xffffff, 'e');
+        for (let i = 0; i < 7; i++) { const a = i * 0.9; b.box(Math.sin(a) * 0.3 * bw, (0.35 + (i % 4) * 0.12) * H, Math.cos(a) * 0.3 * bw, 0.05, 0.12, 0.05, 0xffd24a, 'e'); }
+      }
       if (m === 'neonpuls') { b.box(0, 0.95 * H, 0, 0.46 * bw, 0.72 * H, 0.46 * bw, mul(st.bud, 1), 'e'); b.box(0, 1.6 * H, 0, 0.3 * bw, 0.26 * H, 0.3 * bw, mul(st.bud, 1.1), 'e'); }
     }
   }

@@ -560,3 +560,12 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .ph-prev img { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; margin: 0 auto; border-radius: 12px; transform: rotate(-1.5deg); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
 @keyframes ph-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ph-flash.go, .ph-prev { animation: none; } }
+/* Goldregen: goldener Rahmen, goldene Strahlen und fallende Goldtropfen */
+.reveal.exo-goldregen { box-shadow: 0 0 0 2px #ffe27a, 0 0 38px rgba(255,200,60,.7), 0 0 80px rgba(255,170,30,.4); }
+.reveal.exo-goldregen::before { opacity: .38; background: repeating-conic-gradient(#ffd24a 0 8deg, #8a5a10 8deg 20deg); animation-duration: 14s; }
+.reveal.exo-goldregen::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(circle, #ffe27a 0 2px, transparent 3px), radial-gradient(circle, #fff3b0 0 1.5px, transparent 2.5px);
+  background-size: 46px 60px, 70px 84px; background-position: 0 0, 23px 30px; animation: gold-fall 2.2s linear infinite; opacity: .85; }
+.reveal.exo-goldregen .rv-exo { background: linear-gradient(90deg, #fff3b0, #ffc83a, #fff3b0, #e0a020); background-size: 300% 100%; }
+@keyframes gold-fall { to { background-position: 0 60px, 23px 114px; } }
+@media (prefers-reduced-motion: reduce) { .reveal.exo-goldregen::after { animation: none; } }

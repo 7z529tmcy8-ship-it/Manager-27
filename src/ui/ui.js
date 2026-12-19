@@ -387,7 +387,7 @@ export function createUI(api) {
       } else {
         const st = strainOf(mixRes.id), rar = RARITY[st.rarity] ?? RARITY.gewoehnlich, M2 = st.mutation ? LAB.MUTATIONS[st.mutation] : null;
         const exo = M2?.exotic;
-        body.innerHTML = `<div class="reveal r-${st.rarity} ${exo ? 'exotic' : ''}" style="--rc:${rar.color}"><canvas id="mix-pv"></canvas>
+        body.innerHTML = `<div class="reveal r-${st.rarity} ${exo ? `exotic exo-${st.mutation}` : ''}" style="--rc:${rar.color}"><canvas id="mix-pv"></canvas>
           ${exo ? `<span class="rv-exo">Exot · ${M2.name}</span>` : ''}<span class="rv-rar">${rar.name}</span><b class="rv-name">${esc(st.name)}</b>
           ${M2 ? `<div class="rv-mut">Mutation: <b>${M2.name}</b> – ${M2.text}</div>` : ''}</div>
           ${strainTags(s, st)}

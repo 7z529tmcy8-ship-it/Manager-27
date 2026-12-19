@@ -99,13 +99,21 @@ export function createFarm(mats, root) {
   const regenGeo = xb((v) => { RAINBOW.forEach((c, i) => { const y = 0.72 + i * 0.13, w = 0.4 - i * 0.035; v.box(0, y, 0, w, 0.13, w, c); v.box(w * 0.75, y - 0.05, 0, w * 0.45, 0.12, w * 0.45, c); v.box(-w * 0.75, y - 0.02, 0, w * 0.45, 0.12, w * 0.45, c); }); });
   const dracheGeo = xb((v) => { for (let i = 0; i < 16; i++) { const a = i * 2.39, y = 0.85 + (i % 5) * 0.15, rr = 0.17 - (y - 0.85) * 0.12; v.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.05, 0.05, 0.2, i % 2 ? 0x5ad04a : 0x8ae85a, 'm', { tilt: -0.5, yaw: a }); } });
   const neonGeo = xb((v) => { v.box(0, 0.95, 0, 0.44, 0.7, 0.44, 0xffffff); v.box(0, 1.6, 0, 0.3, 0.26, 0.3, 0xffffff); v.box(0, 0.64, 0, 0.95, 0.3, 0.24, 0xffffff); v.box(0, 0.6, 0, 0.24, 0.3, 0.95, 0xffffff); });
+  // Goldregen: Blüte aus Metall-Gold, Diamant-Spitzen leuchten
+  const goldGeo = xb((v) => { v.box(0, 0.92, 0, 0.42, 0.7, 0.42, 0xd89a1a); v.box(0, 1.2, 0, 0.36, 0.42, 0.36, 0xf0b828); v.box(0, 1.55, 0, 0.27, 0.24, 0.27, 0xffd84a); v.box(0, 1.62, 0, 0.18, 0.18, 0.18, 0xfff0a0); for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { v.box(x, 0.62, z, 0.22, 0.3, 0.22, 0xc88a14); v.box(x, 0.86, z, 0.14, 0.08, 0.14, 0xffe27a); } for (let i = 0; i < 8; i++) { const a = i * 0.785; v.box(Math.sin(a) * 0.23, 0.95 + (i % 4) * 0.14, Math.cos(a) * 0.23, 0.07, 0.05, 0.07, 0xfff4b0); } });
+  const diaGeo = xb((v) => { v.box(0, 1.8, 0, 0.07, 0.1, 0.07, 0xf0faff, 'm', { yaw: 0.785 }); v.box(0, 1.9, 0, 0.035, 0.05, 0.035, 0xffffff); for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) v.box(x, 0.94, z, 0.045, 0.06, 0.045, 0xd8f0ff, 'm', { yaw: 0.785 }); for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4; v.box(Math.sin(a) * 0.24, 1.15 + (i % 3) * 0.14, Math.cos(a) * 0.24, 0.03, 0.03, 0.03, i % 2 ? 0xffffff : 0xfff0a0); } });
+  const goldMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.7, envMap: mats.c.envMap ?? null, envMapIntensity: 1.3, emissive: 0x3a2600, emissiveIntensity: 0.4 });
+  const diaMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const EXO = {
     kristall: mk(kristallGeo, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.78, roughness: 0.05, metalness: 0.2, emissive: 0x4ab8ff, emissiveIntensity: 0.55 }), false),
     regenbogen: mk(regenGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), true),
     drache: mk(dracheGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), false),
     neonpuls: mk(neonGeo, neonMat, false),
+    goldregen: mk(goldGeo, goldMat, true),
+    goldregen_d: mk(diaGeo, diaMat, false),
   };
+  const goldTips = []; let goldAcc = 0;   // Spitzen der Goldregen-Pflanzen je Feld (für die fallenden Tropfen)
   const EXO_LIST = Object.entries(EXO), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   { const z = ZERO; for (let k = 0; k < total; k++) { kokas.setMatrixAt(k, z); berries.setMatrixAt(k, z); for (const [, m] of EXO_LIST) m.setMatrixAt(k, z); } }
   const tmp = new THREE.Object3D(), tint = new THREE.Color(), tint2 = new THREE.Color();
@@ -138,8 +146,9 @@ export function createFarm(mats, root) {
     maps(s);
     const fi = rToField.get(ALL_RECTS[ri].key), f = fi ?? 1e9, Y = ALL_RECTS[ri].y;
     const owned = f < s.fields.length;
+    goldTips[ri] = null;
     if (!owned || dynOff[ri] < 0) return;
-    const pts = plantsPerField[ri], o = dynOff[ri];
+    const pts = plantsPerField[ri], o = dynOff[ri], tipsHere = (goldTips[ri] = []);
     for (let i = 0; i < pts.length; i++) {
       const k = o + i, v = ((i * 2654435761) >>> 0) % 1000 / 1000;
       let stage = owned ? s.fields[f].stage : 0, look = strainOf(owned ? s.fields[f].strain : 'beldia'), pop = 1;
@@ -161,7 +170,8 @@ export function createFarm(mats, root) {
       tmp.scale.set(bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001, show ? sy : 0.001, bloom > 0.02 ? w * (0.38 + bloom * 0.62) : 0.001);
       tmp.updateMatrix(); buds.setMatrixAt(k, tmp.matrix);
       // Exoten: Zusatzform mit der Blüte mitwachsen lassen
-      for (const [key, m] of EXO_LIST) m.setMatrixAt(k, key === look.mutation && bloom > 0.25 && look.crop !== 'koka' ? tmp.matrix : ZERO);
+      for (const [key, m] of EXO_LIST) m.setMatrixAt(k, key.split('_')[0] === look.mutation && bloom > 0.25 && look.crop !== 'koka' ? tmp.matrix : ZERO);
+      if (look.mutation === 'goldregen' && bloom > 0.5 && i % 2 === 0) tipsHere.push(pts[i][0], Y + lift + sy * 1.5, pts[i][1]);
       if (look.mutation === 'neonpuls') EXO.neonpuls.setColorAt(k, tint.setRGB(look.bud[0], look.bud[1], look.bud[2]));
       if (look.mutation === 'kristall') EXO.kristall.setColorAt(k, tint.setRGB(0.85, 0.95, 1));
       if (bloom < 0.55) tmp.scale.set(0.001, 0.001, 0.001);
@@ -240,6 +250,7 @@ export function createFarm(mats, root) {
   let target = { x: SPOTS.lager.x, z: SPOTS.lager.z };
   function spawnPlantBurst(x, z, look, fly, gy = Y) {
     const top = gy + 1.3 * look.h;
+    if (look.mutation === 'goldregen') for (let q = 0; q < 3; q++) spawn({ mode: 0, gy, x, y: top, z, vx: (Math.random() - 0.5) * 3.4, vy: 4 + Math.random() * 3.5, vz: (Math.random() - 0.5) * 3.4, life: 1.4 + Math.random() * 0.6, size: 0.26, flat: true, col: [1, 0.82, 0.25] });
     for (let q = 0; q < 2; q++) spawn({ mode: 0, gy, x, y: top - 0.3, z, vx: (Math.random() - 0.5) * 2.4, vy: 2.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 2.4, life: 0.9 + Math.random() * 0.4, size: 0.16 + Math.random() * 0.08, col: look.tint });
     if (fly) spawn({ mode: 1, x, y: top, z, sx: x, sy: top, sz: z, life: 1.1 + Math.random() * 0.5, size: 0.22, col: look.bud, delay: Math.random() * 0.25 });
   }
@@ -260,9 +271,10 @@ export function createFarm(mats, root) {
         const u = Math.min(1, p.t / p.life), e = u * u * (3 - 2 * u);
         p.x = p.sx + (target.x - p.sx) * e; p.z = p.sz + (target.z - p.sz) * e; p.y = p.sy + (Y + 4 - p.sy) * e + Math.sin(u * Math.PI) * 9;
         if (u >= 1) { p.life = 0; arrivals++; for (let q = 0; q < 2; q++) spawn({ mode: 2, x: target.x, y: Y + 4, z: target.z, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 4, life: 0.45, size: 0.12, col: [1, 0.92, 0.6] }); }
-      } else { p.vy -= 6 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; sc *= 1 - p.t / p.life; }
+      } else if (p.mode === 3) { p.y -= 1.1 * dt; sc *= Math.min(1, (p.life - p.t) * 2.5); }   // Goldtropfen: langsam nach unten
+      else { p.vy -= 6 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; sc *= 1 - p.t / p.life; }
       if (p.mode !== 1 && p.t >= p.life) { p.life = 0; sc = 0.001; }
-      tmp.position.set(p.x, p.y, p.z); tmp.rotation.set(p.rot, p.rot * 0.7, 0); tmp.scale.setScalar(Math.max(0.001, sc));
+      tmp.position.set(p.x, p.y, p.z); tmp.rotation.set(p.flat ? Math.sin(p.rot) * 0.6 : p.rot, p.rot * 0.7, 0); tmp.scale.setScalar(Math.max(0.001, sc)); if (p.flat) tmp.scale.y *= 0.22; if (p.mode === 3) tmp.scale.y *= 1.8;
       if (p.life <= 0 && p.mode === 1) tmp.scale.setScalar(0.001);
       tmp.updateMatrix(); parts.setMatrixAt(k, tmp.matrix);
     }
@@ -319,6 +331,9 @@ export function createFarm(mats, root) {
     clubDyn?.tick(time);
     neonMat.opacity = 0.25 + 0.45 * Math.sin(time * 3.2) ** 2;     // Neonpuls: alle leuchten im Takt
     sprDyn?.tick(time, s.hour);
+    // Goldregen: goldene Tropfen fallen von den Blütenspitzen
+    goldAcc += dt * 14;
+    while (goldAcc > 1) { goldAcc -= 1; const tips = goldTips.filter((t) => t?.length); if (!tips.length) { goldAcc = 0; break; } const T = tips[Math.floor(Math.random() * tips.length)], j = Math.floor(Math.random() * (T.length / 3)) * 3; spawn({ mode: 3, x: T[j] + (Math.random() - 0.5) * 0.3, y: T[j + 1], z: T[j + 2] + (Math.random() - 0.5) * 0.3, life: 1.1 + Math.random() * 0.4, size: 0.07, col: [1, 0.86, 0.3] }); }
     harvDyn?.tick(anims, ALL_RECTS, time, any ? null : PARK);
     fleetDyn?.tick(time, hf);
     if (portDyn) { const L = PORT_LEVELS[(s.port?.level ?? 0) - 1]; portDyn.tick(time, hf, !!L && s.day % L.every === 0, hf >= 19.5 || hf < 6 ? 1 : 0); }

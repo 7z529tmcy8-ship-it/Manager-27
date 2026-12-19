@@ -140,6 +140,7 @@ export const MUTATIONS = {
   kristall:  { name: 'Kristallblüte', exotic: true, text: 'Aus den Blüten wachsen durchsichtige, leuchtende Kristalle.', bud: [0.75, 0.92, 1], tint: [0.32, 0.55, 0.6], fx: { price: 1.3, frost: 0.6 } },
   regenbogen:{ name: 'Regenbogen', exotic: true, text: 'Jede Blütenetage in einer anderen Farbe – von Rot bis Violett.', bud: [1, 0.55, 0.3], tint: [0.36, 0.62, 0.3], fx: { price: 1.22, yield: 1.08 } },
   drache:    { name: 'Drachenfrucht', exotic: true, text: 'Pinke Blüten mit grünen Stacheln, wie eine Drachenfrucht.', bud: [1, 0.25, 0.6], tint: [0.3, 0.6, 0.28], fx: { yield: 1.18, price: 1.12 } },
+  goldregen: { name: 'Goldregen', exotic: true, top: true, text: 'Blüten aus purem Gold mit Diamant-Spitzen – von jeder Pflanze tropft goldener Regen.', bud: [1, 0.78, 0.22], tint: [0.5, 0.48, 0.18], fx: { price: 1.6, yield: 1.05 }, minPrice: 2.4 },
   neonpuls:  { name: 'Neonpuls', exotic: true, text: 'Die Blüten leuchten und pulsieren im Takt.', bud: [0.2, 1, 0.9], tint: [0.12, 0.35, 0.4], fx: { price: 1.35, attn: 1.12 } },
 };
 export const isExotic = (st) => !!MUTATIONS[st?.mutation]?.exotic;
@@ -189,6 +190,7 @@ export const ITEMS = {
   prisma:    { name: 'Prisma-Splitter', col: [1, 0.6, 0.9], pref: 'regenbogen' },
   pitaya:    { name: 'Drachenfrucht', col: [1, 0.2, 0.55], fx: { yield: 1.03 }, pref: 'drache' },
   neonroehre:{ name: 'Neonröhre', col: [0.2, 1, 0.9], pref: 'neonpuls' },
+  diamant:   { name: 'Diamantstaub', col: [0.92, 0.98, 1], fx: { price: 1.02 }, pref: 'goldregen' },
 };
 // ---------- Rezeptbuch: gekaufte Rezepte garantieren eine Mutation oder eine Mindest-Seltenheit ----------
 // n = Anzahl verschiedener eigener Sorten, items = nötiges Zeug aus der Kiste, world = ab welcher Welt (Index)
@@ -205,6 +207,7 @@ export const RECIPES = [
   { id: 'kristallnacht', name: 'Kristallnacht', crop: 'hanf', n: 2, items: ['quarz', 'eis'], mut: 'kristall', cost: 1500000, world: 0 },
   { id: 'prisma', name: 'Prisma', crop: 'hanf', n: 2, items: ['prisma', 'glitzer'], mut: 'regenbogen', cost: 1500000, world: 0 },
   { id: 'drachenei', name: 'Drachenei', crop: 'hanf', n: 2, items: ['pitaya', 'chili'], mut: 'drache', cost: 3000000, world: 1 },
+  { id: 'goldregen', name: 'Goldregen', crop: 'hanf', n: 3, items: ['diamant', 'goldflock'], mut: 'goldregen', min: 4, safe: true, cost: 40000000, world: 5 },
   { id: 'neonrausch', name: 'Neonrausch', crop: 'hanf', n: 2, items: ['neonroehre', 'knicklicht'], mut: 'neonpuls', cost: 3000000, world: 1 },
   { id: 'andensonne', name: 'Andensonne', crop: 'koka', n: 2, items: ['goldflock', 'sternfrucht'], mut: 'gold', cost: 1500000, world: 2 },
   { id: 'nebelgeist', name: 'Nebelgeist', crop: 'koka', n: 2, items: ['nebel', 'lavendel'], mut: 'geist', cost: 1500000, world: 2 },
@@ -279,13 +282,14 @@ export function mixStrains(s, ids) {
   }
   // Exoten: mit passendem Zeug etwa jede 15. Mischung, sonst sehr selten (nicht bei Koka)
   if (!rec?.mut && P[0].crop !== 'koka') {
-    const ex = its.map((x) => x.pref).filter((k) => MUTATIONS[k]?.exotic);
+    const ex = its.map((x) => x.pref).filter((k) => MUTATIONS[k]?.exotic && !MUTATIONS[k].top);   // Goldregen nur per Rezept
     if (rand(s) < (ex.length ? 0.068 : 0.006)) mut = ex.length ? ex[Math.floor(rand(s) * ex.length)] : ['kristall', 'regenbogen', 'drache', 'neonpuls'][Math.floor(rand(s) * 4)];
   }
   if (mut) {
     const m = MUTATIONS[mut];
     for (const [k, v] of Object.entries(m.fx)) st[k] = k === 'frost' ? v : k === 'care' ? Math.max(5, st.care + v) : st[k] * v;
     if (m.tint) st.tint = m.tint; if (m.bud) st.bud = m.bud;
+    if (m.minPrice) st.price = Math.max(st.price, m.minPrice + rand(s) * 0.25);
   }
   const score = (st.price * st.yield / st.growth) / (P.reduce((a, p) => a + p.price * p.yield / p.growth, 0) / n);
   const TIERS = ['gewoehnlich', 'selten', 'episch', 'legendaer', 'mythisch'];
@@ -294,7 +298,7 @@ export function mixStrains(s, ids) {
   if (MUTATIONS[mut]?.exotic) tier = Math.max(3, tier);
   if (tier >= 4 && !(mut && score > 1.3)) tier = 3;
   if (rec?.min) tier = Math.max(tier, rec.min);
-  if (rec && !rec.anyMut) tier = Math.min(tier, 3);   // Mythisch gibt es per Rezept nur mit „Mythos“
+  if (rec && !rec.anyMut && !MUTATIONS[mut]?.top) tier = Math.min(tier, 3);   // Mythisch gibt es per Rezept nur mit „Mythos“
   const rarity = TIERS[Math.min(4, tier)];
   let name = '';
   for (let k = 0; k < 30 && (!name || [...STRAINS, ...(s.custom ?? [])].some((x) => x.name === name)); k++) name = `${NAME_A[Math.floor(rand(s) * NAME_A.length)]} ${mut ? MUTATIONS[mut].name.replace(/blüte|wuchs|könig|pflanze/i, '') || NAME_B[0] : NAME_B[Math.floor(rand(s) * NAME_B.length)]}`;

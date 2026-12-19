@@ -561,3 +561,16 @@ test('Frachthafen: nur Welt 6, Frachter verkauft an Abfahrtstagen mit Aufpreis',
   assert.ok(s.inventory <= inv0 - 19000, 'Ladung raus');
   assert.ok(s.cash > c0, 'Geld rein');
 });
+
+test('Goldregen: nur per Rezept in Welt 6, immer mythisch, nie zufällig', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  const s = E.newGame(311); s.cash = 1e9; LAB.buildRoom(s);
+  for (let i = 0; i < 300; i++) { s.lab.mixReady = 0; s.custom = []; const r = LAB.mixStrains(s, ['beldia', 'khardala', 'it:diamant', 'it:goldflock']); if (r.ok) assert.notEqual(r.mutation, 'goldregen'); }
+  assert.equal(LAB.buyRecipe(s, 'goldregen').ok, false, 'erst Welt 6');
+  s.world = 5;
+  assert.equal(LAB.buyRecipe(s, 'goldregen').ok, true);
+  const f = LAB.recipeFill(s, 'goldregen'); assert.ok(f.ok !== false, 'Rezept füllbar');
+  let got = 0;
+  for (let i = 0; i < 8; i++) { s.lab.mixReady = 0; s.custom = []; const r = LAB.mixStrains(s, f.ids); assert.equal(r.junk, undefined); assert.equal(r.mutation, 'goldregen'); assert.equal(r.strain.rarity, 'mythisch'); assert.ok(r.strain.price >= 2.4); got++; }
+  assert.equal(got, 8);
+});
