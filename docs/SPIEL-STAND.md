@@ -1,0 +1,246 @@
+# Rif Empire – aktueller Stand (Briefing für andere KIs)
+
+> Zweck dieses Dokuments: Eine andere KI soll das Spiel verstehen und **passende neue Ideen** entwickeln, die zur Philosophie, zum Design und zum bestehenden Code passen. Stand: Dezember 2026.
+
+---
+
+## 1. Was ist das Spiel?
+
+**Rif Empire** ist eine **Wirtschafts- und Aufbausimulation in Voxel-Grafik** (Minecraft-artige Klötzchen, Three.js) für **Handy (iPhone, hochkant) und Tablet/PC**, gespielt im Browser.
+
+- Man startet mit einem kleinen Hof in **Marsa Taziri** (fiktiver Ort im Rif-Gebirge, Marokko) und baut eine **fiktive Cannabis-Plantage** zu einem Imperium aus.
+- Später zieht man durch **7 Welten** (Marokko → Wüste → Florida → Russland → Tropen → Karibik → Amazonas) und baut jedes Mal eine neue Farm auf.
+- Spielgefühl: entspannter Idle-/Tycoon-Mix wie gute Mobile-Games: sofortige Rückmeldung, sichtbarer Fortschritt, „juicy“ Belohnungsmomente.
+- Sprache: **komplett Deutsch**, einfache, lockere Texte.
+
+### Zielgruppe & Ton
+- Jugendliche/junge Erwachsene, Mobile-Spieler.
+- Ton: locker, comic-haft, ein bisschen frech, nie brutal oder realistisch-düster.
+
+---
+
+## 2. Harte Regeln (Philosophie & No-Gos)
+
+Diese Regeln gelten für jede neue Idee:
+
+1. **Alles ist fiktiv und abstrakt.** Keine echten Anbau- oder Verarbeitungsanleitungen, keine realen Abläufe. Spielmechanik ist bewusst vereinfacht.
+2. **Keine harten Drogen.** Keine echten Namen harter Drogen im Spiel. **Koka nur als Blätter und Koka-Tee**, keine Verarbeitung zu Pulver.
+3. **Cannabis-Sortennamen dürfen echt sein** (z. B. „OG Kush“, „Blue Dream“).
+4. **Keine echten Marken, Logos, Firmen oder echten Waffennamen.** Waffen heißen generisch (Pistole, Schrotflinte …).
+5. **Gewalt nur comic-haft.** Beim Überfall-Minispiel kippen Getroffene einfach um, kein Blut.
+6. **Keine Steuern- oder Legal-Business-Themen**, keine Bürokratie-Mechaniken.
+7. **Keine nervigen Popups, keine Zwangsentscheidungen, keine Ziel-Leiste**, die drängelt. Hinweise sind kurz und nicht blockierend (Toasts).
+8. **Keine Emojis in der Oberfläche.** Alle Icons sind eigene Voxel- oder SVG-Icons.
+9. **Kein Entwickler- oder Cheat-Knopf** im Spiel.
+10. **Kamera dreht sich nicht beim Zoomen mit zwei Fingern.**
+11. **Spielstände bleiben kompatibel**: Neue Felder bekommen Standardwerte beim Laden.
+12. Alle Personen, Orte und Firmen sind erfunden (Hinweis im Menü).
+
+---
+
+## 3. Design & Look
+
+- **Voxel-Stil**: Alles besteht aus Quadern (1 Voxel = 0,25 m). Modelle sind Listen von Boxen; viele Boxen werden je Material zu **einem Mesh** zusammengefasst (wenig Draw-Calls).
+- **Materialgruppen**: matt, Glas (transparent), Chrom/Metall (spiegelt), leuchtend (Nachtlichter, Neon).
+- **Tag-Nacht-Zyklus** mit Dämmerung, Nachtlichtern, Lampen, Neon.
+- **UI**: dunkles **Navy-Design** (dunkelblau), runde Karten, kräftige Akzentfarbe Orange-Rot, gut lesbare Schrift, Bottom-Sheet-Menüs auf dem Handy.
+- **Unten Navigation**: Welt · Plantage · Geld · Team. Oben: Geld, Gewinn/Tag, Tag/Uhrzeit, Tempo (Pause, 1×, 2×, 4×), Menü (☰).
+- **Statuschips**: Polizei-Aufmerksamkeit (Balken), Online-Shop (Bestellungen), Nachrichten.
+- **Splash-Screen** (Studio-Logo) mindestens 3 Sekunden, ohne Ladebalken.
+- **Fotomodus** (im Menü): alle Menüs aus, Spiel pausiert, Regler für Tageszeit/Neigung/Drehung/Weite, Foto teilen/speichern.
+- **„Juicy“-Prinzip**: Jede Aktion hat sofortige Rückmeldung (Ton, Animation), einen großen Moment (z. B. Enthüllung im Mischkessel, Münzregen bei Ernte) und eine sichtbare Belohnung. Lange Animationen sind überspringbar.
+
+---
+
+## 4. Kern-Spielschleife
+
+1. **Felder** bepflanzen (Sorten wählen) → Pflanzen wachsen sichtbar (Stufen, Blüte, Farbe der Sorte).
+2. **Ernte** (mit Animation: Blüten fliegen ins Trockenhaus/Lager) → Ware ins **Lager**.
+3. **Verkauf**: jeden Abend um 18 Uhr kaufen Händler aus dem Lager (Nachfrage begrenzt). Dazu Export-Wege (siehe unten).
+4. **Geld** in Ausbau stecken: Gebäude-Stufen, mehr Felder, Land, Gewächshäuser, Personal.
+5. **Risiko managen**: Polizei-Aufmerksamkeit, Rivalen, Stimmung der Leute, Lagerplatz.
+6. **Weiterziehen** in die nächste Welt, wenn genug Geld da ist.
+
+### Steuerung über Regler (Plantage)
+Löhne · Arbeitsintensität · Qualitätsinvestition · Wartungsbudget · Automatisierung · Ausbauinvestition · Finanzreserve · Risikobereitschaft. Jede Änderung zeigt sofort neue Schätzungen. Die echten Folgen entwickeln sich über Spieltage.
+
+### Wichtige Werte
+Geld (DH), Vermögen, Gewinn/Tag, Lager (kg, Kapazität), Qualität, Ruf, Stimmung der Belegschaft, Polizei-Aufmerksamkeit, Kredit/Schulden (Pleite möglich).
+
+### Zeit
+1 Spielstunde = 1,25 s bei 1×. Ein Tag = 30 s bei 1× bzw. 7,5 s bei 4×.
+
+---
+
+## 5. Welten (Progression)
+
+Jede Welt hat eine **Stufen-Obergrenze** („Cap“). Man sieht dort nur Upgrades bis zu dieser Stufe; höhere zeigen „ab Welt X“. Beim Weiterziehen zahlt man den Preis, startet mit einer **neuen Farm** und bekommt **10 % des Vermögens** als Startgeld. Alte Welten bleiben gespeichert und können besucht werden. Eigene Sorten bleiben in ihrer Welt.
+
+| # | Welt | Stadt | Max. Stufe | Preis | Besonderheit |
+|---|---|---|---|---|---|
+| 1 | Marokko – Rif | Marsa Taziri | 4 | – | grüne Hügel, Olivenhaine, Küste |
+| 2 | Marokko – Wüste | Ksar Tamdult | 7 | 5 Mio | Dünen, Oase; Residenz und Nachtclub möglich |
+| 3 | Florida-Lagune | Mangrove Key | 10 | 25 Mio | Sumpf, Mangroven, Holzhäuser auf Pfählen; Marina; **Koka ab hier** |
+| 4 | Russland – Taiga | Beresowka | 13 | 70 Mio | Schnee, Birken, Blockhäuser |
+| 5 | Tropen-Insel | Isla Verde | 15 | 200 Mio | Dschungel, Vulkan, Kolonialhäuser |
+| 6 | Karibik-Atoll | Coral Cay | 20 | 350 Mio | Inseln mit Hängebrücken, Fähren, Wasserflugzeug; **Frachthafen**; Gebäude bis Stufe 20 |
+| 7 | Amazonas-Dschungel | Puerto Selva | 20 | 600 Mio | breiter brauner Fluss, Tafelberg mit Wasserfall, Regenwald, Flussboote, Tiere, Regenschauer |
+
+Ziel-Spielzeit: etwa **1–2 Stunden pro Welt bei 4×**, mit gut ausgebauter Farm.
+
+**Gegner-Familie je Welt**: Welt 1–3 **Driss El Mansouri** (Gut El Mansouri), Welt 4 **Viktor Götting** (die Göttings), Welt 5–7 **Samir Ayri** (Familie Ayri).
+
+---
+
+## 6. Gebäude & Upgrades
+
+Die Farm ist ein **zusammenhängendes Anwesen** mit Mauern, Toren, einer Hauptstraße mit Palmen- und Lampenallee und Bauzeilen. Jedes Gebäude hat **sichtbare Meilensteine**: Es wächst mit jeder Stufe sichtbar, bis Stufe 15 bzw. 20.
+
+| Upgrade | Stufen | Wirkung (vereinfacht) |
+|---|---|---|
+| Lagerhalle | 20 | Lagerplatz |
+| Bewässerung | 20 | Wachstum |
+| Trockenhaus | 20 | Qualität |
+| Werkstatt | 20 | Automatisierung |
+| Unterkünfte | 20 | Betten, Stimmung |
+| Haschpresse | 20 | Mehr Wert der Ernte; Hasch-Linien |
+| Tiefbrunnen | 20 | Hitze-Schutz, Wachstum |
+| Solarfeld | 20 | Stromkosten, Labor |
+| Fuhrpark | 20 | Transport (Eselskarren → … → Insel-Flughafen) |
+| Sicherung | 20 | Ruhe, Schutz |
+| Erntemaschinen | 7 | Handkorb → … → Ernte-Roboter → Schwarm-Ernte (fahren sichtbar übers Feld) |
+| Sprinkler | 6 | Kreisregner → … → Nebelanlage → Regenmacher (mit Regenbögen) |
+| Dein Anwesen | 3 | Bauernhaus → Villa → Luxus-Anwesen |
+
+**Extras** (14 kleine Ausbauten an Gebäuden): Hochregale, Gabelstapler, Klimaraum, Geheimer Keller, Vakuum-Verpackung, Umluft-Ventilatoren, Curing-Raum, Ersatzteillager, Notstrom, Kantine, Innenhof mit Schatten, Kameras, Wachhunde, Feine Siebe.
+
+**Gewächshaus-Stufen pro Feld (8)**: Folientunnel → Glashaus → Hightech-Halle → Lichtgerüst → Hydro-Becken → Terrassen → Biodom → Schwebegarten.
+
+**Land**: 4 Landstücke dazukaufen (Fluss, West, Süd, Nord) für mehr Felder.
+
+**Außengelände**: 10 Grundstücke (Westwiese, Nordterrasse, Flussgarten …). Auf jedes kommt ein Typ mit 6 Stufen: **Außenfarm, Außenlager, Logistikzentrum oder Rinderfarm** (sauberes Geld aus Fleisch).
+
+**Immobilien im Dorf**: Wohnhaus, Souk-Stand, Garage, Olivenhain, Fischerboot, Café am Hafen, Gästehaus. Sie bringen Einkommen.
+
+---
+
+## 7. Sorten, Labor & Mischkessel
+
+- **29 Basis-Sorten** in Seltenheiten: gewöhnlich · selten · episch · legendär · mythisch (plus „eigene Kreuzung“). Beispiele: Beldia, Ketama Gold, Northern Lights, White Widow, Amnesia Haze, OG Kush, Gelato.
+- **6 Koka-Sorten** (ab Welt 3, nur Blätter bzw. Koka-Tee): Anden-Grün, Yungas-Rot, Nebelwald, Inka-Gold, Kondorblatt, Sonnentempel. Koka wächst als Busch mit Beeren. Dazu gibt es einen Trockenplatz im Hof.
+- Jede Sorte hat Werte: Wachstum, Ertrag, Preis, Auffälligkeit, Pflegebedarf, Höhe, Farbe (Blätter, Blüten, spätes Färben).
+- **Sortenbuch** mit Tabs Hanf/Koka.
+
+### Untergrund-Labor (unter dem Hof)
+Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 3D-Ansicht im Querschnitt.
+
+### Mischkessel (Kreuzen)
+- Man wirft 2+ eigene Sorten plus **„Zeug“** (37 Zutaten, z. B. Honig, Minze, Chili, Knicklicht, Mondstaub, Bergkristall, Diamantstaub) hinein und tippt auf „Mischen“. Danach kühlt der Kessel ab.
+- Ergebnis: neue eigene Sorte mit gemischten Werten. Manchmal ein **Fehlschlag**, manchmal eine **Mutation**.
+- **Mutationen**: Neonblüte, Goldblüte, Riesenwuchs, Frostkönig, Geisterpflanze, Feuerblüte.
+- **Exoten** (selten, eigene Optik auf dem Feld):
+  - **Kristallblüte**: leuchtende Kristalle
+  - **Regenbogen**: jede Etage eine Farbe
+  - **Drachenfrucht**: pink mit Stacheln
+  - **Neonpuls**: leuchtet und pulsiert
+  - **Goldregen**: Metall-Gold mit Diamanten, tropfender Goldregen, Münzregen bei der Ernte. Nur per Rezept in Welt 6+, immer mythisch, teuerste Sorte.
+- **Enthüllung** mit großem Moment: Karte poppt auf, Exoten bekommen einen drehenden Regenbogen- oder Gold-Rahmen.
+- **Rezeptbuch**: 17 kaufbare Rezepte (200.000 DH bis 40 Mio). Sie garantieren eine Mutation oder Mindest-Seltenheit und füllen den Kessel automatisch. Beispiele: Goldrausch, Eiszeit, Kristallnacht, Drachenei, Mythos, Koka-König, Goldregen.
+
+---
+
+## 8. Verkauf & Export
+
+- **Großhandel**: abends um 18 Uhr, begrenzte Nachfrage. Marktpreis schwankt.
+- **Online-Shop** (eigene App im Spiel, wie ein Shop-Backend):
+  - Darknet-Shop (teuer, riskanter) oder Tarn-Shop (wirkt wie Kräuterladen).
+  - Eigener Shop-Name, Theme (Clean, Dark, Street, Souk), Produkte und Preise, Werbung.
+  - Bestellungen, Bewertungen, Packstation.
+  - Versand: Kurier, Paketbox, Express-Drohne oder **Pizza-Roller** (Ware im Pizzakarton).
+  - Versandhaus auf der Farm, Lieferwagen und Roller fahren sichtbar.
+- **Hasch-Linien** (Presse): Gold-Siegel, Atlas-Kristall, Sultan-Reserve, Saharastern, Mondsiegel. Sie sind auch Shop-Produkte.
+- **Eigene Marke** (5 Stufen: Stempel → … → Kultmarke): Symbol und Farbe wählbar, Schilder vor Lager, Presse und Versandhaus, mehr Preis und Ruf.
+- **Schmuggel-Bucht** (5 Stufen: Fischerboot → … → Halbtaucher): Boote fahren nachts raus (22–5 Uhr), Verkauf um 3 Uhr mit Aufpreis. Die Küstenwache kann eine Fahrt abfangen.
+- **Frachthafen** (nur Karibik, 8 Stufen: Holzsteg → … → Mega-Terminal):
+  - Eigene Hafeninsel vor dem Riff mit Hängebrücke.
+  - Kräne laden, Frachter legen um 18 Uhr ab (mit Schleppern). Ladung bis 20.000 kg, bis +120 % Preis.
+  - Lkw, Hubwagen, Leuchtturm, Logo-Halle.
+
+---
+
+## 9. Team, Sicherheit & Gefahren
+
+- **Personal** mit Namen und Rollen. Stimmung hängt an Lohn, Arbeitszeit und Unterkünften. Folgen: Streik, Kündigung, Arbeitsunfall.
+- **Wachen** mit Arsenal (Schlagstock, Pistole, Schrotflinte, Sturmgewehr): Schutz vor Überfall und Sabotage. Schwere Waffen erhöhen die Polizei-Aufmerksamkeit.
+- **Überfall-Minispiel** auf das Gut des Rivalen: Gegner tauchen an Fenstern auf, man tippt sie an. Comic-Stil, kostenlos. Gewinn bringt Beute aus dem Tresor und 30 Tage Ruhe.
+- **Lagen und Ereignisse** (laufen einige Tage, nicht blockierend):
+  - Ermittlung gegen den Betrieb, Unmut in der Belegschaft, Mehltau, Preiskampf der Brüder Tazi
+  - Rivale wirbt Händler ab, Nachfrage-Boom, Großkunde im Hafen, Hitzewelle, Journalistin recherchiert
+  - Einmalig: Lager-Überfall, Sabotage, Dorffest, Gerüchte, Bankangebot
+- **Pleite**, wenn die Schulden über dem Kreditrahmen liegen.
+
+---
+
+## 10. Luxus & Prestige
+
+- **Residenz** (ab Welt 2) als Baukasten:
+  - 3 Stile: Maurischer Palast, Hacienda, Glasvilla, mit eigenen Farben.
+  - 25 Bauteile: Flügel, Turm, Dachterrasse, Pools, Lagune, Palmenallee, Goldstatue, Labyrinth, Prunktor, Helipad, Garage, Raubkatzen- und Giraffengehege, Flamingos, Kuppel, goldene Fassade, Tresor (Goldbarren je nach Bargeld).
+  - Autos: Sportwagen, Geländewagen, Pick-up in Farben.
+  - Prestige-Wert.
+- **Nachtclub** in der Stadt (5 Stufen bis Mega-Club, Dachpool, Neonfarben): Einnahmen nachts.
+- **Privat-Marina** (4 Stufen, ab Welt 3): Speedboot → Superyacht → Yachthafen.
+
+---
+
+## 11. Welt-Leben (Atmosphäre)
+
+- Figuren laufen herum (Arbeiter, Wachen, Dorfbewohner), Kühe auf Rinderfarmen.
+- Fahrzeuge: Lkw, Pick-ups, Frachtflieger, Hubschrauber, Drohnen, Pizza-Roller.
+- Atoll: Fähren und Wasserflugzeug. Dschungel: Flussboote, Papageien, Tukane, Affen, Kaimane, Regenschauer, Morgennebel, Wasserfall.
+- Jede Welt hat eine eigene **Farbpalette, Himmel, Vegetation und Hausstil**:
+  - Lehmhäuser (Marokko)
+  - Florida-Holzhäuser auf Pfählen
+  - Russische Blockhäuser
+  - Tropen-Kolonialhäuser
+  - Karibik mit bunten Blechdächern
+  - Dschungel-Stelzenhäuser mit Palmstroh
+
+---
+
+## 12. Technik (für Code-Ideen)
+
+- **Reine ES-Module + Three.js, kein Build-Schritt.** Läuft per statischem Server. Hosting auf Vercel (`node tools/build.mjs` kopiert in `dist/`).
+- **Simulation getrennt von Grafik**:
+  - `src/sim/`: `data.js` (alle Zahlen und Inhalte), `economy.js` (Stundentakt, Kauf-Funktionen), `lab.js` (Kessel, Mutationen, Rezepte), `news.js` (Ereignisse), `shop.js`, `goals.js`, `save.js` (localStorage, je Welt ein Slot).
+  - `src/world/`: Voxel-Modelle (`voxel.js` Baukasten, `models.js`), Karte (`map.js`: Höhe, Wasser, Farben je Welt), `world.js` (Gelände, Häuser, Vegetation), `farm.js` (Felder, Pflanzen als InstancedMesh, Gebäude, Meilensteine), eigene Module für Residenz, Club, Marina, Schmuggel-Bucht, Frachthafen, Atoll-Verkehr, Dschungel-Leben.
+  - `src/ui/`: `ui.js` (alle Menüs), `shopapp.js`, `kessel.js`, `raid.js`, `icons.js` (Voxel- und SVG-Icons).
+- **Neue Systeme** folgen dem Muster:
+  1. Daten in `data.js`
+  2. Logik mit `buildX(s)` / `xHour` in `economy.js`
+  3. Standardwert in `save.js`
+  4. Menü in `ui.js`
+  5. Modell als statischer VB plus bewegte Teile mit `tick()` in `world/`
+  6. Test in `tests/economy.test.mjs`
+- **Tests**: `npm test` (node --test), aktuell 52 Tests.
+- **Leistung**: Zielgerät iPhone. Viele Dinge sind instanziert oder zusammengefasst. Der Dschungel ist die schwerste Welt (~2.800 Bäume).
+
+---
+
+## 13. Arbeitsweise mit dem Entwickler
+
+- **Interaktiv**: Erst eine Idee mit Optionen präsentieren (2–4 Varianten), dann entscheidet der Entwickler, dann wird gebaut.
+- Ideen sollen **sichtbar** sein (Voxel-Modell, Animation), **mehrere Ausbaustufen** haben und sich **logisch in die Welt einfügen** (Lage, Wege, keine Überschneidungen).
+- Neue Inhalte sollen zum **Welten-Fortschritt** passen: späte Welten = größere, spektakulärere Dinge.
+
+---
+
+## 14. Offene Felder für neue Ideen (Anregungen)
+
+- Eigene Besonderheit pro Welt (wie Hafen im Atoll): z. B. Russland Eisbrecher-Route, Wüste Karawanen, Florida Airboats.
+- Dschungel-Extras, die noch nicht gebaut sind: Baumhaus-Anlage mit Hängebrücken und Seilrutschen, Bio-Anbau (Bienen, Kompost, Mischkultur), Ruinen.
+- Saisons, Wetter-Ereignisse in anderen Welten, Tierwelt pro Welt.
+- Sammel-Ziele (Sortenbuch komplett, Exoten-Sammlung), Erfolge, Rekordbuch.
+- Neue Exoten-Sorten mit eigenem „juicy“ Look.
+- Mehr Minispiele (comic-haft, kurz, freiwillig).
+- Endgame nach Welt 7 (Prestige-Neustart, Weltkarte, Imperium-Übersicht).
