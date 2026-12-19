@@ -12,7 +12,7 @@ const R = (seed, k) => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.54
 
 /** Lehmhaus: w/d in Voxeln, floors 1–3, Front = +z */
 export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
-  if (TREE_THEME === 'lagune' || TREE_THEME === 'russland' || TREE_THEME === 'tropen' || TREE_THEME === 'atoll') return styledHouse(b, w, d, floors, color, seed, o);
+  if (TREE_THEME === 'lagune' || TREE_THEME === 'russland' || TREE_THEME === 'tropen' || TREE_THEME === 'atoll' || TREE_THEME === 'dschungel') return styledHouse(b, w, d, floors, color, seed, o);
   const H = floors * 12, dk = darker(color, 0.86);
   b.box(0, 0, 0, w + 1, 2, d + 1, dk);
   b.box(0, 0, 0, w, H, d, color);
@@ -73,11 +73,15 @@ function styledHouse(b, w, d, floors, color, seed, o) {
   const T = TREE_THEME === 'atoll' ? 'lagune' : TREE_THEME, H = floors * 12, dk = darker(color, 0.82);
   const trim = T === 'russland' ? 0xf2efe6 : 0xffffff;
   // Sockel: Florida auf Pfählen, sonst Stein
-  if (T === 'lagune') { b.box(0, 1.6, 0, w + 1, 0.6, d + 1, 0x8a7a64); for (let x = -w / 2; x <= w / 2; x += 4) for (const z of [-d / 2, d / 2]) b.box(x, 0, z, 0.8, 1.8, 0.8, 0x6a5a48); }
+  if (T === 'dschungel') { b.box(0, 1.6, 0, w + 2, 0.6, d + 2, 0x6a4a30); for (let x = -w / 2; x <= w / 2; x += 4) for (const z of [-d / 2, d / 2]) b.box(x, -1, z, 1, 2.8, 1, 0x4a3420); }
+  else if (T === 'lagune') { b.box(0, 1.6, 0, w + 1, 0.6, d + 1, 0x8a7a64); for (let x = -w / 2; x <= w / 2; x += 4) for (const z of [-d / 2, d / 2]) b.box(x, 0, z, 0.8, 1.8, 0.8, 0x6a5a48); }
   else b.box(0, 0, 0, w + 1, 2, d + 1, T === 'russland' ? 0x6a6a68 : 0xd8d0c0);
   b.box(0, 2, 0, w, H - 2, d, color);
   // Wandstruktur
-  if (T === 'russland') {
+  if (T === 'dschungel') {
+    for (let x = -w / 2 + 1; x < w / 2; x += 2) { b.box(x, 2, d / 2 + 0.08, 0.3, H - 2, 0.2, dk); b.box(x, 2, -d / 2 - 0.08, 0.3, H - 2, 0.2, dk); }
+    for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) b.box(x, 2, z, 1, H - 2, 1, 0x5a3e24);
+  } else if (T === 'russland') {
     for (let y = 3; y < H; y += 2) { b.box(0, y, d / 2 + 0.1, w + 1.6, 0.6, 0.5, dk); b.box(0, y, -d / 2 - 0.1, w + 1.6, 0.6, 0.5, dk); b.box(w / 2 + 0.1, y, 0, 0.5, 0.6, d + 1.6, dk); b.box(-w / 2 - 0.1, y, 0, 0.5, 0.6, d + 1.6, dk); }
   } else if (T === 'lagune') {
     for (let y = 4; y < H; y += 1.5) { b.box(0, y, d / 2 + 0.08, w, 0.25, 0.2, dk); b.box(0, y, -d / 2 - 0.08, w, 0.25, 0.2, dk); b.box(w / 2 + 0.08, y, 0, 0.2, 0.25, d, dk); b.box(-w / 2 - 0.08, y, 0, 0.2, 0.25, d, dk); }
@@ -110,14 +114,16 @@ function styledHouse(b, w, d, floors, color, seed, o) {
     b.box(0, 4.6, d / 2 + 5.2, w - 3, 0.4, 0.3, trim);
     b.box(0, 9.2, d / 2 + 3, w - 1, 0.5, 6, 0xb8c0c8, 'c', { tilt: -0.12 });
   }
+  if (T === 'dschungel' && w >= 14) { b.box(0, 1.6, d / 2 + 3, w, 0.6, 5, 0x7a5a38); for (const x of [-w / 2 + 1, w / 2 - 1]) b.box(x, 2.2, d / 2 + 5, 0.6, 7, 0.6, 0x5a3e24); b.box(0, 9, d / 2 + 3, w + 2, 0.9, 7, 0xb89a58, 'm', { tilt: -0.3 }); b.box(-w / 4, 6, d / 2 + 4.5, w / 3, 0.3, 0.3, 0xd84a3a); }
   if (T === 'tropen' && w >= 14) { for (const x of [-w / 2 + 2, w / 2 - 2]) b.box(x, 2, d / 2 + 4, 0.6, 8, 0.6, 0x8a6a44); b.box(0, 10, d / 2 + 2.5, w, 0.6, 6, 0xc8a858, 'm', { tilt: -0.25 }); }
   // Dach
-  const a = T === 'russland' ? 0.62 : T === 'lagune' ? 0.32 : 0.45;
-  const roofCol = TREE_THEME === 'atoll' ? [0xd84a3a, 0x2f9a9a, 0xf2f2f2, 0x3a6ab0][Math.floor(R(seed, 6) * 4)] : T === 'russland' ? [0x3a5a4a, 0x8a3a2a, 0x4a5a6a][Math.floor(R(seed, 6) * 3)] : T === 'lagune' ? 0xb8c0c8 : 0xc8a858;
-  const g = gable(b, w, d, H, a, roofCol, T === 'tropen' ? 3 : 2, T === 'russland');
+  const a = T === 'russland' ? 0.62 : T === 'lagune' ? 0.32 : T === 'dschungel' ? 0.7 : 0.45;
+  const roofCol = TREE_THEME === 'atoll' ? [0xd84a3a, 0x2f9a9a, 0xf2f2f2, 0x3a6ab0][Math.floor(R(seed, 6) * 4)] : T === 'russland' ? [0x3a5a4a, 0x8a3a2a, 0x4a5a6a][Math.floor(R(seed, 6) * 3)] : T === 'lagune' ? 0xb8c0c8 : T === 'dschungel' ? [0xc8a860, 0xb89a50, 0xa88a48][Math.floor(R(seed, 6) * 3)] : 0xc8a858;
+  const g = gable(b, w, d, H, a, roofCol, T === 'tropen' ? 3 : T === 'dschungel' ? 3.5 : 2, T === 'russland');
   gableEnds(b, w, d, H, g.rise, T === 'russland' ? dk : color);
   if (T === 'russland') { b.box(w / 4, H, -d / 6, 2.4, g.rise + 4, 2.4, 0x7a6a62); b.box(w / 4, H + g.rise + 4, -d / 6, 2.8, 0.6, 2.8, 0xf2f6fa); }
   if (T === 'tropen') b.box(0, H + g.rise - 0.4, 0, w + 6, 1, 1.6, darker(0xc8a858, 0.8));
+  if (T === 'dschungel') { b.box(0, H + g.rise - 0.6, 0, w + 7, 1.4, 2, darker(roofCol, 0.75)); for (let x = -w / 2; x <= w / 2; x += 3) b.box(x, H - 1.2, d / 2 + 3.3, 0.5, 1.4, 0.4, darker(roofCol, 0.7)); }
   if (o.awning) b.box(0, 9, d / 2 + 2, w - 2, 0.5, 4, o.awning, 'm', { tilt: -0.2 });
 }
 export function palm(b, h = 22, seed = 1) {
@@ -431,6 +437,22 @@ export function jungleTree(b, h = 34, seed = 1) {
   for (const [x, y, z, w, hh, d] of [[0, h * 0.72, 0, 15, 4, 14], [-4, h * 0.82, 3, 9, 3.5, 9], [4, h * 0.85, -3, 9, 3.5, 8], [0, h * 0.95, 0, 8, 3, 8]]) b.box(x, y, z, w, hh, d, g[Math.floor(R(seed, x + y) * 3)]);
   for (let i = 0; i < 3; i++) b.box(-6 + i * 6, h * 0.45, 5 - i * 4, 0.4, h * 0.27, 0.4, 0x3a7a2a);
   if (R(seed, 7) > 0.5) b.box(5, h * 0.7, 4, 1.4, 1.4, 1.4, 0xe84a3a);
+}
+/** Kapokbaum: Urwaldriese mit Brettwurzeln und Schirmkrone, Lianen und Bromelien */
+export function kapok(b, h = 60, seed = 1) {
+  b.box(0, 0, 0, 3.6, h * 0.78, 3.6, 0x8a7a62);
+  for (const a of [0.3, 1.9, 3.4, 5]) { b.box(Math.sin(a) * 2.6, 0, Math.cos(a) * 2.6, 1, 6, 3.6, 0x8a7a62, 'm', { yaw: a }); b.box(Math.sin(a) * 4, 0, Math.cos(a) * 4, 0.8, 2.6, 2.4, 0x7a6a52, 'm', { yaw: a }); }
+  for (const a of [0.8, 2.9, 4.6]) b.box(Math.sin(a) * 4, h * 0.62, Math.cos(a) * 4, 1, 1, 9, 0x7a6a52, 'm', { yaw: a, tilt: -0.5 });
+  const g = [0x1f7a2a, 0x2a8a30, 0x18682a, 0x34983a];
+  for (const [x, y, z, w, hh, d] of [[0, h * 0.78, 0, 26, 4, 24], [-7, h * 0.86, 4, 14, 4, 13], [7, h * 0.88, -4, 15, 4, 12], [0, h * 0.94, 0, 12, 3.4, 12], [5, h * 0.8, 8, 10, 3, 8]]) b.box(x, y, z, w, hh, d, g[Math.floor(R(seed, x + y) * 4)]);
+  for (let i = 0; i < 6; i++) { const a = i * 1.1 + seed, r = 8 + (i % 3) * 3; b.box(Math.sin(a) * r, h * 0.42, Math.cos(a) * r, 0.35, h * 0.36, 0.35, 0x2f6a24); }
+  for (let i = 0; i < 3; i++) b.box(Math.sin(i * 2.1) * 2.1, h * (0.3 + i * 0.15), Math.cos(i * 2.1) * 2.1, 1.6, 1.2, 1.6, [0xe84a7a, 0xf0a030, 0xd8302a][i]);
+}
+/** Bananenstaude */
+export function banana(b, seed = 1) {
+  b.box(0, 0, 0, 0.9, 7, 0.9, 0x6a8a3a);
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + seed; b.box(Math.sin(a) * 2.2, 6.4, Math.cos(a) * 2.2, 1.6, 0.3, 5.4, [0x4aa040, 0x5ab04a][i % 2], 'm', { tilt: -0.45, yaw: a }); }
+  if (R(seed, 3) > 0.4) { b.box(0.7, 4.6, 0.3, 1, 1.6, 1, 0x9ab83a); b.box(0.9, 3.8, 0.4, 0.4, 0.8, 0.4, 0x7a2a4a); }
 }
 /** Großer Farn (Tropen-Unterholz) */
 export function fern(b, seed = 1) {

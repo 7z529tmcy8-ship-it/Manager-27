@@ -61,7 +61,7 @@ export function buildWorld(mats, scene) {
 
   // Tiefsee bis zum Horizont
   { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: 0x187a9c, roughness: 0.25, metalness: 0.05 }));
-    deep.rotation.x = -Math.PI / 2; deep.position.set(0, SEA - 0.03, 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
+    deep.rotation.x = -Math.PI / 2; deep.position.set(0, SEA - 0.14, 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
   // Hinterland jenseits des Kartenrands (flach, im Dunst)
   for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + 110) / 2, 2000, HALF + 110], [HALF + 1000, (-HALF + 110) / 2, 2000, HALF + 110]]) {
     const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: THEME_FAR[THEME] ?? 0x7da84a, roughness: 1 }));
@@ -211,11 +211,12 @@ export function buildWorld(mats, scene) {
 
   // ---------- Vegetation ----------
   let trees = 0;
+  const canopy = [];   // Baumkronen im Dschungel (für Affen und Vögel)
   for (const g of OLIVE_GROVES) {
     for (let x = g.x - g.w / 2 + 3; x < g.x + g.w / 2; x += 6) for (let z = g.z - g.d / 2 + 3; z < g.z + g.d / 2; z += 6) {
       const jx = x + (rnd(x, z) - 0.5) * 1.5, jz = z + (rnd(z, x) - 0.5) * 1.5;
       if (!free(jx, jz, 1)) continue;
-      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste' || THEME === 'atoll') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else if (THEME === 'lagune') M.cypress(b, 26 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else if (THEME === 'russland') { if (rnd(jx, jz) > 0.4) M.spruce(b, 22 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.birch(b, 22, rnd(jx, z) * 99); } else if (THEME === 'tropen') M.jungleTree(b, 28 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
+      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste' || THEME === 'atoll') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else if (THEME === 'lagune') M.cypress(b, 26 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else if (THEME === 'russland') { if (rnd(jx, jz) > 0.4) M.spruce(b, 22 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.birch(b, 22, rnd(jx, z) * 99); } else if (THEME === 'tropen' || THEME === 'dschungel') M.jungleTree(b, 28 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
     }
   }
   for (const g of GREEN_FIELDS) {
@@ -251,6 +252,16 @@ export function buildWorld(mats, scene) {
       const forest = Math.max(0, fbm(jx / 40, jz / 40));
       if (r < 0.1 + forest * 0.55) { b.at(jx, y, jz, rot); if (rnd(jz, 5) > 0.35) M.spruce(b, 20 + Math.floor(rnd(jx, 2) * 14), r * 99); else M.birch(b, 20 + Math.floor(rnd(jx, 2) * 8), r * 99); trees++; }
       else if (y > 6 && r < 0.75 && r > 0.68) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
+      continue;
+    }
+    if (THEME === 'dschungel') {
+      // Regenwald: dicht, Urwaldriesen, Unterholz; am Flussufer Bananen und Mangroven-artige Büsche
+      const rain = 0.46 + Math.max(0, fbm(jx / 34, jz / 34)) * 0.36, BIG = VOX * 1.45;
+      if (y > 18) { if (r < 0.3) { b.at(jx, y, jz, rot, BIG); M.jungleTree(b, 20 + Math.floor(rnd(jx, 2) * 8), r * 99); trees++; } else if (r < 0.4) { b.at(jx, y, jz, rot); M.fern(b, r * 9); } continue; }
+      if (r < 0.035) { const kh = 68 + Math.floor(rnd(jz, 4) * 24); b.at(jx, y, jz, rot); M.kapok(b, kh, r * 99); trees++; canopy.push({ x: jx, z: jz, top: y + kh * 0.97 * VOX, big: true }); }
+      else if (dr < 9 && r < 0.4) { b.at(jx, y, jz, rot); if (r < 0.2) M.banana(b, r * 77); else M.mangrove(b, r * 99); trees++; }
+      else if (r < rain) { const th = 26 + Math.floor(rnd(jz, 3) * 16); b.at(jx, y, jz, rot, BIG); M.jungleTree(b, th, r * 99); trees++; if (r < 0.16) canopy.push({ x: jx, z: jz, top: y + (th * 0.95 + 3) * BIG }); }
+      else if (r < rain + 0.18) { b.at(jx, y, jz, rot); if (r < rain + 0.08) M.fern(b, r * 9); else if (r < rain + 0.13) M.banana(b, r * 77); else M.bush(b, r * 77); }
       continue;
     }
     if (THEME === 'tropen') {
@@ -296,7 +307,7 @@ export function buildWorld(mats, scene) {
     if (w) return SEA;
     return tileTop(x, z);
   }
-  return { root, pickables, propertySpots, harborBoats, ground, waterMat, houses, sea: SEA };
+  return { root, pickables, propertySpots, harborBoats, ground, waterMat, houses, sea: SEA, canopy };
 }
 
 function makeWaterMaterial() {

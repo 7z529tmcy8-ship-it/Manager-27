@@ -374,6 +374,7 @@ export const WORLDS = [
   { id: 'russland', name: 'Russland – Taiga', theme: 'russland', cap: 13, cost: 7e7, town: 'Beresowka', text: 'Schnee, Birkenwälder und Holzhäuser. Fast alles lässt sich ausbauen.' },
   { id: 'tropen', name: 'Tropen-Insel', theme: 'tropen', cap: 15, cost: 2e8, town: 'Isla Verde', text: 'Dschungel, Vulkan und türkises Meer. Alle bisherigen Stufen voll ausbaubar.' },
   { id: 'atoll', name: 'Karibik-Atoll', theme: 'atoll', cap: 20, cost: 3.5e8, town: 'Coral Cay', text: 'Inseln in einer türkisen Lagune, verbunden durch Hängebrücken, Fähren und Wasserflugzeuge. Gebäude bis Stufe 20.' },
+  { id: 'dschungel', name: 'Amazonas-Dschungel', theme: 'dschungel', cap: 20, cost: 6e8, town: 'Puerto Selva', text: 'Dichter Regenwald an einem riesigen braunen Fluss, Wasserfall vom Tafelberg, Papageien und Affen in den Baumkronen, schwüle Regenschauer.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 /** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */
@@ -386,7 +387,7 @@ export const RIVALS = [
 export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : (s.world === 3 ? 1 : 2)];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
-export const worldFor = (len, lvl) => (lvl > len ? WORLDS.length - 1 : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
+export const worldFor = (len, lvl) => (lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
 export const worldLabel = (w) => `Welt ${w + 1}: ${WORLDS[w].name}`;
 
 // ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------

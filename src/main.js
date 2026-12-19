@@ -9,6 +9,7 @@ import { PLACES, HALF, setTheme, THEME, THEME_SKY, themeColorMap } from './world
 import { setTreeTheme } from './world/models.js';
 import { setColorMap } from './world/voxel.js';
 import { createAtollTraffic } from './world/atoll.js';
+import { createJungleLife } from './world/jungle.js';
 import { createUI } from './ui/ui.js';
 import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
@@ -78,10 +79,12 @@ const mats = makeMaterials();
 const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
 
 // ---------- Welt ----------
-if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0 }[THEME]); scene.background.copy(DAY.sky); }
+if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0, dschungel: 0x3a6a2a }[THEME]); scene.background.copy(DAY.sky); }
 const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : null;
+const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
+const RAIN_SKY = new THREE.Color(0x8a9a94);
 const lab3d = createLab3d(mats);
 let labView = false;
 const life = createLife(mats, scene, world);
@@ -159,6 +162,7 @@ function updateCamera(dt) {
   if (photo.on) camera.position.y = Math.max(camera.position.y, world.ground(camera.position.x, camera.position.z) + 1.2);
   camera.lookAt(cam.x, y + (photo.on ? photo.lift : 0), cam.z);
   scene.fog.near = 120 + cam.dist * 1.2; scene.fog.far = 360 + cam.dist * 2.2;
+  if (THEME === 'dschungel') { scene.fog.near *= 0.75; scene.fog.far *= 0.85; }
   // Schatten folgt dem Blickpunkt
   const span = Math.min(150, 40 + cam.dist * 0.7);
   const sc = sun.shadow.camera;
@@ -440,6 +444,7 @@ function step(now) {
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
   applyDayNight(hourNow);
+  if (jungle) { const rn = jungle.update(dt, now / 1000, s.day, hourNow, cam, camera); if (rn > 0.01) { hemi.intensity *= 1 - 0.25 * rn; sun.intensity *= 1 - 0.55 * rn; scene.background.lerp(RAIN_SKY, 0.4 * rn); scene.fog.color.copy(scene.background); } }
   if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, document.getElementById('topbar').offsetHeight + 46, document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0); renderer.render(lab3d.scene, lab3d.camera); }
   else if (photo.shoot) { photo.shoot = false; shootPhoto(); }
   else renderer.render(scene, camera);

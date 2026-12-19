@@ -4,10 +4,12 @@
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
 export function setTheme(t) {
-  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll'].includes(t) ? t : 'gruen';
+  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel'].includes(t) ? t : 'gruen';
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
   // Welt 6: Hängebrücke vom Hafenort hinaus zur Hafeninsel
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
+  // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
+  if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1); }
 }
 // Frachthafen (nur Atoll): flache Insel in der Südost-Ecke außerhalb des Riffs, Kai im Süden
 export const PORT = { x0: 186, z0: 186, x1: 270, z1: 240, y: 2, berth: { x: 233, z: 250 }, berth2: { x: 172, z: 252 } };
@@ -25,6 +27,9 @@ const PALETTES = {
   atoll: { grass: 0x5cc24a, redGrass: 0x6ab84a, olive: 0x3a9a40, field: [0x48b034, 0x50b838, 0x58be3c, 0x60c440, 0x68ca44], redSoil: 0x8a5a38, plaza: 0xe8dcc0,
     sand: [0xfaf3dc, 0xf4ecd0], coastSand: 0xeee2c0, dirt: [0xd8c8a0, 0xd0c098], mud: 0xc8b088, ocean: 0x0f7fb8, shallow: 0x3fe0d0, river: 0x3fe0d0,
     adobe: [0xf28c8c, 0x8cd2e8, 0xf6d860, 0x9ce0a8, 0xf4b07a, 0xffffff] },
+  dschungel: { grass: 0x2f8a2e, redGrass: 0x3a7a2a, olive: 0x1f6a26, field: [0x3a9a2a, 0x42a02e, 0x4aa632, 0x36922a, 0x52aa36], redSoil: 0x5a3a22, plaza: 0xb8a47a,
+    sand: [0xc8a878, 0xc0a070], coastSand: 0xa88a5a, dirt: [0x8a5a34, 0x82542f], mud: 0x6a4428, ocean: 0x3a6a5a, shallow: 0x8a7a4a, river: 0x8a6a3a,
+    adobe: [0xc89a68, 0xa8d0a0, 0xe8c070, 0x88b8c8, 0xd88a6a, 0xe8dcc0] },
   tropen: { grass: 0x4ab83a, redGrass: 0x5aa83a, olive: 0x2a8a3a, field: [0x3faa2e, 0x47b033, 0x4fb836, 0x57bc3a, 0x5fc23e], redSoil: 0x7a4a2a, plaza: 0xe8d8b8,
     sand: [0xf6ecc8, 0xf8f0d0], coastSand: 0xe8d8a8, dirt: [0xa86a3c, 0xa06236], mud: 0x7a5234, ocean: 0x10a0c0, shallow: 0x40e0d0, river: 0x30b0b0,
     adobe: [0xf4e4c4, 0xe8a868, 0x88c8b8, 0xf0d070, 0xe89090, 0xd8e8f0] },
@@ -37,8 +42,8 @@ export function themeColorMap(t) {
   return m;
 }
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
-export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8 };
-export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8 };
+export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8 };
+export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26 };
 export const TILE = 2;            // Meter pro Bodenkachel
 export const N = 280;             // Kacheln je Seite → 560 m
 export const HALF = (N * TILE) / 2;
@@ -59,7 +64,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- Großformen ----------
 export const coastZ = (x) => 118 + 10 * Math.sin(x / 45) + 6 * Math.sin(x / 19 + 1) - 22 * Math.exp(-(((x - 100) / 28) ** 2));
 export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 0.5);
-export const riverHalf = (z) => 3.6 + Math.max(0, z + 60) / 180 * 2.6;
+export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME === 'dschungel' ? 2.8 : 1);   // Dschungel: breiter Amazonas
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
 import { LAND, LAND_ORDER, PLOTS, RES, CLUB } from '../sim/data.js';
@@ -184,19 +189,21 @@ export function heightAt(x, z) {
   h += 4 * Math.exp(-((x + 160) ** 2 + (z - 10) ** 2) / (2 * 28 * 28));
   h += 3 * Math.exp(-((x - 150) ** 2 + (z + 20) ** 2) / (2 * 26 * 26));
   // Rif-Gebirge im Norden: einzelne Gipfel hinter den Hügeln
-  for (const [px, pz, ph, pr] of [[-150, -235, 16, 42], [-30, -255, 20, 50], [110, -230, 14, 40], [230, -180, 10, 36], [-240, -150, 11, 38]]) h += ph * Math.exp(-((x - px) ** 2 + (z - pz) ** 2) / (2 * pr * pr));
+  if (THEME !== 'dschungel') for (const [px, pz, ph, pr] of [[-150, -235, 16, 42], [-30, -255, 20, 50], [110, -230, 14, 40], [230, -180, 10, 36], [-240, -150, 11, 38]]) h += ph * Math.exp(-((x - px) ** 2 + (z - pz) ** 2) / (2 * pr * pr));
   h += 4 * Math.max(0, fbm(x / 34, z / 34, 2)) * Math.min(1, Math.max(0, -z - 150) / 60);
   if (THEME === 'lagune') h = 1.2 + (h - 1.2) * 0.45;
   if (THEME === 'tropen') h += 26 * Math.exp(-((x + 30) ** 2 + (z + 235) ** 2) / (2 * 34 * 34));
   // Wüste: Dünen abseits von Fluss und Küste
   if (THEME === 'wueste') { const dr = Math.abs(x - riverX(z)) - riverHalf(z), dc = coastZ(x) - z; const w = smooth(14, 40, dr) * smooth(25, 60, dc); h += w * (1.6 * Math.abs(Math.sin(x / 13 + fbm(x / 40, z / 40) * 3)) + 1.2 * Math.max(0, fbm(x / 28, z / 28, 2))); }
+  // Dschungel: flacher Regenwald, im Norden ein Tafelberg, von dem der Fluss als Wasserfall stürzt
+  if (THEME === 'dschungel') { h = 1.4 + (h - 1.4) * 0.35 + 1.2 * Math.max(0, fbm(x / 22, z / 22, 2)); const tep = tepuiMask(x, z); if (tep > 0) h = lerp(h, TEPUI.y, tep); }
   // Zum Kartenrand hin sanft auslaufen
   const edge = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 40);
-  if (edge > 0) h = lerp(h, 1.5, Math.min(1, edge / 36));
+  if (edge > 0 && !(THEME === 'dschungel' && tepuiMask(x, z) > 0.5)) h = lerp(h, 1.5, Math.min(1, edge / 36));
   const d = coastZ(x) - z;
   h = lerp(0.5, h, smooth(4, 48, d));
   const dr = Math.abs(x - riverX(z));
-  h = lerp(0.5, h, smooth(riverHalf(z) + 1, riverHalf(z) + 14, dr));
+  if (!(THEME === 'dschungel' && z < -188)) h = lerp(0.5, h, smooth(riverHalf(z) + 1, riverHalf(z) + 14, dr));
   for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) {
     const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1);
     const w = 1 - smooth(0, fe, Math.hypot(ex, ez));
@@ -205,6 +212,13 @@ export function heightAt(x, z) {
   return Math.max(0.5, Math.round(h * 2) / 2);
 }
 
+/** Tafelberg im Dschungel (Norden), Kante direkt am Flussanfang */
+export const TEPUI = { x0: -70, x1: 95, z0: -262, z1: -189, y: 20 };
+function tepuiMask(x, z) {
+  const ex = Math.max(TEPUI.x0 - x, 0, x - TEPUI.x1), ez = Math.max(TEPUI.z0 - z, 0, z - TEPUI.z1);
+  const d = Math.hypot(ex, ez) - Math.max(0, fbm(x / 18, z / 18, 2)) * 6;
+  return 1 - smooth(0, 3.5, d);
+}
 export const inRect = (x, z, r, pad = 0) => x > r.x - r.w / 2 - pad && x < r.x + r.w / 2 + pad && z > r.z - r.d / 2 - pad && z < r.z + r.d / 2 + pad;
 export const inFarm = (x, z, pad = 0) => x > FARM.x0 - pad && x < FARM.x1 + pad && z > FARM.z0 - pad && z < FARM.z1 + pad;
 
@@ -258,6 +272,7 @@ export function groundColor(x, z, h) {
   const dr = Math.abs(x - riverX(z));
   if (dr < riverHalf(z) + 2.5) return C.coastSand;
   const n = fbm(x / 26, z / 26, 2);
+  if (THEME === 'dschungel' && h > 6) return h < TEPUI.y - 0.5 ? (rnd(Math.floor(x / 2), Math.floor(z / 2)) < 0.5 ? 0x7a6a58 : 0x6a5a4a) : n > 0.1 ? 0x3a8a3a : n < -0.2 ? 0x8a7a62 : 0x4a9a42;
   if (h > 7 && n < 0.05) return C.redSoil;
   if (n > 0.28) return C.olive;
   if (n < -0.3) return C.redGrass;

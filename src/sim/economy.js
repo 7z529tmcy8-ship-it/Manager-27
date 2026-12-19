@@ -218,7 +218,7 @@ export function buildFleet(s) {
 export const portDay = (s) => { const L = PORT_LEVELS[(s.port?.level ?? 0) - 1]; return !!L && s.day % L.every === 0; };
 export function buildPort(s) {
   const p = (s.port ??= { level: 0, trips: 0, kg: 0, dh: 0 }), next = PORT_LEVELS[p.level];
-  if ((s.world ?? 0) < PORT_WORLD) return { ok: false, why: 'Den Frachthafen gibt es erst im Karibik-Atoll (Welt 6).' };
+  if ((s.world ?? 0) !== PORT_WORLD) return { ok: false, why: 'Den Frachthafen gibt es nur im Karibik-Atoll (Welt 6).' };
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau'); p.level++;

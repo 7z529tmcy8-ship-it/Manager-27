@@ -453,7 +453,7 @@ test('Welten: Stufen-Grenzen, Weiterziehen mit Startgeld', async () => {
   assert.equal(n.archive.length, 1);
   n.cash = 1e9; for (let i = 0; i < 9; i++) E.buyUpgrade(n, 'lager'); assert.equal(n.upgrades.lager, 7);
   assert.equal(E.buyResidenz(n).ok, true, 'Welt 2: Residenz geht');
-  n.world = 5; assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
+  n.world = D.WORLDS.length - 1; assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
 });
 
 test('Koka: erst ab Welt 3, auf normalen Feldern, eigene Mischungen, Koka-Tee im Shop', async () => {
@@ -573,4 +573,14 @@ test('Goldregen: nur per Rezept in Welt 6, immer mythisch, nie zufällig', async
   let got = 0;
   for (let i = 0; i < 8; i++) { s.lab.mixReady = 0; s.custom = []; const r = LAB.mixStrains(s, f.ids); assert.equal(r.junk, undefined); assert.equal(r.mutation, 'goldregen'); assert.equal(r.strain.rarity, 'mythisch'); assert.ok(r.strain.price >= 2.4); got++; }
   assert.equal(got, 8);
+});
+
+test('Welt 7 Dschungel: nach Karibik, Stufen über Basis bleiben „ab Welt 6“, kein Frachthafen', async () => {
+  const D = await import('../src/sim/data.js');
+  assert.equal(D.WORLDS[6].theme, 'dschungel'); assert.equal(D.WORLDS[6].cap, 20);
+  assert.equal(D.worldFor(15, 18), 5, 'Stufe 18 gibt es ab Welt 6');
+  const s = E.newGame(); s.world = 6; s.cash = 1e10;
+  assert.equal(E.buildPort(s).ok, false, 'Frachthafen nur im Atoll');
+  for (let i = 0; i < 20; i++) E.buyUpgrade(s, 'lager');
+  assert.ok(s.upgrades.lager >= 16, 'bis Stufe 20 ausbaubar');
 });
