@@ -76,8 +76,9 @@ export function buildWorld(mats, scene) {
   // ---------- Statische Objekte, nach Stücken gesammelt ----------
   const chunks = new Map();
   const smallChunks = new Map();
-  const smallOf = (x, z) => { const key = `${Math.floor((x + HALF) / 60)}:${Math.floor((z + HALF) / 60)}`; let b = smallChunks.get(key); if (!b) smallChunks.set(key, (b = new VB())); return b; };
-  const chunkOf = (x, z) => { const key = `${Math.floor((x + HALF) / 60)}:${Math.floor((z + HALF) / 60)}`; let b = chunks.get(key); if (!b) chunks.set(key, (b = new VB())); return b; };
+  const CK = THEME === 'mexiko' ? 100 : 60;   // Stadt: größere Stücke, weniger Zeichenaufrufe
+  const smallOf = (x, z) => { const key = `${Math.floor((x + HALF) / CK)}:${Math.floor((z + HALF) / CK)}`; let b = smallChunks.get(key); if (!b) smallChunks.set(key, (b = new VB())); return b; };
+  const chunkOf = (x, z) => { const key = `${Math.floor((x + HALF) / CK)}:${Math.floor((z + HALF) / CK)}`; let b = chunks.get(key); if (!b) chunks.set(key, (b = new VB())); return b; };
   const mark = (x, z, r) => { for (let j = ti(z - r); j <= ti(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) if (i >= 0 && j >= 0 && i < N && j < N) occ[j * N + i] = 1; };
   const free = (x, z, r) => { for (let j = ti(z - r); j <= ti(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) { if (i < 0 || j < 0 || i >= N || j >= N) return false; const k = j * N + i; if (occ[k] || W[k]) return false; } return true; };
   for (const p of PLAZAS) mark(p.x, p.z, Math.max(p.w, p.d) / 2);

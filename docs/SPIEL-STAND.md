@@ -85,7 +85,7 @@ Jede Welt hat eine **Stufen-Obergrenze** („Cap“). Man sieht dort nur Upgrade
 | 5 | Tropen-Insel | Isla Verde | 15 | 200 Mio | Dschungel, Vulkan, Kolonialhäuser |
 | 6 | Karibik-Atoll | Coral Cay | 20 | 350 Mio | Inseln mit Hängebrücken, Fähren, Wasserflugzeug; **Frachthafen**; Gebäude bis Stufe 20 |
 | 7 | Amazonas-Dschungel | Puerto Selva | 20 | 600 Mio | breiter brauner Fluss, Tafelberg mit Wasserfall, Regenwald, Flussboote, Tiere, Regenschauer |
-| 8 | Mexiko – San Delgado | San Delgado | 25 | 1,2 Mrd | dichte Stadt im Raster: Zentrum mit Kirche, Hangviertel aus Backstein, Industrie, Strandpromenade, Villen am Berg, Autobahn mit Tunnel. Felder sind Dachgärten auf Häusern, Nachbarblocks kaufbar. Keine Residenz/Club/Marina (dafür später Hacienda del Sol) |
+| 8 | Mexiko – San Delgado | San Delgado | 25 | 1,2 Mrd | dichte Stadt im Raster: Zentrum mit Kirche, Hangviertel aus Backstein, Industrie, Strandpromenade, Villen am Berg, Autobahn mit Tunnel. Felder sind Dachgärten auf Häusern, Nachbarblocks kaufbar. Keine Residenz/Club/Marina (dafür später Hacienda del Sol). Hofgebäude in Stadtform, Hauptgebäude bis Stufe 25 (nur hier), Seilbahn mit 3 Stationen und 14 Gondeln, Stadtverkehr mit Ampeln, Fußgänger, Hunde, Fußball, Autobahnverkehr, Flugzeug |
 
 Ziel-Spielzeit: etwa **1–2 Stunden pro Welt bei 4×**, mit gut ausgebauter Farm.
 

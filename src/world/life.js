@@ -4,7 +4,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
-import { ROADS, FARM, PLACES, coastZ } from './map.js';
+import { ROADS, FARM, PLACES, coastZ, THEME } from './map.js';
 import { fieldRects, loadout, PLOTS, PLOT_TYPES } from '../sim/data.js';
 import { SPOTS } from './farm.js';
 
@@ -197,7 +197,7 @@ export function createLife(mats, scene, world) {
     vehicle((b) => M.pickup(b, 0xe8e4da), [...ROADS[0].p, ...ROADS[1].p], 8),
     vehicle((b) => M.truck(b, 0xd8a040), [...ROADS[6].p], 6.5),
     vehicle((b) => M.pickup(b, 0x3a6ab0), [...ROADS[2].p], 7),
-    vehicle((b) => M.donkeyCart(b), [...ROADS[4].p].reverse(), 1.6),
+    vehicle((b) => (THEME === 'mexiko' ? M.pickup(b, 0x58a99e) : M.donkeyCart(b)), [...ROADS[4].p].reverse(), THEME === 'mexiko' ? 7 : 1.6),
     vehicle((b) => M.pickup(b, 0xb8392b), [...ROADS[3].p].reverse(), 9),
     vehicle((b) => M.truck(b, 0x3a7a8a, 0xe8e4da), [[100, 70], ...ROADS[1].p.slice().reverse(), ...ROADS[4].p.slice(0, 1)], 6),
   ];

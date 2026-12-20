@@ -10,6 +10,7 @@ import { setTreeTheme } from './world/models.js';
 import { setColorMap } from './world/voxel.js';
 import { createAtollTraffic } from './world/atoll.js';
 import { createJungleLife } from './world/jungle.js';
+import { createCityLife } from './world/citylife.js';
 import { createUI } from './ui/ui.js';
 import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
@@ -84,6 +85,7 @@ const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : null;
 const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
+const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);
 const lab3d = createLab3d(mats);
 let labView = false;
@@ -446,6 +448,7 @@ function step(now) {
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
   applyDayNight(hourNow);
+  if (cityLife) cityLife.update(dt, now / 1000, hourNow, cam);
   if (jungle) { const rn = jungle.update(dt, now / 1000, s.day, hourNow, cam, camera); if (rn > 0.01) { hemi.intensity *= 1 - 0.25 * rn; sun.intensity *= 1 - 0.55 * rn; scene.background.lerp(RAIN_SKY, 0.4 * rn); scene.fog.color.copy(scene.background); } }
   if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, document.getElementById('topbar').offsetHeight + 46, document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0); renderer.render(lab3d.scene, lab3d.camera); }
   else if (photo.shoot) { photo.shoot = false; shootPhoto(); }

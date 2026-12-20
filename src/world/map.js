@@ -12,6 +12,7 @@ export function setTheme(t) {
     for (const k of ['hof', ...LAND_ORDER]) LAND[k].rects.forEach((r, i) => { r.ground = r.ground ?? r.y; r.y = roofOf({ ...r, y: r.ground }, i); });
     for (const r of ALL_RECTS) { const src = LAND[r.parcel].rects[+r.key.split(':')[1]]; r.ground = src.ground; r.y = src.y; }
     delete PADS.club; delete PADS.residenz;
+    const north = ROADS.find((r) => r.p.at(-1)[1] === -182); if (north) north.p = north.p.filter(([, z]) => z > -140);   // keine Schotterstraße den Hang hinauf zur Autobahn
   }
   // Welt 6: Hängebrücke vom Hafenort hinaus zur Hafeninsel
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
@@ -352,7 +353,8 @@ export function groundColor(x, z, h) {
 const MX = { asphalt: [0x48494b, 0x4c4d4f], walk: [0x99978c, 0xa3a196], tile: [0xc46b45, 0xbc6440], earth: [0xb77b4c, 0xae7346], dry: 0xc89a62, olive: 0x84934a, rock: 0xa8684a, yard: [0xc98a62, 0xc2835c], pave: [0xc9ae86, 0xc2a67e] };
 function mexColor(x, z, h) {
   const ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1, n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;
-  if (onHighway(x, z)) return Math.abs(z - CITY.hwZ) < 0.7 ? 0xe8e2d0 : MX.asphalt[ck];
+  if (onHighway(x, z) && Math.abs(h - hwY(x)) < 1) return Math.abs(z - CITY.hwZ) < 0.7 ? 0xe8e2d0 : MX.asphalt[ck];
+  if (onHighway(x, z)) return MX.rock;
   if (roadAt(x, z)) return MX.asphalt[ck];
   const d = coastZ(x) - z + (rnd(Math.floor(x / 2), Math.floor(z / 2) * 5) - 0.5) * 3;
   if (d < 9) return C.sand[ck];
