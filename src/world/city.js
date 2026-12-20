@@ -229,8 +229,8 @@ export function buildCity(ctx) {
   for (let x = -HALF + 2; x < HALF - 2; x += 2) {
     const yh = highwayY(x), zc = CITY.hwZ, b = chunkOf(x, zc);
     const ground = tileTop(x, zc);
-    if (ground > yh + 4) {   // im Berg: Tunnel – Portal an den Übergängen
-      const prev = tileTop(x - 2, zc) <= highwayY(x - 2) + 4, next = tileTop(x + 2, zc) <= highwayY(x + 2) + 4;
+    if (ground > yh + 12) {   // im Berg: Tunnel – Portal an den Übergängen
+      const prev = tileTop(x - 2, zc) <= highwayY(x - 2) + 12, next = tileTop(x + 2, zc) <= highwayY(x + 2) + 12;
       if (prev || next) { b.boxM(x, yh, zc - CITY.hwW / 2 - 0.8, 2.4, 7, 1.6, 0x99978c); b.boxM(x, yh, zc + CITY.hwW / 2 + 0.8, 2.4, 7, 1.6, 0x99978c); b.boxM(x, yh + 5.6, zc, 2.4, 1.8, CITY.hwW + 3, 0x99978c); b.boxM(x + (prev ? -1.25 : 1.25), yh, zc, 0.12, 5.6, CITY.hwW, 0x1a1a1c); }
       continue;
     }

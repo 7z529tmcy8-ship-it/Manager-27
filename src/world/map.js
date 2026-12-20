@@ -224,7 +224,7 @@ export function heightAt(x, z) {
     h = 1.5 + (h - 1.4) * 0.8;
     if (z < -40 && x > -40 && x < 170) h += Math.min(6, (-40 - z) / 140 * 6);        // Hangviertel steiler
     if (x < -150 && z < -100) h += 4 * Math.max(0, fbm(x / 30, z / 30, 2));              // Felsen am Stadtrand
-    if (onHighway(x, z) && h < hwY(x) + 6) h = hwY(x);
+    if (onHighway(x, z) && h < hwY(x) + 14) h = hwY(x);
     else if (Math.abs(z - CITY.hwZ) < CITY.hwW / 2 + 6) h = lerp(h, hwY(x), 1 - smooth(CITY.hwW / 2, CITY.hwW / 2 + 6, Math.abs(z - CITY.hwZ)));
     else if (isCity(x, z)) { const c = cityCell(x, z); if (!c.street) { const hc = natCityH(c.cx, c.cz); h = hc; } }
   }
