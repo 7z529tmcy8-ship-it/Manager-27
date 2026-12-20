@@ -387,6 +387,7 @@ export const WORLDS = [
   { id: 'tropen', name: 'Tropen-Insel', theme: 'tropen', cap: 15, cost: 2e8, town: 'Isla Verde', text: 'Dschungel, Vulkan und türkises Meer. Alle bisherigen Stufen voll ausbaubar.' },
   { id: 'atoll', name: 'Karibik-Atoll', theme: 'atoll', cap: 20, cost: 3.5e8, town: 'Coral Cay', text: 'Inseln in einer türkisen Lagune, verbunden durch Hängebrücken, Fähren und Wasserflugzeuge. Gebäude bis Stufe 20.' },
   { id: 'dschungel', name: 'Amazonas-Dschungel', theme: 'dschungel', cap: 20, cost: 6e8, town: 'Puerto Selva', text: 'Dichter Regenwald an einem riesigen braunen Fluss, Wasserfall vom Tafelberg, Papageien und Affen in den Baumkronen, schwüle Regenschauer.' },
+  { id: 'mexiko', name: 'Mexiko – San Delgado', theme: 'mexiko', cap: 25, cost: 1.2e9, town: 'San Delgado', text: 'Eine bunte Küstenstadt am Hang: enge Gassen, Flachdächer, Strandpromenade und Villen am Berg. Dein Anbau wandert auf die Dächer – kaufe Nachbarhäuser und ganze Blocks.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 /** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */
@@ -395,8 +396,11 @@ export const RIVALS = [
   { family: 'El Mansouri', leader: 'Driss El Mansouri', first: 'Driss', place: 'Gut El Mansouri', acc: 'das Gut El Mansouri', men: 'Männer von El Mansouri' },
   { family: 'die Göttings', leader: 'Viktor Götting', first: 'Viktor', place: 'Hof Götting', acc: 'den Hof Götting', men: 'Leute der Göttings' },
   { family: 'Familie Ayri', leader: 'Samir Ayri', first: 'Samir', place: 'Anwesen Ayri', acc: 'das Anwesen Ayri', men: 'Männer der Familie Ayri' },
+  { family: 'die Varelas', leader: 'Ramón Varela', first: 'Ramón', place: 'Villa Varela', acc: 'die Villa Varela', men: 'Leute der Varelas' },
 ];
-export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : (s.world === 3 ? 1 : 2)];
+/** Welt 8 (Index 7): Stadtwelt San Delgado – keine Residenz, kein Club, keine Marina */
+export const MEX_WORLD = 7;
+export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world >= 7 ? 3 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
 export const worldFor = (len, lvl) => (lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));

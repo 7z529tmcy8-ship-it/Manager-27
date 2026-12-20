@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -83,6 +83,8 @@ export function gate(s, len, lvl) {
   if (lvl <= allowedLevel(s, len)) return null;
   return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
 }
+/** In San Delgado (Welt 8) gibt es keine Residenz, keinen Club und keine Marina */
+export const notInCity = (s, what) => ((s.world ?? 0) === MEX_WORLD ? { ok: false, why: `${what} gibt es in San Delgado nicht.` } : null);
 export function needWorld(s, w) { return (s.world ?? 0) >= w ? null : { ok: false, locked: true, why: `Erst in ${worldLabel(w)}.` }; }
 /** In die nächste Welt ziehen: kostet viel Geld, neue Farm mit 10 % vom Vermögen als Startgeld */
 export function advanceWorld(s) {
@@ -139,7 +141,7 @@ const resOf = (s) => (s.res ??= { owned: false, style: 'palast', parts: [], cars
 export function buyResidenz(s) {
   const r = resOf(s);
   if (r.owned) return { ok: false };
-  { const g = needWorld(s, 1); if (g) return g; }
+  { const g = notInCity(s, 'Die Residenz') ?? needWorld(s, 1); if (g) return g; }
   if (freeCash(s) < RES.cost) return { ok: false, why: `Zu wenig freies Geld (${RES.cost.toLocaleString('de-DE')} DH).` };
   pay(s, RES.cost, 'kaeufe'); r.owned = true;
   note(s, 'Grundstück für deine Residenz gekauft – direkt am Meer.', 'good', 'luxus');
@@ -189,7 +191,7 @@ export const clubIncome = (s) => (s.club?.owned ? CLUB_LEVELS[s.club.level - 1].
 export function buildClub(s) {
   const c = clubOf(s), next = CLUB_LEVELS[c.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
-  { const g = needWorld(s, 1) ?? gate(s, CLUB_LEVELS.length, c.level + 1); if (g) return g; }
+  { const g = notInCity(s, 'Den Nachtclub') ?? needWorld(s, 1) ?? gate(s, CLUB_LEVELS.length, c.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); c.owned = true; c.level++;
   note(s, c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
@@ -198,7 +200,7 @@ export function buildClub(s) {
 export function buildMarina(s) {
   const m = (s.marina ??= { level: 0 }), next = MARINA_LEVELS[m.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
-  { const g = needWorld(s, 2) ?? gate(s, MARINA_LEVELS.length, m.level + 1); if (g) return g; }
+  { const g = notInCity(s, 'Die Marina') ?? needWorld(s, 2) ?? gate(s, MARINA_LEVELS.length, m.level + 1); if (g) return g; }
   if (!s.res?.owned) return { ok: false, why: 'Erst die Residenz am Meer kaufen.' };
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); m.level++;

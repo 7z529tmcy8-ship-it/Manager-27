@@ -85,6 +85,7 @@ Jede Welt hat eine **Stufen-Obergrenze** („Cap“). Man sieht dort nur Upgrade
 | 5 | Tropen-Insel | Isla Verde | 15 | 200 Mio | Dschungel, Vulkan, Kolonialhäuser |
 | 6 | Karibik-Atoll | Coral Cay | 20 | 350 Mio | Inseln mit Hängebrücken, Fähren, Wasserflugzeug; **Frachthafen**; Gebäude bis Stufe 20 |
 | 7 | Amazonas-Dschungel | Puerto Selva | 20 | 600 Mio | breiter brauner Fluss, Tafelberg mit Wasserfall, Regenwald, Flussboote, Tiere, Regenschauer |
+| 8 | Mexiko – San Delgado | San Delgado | 25 | 1,2 Mrd | dichte Stadt im Raster: Zentrum mit Kirche, Hangviertel aus Backstein, Industrie, Strandpromenade, Villen am Berg, Autobahn mit Tunnel. Felder sind Dachgärten auf Häusern, Nachbarblocks kaufbar. Keine Residenz/Club/Marina (dafür später Hacienda del Sol) |
 
 Ziel-Spielzeit: etwa **1–2 Stunden pro Welt bei 4×**, mit gut ausgebauter Farm.
 
@@ -213,7 +214,7 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
 - **Reine ES-Module + Three.js, kein Build-Schritt.** Läuft per statischem Server. Hosting auf Vercel (`node tools/build.mjs` kopiert in `dist/`).
 - **Simulation getrennt von Grafik**:
   - `src/sim/`: `data.js` (alle Zahlen und Inhalte), `economy.js` (Stundentakt, Kauf-Funktionen), `lab.js` (Kessel, Mutationen, Rezepte), `news.js` (Ereignisse), `shop.js`, `goals.js`, `save.js` (localStorage, je Welt ein Slot).
-  - `src/world/`: Voxel-Modelle (`voxel.js` Baukasten, `models.js`), Karte (`map.js`: Höhe, Wasser, Farben je Welt), `world.js` (Gelände, Häuser, Vegetation), `farm.js` (Felder, Pflanzen als InstancedMesh, Gebäude, Meilensteine), eigene Module für Residenz, Club, Marina, Schmuggel-Bucht, Frachthafen, Atoll-Verkehr, Dschungel-Leben.
+  - `src/world/`: Voxel-Modelle (`voxel.js` Baukasten, `models.js`), Karte (`map.js`: Höhe, Wasser, Farben je Welt), `world.js` (Gelände, Häuser, Vegetation), `farm.js` (Felder, Pflanzen als InstancedMesh, Gebäude, Meilensteine), eigene Module für Residenz, Club, Marina, Schmuggel-Bucht, Frachthafen, Atoll-Verkehr, Dschungel-Leben, Stadt San Delgado (`city.js`) und Dachgarten-Viertel (`barrio.js`).
   - `src/ui/`: `ui.js` (alle Menüs), `shopapp.js`, `kessel.js`, `raid.js`, `icons.js` (Voxel- und SVG-Icons).
 - **Neue Systeme** folgen dem Muster:
   1. Daten in `data.js`

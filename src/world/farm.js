@@ -10,6 +10,7 @@ import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
+import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS } from '../sim/data.js';
@@ -538,9 +539,10 @@ export function createFarm(mats, root) {
     const st = new VB();
 
     // Felder: Beete, Bewässerung, Gewächshäuser / freie Parzelle mit Schild / gepflügte Reserve
-    const rects = fieldRects(s);
+    const rects = fieldRects(s), MEX = THEME === 'mexiko', RENO = MEX ? renoLevel(s) : 0;
     rects.forEach((r, i) => {
       const b = new VB(), Yr = r.y;
+      if (MEX) roofHouse(b, r, RENO, i, { accent: BRAND_COLORS[s.brand?.col ?? 0] ?? 0xc0392b });
       if (i < s.fields.length) {
         for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.7) b.boxM(r.x, Yr, z, r.w - 1, 0.18, 1.1, 0x6a4428);
         for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(r.x + dx * (r.w / 2), Yr, r.z + dz * (r.d / 2), 0.25, 1.1, 0.25, 0x7a5a3a);
@@ -553,6 +555,13 @@ export function createFarm(mats, root) {
         else built.add(b.build(mats));
       }
     });
+    // San Delgado: Treppen hinauf und Brücken zwischen benachbarten Dächern
+    if (MEX) {
+      const b = new VB();
+      rects.forEach((r, i) => { if (i % 2 === 0) roofStairs(b, r, RENO); });
+      for (const [a, c] of neighbours(rects)) roofBridge(b, a, c, RENO);
+      if (!b.empty) built.add(b.build(mats));
+    }
     // Sprinkler auf offenen Feldern (nicht unter Folie, Glas oder Halle)
     if ((u.sprinkler ?? 0) > 0) {
       const open = rects.map((r, i) => ({ r, gh: i < s.fields.length ? s.fields[i].gh ?? 0 : -1 })).filter(({ gh }) => gh === 0 || gh >= 4).map(({ r, gh }) => ({ ...r, lift: gh >= 6 ? 1.05 : gh >= 5 ? 0.3 : 0 }));
@@ -615,6 +624,10 @@ export function createFarm(mats, root) {
     for (const k of LAND_ORDER) {
       if ((s.land ?? []).includes(k)) continue;
       const L = LAND[k], R0 = L.region, b = new VB();
+      if (THEME === 'mexiko') {   // ungekaufter Häuserblock: alte Backsteinhäuser mit Verkaufsbanner
+        L.rects.forEach((r, i) => { roofHouse(b, r, 0, i + 3, { ruin: true }); if (i === 0) saleBanner(b, r); });
+        pickGroup(b, { kind: 'land', id: k }); continue;
+      }
       for (let q = 0; q < 70; q++) {
         const x = R0.x0 + 2 + rnd(q, k.length * 7) * (R0.x1 - R0.x0 - 4), z = R0.z0 + 2 + rnd(k.length * 3, q * 1.7) * (R0.z1 - R0.z0 - 4), y = heightAt(x, z), r = rnd(x, z);
         b.at(x, y, z, r * 6);

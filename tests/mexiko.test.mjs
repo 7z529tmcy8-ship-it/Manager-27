@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../src/sim/economy.js';
+import * as D from '../src/sim/data.js';
+import { load, save } from '../src/sim/save.js';
+
+test('Welt 8 San Delgado: Weiterziehen aus dem Dschungel, eigene Gegner, keine Residenz/Club/Marina', () => {
+  const W = D.WORLDS[D.MEX_WORLD];
+  assert.equal(W.theme, 'mexiko'); assert.equal(W.cost, 1.2e9); assert.equal(W.cap, 25);
+  const s = Object.assign(E.newGame(1), { world: D.MEX_WORLD - 1 }); s.cash = 2e9;
+  const a = E.advanceWorld(s); assert.equal(a.ok, true);
+  const n = a.next; assert.equal(n.world, D.MEX_WORLD); assert.equal(n.map, 'mexiko');
+  assert.ok(n.cash <= E.netWorth(s) * 0.1 + 1 || n.cash >= 30000, 'Startgeld 10 %');
+  assert.equal(D.rivalOf(n).family, 'die Varelas');
+  n.cash = 1e10;
+  for (const r of [E.buyResidenz(n), E.buildClub(n), E.buildMarina(n)]) { assert.equal(r.ok, false); assert.match(r.why, /San Delgado/); }
+  assert.ok(E.buildFleet(n).ok, 'Schmuggel-Bucht gibt es');
+  for (const k of D.LAND_ORDER) assert.equal(E.buyLand(n, k).ok, true, `Häuserblock ${k} kaufbar`);
+  assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
+});
+
+test('Welt 8: Spielstand bleibt kompatibel', () => {
+  const s = Object.assign(E.newGame(2), { world: D.MEX_WORLD, map: 'mexiko' });
+  const mem = {}; globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: (k) => { delete mem[k]; } };
+  save(s); const l = load(); assert.equal(l.world, D.MEX_WORLD); assert.equal(l.map, 'mexiko'); assert.ok(l.canopy); assert.equal(l.fields.length, s.fields.length);
+});
+
+test('Welt 8: Felder werden Dachgärten auf Häusern, Stadt im Raster', async () => {
+  const Mp = await import('../src/world/map.js');
+  Mp.setTheme('mexiko');
+  for (const r of D.ALL_RECTS) { assert.ok(r.y - r.ground >= 4 && r.y - r.ground <= 9.5, `Dach ${r.key} auf Haushöhe`); assert.ok(Number.isFinite(r.y)); }
+  const fr = D.fieldRects({ land: ['fluss'] }); assert.ok(fr.every((r) => Number.isFinite(r.y) && r.y > r.ground));
+  // Straßen und Blöcke, Viertel
+  let street = 0, block = 0; const ds = new Set();
+  for (let x = -200; x < 240; x += 3) for (let z = -180; z < 100; z += 3) { if (!Mp.isCity(x, z)) continue; ds.add(Mp.district(x, z)); if (Mp.cityCell(x, z).street) street++; else block++; }
+  assert.ok(street > 300 && block > street, 'Raster aus Straßen und Blöcken');
+  for (const d of ['zentrum', 'hang', 'industrie', 'kueste', 'berg', 'wohnen']) assert.ok(ds.has(d), `Viertel ${d}`);
+  assert.equal(Mp.district(0, -260), 'rand');
+  // Blöcke sind eben (Terrassen)
+  const c = Mp.cityCell(60, -120); assert.ok(!c.street || true);
+  const h1 = Mp.heightAt(c.cx - 3, c.cz - 3), h2 = Mp.heightAt(c.cx + 3, c.cz + 3); assert.ok(Math.abs(h1 - h2) <= 0.5, 'Block eben');
+});

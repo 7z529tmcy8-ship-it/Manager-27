@@ -4,8 +4,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
+import { buildCity } from './city.js';
 import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity } from './map.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const BED = -1.4;          // Grund unter Wasser
@@ -190,8 +191,9 @@ export function buildWorld(mats, scene) {
     mark(46, 108, 9); houses.push({ x: 46, z: 108, r: 9 });
   }, 8, -8);
 
-  cluster(46, -26, 36, 28, 11, true, 3);
-  cluster(100, 74, 26, 14, 23, true, 2);
+  const MEX = THEME === 'mexiko';
+  let city = null;
+  if (!MEX) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }
 
   // Souk: Marktstände um den Platz
   const awn = [0xc0392b, 0x2f5fa8, 0xe8c04a, 0x3a8a5a, 0xd8584a, 0x8a4ab0];
@@ -264,17 +266,19 @@ export function buildWorld(mats, scene) {
   // Kisten und Netze am Hafen
   for (let i = 0; i < 12; i++) { const x = 80 + rnd(i, 3) * 40, z = coastZ(x) - 4 - rnd(i, 7) * 5; if (!free(x, z, 0.5)) continue; const b = chunkOf(x, z); b.at(x, tileTop(x, z), z, rnd(i, 1)); b.box(0, 0, 0, 3, 3, 3, i % 3 ? M.K.plank : 0x3a7a8a); if (i % 2) b.box(0, 3, 0, 3, 3, 3, 0x6a8a9a); }
 
+  // San Delgado: die ganze Stadt (nach Häfen, Dorfplatz und Immobilien, damit diese frei bleiben)
+  if (MEX) city = buildCity({ chunkOf, smallOf, free, mark, tileTop, houses });
   // ---------- Vegetation ----------
   let trees = 0;
   const canopy = [];   // Baumkronen im Dschungel (für Affen und Vögel)
-  for (const g of OLIVE_GROVES) {
+  if (!MEX) for (const g of OLIVE_GROVES) {
     for (let x = g.x - g.w / 2 + 3; x < g.x + g.w / 2; x += 6) for (let z = g.z - g.d / 2 + 3; z < g.z + g.d / 2; z += 6) {
       const jx = x + (rnd(x, z) - 0.5) * 1.5, jz = z + (rnd(z, x) - 0.5) * 1.5;
       if (!free(jx, jz, 1)) continue;
       const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste' || THEME === 'atoll') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else if (THEME === 'lagune') M.cypress(b, 26 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else if (THEME === 'russland') { if (rnd(jx, jz) > 0.4) M.spruce(b, 22 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.birch(b, 22, rnd(jx, z) * 99); } else if (THEME === 'tropen' || THEME === 'dschungel') M.jungleTree(b, 28 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
     }
   }
-  for (const g of GREEN_FIELDS) {
+  if (!MEX) for (const g of GREEN_FIELDS) {
     const b = chunkOf(g.x, g.z), y = tileTop(g.x, g.z);
     for (let z = g.z - g.d / 2 + 1; z < g.z + g.d / 2; z += 1.6) b.boxM(g.x, y, z, g.w - 2, 0.55 + rnd(g.x, z) * 0.15, 0.8, C.field[Math.floor(rnd(z, g.x) * 5)]);
     // Feldrand
@@ -291,7 +295,7 @@ export function buildWorld(mats, scene) {
       else if (q > 0.93) b.boxM(x - s * 0.6, SEA - 0.05, z, 2.4, 0.3, 1.6, C.coastSand);
     }
   }
-  for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
+  if (!MEX) for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
     const jx = x + (rnd(x, z) - 0.5) * 4, jz = z + (rnd(z, x) - 0.5) * 4;
     if (!free(jx, jz, 1.2)) continue;
     if (GREEN_FIELDS.some((g) => inRect(jx, jz, g, 1)) || OLIVE_GROVES.some((g) => inRect(jx, jz, g, 1)) || PLAZAS.some((p) => inRect(jx, jz, p, 2))) continue;
@@ -356,7 +360,7 @@ export function buildWorld(mats, scene) {
     else if (dc < 60 && r > 0.965) { b.at(jx, y, jz, rot); M.palm(b, 20, Math.floor(r * 500)); trees++; }
   }
   // Palmen rund um Dorf und Hafen
-  for (const [cx, cz, n] of [[46, -26, 10], [100, 76, 8]]) for (let i = 0; i < n; i++) {
+  if (!MEX) for (const [cx, cz, n] of [[46, -26, 10], [100, 76, 8]]) for (let i = 0; i < n; i++) {
     const a = i / n * 6.28 + 0.3, x = cx + Math.cos(a) * (cx === -40 ? 6 : 30 + rnd(i, cx) * 8), z = cz + Math.sin(a) * (cx === -40 ? 10 : 26);
     if (!free(x, z, 1) || houses.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + 1.5)) continue;
     const b = chunkOf(x, z); b.at(x, tileTop(x, z), z, i); if (THEME === 'russland') M.birch(b, 22, i * 7 + cx); else M.palm(b, 22 + (i % 3) * 3, i * 7 + cx); trees++;
@@ -377,7 +381,7 @@ export function buildWorld(mats, scene) {
     if (w) return SEA;
     return tileTop(x, z);
   }
-  return { root, pickables, propertySpots, harborBoats, ground, waterMat, houses, sea: SEA, canopy, smallDeco };
+  return { root, pickables, propertySpots, harborBoats, ground, waterMat, houses, sea: SEA, canopy, smallDeco, city };
 }
 
 function makeWaterMaterial() {

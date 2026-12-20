@@ -4,8 +4,15 @@
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
 export function setTheme(t) {
-  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel'].includes(t) ? t : 'gruen';
+  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko'].includes(t) ? t : 'gruen';
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
+  // San Delgado: Felder liegen als Dachgärten auf Häusern verschiedener Höhe; Residenz- und Clubfläche werden Stadt
+  if (THEME === 'mexiko') {
+    const roofOf = (r, i) => r.y + ROOF_H[(((i + Math.round(r.x / 7) + Math.round(r.z / 5)) % ROOF_H.length) + ROOF_H.length) % ROOF_H.length];
+    for (const k of ['hof', ...LAND_ORDER]) LAND[k].rects.forEach((r, i) => { r.ground = r.ground ?? r.y; r.y = roofOf({ ...r, y: r.ground }, i); });
+    for (const r of ALL_RECTS) { const src = LAND[r.parcel].rects[+r.key.split(':')[1]]; r.ground = src.ground; r.y = src.y; }
+    delete PADS.club; delete PADS.residenz;
+  }
   // Welt 6: Hängebrücke vom Hafenort hinaus zur Hafeninsel
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
   // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
@@ -30,6 +37,9 @@ const PALETTES = {
   dschungel: { grass: 0x2f8a2e, redGrass: 0x3a7a2a, olive: 0x1f6a26, field: [0x3a9a2a, 0x42a02e, 0x4aa632, 0x36922a, 0x52aa36], redSoil: 0x5a3a22, plaza: 0xb8a47a,
     sand: [0xc8a878, 0xc0a070], coastSand: 0xa88a5a, dirt: [0x8a5a34, 0x82542f], mud: 0x6a4428, ocean: 0x3a6a5a, shallow: 0x8a7a4a, river: 0x8a6a3a,
     adobe: [0xc89a68, 0xa8d0a0, 0xe8c070, 0x88b8c8, 0xd88a6a, 0xe8dcc0] },
+  mexiko: { grass: 0x9a9a5a, redGrass: 0xb77b4c, olive: 0x84934a, field: [0x5a8a3a, 0x62923e, 0x6a9a42, 0x5a823a, 0x72a046], redSoil: 0x6a4428, plaza: 0xd8bc8a,
+    sand: [0xead6a4, 0xe6d09c], coastSand: 0xd8bc8a, dirt: [0x48494b, 0x4c4d4f], mud: 0x48494b, ocean: 0x218fa7, shallow: 0x43b9bd, river: 0x3a9aa0,
+    adobe: [0xd8bc8a, 0xe7dfca, 0xe3bd63, 0x58a99e, 0xd68b80, 0x6595b6, 0xc46b45, 0xb65c3e] },
   tropen: { grass: 0x4ab83a, redGrass: 0x5aa83a, olive: 0x2a8a3a, field: [0x3faa2e, 0x47b033, 0x4fb836, 0x57bc3a, 0x5fc23e], redSoil: 0x7a4a2a, plaza: 0xe8d8b8,
     sand: [0xf6ecc8, 0xf8f0d0], coastSand: 0xe8d8a8, dirt: [0xa86a3c, 0xa06236], mud: 0x7a5234, ocean: 0x10a0c0, shallow: 0x40e0d0, river: 0x30b0b0,
     adobe: [0xf4e4c4, 0xe8a868, 0x88c8b8, 0xf0d070, 0xe89090, 0xd8e8f0] },
@@ -42,8 +52,8 @@ export function themeColorMap(t) {
   return m;
 }
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
-export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8 };
-export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26 };
+export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec };
+export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a };
 export const TILE = 2;            // Meter pro Bodenkachel
 export const N = 280;             // Kacheln je Seite → 560 m
 export const HALF = (N * TILE) / 2;
@@ -67,7 +77,9 @@ export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 
 export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME === 'dschungel' ? 2.8 : 1);   // Dschungel: breiter Amazonas
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
-import { LAND, LAND_ORDER, PLOTS, RES, CLUB } from '../sim/data.js';
+import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS } from '../sim/data.js';
+/** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
+export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };
 export const inRegion = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
 /** Liegt der Punkt auf Hof oder einem (kaufbaren) Landstück? */
@@ -176,6 +188,15 @@ export function waterAt(x, z) {
 }
 
 /** Geländehöhe (Oberkante Boden) in Metern, auf 0,5 m gerastert */
+/** Grundhöhe einer Stadtzelle (Blockmitte), ohne Terrassen – für ebene Blöcke */
+function natCityH(x, z) {
+  let h = 1.4 + 2.0 * fbm(x / 70, z / 70, 3) + Math.max(0, -z - 30) / 150 * 10;
+  h += 4 * Math.exp(-((x + 160) ** 2 + (z - 10) ** 2) / (2 * 28 * 28)) + 3 * Math.exp(-((x - 150) ** 2 + (z + 20) ** 2) / (2 * 26 * 26));
+  for (const [px, pz, ph, pr] of [[-150, -235, 16, 42], [-30, -255, 20, 50], [110, -230, 14, 40], [230, -180, 10, 36], [-240, -150, 11, 38]]) h += ph * Math.exp(-((x - px) ** 2 + (z - pz) ** 2) / (2 * pr * pr));
+  h = 1.5 + (h - 1.4) * 0.8; if (z < -40 && x > -40 && x < 170) h += Math.min(6, (-40 - z) / 140 * 6);
+  h = lerp(0.5, h, smooth(4, 48, coastZ(x) - z));
+  return Math.max(1, h);
+}
 export function heightAt(x, z) {
   if (THEME === 'atoll') {
     const d = islandDist(x, z);
@@ -197,6 +218,15 @@ export function heightAt(x, z) {
   if (THEME === 'wueste') { const dr = Math.abs(x - riverX(z)) - riverHalf(z), dc = coastZ(x) - z; const w = smooth(14, 40, dr) * smooth(25, 60, dc); h += w * (1.6 * Math.abs(Math.sin(x / 13 + fbm(x / 40, z / 40) * 3)) + 1.2 * Math.max(0, fbm(x / 28, z / 28, 2))); }
   // Dschungel: flacher Regenwald, im Norden ein Tafelberg, von dem der Fluss als Wasserfall stürzt
   if (THEME === 'dschungel') { h = 1.4 + (h - 1.4) * 0.35 + 1.2 * Math.max(0, fbm(x / 22, z / 22, 2)); const tep = tepuiMask(x, z); if (tep > 0) h = lerp(h, TEPUI.y, tep); const ex = Math.max(CANOPY.x0 - x, 0, x - CANOPY.x1), ez = Math.max(CANOPY.z0 - z, 0, z - CANOPY.z1); if (z > -189) h = lerp(h, CANOPY.y, 1 - smooth(0, 8, Math.hypot(ex, ez))); }
+  // San Delgado: Stadtblöcke als ebene Terrassen, Straßen folgen dem Hang; Autobahn auf eigener Trasse
+  if (THEME === 'mexiko') {
+    h = 1.5 + (h - 1.4) * 0.8;
+    if (z < -40 && x > -40 && x < 170) h += Math.min(6, (-40 - z) / 140 * 6);        // Hangviertel steiler
+    if (x < -150 && z < -100) h += 4 * Math.max(0, fbm(x / 30, z / 30, 2));              // Felsen am Stadtrand
+    if (onHighway(x, z) && h < hwY(x) + 6) h = hwY(x);
+    else if (Math.abs(z - CITY.hwZ) < CITY.hwW / 2 + 6) h = lerp(h, hwY(x), 1 - smooth(CITY.hwW / 2, CITY.hwW / 2 + 6, Math.abs(z - CITY.hwZ)));
+    else if (isCity(x, z)) { const c = cityCell(x, z); if (!c.street) { const hc = natCityH(c.cx, c.cz); h = hc; } }
+  }
   // Zum Kartenrand hin sanft auslaufen
   const edge = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 40);
   if (edge > 0 && !(THEME === 'dschungel' && tepuiMask(x, z) > 0.5)) h = lerp(h, 1.5, Math.min(1, edge / 36));
@@ -210,6 +240,42 @@ export function heightAt(x, z) {
     if (w > 0) h = lerp(h, fh, w);
   }
   return Math.max(0.5, Math.round(h * 2) / 2);
+}
+
+// ---------- Welt 8 San Delgado: Stadt im Raster, Viertel, Autobahn ----------
+export const CITY = { S: 32, SW: 7, ox: 6, oz: 2, hwZ: -206, hwW: 14 };
+/** Viertel an einem Punkt: zentrum, kueste, hang, industrie, berg, wohnen oder rand (Natur) */
+export function district(x, z) {
+  const dc = coastZ(x) - z;
+  if (dc < 0) return 'meer';
+  if (Math.abs(z - CITY.hwZ) < CITY.hwW / 2 + 8 || z < CITY.hwZ - 4 || x > 238 || x < -232 || (x < -150 && z < -100)) return 'rand';
+  if (dc < 42) return 'kueste';
+  if (Math.hypot(x - 46, z + 26) < 64) return 'zentrum';
+  if (x > 148 && z > -96) return 'industrie';
+  if (z < -96 && x < -24) return 'berg';
+  if (z < -48) return 'hang';
+  return 'wohnen';
+}
+/** Rasterzelle: Index, Mitte, Lage im Block. street = Fahrbahn, side = Gehweg */
+export function cityCell(x, z) {
+  const { S, SW, ox, oz } = CITY;
+  const wob = THEME === 'mexiko' && z < -48 && x > -24 ? fbm(x / 60 + 7, z / 60, 2) * 5 : 0;   // Hangviertel: leicht gewundene Gassen
+  const gx = x - ox + wob, gz = z - oz - wob * 0.6, i = Math.floor(gx / S), j = Math.floor(gz / S), u = gx - i * S, v = gz - j * S;
+  const D = district(i * S + ox + S / 2, j * S + oz + S / 2);
+  // Industrie und Bergviertel: jede zweite Querstraße fällt weg (große Höfe, große Grundstücke)
+  const skipX = (D === 'industrie' || D === 'berg') && (i & 1), skipZ = (D === 'industrie' || D === 'berg') && (j & 1);
+  const sw = D === 'hang' ? SW - 2.5 : SW;
+  const onX = u < sw && !skipX, onZ = v < sw && !skipZ;
+  const street = onX || onZ, edge = Math.min(onX ? Math.min(u, sw - u) : 99, onZ ? Math.min(v, sw - v) : 99);
+  return { i, j, u, v, D, street, side: street && edge < 1.3, cx: i * S + ox + S / 2 + sw / 2, cz: j * S + oz + S / 2 + sw / 2, sw };
+}
+const hwY = (x) => 11 + 2.5 * Math.sin(x / 90) + 1.5 * Math.sin(x / 37 + 1);
+export const highwayY = hwY;
+export const onHighway = (x, z) => THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < CITY.hwW / 2 && Math.abs(x) < HALF;
+/** Ist hier Stadtfläche (Straße oder Block)? */
+export function isCity(x, z) {
+  if (THEME !== 'mexiko') return false;
+  const D = district(x, z); return D !== 'rand' && D !== 'meer';
 }
 
 /** Baumhausimperium (nur Dschungel): Grundstück unter dem Tafelberg, westlich vom Wasserfall; Seilbahn-Station oben auf dem Berg */
@@ -250,6 +316,7 @@ export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, 
 const DESERT = { sand: [0xe2c48a, 0xdcbb7e], dune: 0xe8cc94, rock: 0xb8724a, rock2: 0xa86440, dry: 0xc9a46a, oasis: [0x6aa040, 0x7aac46], yard: 0xcfae78 };
 export function groundColor(x, z, h) {
   if (THEME === 'wueste') return desertColor(x, z, h);
+  if (THEME === 'mexiko') return mexColor(x, z, h);
   if (THEME === 'atoll') {
     if (inPort(x, z)) return portColor(x, z);
     if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
@@ -282,6 +349,27 @@ export function groundColor(x, z, h) {
   return C.grass;
 }
 
+const MX = { asphalt: [0x48494b, 0x4c4d4f], walk: [0x99978c, 0xa3a196], tile: [0xc46b45, 0xbc6440], earth: [0xb77b4c, 0xae7346], dry: 0xc89a62, olive: 0x84934a, rock: 0xa8684a, yard: [0xd8bc8a, 0xd0b482], pave: [0xc9ae86, 0xc2a67e] };
+function mexColor(x, z, h) {
+  const ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1, n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;
+  if (onHighway(x, z)) return Math.abs(z - CITY.hwZ) < 0.7 ? 0xe8e2d0 : MX.asphalt[ck];
+  if (roadAt(x, z)) return MX.asphalt[ck];
+  const d = coastZ(x) - z + (rnd(Math.floor(x / 2), Math.floor(z / 2) * 5) - 0.5) * 3;
+  if (d < 9) return C.sand[ck];
+  if (d < 17) return MX.walk[ck];                                   // Strandpromenade
+  if (Math.abs(x - riverX(z)) < riverHalf(z) + 2.5) return MX.walk[ck];
+  for (const p of PLAZAS) if (inRect(x, z, p)) return MX.tile[ck];
+  if (inFarm(x, z)) return MX.yard[ck];
+  if (inParcel(x, z)) return MX.walk[ck];
+  const D = district(x, z);
+  if (D === 'rand') return h > 12 && n < 0.05 ? MX.rock : n > 0.3 ? MX.olive : n < -0.25 ? MX.dry : MX.earth[ck];
+  const c = cityCell(x, z);
+  if (c.street) return c.side ? MX.walk[ck] : MX.asphalt[ck];
+  if (D === 'industrie') return MX.walk[ck];
+  if (D === 'berg') return n > 0.05 ? MX.olive : MX.earth[ck];
+  if (D === 'hang') return n > 0.35 ? MX.olive : MX.earth[ck];
+  return n > 0.36 ? MX.olive : MX.pave[ck];
+}
 /** Hafenboden: Beton, Asphaltring, Kai-Streifen */
 function portColor(x, z) {
   // Schotter; Asphalt, Kai-Vorfeld und Markierungen kommen je Ausbaustufe als flache Platten dazu
