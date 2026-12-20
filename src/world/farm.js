@@ -10,6 +10,7 @@ import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
+import { urbanBuilding, patioItem, tree, cityPlus } from './urbanbase.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
@@ -640,7 +641,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'land', id: k });
     }
     // Wohnhaus (immer)
-    { sh('haus'); const b = new VB(), p = BASE.haus, A = u.anwesen ?? 0;
+    if (!MEX) { sh('haus'); const b = new VB(), p = BASE.haus, A = u.anwesen ?? 0;
       if (A === 0) { b.at(p.x, Y, p.z, Math.PI / 2); M.adobeHouse(b, 36, 26, 2, 0xd4bd90, 101); b.at(p.x + 6, Y, p.z + 6, 0); M.pickup(b, 0xe8e4da); }
       else {
         // Hofplatz aus Stein
@@ -682,7 +683,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'haus' }); }
 
     // Lagerhalle: wächst mit der Stufe
-    {
+    if (!MEX) {
       sh('lager'); const b = new VB(), p = BASE.lager, L = Math.min(5, u.lager);
       const w = [24, 32, 40, 48, 56, 64][L], d = [20, 26, 32, 40, 44, 48][L], h = [12, 14, 16, 20, 22, 24][L];
       b.at(p.x, Y, p.z, Math.PI / 2);
@@ -697,7 +698,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'lager' });
     }
     // Trockenhaus
-    {
+    if (!MEX) {
       sh('trockner'); const b = new VB(), p = BASE.trockner, L = Math.min(2, u.trockner);
       b.at(p.x, Y, p.z, Math.PI / 2);
       if (L === 0) { b.box(0, 0, 0, 14, 0.5, 10, 0x9a8a6a); for (const [x, z] of [[-6, -4], [6, -4], [-6, 4], [6, 4]]) b.box(x, 0, z, 0.8, 7, 0.8, 0x7a5a3a); b.box(0, 7, 0, 15, 0.5, 11, 0xd8c59a); }
@@ -711,7 +712,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'trockner' });
     }
     // Werkstatt + Traktor
-    {
+    if (!MEX) {
       sh('werkstatt'); const b = new VB(), p = BASE.werkstatt, L = Math.min(2, u.werkstatt);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 12, 7, 10, 0x9a7a58); b.box(0, 7, 0, 13, 0.6, 11, 0x7a5a3a); b.box(0, 0, 5.2, 6, 5, 0.3, 0x3a2a20); }
@@ -724,7 +725,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'werkstatt' });
     }
     // Unterkünfte
-    {
+    if (!MEX) {
       sh('unterkunft'); const b = new VB(), p = BASE.unterkunft, L = Math.min(4, u.unterkunft);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 18, 0.4, 12, 0xbd9a62); b.box(-4, 0, 0, 7, 6, 8, 0xe8dcc0); b.box(-4, 6, 0, 0.4, 2, 0.4, 0x7a5a3a); b.box(5, 0, 0, 7, 6, 8, 0xd8c070); }
@@ -732,7 +733,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'unterkunft' });
     }
     // Wasserturm (Bewässerung)
-    {
+    if (!MEX) {
       sh('bewaesserung'); const b = new VB(), p = BASE.bewaesserung, L = Math.min(2, u.bewaesserung);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 6, 3, 6, 0xbd9a62); b.box(0, 3, 0, 4, 0.4, 4, 0x3fa0a8); b.box(3, 3, 0, 0.4, 5, 0.4, 0x7a5a3a); b.box(1.5, 8, 0, 3.4, 0.4, 0.4, 0x7a5a3a); }
@@ -745,8 +746,16 @@ export function createFarm(mats, root) {
       }
       pickGroup(b, { kind: 'building', id: 'bewaesserung' });
     }
+    // San Delgado: Stadtversionen der Hofgebäude (gleiche Plätze, gleiche Stufen)
+    if (MEX) {
+      const acc = BRAND_COLORS[s.brand?.col ?? 0] ?? 0xc0392b;
+      for (const [id, L] of [['haus', u.anwesen ?? 0], ['lager', u.lager ?? 0], ['trockner', u.trockner ?? 0], ['werkstatt', u.werkstatt ?? 0], ['unterkunft', u.unterkunft ?? 0], ['bewaesserung', u.bewaesserung ?? 0], ['presse', u.presse ?? 0]]) {
+        if (id === 'presse' && !L) continue;
+        sh(id); const b = new VB(), dim = urbanBuilding(b, id, BASE[id], Y, L, s, acc); if (id !== 'haus') cityPlus(b, BASE[id].x, BASE[id].z, Y, dim, L); pickGroup(b, { kind: 'building', id });
+      }
+    }
     // Haschpresse
-    if ((u.presse ?? 0) > 0) {
+    if (!MEX && (u.presse ?? 0) > 0) {
       sh('presse'); const b = new VB(), p = BASE.presse, L = Math.min(2, u.presse);
       b.at(p.x, Y, p.z, 0);
       M.adobeHouse(b, L === 1 ? 20 : 26, 18, 1, 0xbd9a62, 88);
@@ -800,6 +809,7 @@ export function createFarm(mats, root) {
       for (const sg of [-1, 1]) { b.box(0, 0, sg * (bd / 2 + 0.5), bw + 2, 2.4, 1, 0xbdb6a4); b.box(sg * (bw / 2 + 0.5), 0, 0, 1, 2.4, bd, 0xbdb6a4); }
       if (L >= 2) { b.at(p.x - 6, Yt, p.z + 1, 0); b.box(0, 0, 0, 8, 7, 7, 0xc2a06a); b.box(0, 7, 0, 9, 0.6, 8, 0x9a9a92, 'c'); b.box(4.2, 2, 0, 0.4, 2, 2, 0x3a3a3a); }
       if (L >= 3) { b.at(p.x - 7, Yt, p.z - 7, 0); for (const z of [-3, 3]) { b.box(0, 0, z, 6, 12, 6, 0xd8d6cc, 'c'); b.box(0, 12, z, 4, 1, 4, 0x3a6ab0); } }
+      if (MEX) cityPlus(b, p.x, p.z, Yt, { w: 3, d: 3, top: Yt + 4, col: 0x99978c, small: true }, u.brunnen);
       pickGroup(b, { kind: 'building', id: 'brunnen' });
     }
     // Solarfeld: Reihen mit Paneelen, ab Stufe 3 Batteriecontainer
@@ -813,6 +823,7 @@ export function createFarm(mats, root) {
       }
       b.at(p.x + 11, Yt, p.z + 12, 0); b.box(0, 0, 0, 6, 6, 5, 0xe8e4da); b.box(0, 6, 0, 6.4, 0.4, 5.4, 0x9a9a92, 'c'); b.box(3.1, 3, 0, 0.2, 1, 1, 0x3cff7a, 'e');
       if (L >= 3) { b.at(p.x + 11, Yt, p.z, 0); b.box(0, 0, 0, 9, 9, 22, 0x3a6a4a); b.box(4.6, 6, 0, 0.2, 1, 3, 0xf4cc4a, 'e'); }
+      if (MEX) cityPlus(b, p.x + 13.75, p.z + 3, Yt, { w: 2.2, d: 5, top: Yt + 2.25, col: 0x3a6a4a, small: true }, u.solar);
       pickGroup(b, { kind: 'building', id: 'solar' });
     }
     // Fuhrpark östlich vom Tor
@@ -1029,7 +1040,7 @@ export function createFarm(mats, root) {
       const resReg = { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1 };
       const lay = estateLayout(s), regs = lay.regs;
       const Lw = estate ? Math.max(1, L) : L;
-      const hh = Lw === 0 ? 1.3 : Lw === 1 ? (estate ? 2.6 : 2.2) : LS >= 12 ? 4.4 : 3, col = estate || LS >= 3 ? 0xc8b48a : 0xc2a06a;
+      const hh = Lw === 0 ? (MEX ? 1.4 : 1.3) : Lw === 1 ? (estate ? 2.6 : 2.2) : LS >= 12 ? 4.4 : 3, col = MEX ? (LS >= 3 ? 0xe7dfca : 0xd68b80) : estate || LS >= 3 ? 0xc8b48a : 0xc2a06a;
       const capC = estate ? RES_COLORS.accent[s.res.colors?.accent ?? 0][1] : col;
       const westX = Math.min(...regs.filter((r) => r.z0 <= -50 && r.z1 >= -50).map((r) => r.x0));
       // Öffnungen: [Mitte, halbe Breite, Seite]
@@ -1053,12 +1064,16 @@ export function createFarm(mats, root) {
             if (regs.some((o, oi) => oi !== ri && inRegion(x + nx * 1.2, z + nz * 1.2, o))) continue;      // gemeinsame Kante: keine innere Mauer
             if (isGate(x, z, nx, nz)) continue;
             const y = groundY(x - nx * 0.5, z - nz * 0.5), along = nz !== 0;
-            if (Lw === 0) { if (q % 2 === 0) b.boxM(x, y, z, 0.25, hh, 0.25, 0x7a5a3a); b.boxM(x, y + 1, z, along ? len / steps : 0.08, 0.08, along ? 0.08 : len / steps, 0x5a4a34); }
+            if (Lw === 0 && MEX) { b.boxM(x, y, z, along ? len / steps + 0.05 : 0.4, 0.9, along ? 0.4 : len / steps + 0.05, col); if (q % 2 === 0) b.boxM(x, y + 0.9, z, 0.08, 0.6, 0.08, 0x2a2a2a); b.boxM(x, y + 1.45, z, along ? len / steps : 0.06, 0.06, along ? 0.06 : len / steps, 0x2a2a2a); }
+            else if (Lw === 0) { if (q % 2 === 0) b.boxM(x, y, z, 0.25, hh, 0.25, 0x7a5a3a); b.boxM(x, y + 1, z, along ? len / steps : 0.08, 0.08, along ? 0.08 : len / steps, 0x5a4a34); }
             else {
               const th = LS >= 12 ? 1.2 : 0.6;
               b.boxM(x, y, z, along ? len / steps + 0.05 : th, hh, along ? th : len / steps + 0.05, col);
               if (estate) b.boxM(x, y + hh, z, along ? len / steps + 0.1 : th + 0.15, 0.2, along ? th + 0.15 : len / steps + 0.1, capC);
-              if (LS >= 3 && q % 2 === 0) b.boxM(x, y + hh + (estate ? 0.2 : 0), z, along ? 0.9 : th + 0.1, 0.6, along ? th + 0.1 : 0.9, col);
+              if (MEX && LS >= 23 && q % 3 === 1) b.boxM(x, y + hh, z, along ? len / steps * 0.8 : th + 0.3, 0.5, along ? th + 0.3 : len / steps * 0.8, 0x4a9a3a);
+              if (MEX && LS >= 21 && q % 9 === 0) b.boxM(x + nx * (th / 2 + 0.05), y + hh - 0.5, z + nz * (th / 2 + 0.05), along ? len / steps : 0.08, 0.12, along ? 0.08 : len / steps, 0xfff0b0, 'e');
+              if (MEX) { if (q % 9 === 4) b.boxM(x + nx * (th / 2 + 0.02), y + 0.4, z + nz * (th / 2 + 0.02), along ? len / steps * 3 : 0.04, hh - 0.8, along ? 0.04 : len / steps * 3, [0xe3bd63, 0x58a99e, 0x6595b6, 0xc0392b][(q + ri) % 4]); if (LS >= 3) b.boxM(x, y + hh, z, along ? len / steps : 0.08, 0.35, along ? 0.08 : len / steps, 0x7a7e82, 'c'); }
+              else if (LS >= 3 && q % 2 === 0) b.boxM(x, y + hh + (estate ? 0.2 : 0), z, along ? 0.9 : th + 0.1, 0.6, along ? th + 0.1 : 0.9, col);
             }
           }
         }
@@ -1067,6 +1082,7 @@ export function createFarm(mats, root) {
           if (inside !== 1 && inside !== 3) continue;                                   // nur echte Außenecken
           if (regs.slice(0, ri).some((o) => [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]].length && Math.abs(o.x0 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x0 - x) + Math.abs(o.z1 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z1 - z) < 0.1)) continue;   // Ecke schon gebaut
           const y = groundY(x, z);
+          if (MEX) { b.boxM(x, y, z, 1.2, hh + 1, 1.2, col); b.boxM(x, y + hh + 1, z, 1.4, 0.2, 1.4, LS >= 25 ? 0xc8a040 : 0x99978c); if (LS >= 22) { b.boxM(x, y + hh + 1.2, z, 0.3, 2.5, 0.3, 0x2a2a2a); b.boxM(x, y + hh + 3.7, z, 0.7, 0.5, 0.7, 0xfff0b0, 'e'); } b.boxM(x, y + hh + 1.2, z, 0.4, 0.4, 0.4, 0xfff0b0, 'e'); if (LS >= 6) { b.boxM(x + 0.5, y + hh + 0.4, z + 0.5, 0.3, 0.3, 0.6, 0x2a2a2a); b.boxM(x + 0.5, y + hh + 0.5, z + 0.82, 0.1, 0.1, 0.04, 0xff3a3a, 'e'); } continue; }
           if (LS >= 9) { b.boxM(x, y, z, 3.4, 8, 3.4, col); for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3], [0, -1.3], [0, 1.3], [-1.3, 0], [1.3, 0]]) b.boxM(x + dx, y + 8, z + dz, 0.7, 0.8, 0.7, col); b.boxM(x, y + 5.5, z + 1.75, 0.6, 1, 0.1, 0x2a2420); }
           else { for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);
           b.boxM(x, y + 7, z, 3, 0.3, 3, 0x8a6440); b.boxM(x, y + 7.3, z, 3, 1, 0.2, 0x8a6440); b.boxM(x, y + 8.6, z, 3.4, 0.3, 3.4, 0x7a5a3a); }
@@ -1076,8 +1092,9 @@ export function createFarm(mats, root) {
       // Torpfeiler mit Laternen
       if (Lw > 0) {
         const x1 = FARM.x1;
-        b.boxM(x1, Y, gate.z - 5.4, 1.2, hh + 1.2, 1.2, 0xd4bd90); b.boxM(x1, Y, gate.z + 5.4, 1.2, hh + 1.2, 1.2, 0xd4bd90);
-        b.boxM(x1 + 0.3, Y, gate.z - 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e); b.boxM(x1 + 0.3, Y, gate.z + 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e);
+        b.boxM(x1, Y, gate.z - 5.4, 1.2, hh + 1.2, 1.2, MEX ? col : 0xd4bd90); b.boxM(x1, Y, gate.z + 5.4, 1.2, hh + 1.2, 1.2, MEX ? col : 0xd4bd90);
+        if (MEX) for (const sg of [-1, 1]) { for (let q = 0; q < 9; q++) b.boxM(x1 + 0.3, Y, gate.z + sg * (0.4 + q * 0.5), 0.08, hh - 0.2, 0.08, 0x2a2a2a); b.boxM(x1 + 0.3, Y + hh - 0.4, gate.z + sg * 2.5, 0.1, 0.1, 4.6, 0x2a2a2a); b.boxM(x1 + 0.3, Y + 0.3, gate.z + sg * 2.5, 0.1, 0.1, 4.6, 0x2a2a2a); }
+        else { b.boxM(x1 + 0.3, Y, gate.z - 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e); b.boxM(x1 + 0.3, Y, gate.z + 2.5, 0.3, hh - 0.2, 4.6, 0x6a4a2e); }
         for (const g of gates) {
           if (!g.posts && !(g.x === RES.service.x) && !(g.x === RES.gate.x && !s.res.parts.includes('tor'))) continue;
           const alongX = g.side === 'n' || g.side === 's';
@@ -1108,7 +1125,7 @@ export function createFarm(mats, root) {
     // Der Hof wächst mit: Steinwege und Laternen, Arbeiterlager vor dem Tor, Fahrzeuge und Fahnen
     {
       const n = s.fields.length, b = new VB();
-      if (n >= 9) {
+      if (n >= 9 && !MEX) {
         const cx = -24, cz = -22;
         for (let k = 0; k < 3; k++) { b.at(cx + k * 5 - 5, Y, cz - (k % 2) * 3, 0.2 * k); b.box(0, 0, 0, 12, 0.4, 16, 0x8a6440); b.box(-3, 0.4, 0, 0.5, 9, 16, [0xd8c8a0, 0x6a8a5a, 0xc0a070][k], 'm', { tilt: 0 }); b.box(0, 7, 0, 13, 0.6, 16.4, [0xd8c8a0, 0x6a8a5a, 0xc0a070][k]); b.box(0, 0.4, 0, 11, 7, 15, [0xe8d8b0, 0x7a9a6a, 0xd0b080][k]); }
         b.at(cx, Y, cz + 9, 0); b.box(0, 0, 0, 4, 1, 4, 0x5a5a5a); b.box(0, 1, 0, 2, 1.2, 2, 0xff8a2a, 'e');
@@ -1163,16 +1180,34 @@ export function createFarm(mats, root) {
         // Abstellplatz mit Kleinwagen (ab 12)
         if (L >= 12) for (const [x, z] of [[bx.max.x + 3.2, (bx.min.z + bx.max.z) / 2], [bx.min.x - 3.2, (bx.min.z + bx.max.z) / 2]]) if (put(x, z, 2.4, (x, z) => { env.boxM(x, Y, z, 2.8, 0.05, 4.8, 0x5a5a5e); env.boxM(x - 1.35, Y + 0.05, z, 0.1, 0.02, 4.6, 0xf2f2ee); env.boxM(x + 1.35, Y + 0.05, z, 0.1, 0.02, 4.6, 0xf2f2ee); env.at(x, Y + 0.05, z, 0); M.pickup(env, [0xe8e4da, 0x2f6fc0, 0xc0392b][L % 3]); env.at(0, 0, 0, 0, 1); })) break;
       }
+      // San Delgado: Innenhof füllt sich mit Bänken, Bäumen, Café-Tischen und Wäscheleinen
+      if (MEX) { const want = 6 + s.fields.length * 2; let k = 0;
+        for (let gz = FARM.z0 + 5; gz < FARM.z1 - 3 && k < want; gz += 6.5) for (let gx = -100; gx < FARM.x1 - 3 && k < want; gx += 6.5) {
+          const x = gx + (rnd(gx, gz) - 0.5) * 2, z = gz + (rnd(gz, gx) - 0.5) * 2;
+          if (put(x, z, 1.6, (x, z) => patioItem(env, x, Y, z, k + Math.floor(rnd(x, z) * 5)))) k++;
+        } }
       built.add(env.build(mats));
     }
     // Hauptstraße vom Tor zu den Feldern: Pflaster mit Bordstein, Allee aus Palmen und Laternen
     {
       const R = MAIN_ROAD, zc = (R.z0 + R.z1) / 2;
+      if (MEX) {   // echte Stadtstraße: Asphalt, Mittellinie, Gehwege, Laternen, Bäume
+        st.boxM((R.x0 + R.x1) / 2, Y, zc, R.x1 - R.x0, 0.07, R.z1 - R.z0, 0x48494b);
+        for (let x = R.x0 + 2; x < R.x1; x += 4) st.boxM(x, Y + 0.07, zc, 1.6, 0.02, 0.18, 0xf2f2ee);
+        for (const z of [R.z0 - 1, R.z1 + 1]) { st.boxM((R.x0 + R.x1) / 2, Y, z, R.x1 - R.x0, 0.18, 2, 0x99978c); st.boxM((R.x0 + R.x1) / 2, Y, z + (z < zc ? 0.95 : -0.95), R.x1 - R.x0, 0.2, 0.12, 0xd8d4c8); }
+        for (let x = R.x1 - 5, k = 0; x > R.x0 + 3; x -= 9, k++) for (const z of [R.z0 - 1.5, R.z1 + 1.5]) {
+          if (k % 2 === 0) { st.boxM(x, Y, z, 0.16, 4, 0.16, 0x2a2a2a); st.boxM(x, Y + 4, z + (z < zc ? 0.4 : -0.4), 0.16, 0.12, 0.9, 0x2a2a2a); st.boxM(x, Y + 3.75, z + (z < zc ? 0.8 : -0.8), 0.3, 0.25, 0.4, 0xffe2a0, 'e'); }
+          else if (s.fields.length >= 4) { st.at(x, Y + 0.18, z, x, 0.25); tree(st); st.at(0, 0, 0, 0); }
+        }
+        // Zebrastreifen am Tor
+        for (let q = 0; q < 6; q++) st.boxM(R.x1 - 2, Y + 0.08, R.z0 + 0.6 + q * 1.3, 2.4, 0.02, 0.6, 0xf2f2ee);
+      } else {
       for (let x = R.x0; x < R.x1; x += 2) st.boxM(x + 1, Y, zc, 2, 0.07, R.z1 - R.z0, (Math.round(x / 2) & 1) ? 0xcfc2a4 : 0xc4b696);
       for (const z of [R.z0 - 0.2, R.z1 + 0.2]) st.boxM((R.x0 + R.x1) / 2, Y, z, R.x1 - R.x0, 0.14, 0.4, 0xe8e0d0);
       for (let x = R.x1 - 5, k = 0; x > R.x0 + 3; x -= 10, k++) for (const z of [R.z0 - 1.3, R.z1 + 1.3]) {
         if (k % 2 === 0) { st.boxM(x, Y, z, 0.2, 3.2, 0.2, 0x2a2a2a); st.boxM(x, Y + 3.2, z, 0.5, 0.45, 0.5, 0xfff0b0, 'e'); }
         else if (s.fields.length >= 5) { st.at(x, Y, z, x); M.palm(st, 20 + (k % 3) * 3, Math.round(x)); st.at(0, 0, 0, 0); }
+      }
       }
     }
     built.add(st.build(mats));

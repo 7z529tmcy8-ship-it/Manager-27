@@ -40,3 +40,16 @@ test('Welt 8: Felder werden Dachgärten auf Häusern, Stadt im Raster', async ()
   const c = Mp.cityCell(60, -120); assert.ok(!c.street || true);
   const h1 = Mp.heightAt(c.cx - 3, c.cz - 3), h2 = Mp.heightAt(c.cx + 3, c.cz + 3); assert.ok(Math.abs(h1 - h2) <= 0.5, 'Block eben');
 });
+
+test('Welt 8: Gebäude bis Stufe 25, aber erst in San Delgado', () => {
+  for (const k of ['lager', 'trockner', 'werkstatt', 'unterkunft', 'presse', 'bewaesserung', 'sicherung', 'brunnen', 'solar', 'fuhrpark']) {
+    const L = D.UPGRADES[k].levels; assert.equal(L.length, 26, k);
+    for (let i = 21; i <= 25; i++) { assert.ok(L[i].cost > L[i - 1].cost, `${k} ${i} teurer`); assert.ok(L[i].look); }
+  }
+  const atoll = Object.assign(E.newGame(1), { world: 6 }); atoll.cash = 1e15; atoll.upgrades.lager = 20;
+  const r = E.buyUpgrade(atoll, 'lager'); assert.equal(r.ok, false); assert.match(r.why, /Welt 8/);
+  const city = Object.assign(E.newGame(1), { world: D.MEX_WORLD }); city.cash = 1e15; city.upgrades.lager = 20;
+  for (let i = 0; i < 5; i++) assert.equal(E.buyUpgrade(city, 'lager').ok, true);
+  assert.equal(city.upgrades.lager, 25); assert.equal(E.buyUpgrade(city, 'lager').ok, false);
+  assert.equal(D.worldFor(15, 22), D.MEX_WORLD);
+});

@@ -195,6 +195,24 @@ extendTo20('sicherung', 40, (k, p) => ({ calm: +(p.calm + 0.12).toFixed(2) }));
 extendTo20('brunnen', 40, (k, p) => ({ heat: 1, grow: +(p.grow + 0.015).toFixed(3) }));
 extendTo20('solar', 40, (k, p) => ({ save: +Math.min(0.8, p.save + 0.025).toFixed(3), lab: +(p.lab + 0.08).toFixed(2) }));
 extendTo20('fuhrpark', 40, (k, p) => ({ cap: +(p.cap + 0.2).toFixed(2), name: { 17: 'Wasserflugzeug-Rampe', 20: 'Insel-Flughafen' }[k] ?? p.name }));
+// ---------- Welt 8 (San Delgado): Hauptgebäude bis Stufe 25 ----------
+export const MAX_LEVEL_CITY = 25;
+const LOOKS25 = { 21: 'Neue Fassade und größerer Vorplatz', 22: 'Neuer Gebäudeflügel mit Dachaufbau', 23: 'Zwei Geschosse obendrauf', 24: 'Glasfront und grüner Innenhof', 25: 'Luxuskomplex mit Dachgarten' };
+function extendTo25(key, mult, fn) {
+  const u = UPGRADES[key], L = u.levels, last = L.length - 1; if (last !== MAX_LEVEL_ATOLL) return;
+  const c0 = L[last].cost, r = Math.pow(mult, 1 / (MAX_LEVEL_CITY - last));
+  for (let k = last + 1; k <= MAX_LEVEL_CITY; k++) L.push({ ...fn(k, L[k - 1]), cost: Math.round(c0 * r ** (k - last) / 1e6) * 1e6, look: LOOKS25[k] });
+}
+extendTo25('lager', 12, (k, p) => ({ cap: Math.round(p.cap * 1.25 / 50) * 50 }));
+extendTo25('bewaesserung', 12, (k, p) => ({ grow: +(p.grow + 0.03).toFixed(3) }));
+extendTo25('trockner', 12, (k, p) => ({ q: p.q + 1.5 }));
+extendTo25('werkstatt', 12, (k, p) => ({ auto: 1, wear: +((p.wear ?? 0) + 0.05).toFixed(2) }));
+extendTo25('unterkunft', 12, (k, p) => ({ beds: p.beds + 15, sat: p.sat + 1 }));
+extendTo25('presse', 12, (k, p) => ({ bonus: +(p.bonus + 0.05).toFixed(2) }));
+extendTo25('sicherung', 12, (k, p) => ({ calm: +(p.calm + 0.12).toFixed(2) }));
+extendTo25('brunnen', 12, (k, p) => ({ heat: 1, grow: +(p.grow + 0.015).toFixed(3) }));
+extendTo25('solar', 12, (k, p) => ({ save: +Math.min(0.85, p.save + 0.02).toFixed(3), lab: +(p.lab + 0.08).toFixed(2) }));
+extendTo25('fuhrpark', 12, (k, p) => ({ cap: +(p.cap + 0.2).toFixed(2), name: { 25: 'Stadt-Logistikzentrum' }[k] ?? p.name }));
 UPGRADES.ernte.levels.push({ cost: 400e6, yield: 0.32, name: 'Ernte-Roboter' }, { cost: 2000e6, yield: 0.4, name: 'Schwarm-Ernte' });
 UPGRADES.sprinkler.levels.push({ cost: 300e6, grow: 0.22, name: 'Nebelanlage' }, { cost: 1500e6, grow: 0.28, name: 'Regenmacher' });
 
@@ -403,7 +421,7 @@ export const MEX_WORLD = 7;
 export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world >= 7 ? 3 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
-export const worldFor = (len, lvl) => (lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
+export const worldFor = (len, lvl) => (lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
 export const worldLabel = (w) => `Welt ${w + 1}: ${WORLDS[w].name}`;
 
 // ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------
