@@ -179,6 +179,13 @@ export function createCityLife(mats, scene, world) {
       [v.di, v.dj] = pickL[Math.min(pickL.length - 1, r)];
     }
   }
+  // Antippen einer Gondel: nächste Kabine am Sichtstrahl (für die Kamera-Verfolgung)
+  const gpos = Array.from({ length: GN }, () => new THREE.Vector3());
+  function gondolaAt(ray) {
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < GN; i++) { const d = ray.distanceSqToPoint(gpos[i]); if (d < 4.5 * 4.5 && d < bd) { bd = d; best = i; } }
+    return best;
+  }
   function update(dt, t, hour, cam) {
     time = t; dt = Math.min(dt, 0.1);
     const near = cam ? cam.dist < 330 : true;
@@ -186,6 +193,7 @@ export function createCityLife(mats, scene, world) {
     for (let i = 0; i < GN; i++) {
       const u = ((t * 0.012 + i / GN) % 1) * 2, p = cablePos(u), sw = Math.sin(t * 1.3 + i) * 0.04;
       tmp.position.set(p.x, p.y, p.z); tmp.rotation.set(sw, p.yaw, 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); gond.setMatrixAt(i, tmp.matrix);
+      gpos[i].set(p.x, p.y - 2.2, p.z);
     }
     gond.instanceMatrix.needsUpdate = true;
     // Ampelphase: 0 = Ost-West grün, 1 = Nord-Süd grün
@@ -252,5 +260,5 @@ export function createCityLife(mats, scene, world) {
     void hour; void heightAt;
   }
   update(0, 0, 12, null);
-  return { group, update };
+  return { group, update, gondolaAt, gondolaPos: (i) => gpos[i] };
 }

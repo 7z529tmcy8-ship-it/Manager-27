@@ -1055,9 +1055,10 @@ export function createUI(api) {
     $('h-ok').onclick = () => { hideModal(); api.pauseFor('menu', false); };
   }
   function showIntro(hasSave, onNew, onContinue) {
+    const s = api.s;
     modalHTML(`<div class="intro-art">${icon('plantage', 96)}</div>
       <div class="title-big">RIF <i>EMPIRE</i></div>
-      <p class="muted" style="margin:2px 0 12px">Marsa Taziri, an der Küste des Rif. Ein kleiner Hof, ein knappes Budget, vier Leute – und Nachbarn, die genau hinsehen. Baue aus der Plantage ein Imperium, ohne dass dir Bank, Rivalen oder Polizei den Boden wegziehen.</p>
+      <p class="muted" style="margin:2px 0 12px">${hasSave && (s.world ?? 0) > 0 ? `Weiter geht es in ${worldOf(s).town} (${worldOf(s).name}).` : 'Marsa Taziri, an der Küste des Rif.'} Ein kleiner Hof, ein knappes Budget, vier Leute – und Nachbarn, die genau hinsehen. Baue aus der Plantage ein Imperium, ohne dass dir Bank, Rivalen oder Polizei den Boden wegziehen.</p>
       <div class="stack">${hasSave ? '<button class="btn wide" id="i-cont">Weiterspielen</button><button class="btn ghost wide" id="i-new">Neues Spiel</button>' : '<button class="btn wide" id="i-new">Spiel starten</button>'}</div>
       <p class="small muted" style="margin:12px 0 0">Fiktives Wirtschaftsspiel. Alle Personen, Orte und Firmen sind erfunden.</p>`);
     $('i-new').onclick = () => { if (hasSave && !confirm('Neues Spiel starten? Alle Welten und der alte Spielstand werden überschrieben.')) return; onNew('gruen'); };

@@ -157,12 +157,16 @@ let hintUntil = 0;
 const farmBtn = document.getElementById('farm-btn');
 farmBtn.addEventListener('click', () => { ui.closeSheet(); flyFarm(); });
 const pitchOf = (d) => 0.7 + Math.min(1, Math.max(0, (d - 30) / 260)) * 0.32;
-function flyTo(x, z, dist) { cam.tx = x; cam.tz = z; if (dist) cam.tdist = dist; }
+let follow = -1, camY = null;   // follow: Index der Gondel, der die Kamera folgt (-1 = keine)
+function flyTo(x, z, dist) { follow = -1; cam.tx = x; cam.tz = z; if (dist) cam.tdist = dist; }
 function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * 7);
   cam.x += (cam.tx - cam.x) * k; cam.z += (cam.tz - cam.z) * k; cam.dist += (cam.tdist - cam.dist) * k;
   let dy = cam.tyaw - cam.yaw; cam.yaw += dy * k;
-  const p = photo.on ? photo.pitch : pitchOf(cam.dist), y = world.ground(cam.x, cam.z);
+  if (follow >= 0 && cityLife) { const g = cityLife.gondolaPos(follow); cam.tx = g.x; cam.tz = g.z; }
+  const gy = follow >= 0 && cityLife ? Math.max(world.ground(cam.x, cam.z), cityLife.gondolaPos(follow).y) : world.ground(cam.x, cam.z);
+  camY = camY == null ? gy : camY + (gy - camY) * k;
+  const p = photo.on ? photo.pitch : pitchOf(cam.dist), y = camY;
   camera.position.set(cam.x + Math.sin(cam.yaw) * Math.cos(p) * cam.dist, y + Math.sin(p) * cam.dist, cam.z + Math.cos(cam.yaw) * Math.cos(p) * cam.dist);
   if (photo.on) camera.position.y = Math.max(camera.position.y, world.ground(camera.position.x, camera.position.z) + 1.2);
   camera.lookAt(cam.x, y + (photo.on ? photo.lift : 0), cam.z);
@@ -197,6 +201,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   if (ptrs.size === 1) {
     moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 8 && follow >= 0 && !labView) { follow = -1; ui.toast('Gondel-Kamera beendet', 'info'); }
     if (labView) { lab3d.view.scroll -= dy * lab3d.view.unitsPerPx; }
     else if (p.b === 2 || e.shiftKey) { cam.tyaw -= dx * 0.006; }
     else panBy(dx, dy);
@@ -251,6 +256,7 @@ const marker = document.getElementById('marker');
 function pickAt(x, y) {
   ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  if (cityLife) { const g = cityLife.gondolaAt(ray.ray), h0 = ray.intersectObjects([...world.pickables, ...farm.pickables], true).find((h) => h.object.userData.pick); if (g >= 0 && (!h0 || h0.distance > ray.ray.origin.distanceTo(cityLife.gondolaPos(g)) - 2)) { if (ui.detail) ui.closeSheet(); follow = g; cam.tdist = Math.min(cam.tdist, 55); selected = null; ui.toast('Kamera fährt mit der Gondel – Karte ziehen zum Beenden', 'info'); return; } }
   const hits = ray.intersectObjects([...world.pickables, ...farm.pickables], true);
   const hit = hits.find((h) => h.object.userData.pick);
   if (hit) selectPick(hit.object.userData.pick, false, hit.object);
@@ -484,4 +490,4 @@ else ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
