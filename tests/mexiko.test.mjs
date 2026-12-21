@@ -140,3 +140,14 @@ test('Versandzentrum: jede Welt, Preis je Welt, mehr Pack-Kapazität', async () 
   }
   M.setTheme('gruen');
 });
+
+test('Keine Felder oder Grundstücke im Wasser (alle Welten)', async () => {
+  const M = await import('../src/world/map.js');
+  for (const th of ['gruen', 'wueste', 'lagune', 'russland', 'tropen', 'dschungel']) {
+    M.setTheme(th);
+    const wet = (x0, x1, z0, z1) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) if (M.waterAt(x, z)) return true; return false; };
+    for (const [k, p] of Object.entries(D.PLOTS)) assert.ok(!wet(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2), `${th}: Grundstück ${k} im Wasser`);
+    for (const r of D.ALL_RECTS) assert.ok(!wet(r.x - r.w / 2, r.x + r.w / 2, r.z - r.d / 2, r.z + r.d / 2), `${th}: Feld ${r.key} im Wasser`);
+  }
+  M.setTheme('gruen');
+});

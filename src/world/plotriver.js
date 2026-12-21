@@ -1,6 +1,6 @@
 // Amazonas (Welt 7): Außengelände am Fluss bekommen einen Holzsteg zum Ufer und einen Bootsanleger statt Parkplatz.
 // Das Logistikzentrum am Fluss verlädt auf Frachtboote statt auf Lkw.
-import { waterAt, riverX, heightAt, THEME } from './map.js';
+import { waterAt, riverX, riverHalf as riverHalfAt, heightAt, THEME } from './map.js';
 
 const WOOD = 0x8a6440, DARKW = 0x5a3e24, SEA = 0.15;
 /** Nächster Uferpunkt am Fluss (oder null, wenn weiter als 48 m) */
@@ -47,3 +47,28 @@ export function riverDock(b, P, L, cargo) {
   b.at(0, 0, 0, 0);
   return true;
 }
+
+/** Fuhrpark im Amazonas: kleiner Hof nur auf dem Land, Bootssteg am Ufer mit Flussbooten statt Parkplatz über dem Wasser */
+export function jungleFleet(b, p, Y, L) {
+  const x0 = p.x - 7.75, bank = (z) => riverX(z) - riverHalfAt(z), z0 = p.z - 12.5, z1 = p.z + 12.5;
+  let xe = 1e9; for (let z = z0; z <= z1; z += 1) xe = Math.min(xe, bank(z) - 1.5);   // Hof endet vor dem Ufer
+  const cx = (x0 + xe) / 2, w = xe - x0;
+  b.boxM(cx, Y, p.z, w, 0.1, z1 - z0, 0x8a7a60);
+  for (let z = z0 + 3; z < z1 - 2; z += 3.2) b.boxM(cx, Y + 0.1, z, w - 1, 0.02, 0.12, 0xd8d0b8);
+  for (const [z, c] of [[p.z - 6, 0xe8e4da], [p.z - 2.8, 0xb83a2a]]) { b.at(cx, Y + 0.1, z, Math.PI / 2); M_pickup(b, c); }
+  b.at(0, 0, 0, 0);
+  // Steg entlang des Ufers mit Pfählen, Boote längsseits
+  const sx = xe + 1.5;
+  for (let z = z0; z <= z1; z += 1) { const bx = bank(z) + 0.5; b.boxM((sx + bx) / 2 + 0.2, 1.15, z, bx - sx + 1.6, 0.15, 1.02, (z | 0) % 2 ? WOOD : 0x9a7448); if ((z | 0) % 3 === 0) for (const xx of [sx, bx + 1]) b.boxM(xx, -1.5, z, 0.25, 2.8, 0.25, DARKW); }
+  const boats = L >= 2 ? 3 : 2;
+  for (let k = 0; k < boats; k++) {
+    const z = z0 + 4 + k * 8, bx = bank(z) + 2.6;
+    if (k === 2) { b.boxM(bx + 0.5, -0.4, z, 3, 1.2, 9, 0x8a2a22); b.boxM(bx + 0.5, 0.8, z, 3.1, 0.15, 9, 0x2a2a2a); b.boxM(bx + 0.5, 0.95, z - 3.2, 2.4, 1.7, 2, 0xf2f2ee); b.boxM(bx + 0.5, 2.65, z - 3.2, 2.7, 0.15, 2.3, 0x2f5fa8); for (let q = 0; q < 4; q++) b.boxM(bx + 0.5 + (q % 2 ? 0.6 : -0.6), 0.95, z - 0.6 + Math.floor(q / 2) * 2.2, 1, 1, 1.8, [0xc0392b, 0x3a8a5a, 0xe3bd63, 0x2f5fa8][q]); }
+    else { b.boxM(bx, -0.4, z, 1.6, 0.9, 7, 0x6a4a2a); b.boxM(bx, 0.5, z, 1.7, 0.12, 7, k ? 0xc05a3a : 0x2f7a8a); b.boxM(bx, 2.0, z + 0.4, 1.9, 0.12, 3.4, 0xc8a860); for (const s of [-1.2, 1.6]) b.boxM(bx, 0.6, z + s, 0.1, 1.4, 0.1, DARKW); b.boxM(bx, 0.55, z - 2.4, 0.5, 0.6, 0.5, 0x3a3a3a); }
+  }
+  // Bootshaus auf Stelzen (ab Stufe 2), Tankponton (ab Stufe 3)
+  if (L >= 2) { const hz = z1 - 5; b.boxM(x0 + 4, Y, hz, 7, 3.6, 6, 0x9a7a58); b.boxM(x0 + 4, Y + 3.6, hz, 7.8, 0.25, 6.8, 0x7a6a40); b.boxM(x0 + 4, Y + 3.85, hz, 6, 1.2, 4, 0x8a7a48); b.boxM(x0 + 7.52, Y, hz, 0.05, 2.6, 3, 0x3a2a1a); }
+  if (L >= 3) { const z = z1 - 2, bx = bank(z) + 2.2; b.boxM(bx, 0.15, z, 2.6, 0.6, 3, 0x5a5f68, 'c'); b.boxM(bx, 0.75, z, 1, 1.4, 1, 0xd02020); b.boxM(bx, 2.15, z, 1.3, 0.2, 1.3, 0x2a2a2a); }
+}
+/** kleiner Pick-up in Metern (Front +z) */
+function M_pickup(b, c) { b.box(0, 0.3, 0, 7, 3.2, 17.6, c); b.box(0, 3.5, 3.2, 6.8, 3, 6.4, c); b.box(0, 3.9, 6.45, 6, 2, 0.2, 0x2a3440); for (const [x, z] of [[-3.4, 5.6], [3.4, 5.6], [-3.4, -5.6], [3.4, -5.6]]) b.box(x, 0, z, 1.2, 2.4, 3, 0x1a1a1a); }

@@ -14,7 +14,7 @@ import { buildRailStatic, buildRailDynamic } from './railyard.js';
 import { exoShape } from './exotics.js';
 import { buildGardenStatic, buildGardenDynamic } from './sammler.js';
 import { buildVZStatic, buildVZDynamic } from './vz.js';
-import { riverDock } from './plotriver.js';
+import { riverDock, jungleFleet } from './plotriver.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
@@ -887,6 +887,8 @@ export function createFarm(mats, root) {
     // Fuhrpark östlich vom Tor
     if ((u.fuhrpark ?? 0) > 0) {
       const b = new VB(), p = BASE.fuhrpark, L = u.fuhrpark;
+      if (THEME === 'dschungel') { jungleFleet(b, p, Y, L); pickGroup(b, { kind: 'building', id: 'fuhrpark' }); }
+      else {
       b.at(p.x, Y, p.z, 0);
       b.box(0, 0, 0, 62, 0.4, 100, 0x8a8478);
       for (let k = -2; k <= 2; k++) b.box(k * 12, 0.4, -20, 0.5, 0.1, 30, 0xe8e4da);
@@ -902,6 +904,7 @@ export function createFarm(mats, root) {
         b.at(p.x - 5.5, Y + 0.1, p.z + 3, Math.PI); M.truck(b, 0x2a2f3a, 0x7a7a72);
       }
       pickGroup(b, { kind: 'building', id: 'fuhrpark' });
+      }
     }
     // Landepiste mit Hangar und Frachtflieger (Fuhrpark Stufe 4)
     if ((u.fuhrpark ?? 0) >= 4) {

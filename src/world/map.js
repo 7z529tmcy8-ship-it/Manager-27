@@ -20,6 +20,13 @@ export function setTheme(t) {
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
   // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
   if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1);
+    // Der Amazonas ist breiter: Flächen am Westufer enden 3 m vor dem Wasser statt im Fluss
+    const fitPlot = (id, x1) => { const p = PLOTS[id]; if (!p || p.x + p.w / 2 <= x1) return; const old = [p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2], x0 = old[0];
+      p.w = x1 - x0; p.x = (x0 + x1) / 2; PADS[`plot_${id}`].x1 = x1; const f = FLATS.find((q) => q[0] === old[0] && q[1] === old[1] && q[2] === old[2] && q[3] === old[3]); if (f) f[2] = x1; };
+    fitPlot('tal', 6.5); fitPlot('nord', -12.5);
+    const fl = LAND.fluss; if (fl.region.x1 > 0.5) { fl.region.x1 = 0.5;
+      const lay = [[-21.5, 15], [-6.5, 12]]; fl.rects.forEach((r, i) => { const [x, w] = lay[i % 2]; r.x = x; r.w = w; });
+      for (const r of ALL_RECTS) if (r.parcel === 'fluss') { const src = fl.rects[+r.key.split(':')[1]]; r.x = src.x; r.w = src.w; } }
     // Flusshafen an der Flussbiegung (Ostufer): freier, ebener Platz
     PADS.flusshafen = { x0: 44, z0: 44, x1: 76, z1: 94, y: 1.5 }; FLATS.push([44, 44, 76, 94, 1.5, 6]);
     PADS.sammler = { x0: GARDEN.x0, z0: GARDEN.z0, x1: GARDEN.x1, z1: GARDEN.z1, y: 2.5 }; }   // unter dem Sammlergarten (Plattform in den Baumkronen) keine Bäume
