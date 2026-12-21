@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('de-DE');
 const dh = (n) => `${fmt(n)} DH`;
 /** Kurzform für die Topbar: ab 10 Mio als Mio/Mrd, damit nichts überläuft */
-const short = (n) => { const a = Math.abs(n), f = (v, d) => v.toLocaleString('de-DE', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : d }); return a >= 1e12 ? `${f(n / 1e12, 2)} Bio` : a >= 1e9 ? `${f(n / 1e9, 2)} Mrd` : a >= 1e7 ? `${f(n / 1e6, 1)} Mio` : fmt(n); };
+const short = (n) => { const a = Math.abs(n), f = (v, d) => v.toLocaleString('de-DE', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : d }); return a >= 9.995e11 ? `${f(n / 1e12, 2)} Bio` : a >= 9.995e8 ? `${f(n / 1e9, 2)} Mrd` : a >= 1e7 ? `${f(n / 1e6, 1)} Mio` : fmt(n); };
 const sign = (n) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 const pct = (n) => `${Math.round(n)} %`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1141,5 +1141,5 @@ export function createUI(api) {
     draw();
   }
 
-  return { labRoom, updateGoal, showCreator, updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
+  return { get mixing() { return tab === 'labor' && labMode === 'mix' && !detail && !sheet.classList.contains('closed'); }, labRoom, updateGoal, showCreator, updateTop, refresh, render, toast, openTab, openDetail, closeSheet, showMenu, showIntro, showBankrupt, get tab() { return tab; }, get detail() { return detail; } };
 }

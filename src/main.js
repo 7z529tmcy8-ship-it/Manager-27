@@ -88,7 +88,7 @@ const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : nu
 const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);
 const lab3d = createLab3d(mats);
-let labView = false;
+let labView = false, labBox = { sheet: 0, top: 98, side: 0 };   // Maße von Menü und Leisten (alle 0,25 s gemessen, nicht jedes Bild)
 const life = createLife(mats, scene, world);
 
 // ---------- Spielstand ----------
@@ -118,7 +118,7 @@ const api = {
   hasWorld: (w) => w === (s.world ?? 0) || !!loadSlot(w),
   newGame: (map = 'gruen') => { wipe(); try { for (let w = 0; w < 8; w++) localStorage.removeItem(slotKey(w)); localStorage.removeItem(META); } catch { /* egal */ } s = E.newGame(); s.map = map; if (map !== THEME) { save(s); try { sessionStorage.setItem('rif.creator', '1'); } catch { /* egal */ } location.reload(); return; } shopApp.close(); shopApp.init(s); dirty = true; speed = 1; save(s); ui.closeSheet(); flyFarm(); ui.updateTop(); ui.updateGoal(); ui.showCreator(true, () => ui.toast(`Willkommen in ${worldOf(s).town}, ${s.player?.name ?? ''}!`, 'good')); },
   buildSound: () => buildSound(),
-  labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.scroll = 0; } },
+  labView: (on) => { labView = on; if (on) { lab3d.rebuild(s); lab3d.view.scroll = 0; uiT = 0; } },
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
@@ -428,29 +428,30 @@ function step(now) {
       api.goalCheck();
       dirty = true;
       if (s.bankrupt) { save(s); ui.showBankrupt(s); break; }
-      if (s.day !== saveDay) { saveDay = s.day; save(s); ui.render(); }
+      if (s.day !== saveDay) { saveDay = s.day; save(s); if (!ui.mixing) ui.render(); }   // im Mischkessel nicht neu aufbauen (Tipps gingen verloren)
     }
   }
   if (dirty) syncWorld();
   keyInput(dt);
   updateCamera(dt);
   world.waterMat.userData.time.value = now / 1000;
-  life.update(dt, s, sp, cam);
-  atollTraffic?.update(dt, now / 1000);
-  plantT -= dt; if (plantT <= 0) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
+  // Im Labor ist die Welt nicht zu sehen: Leben, Pflanzen und Stadt nicht unsichtbar mitrechnen
+  if (!labView) life.update(dt, s, sp, cam);
+  if (!labView) atollTraffic?.update(dt, now / 1000);
+  plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
   farm.setLod(cam.dist > 160);
   if (world.smallDeco) world.smallDeco.visible = cam.dist < 230;   // Kleindeko nur aus der Nähe
-  const arrived = farm.update(dt, now / 1000, s, hourNow);
+  const arrived = labView ? 0 : farm.update(dt, now / 1000, s, hourNow);
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
-  uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
   applyDayNight(hourNow);
-  if (cityLife) cityLife.update(dt, now / 1000, hourNow, cam);
-  if (jungle) { const rn = jungle.update(dt, now / 1000, s.day, hourNow, cam, camera); if (rn > 0.01) { hemi.intensity *= 1 - 0.25 * rn; sun.intensity *= 1 - 0.55 * rn; scene.background.lerp(RAIN_SKY, 0.4 * rn); scene.fog.color.copy(scene.background); } }
-  if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, document.getElementById('topbar').offsetHeight + 46, document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0); renderer.render(lab3d.scene, lab3d.camera); }
+  if (cityLife && !labView) cityLife.update(dt, now / 1000, hourNow, cam);
+  if (jungle && !labView) { const rn = jungle.update(dt, now / 1000, s.day, hourNow, cam, camera); if (rn > 0.01) { hemi.intensity *= 1 - 0.25 * rn; sun.intensity *= 1 - 0.55 * rn; scene.background.lerp(RAIN_SKY, 0.4 * rn); scene.fog.color.copy(scene.background); } }
+  if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, labBox.sheet, labBox.top, labBox.side); renderer.render(lab3d.scene, lab3d.camera); }
   else if (photo.shoot) { photo.shoot = false; shootPhoto(); }
   else renderer.render(scene, camera);
   requestAnimationFrame(step);

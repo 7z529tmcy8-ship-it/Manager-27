@@ -5,7 +5,7 @@ export function createKessel(canvas) {
   let W = 0, H = 0, dpr = 1, raf = 0, t = 0, last = performance.now();
   let cols = [], mix = [70, 200, 120], charge = 0, shake = 0, flash = 0;
   const bubbles = [], parts = [], smoke = [];
-  function size() { dpr = Math.min(2, devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * dpr; canvas.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  function size() { dpr = Math.min(1.5, devicePixelRatio || 1); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * dpr; canvas.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
   size();
   const avg = () => { if (!cols.length) return [70, 200, 120]; const s = [0, 0, 0]; cols.forEach((c) => { s[0] += c[0]; s[1] += c[1]; s[2] += c[2]; }); return s.map((v) => v / cols.length); };
   const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
