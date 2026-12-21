@@ -2,7 +2,7 @@
 // Strandpromenade, Villen am Berg, Stadtrand mit Kakteen und Autobahn. Alles aus Quadern, nach Stücken gesammelt.
 
 import * as M from './models.js';
-import { CITY, cityCell, district, coastZ, riverX, riverHalf, waterAt, rnd, fbm, HALF, highwayY, PLAZAS, inFarm, inParcel, roadAt } from './map.js';
+import { CITY, cityCell, district, coastZ, riverX, riverHalf, waterAt, rnd, fbm, HALF, highwayY, PLAZAS, inFarm, inParcel, roadAt, HW_EXITS, atExit } from './map.js';
 
 const PAL = {
   putz: [0xd8bc8a, 0xe7dfca, 0xe3bd63, 0x58a99e, 0xd68b80, 0x6595b6, 0xc46b45, 0xd9a56b, 0xe8c9a0, 0x8fb8a0],
@@ -241,10 +241,27 @@ export function buildCity(ctx) {
       if (prev || next) { b.boxM(x, yh, zc - CITY.hwW / 2 - 0.8, 2.4, 7, 1.6, 0x99978c); b.boxM(x, yh, zc + CITY.hwW / 2 + 0.8, 2.4, 7, 1.6, 0x99978c); b.boxM(x, yh + 5.6, zc, 2.4, 1.8, CITY.hwW + 3, 0x99978c); b.boxM(x + (prev ? -1.25 : 1.25), yh, zc, 0.12, 5.6, CITY.hwW, 0x1a1a1c); }
       continue;
     }
-    for (const sz of [-1, 1]) { b.boxM(x, yh + 0.45, zc + sz * (CITY.hwW / 2 - 0.3), 2.02, 0.28, 0.12, 0xc8ccd0, 'c'); if (((x / 2) | 0) % 2 === 0) b.boxM(x, yh, zc + sz * (CITY.hwW / 2 - 0.3), 0.12, 0.6, 0.12, 0x8a8e92, 'c'); }
+    for (const sz of [-1, 1]) { if (sz < 0 && atExit(x)) continue; b.boxM(x, yh + 0.45, zc + sz * (CITY.hwW / 2 - 0.3), 2.02, 0.28, 0.12, 0xc8ccd0, 'c'); if (((x / 2) | 0) % 2 === 0) b.boxM(x, yh, zc + sz * (CITY.hwW / 2 - 0.3), 0.12, 0.6, 0.12, 0x8a8e92, 'c'); }
     if (((x / 2) | 0) % 3 === 0) for (const sz of [-1, 1]) b.boxM(x, yh + 0.03, zc + sz * 3.4, 1.2, 0.03, 0.16, 0xf2f2ee);
     if (((x / 2) | 0) % 18 === 0) { b.boxM(x, yh, zc - CITY.hwW / 2 - 1, 0.3, 6.5, 0.3, 0x8a8e92, 'c'); b.boxM(x, yh + 6.5, zc - 1, 0.3, 0.3, CITY.hwW - 2, 0x8a8e92, 'c'); b.boxM(x, yh + 5.2, zc - 3.5, 0.15, 1.4, 4.4, 0x2f7a4a); b.boxM(x + 0.09, yh + 5.6, zc - 3.5, 0.02, 0.15, 3, 0xffffff); }
   }
+
+  // Ausfahrten: Asphaltrampe von der Fahrbahn hinauf/hinab zur Fläche, Randlinien, Hinweisschild
+  for (const e of HW_EXITS) {
+    const z0 = CITY.hwZ - CITY.hwW / 2, len = z0 - e.z;
+    for (let x = e.x0 + 1; x < e.x1; x += 2) {
+      const yh = highwayY(x), b = chunkOf(x, z0);
+      for (let k = 0; k < 4; k++) { const u = (k + 0.5) / 4, y = yh + (e.y - yh) * u; b.boxM(x, Math.min(yh, e.y) - 0.6, z0 - len * u, 2.02, y - Math.min(yh, e.y) + 0.65, len / 4 + 0.05, 0x3a3a3e); }
+    }
+    const b = chunkOf(e.x0, z0); for (const x of [e.x0, e.x1]) b.boxM(x, Math.min(highwayY(x), e.y) - 0.6, z0 - len / 2, 0.15, Math.max(highwayY(x), e.y) - Math.min(highwayY(x), e.y) + 0.72, len, 0xf2f2ee);
+    const sx = e.x1 + 1.5, sy = highwayY(sx); b.boxM(sx, sy, z0 + 0.6, 0.15, 2.4, 0.15, 0x8a8e92, 'c'); b.boxM(sx, sy + 2.2, z0 + 0.6, 1.6, 0.9, 0.08, 0x2f5fa8); b.boxM(sx, sy + 2.55, z0 + 0.66, 0.9, 0.2, 0.02, 0xffffff);
+  }
+
+  // Treppe vom Güterbahnhof (Westende) den Hang hinauf zur Seilbahn-Bergstation
+  { const z = -226.5, xb = 121.6, xt = 110.2, yb = 12.5, yt = 28.5, n = Math.max(1, Math.round((yt - yb) / 0.4)), b = chunkOf(xb, z);
+    for (let k = 0; k < n; k++) { const x = xb - (k + 0.5) * (xb - xt) / n, y = yb + (k + 1) * (yt - yb) / n, g = Math.min(tileTop(x, z), y) - 1; b.boxM(x, g, z, (xb - xt) / n + 0.02, y - g, 2, k % 2 ? 0xb8b0a0 : 0xc8c0ae); }
+    for (const s of [-1.05, 1.05]) for (let k = 0; k <= n; k += 2) { const x = xb - k * (xb - xt) / n, y = yb + k * (yt - yb) / n; b.boxM(x, y, z + s, 0.12, 1, 0.12, 0x5a5a5e, 'c'); b.boxM(x - (xb - xt) / n, y + 0.95 + 0.2, z + s, 2 * (xb - xt) / n + 0.1, 0.08, 0.1, 0x8a8e92, 'c'); }
+    b.boxM(xt - 1, yt, z, 2.4, 0.05, 2.6, 0xc8c0ae); }
 
   // ---------- Stadtrand: Kakteen, Agaven, Felsen ----------
   for (let z = -HALF + 4; z < HALF; z += 6) for (let x = -HALF + 4; x < HALF; x += 6) {

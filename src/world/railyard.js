@@ -4,6 +4,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import { RAIL } from '../sim/data.js';
+import { heightAt, HW_EXITS } from './map.js';
 
 const Y = RAIL.y, RT = Y + 0.45, STOP = RAIL.x0 + 8;   // Schienenoberkante, Zugspitze am Prellbock
 const STEEL = 0x8a8e92, BRICK = 0xa84e34, ROCK = 0x9a6a48, ROCK2 = 0x8a5c3e, CONC = 0xb8b2a4, YEL = 0xd8b030, DARK = 0x1a1a1c;
@@ -79,7 +80,6 @@ export function buildRailStatic(b, L, brand = 0xc0392b) {
     for (const dx of [-1.6, 1.6]) b.boxM(kx + dx, Y + 11, (za + zb) / 2, 0.9, 1.2, za - zb + 6, YEL);
     b.boxM(kx, Y + 11, za + 2.5, 3.2, 1.2, 1.2, YEL); b.boxM(kx, Y + 11, zb - 2.5, 3.2, 1.2, 1.2, YEL);
     b.boxM(kx, Y + 8.4, za + 1, 2.6, 2.4, 2.2, 0xf2f2ee); b.boxM(kx - 1.31, Y + 9.2, za + 1, 0.05, 1, 1.6, 0x2a3440, 'w');
-    truck(b, 196, z1 - 3, 0xc0392b); truck(b, 214, z1 - 3, 0x2f5fa8);
   }
   // 4: Güterhalle mit Rolltoren und Bahnsteig-Vordach
   if (L >= 4) {
@@ -160,6 +160,14 @@ function consist(L, k) {
   out.push('loco'); return out;
 }
 
+/** Sattelzug in Metern, Front nach +z */
+function lorryVB(c) {
+  const v = new VB(); v.at(0, 0, 0, 0, 1);
+  v.box(0, 0.45, 4.6, 2.4, 0.9, 2.6, 0x2a2a2a); v.box(0, 1.1, 4.9, 2.4, 2.2, 2.2, c); v.box(0, 2.1, 6.02, 2.1, 0.9, 0.05, 0x2a3440);
+  v.box(0, 0.5, -1.6, 2.4, 0.5, 9.5, 0x2a2a2a); v.box(0, 1.0, -1.6, 2.5, 2.9, 9.6, 0xe8e4da); v.box(1.26, 2.7, -1.6, 0.02, 0.6, 6, c); v.box(-1.26, 2.7, -1.6, 0.02, 0.6, 6, c);
+  for (const z of [5.2, 3.6, -4.2, -5.4]) for (const s of [-1.1, 1.1]) v.box(s, 0, z, 0.4, 0.95, 0.95, 0x111111);
+  return v;
+}
 export function buildRailDynamic(L, mats) {
   const group = new THREE.Group(); group.name = 'gueterbahnhof';
   if (!L) return { group, tick() {} };
@@ -178,7 +186,25 @@ export function buildRailDynamic(L, mats) {
   for (const p of parked) put(p.type, p.x, p.z, 0, true);
   const base = {}; for (const [k, I] of Object.entries(inst)) base[k] = I.i;
   const ease = (t) => t * t * (3 - 2 * t);
+  // Lkw: kommen auf der Autobahn von Osten, fahren über die Einfahrt auf den Bahnhof, laden an der Güterhalle und fahren im Westen wieder auf die Autobahn
+  const [EIN, AUS] = HW_EXITS, ex = (e) => (e.x0 + e.x1) / 2, rz = RAIL.z1 - 3, LZ = -209;
+  const TP = [[300, LZ], [ex(EIN), LZ], [ex(EIN), rz], [186, rz], [ex(AUS), rz], [ex(AUS), LZ], [-300, LZ]], TC = [0];
+  for (let i = 1; i < TP.length; i++) TC.push(TC[i - 1] + Math.hypot(TP[i][0] - TP[i - 1][0], TP[i][1] - TP[i - 1][1]));
+  const stopD = TC[3], TT = TC.at(-1), lorries = Array.from({ length: L >= 6 ? 3 : L >= 3 ? 2 : 1 }, (_, k) => {
+    const g = lorryVB([0xc0392b, 0x2f5fa8, 0xe3bd63][k]).build(mats); group.add(g); return { g, ph: k / 3 };
+  });
+  const lorryAt = (d) => { let i = 1; while (i < TC.length - 1 && TC[i] < d) i++; const u = (d - TC[i - 1]) / (TC[i] - TC[i - 1] || 1), a = TP[i - 1], b = TP[i]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[0] - a[0], b[1] - a[1])]; };
+  const SP = 11, WAIT = 25, CYC = TT / SP + WAIT;
+  function moveLorries(time) {
+    for (const T of lorries) {
+      const c = ((time / CYC + T.ph) % 1) * CYC, tStop = stopD / SP;
+      const d = c < tStop ? c * SP : c < tStop + WAIT ? stopD : (c - WAIT) * SP;
+      const [x, z, yaw] = lorryAt(Math.min(TT, d)), off = Math.abs(x) > 281;
+      T.g.visible = !off; T.g.position.set(x, (z < -214.5 ? RAIL.y : heightAt(x, z)) + 0.02, z); T.g.rotation.y = yaw;
+    }
+  }
   function tick(time, hf, run) {
+    moveLorries(time);
     for (const [k, I] of Object.entries(inst)) I.i = base[k];
     for (const t of trains) {
       const h = hf - t.delay, far = t.len + (RAIL.tunE - STOP) + 6;

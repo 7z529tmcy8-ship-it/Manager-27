@@ -249,6 +249,8 @@ export function heightAt(x, z) {
     if (z < -40 && x > -40 && x < 170) h += Math.min(6, (-40 - z) / 140 * 6);        // Hangviertel steiler
     if (x < -150 && z < -100) h += 4 * Math.max(0, fbm(x / 30, z / 30, 2));              // Felsen am Stadtrand
     if (onHighway(x, z) && h < hwY(x) + 14) h = hwY(x);
+    else if (z < CITY.hwZ - CITY.hwW / 2 && z > -226) { const e = HW_EXITS.find((q) => x > q.x0 - 1 && x < q.x1 + 1 && z > q.z - 1.5); if (e) h = hwY(x) + (e.y - hwY(x)) * Math.min(1, (CITY.hwZ - CITY.hwW / 2 - z) / (CITY.hwZ - CITY.hwW / 2 - e.z)); }   // Rampe der Ausfahrt
+    if (x > 109 && x < 122.5 && Math.abs(z + 226.5) < 2.6) h = 12.5 + (28.5 - 12.5) * Math.min(1, Math.max(0, (122 - x) / (122 - 110.2)));   // Treppe zur Bergstation
     else if (Math.abs(z - CITY.hwZ) < CITY.hwW / 2 + 6) h = lerp(h, hwY(x), 1 - smooth(CITY.hwW / 2, CITY.hwW / 2 + 6, Math.abs(z - CITY.hwZ)));
     else if (isCity(x, z)) { const c = cityCell(x, z); if (!c.street) { const hc = natCityH(c.cx, c.cz); h = hc; } }
   }
@@ -296,6 +298,13 @@ export function cityCell(x, z) {
 }
 const hwY = (x) => 11 + 2.5 * Math.sin(x / 90) + 1.5 * Math.sin(x / 37 + 1);
 export const highwayY = hwY;
+/** Ausfahrten von der Autobahn nach Norden (San Delgado): Lücke in der Leitplanke + Rampe bis zur Fläche */
+export const HW_EXITS = [
+  { x0: 226, x1: 236, z: -216.5, y: 12.5 },    // Güterbahnhof Einfahrt (Osten)
+  { x0: 138, x1: 148, z: -216.5, y: 12.5 },    // Güterbahnhof Ausfahrt (Westen)
+  { x0: -230, x1: -218, z: -222, y: 10.5 },    // Versandzentrum
+];
+export const atExit = (x) => HW_EXITS.some((e) => x > e.x0 - 1 && x < e.x1 + 1);
 export const onHighway = (x, z) => THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < CITY.hwW / 2 && Math.abs(x) < HALF;
 /** Ist hier Stadtfläche (Straße oder Block)? */
 export function isCity(x, z) {
