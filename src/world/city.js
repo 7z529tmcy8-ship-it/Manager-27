@@ -22,7 +22,7 @@ export function buildCity(ctx) {
   const { chunkOf, smallOf, free, mark, tileTop, houses } = ctx;
   const t0 = performance.now();
   let n = 0;
-  const lamps = [], plazaSpots = [];
+  const lamps = [], plazaSpots = [], acSpots = [];
   let pending = [];
 
   // ---------- Kirche mit Glockenturm am Hauptplatz ----------
@@ -105,6 +105,13 @@ export function buildCity(ctx) {
       b.box(wx, f * fh + 0.95, d / 2 + 0.02, 0.9, 1.25, 0.08, 0x2a3440, 'w');
       if (!brick && r1 > 0.55) sb.box(wx, f * fh + 0.85, d / 2 + 0.06, 1.15, 0.12, 0.12, PAL.trim);
       if (f > 0 && r3 > 0.7 && k % 2 === 0) { sb.box(wx, f * fh + 0.45, d / 2 + 0.4, 1.3, 0.12, 0.8, darker(col, 0.8)); sb.box(wx, f * fh + 0.57, d / 2 + 0.78, 1.3, 0.55, 0.05, 0x2a2a2a); if (rnd(seed, k) < 0.5) sb.box(wx + 0.4, f * fh + 0.57, d / 2 + 0.5, 0.35, 0.35, 0.35, 0x3a8a3a); }
+    }
+    // Klimagerät unter einem Fenster der Straßenseite (Ventilator dreht sich, siehe citylife)
+    if (floors >= 2 && rnd(seed, 5) < 0.55) for (let f = 1; f < floors; f++) {
+      if (rnd(seed, 6 + f) > 0.6) continue;
+      const k = nw > 1 ? 1 + Math.floor(rnd(seed, 9 + f) * (nw - 1)) : 0; if (r3 > 0.7 && k % 2 === 0) continue;
+      const lx = -w / 2 + (k + 0.5) * w / nw, ly = f * fh + 0.2, lz = d / 2 + 0.3, c = Math.cos(rot), s = Math.sin(rot);
+      acSpots.push({ x: x + lx * c + lz * s, y: y + ly, z: z - lx * s + lz * c, yaw: rot });
     }
     // Hinten und seitlich ein paar Fenster
     for (let f = 0; f < floors; f++) { b.box(0, f * fh + 0.95, -d / 2 - 0.02, 0.9, 1.2, 0.08, 0x2a3440, 'w'); if (r2 > 0.5) b.box(w / 2 + 0.02, f * fh + 0.95, 0, 0.08, 1.2, 0.9, 0x2a3440, 'w'); }
@@ -280,5 +287,5 @@ export function buildCity(ctx) {
   }
 
   console.info(`Stadt: ${n} Gebäude, ${Math.round(performance.now() - t0)} ms`);
-  return { lamps, plazaSpots };
+  return { lamps, plazaSpots, acSpots };
 }

@@ -135,6 +135,32 @@ export function createCityLife(mats, scene, world) {
   const planeGeo = geo((b) => { b.box(0, 0, 0, 3, 3, 26, 0xf2f2ee); b.box(0, 0, 13.5, 2.4, 2.4, 1.5, 0xf2f2ee); b.box(0, 0.5, 0, 30, 0.4, 5, 0xe8e8e8); b.box(0, 0.5, -11.5, 11, 0.3, 3, 0xe8e8e8); b.box(0, 2.5, -11.5, 0.4, 5, 3, 0x2f5fa8); b.box(0, 0.6, 0, 3.05, 0.6, 24, 0x2f5fa8); for (const x of [-7, 7]) b.box(x, -0.9, 1, 1.4, 1.4, 4, 0xd8d8d8); });
   const plane = new THREE.Mesh(planeGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })); plane.castShadow = false; group.add(plane);
 
+  // ---------- Klimageräte an den Hausfronten: Gehäuse fest, Ventilator dreht ----------
+  const AC = (world.city?.acSpots ?? []).slice(0, 600), ACN = Math.max(1, AC.length);
+  const acGeo = geo((b) => { b.box(0, 0, 0, 0.9, 0.6, 0.5, 0xe8e6de); b.box(0.15, 0.06, 0.251, 0.5, 0.48, 0.02, 0x3a3a3a); b.box(-0.3, 0.1, 0.251, 0.16, 0.4, 0.02, 0xb8b6ae); for (const sx of [-0.35, 0.35]) b.box(sx, -0.12, -0.05, 0.06, 0.12, 0.45, 0x8a8a8a); b.box(-0.2, -0.3, 0.1, 0.04, 0.3, 0.04, 0x5a5a5a); });
+  const bladeGeo = geo((b) => { for (let k = 0; k < 3; k++) { const a = k * 2.094; b.box(Math.sin(a) * 0.1, -0.04 + Math.cos(a) * 0.1, 0, 0.08, 0.2, 0.02, 0x9a9a9a, 'm', {}); } b.box(0, -0.035, 0.01, 0.07, 0.07, 0.03, 0x2a2a2a); });
+  const acs = mkInst(acGeo, ACN), blades = mkInst(bladeGeo, ACN, mats.m, false);
+  AC.forEach((a, k) => { tmp.position.set(a.x, a.y, a.z); tmp.rotation.set(0, a.yaw, 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); acs.setMatrixAt(k, tmp.matrix); a.fx = a.x + Math.cos(a.yaw) * 0.15 + Math.sin(a.yaw) * 0.27; a.fz = a.z - Math.sin(a.yaw) * 0.15 + Math.cos(a.yaw) * 0.27; a.sp = 7 + hash(k, 41) * 6; });
+  if (!AC.length) { tmp.scale.setScalar(0); tmp.updateMatrix(); acs.setMatrixAt(0, tmp.matrix); blades.setMatrixAt(0, tmp.matrix); }
+
+  // ---------- Straßenverkäufer mit Karren und Sonnenschirm ----------
+  const cartGeo = geo((b) => {
+    b.box(0, 0.35, 0, 1.0, 0.75, 1.5, 0xe8e4da); b.box(0, 1.1, 0.1, 0.9, 0.45, 1.1, 0xbfe6f0, 'g'); b.box(0, 1.55, 0.1, 0.95, 0.06, 1.15, 0xe8e4da);
+    b.box(0.51, 0.45, 0, 0.02, 0.45, 1.3, 0xc0392b); b.box(-0.51, 0.45, 0, 0.02, 0.45, 1.3, 0xc0392b);
+    for (const sx of [-0.5, 0.5]) b.box(sx, 0, 0.45, 0.08, 0.4, 0.4, 0x1a1a1a); b.box(0, 0, -0.6, 0.1, 0.35, 0.1, 0x3a3a3a);
+    for (const sx of [-0.35, 0.35]) b.box(sx, 0.9, -0.95, 0.05, 0.05, 0.5, 0x8a8a8a); b.box(0, 0.9, -1.2, 0.75, 0.05, 0.05, 0x8a8a8a);
+    for (let k = 0; k < 3; k++) b.box(-0.25 + k * 0.25, 1.15, 0.2, 0.18, 0.18, 0.18, [0xe3bd63, 0xd85a2a, 0x8ae85a][k]);
+  });
+  const umbGeo = geo((b) => { b.box(0, 1.6, 0.4, 0.05, 1.2, 0.05, 0x6a6a6a); b.box(0, 2.75, 0.4, 2.0, 0.12, 2.0, 0xffffff); b.box(0, 2.87, 0.4, 1.3, 0.1, 1.3, 0xffffff); b.box(0, 2.95, 0.4, 0.5, 0.08, 0.5, 0xffffff); });
+  const VN = 14, carts = mkInst(cartGeo, VN, carMat), umbs = mkInst(umbGeo, VN, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), true);
+  const vendPed = mkInst(pedGeo, VN * 2), UMB = [0xc0392b, 0x2f8a5a, 0xe3bd63, 0x2f5fa8, 0xf28c3a, 0xd68b80, 0x58a99e];
+  const vnodes = (() => { const a = live.filter(([i, j]) => ['zentrum', 'kueste'].includes(district(lineX(i), lineZ(j)))); return a.length >= 6 ? a : live.filter(([i, j]) => district(lineX(i), lineZ(j)) !== 'industrie'); })();
+  const vendors = Array.from({ length: VN }, (_, k) => {
+    const [i, j] = vnodes[Math.floor(hash(k, 91) * vnodes.length)] ?? live[0] ?? [0, 0]; const e = ex(i, j); const [di, dj] = e[Math.floor(hash(k, 92) * e.length)] ?? [1, 0];
+    umbs.setColorAt(k, col.setHex(UMB[k % UMB.length])); vendPed.setColorAt(k, col.setHex(0xf2f2ee)); vendPed.setColorAt(VN + k, col.setHex(PAINT[(k * 7) % PAINT.length]));
+    return { i, j, di, dj, t: 0.2 + hash(k, 93) * 0.6, side: hash(k, 94) < 0.5 ? 1 : -1, k, stand: 10 + hash(k, 95) * 30, walk: 0 };
+  });
+
   // ---------- Bewegung ----------
   let time = 0;
   /** Lage auf der Straßenmitte; off > 0 = rechts in Fahrtrichtung */
@@ -183,6 +209,24 @@ export function createCityLife(mats, scene, world) {
         (w.animal ? animals : peds).setMatrixAt(w.idx, tmp.matrix);
       }
       peds.instanceMatrix.needsUpdate = true; animals.instanceMatrix.needsUpdate = true;
+      // Klimageräte: Ventilatoren drehen sich (tagsüber schneller)
+      const fanK = hour >= 10 && hour < 20 ? 1 : 0.45;
+      AC.forEach((a, k) => { tmp.position.set(a.fx, a.y, a.fz); tmp.rotation.set(0, a.yaw, t * a.sp * fanK, 'YXZ'); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); blades.setMatrixAt(k, tmp.matrix); });
+      blades.instanceMatrix.needsUpdate = true;
+      // Straßenverkäufer: schieben den Karren ein Stück, bleiben stehen und verkaufen (nur tagsüber)
+      const open = hour >= 7 && hour < 22;
+      for (const v of vendors) {
+        if (v.walk > 0) { v.walk -= dt; advance(v, 0.7 * dt); if (v.walk <= 0) v.stand = 15 + hash(v.k, Math.floor(t)) * 35; }
+        else { v.stand -= dt; if (v.stand <= 0) v.walk = 6 + hash(v.k, Math.floor(t) + 3) * 8; }
+        const p = placeOnGrid(v, 2.6 * v.side), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), cx = p.x + fx * 1.2, cz = p.z + fz * 1.2, s1 = open ? 1 : 0;
+        tmp.position.set(cx, ground(cx, cz) + 0.02, cz); tmp.rotation.set(0, p.yaw, 0); tmp.scale.setScalar(s1); tmp.updateMatrix(); carts.setMatrixAt(v.k, tmp.matrix); umbs.setMatrixAt(v.k, v.walk > 0 ? (tmp.scale.setScalar(0), tmp.updateMatrix(), tmp.matrix) : tmp.matrix);
+        const bob = v.walk > 0 ? Math.abs(Math.sin(t * 7 + v.k)) * 0.05 : 0;
+        tmp.position.set(p.x, ground(p.x, p.z) + bob, p.z); tmp.rotation.set(0, p.yaw, 0); tmp.scale.setScalar(s1); tmp.updateMatrix(); vendPed.setMatrixAt(v.k, tmp.matrix);
+        // Kundschaft steht vor dem Karren, solange er steht
+        const qx = cx + fx * 1.4 - fz * 0.3 * v.side, qz = cz + fz * 1.4 + fx * 0.3 * v.side;
+        tmp.position.set(qx, ground(qx, qz), qz); tmp.rotation.set(0, p.yaw + Math.PI, 0); tmp.scale.setScalar(open && v.walk <= 0 && v.k % 3 !== 2 ? 1 : 0); tmp.updateMatrix(); vendPed.setMatrixAt(VN + v.k, tmp.matrix);
+      }
+      carts.instanceMatrix.needsUpdate = true; umbs.instanceMatrix.needsUpdate = true; vendPed.instanceMatrix.needsUpdate = true;
       // Fußball: Spieler laufen dem Ball nach, Ball springt hin und her
       fields.forEach((f, fi) => {
         const bx = f.x + Math.sin(t * 0.9 + fi) * (f.w / 2 - 1.2), bz = f.z + Math.sin(t * 1.7 + fi * 2) * (f.d / 2 - 1.2), by = f.y + 0.15 + Math.abs(Math.sin(t * 4 + fi)) * 0.7;

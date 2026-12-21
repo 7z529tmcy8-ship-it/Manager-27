@@ -4,7 +4,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
-import { ROADS, FARM, PLACES, coastZ, THEME } from './map.js';
+import { ROADS, FARM, PLACES, coastZ, THEME, isCity, cityCell, onHighway } from './map.js';
 import { BRIDGE } from './riverport.js';
 import { fieldRects, loadout, PLOTS, PLOT_TYPES } from '../sim/data.js';
 import { SPOTS } from './farm.js';
@@ -236,6 +236,31 @@ export function createLife(mats, scene, world) {
     boats.push({ g, moving: true, cx: [60, 150, -60][i], cz: [150, 145, 150][i], rx: [40, 20, 50][i], rz: [14, 10, 12][i], a: Math.random() * 6, sp: rr(0.05, 0.09) * (i % 2 ? 1 : -1), ph: 0 });
   }
 
+  // ---------- Staubwolken hinter Fahrzeugen auf Schotterwegen (San Delgado) ----------
+  const PUFF = THEME === 'mexiko' ? 70 : 0, puffs = [];
+  const puffMesh = PUFF ? new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xd8c4a0, roughness: 1, transparent: true, opacity: 0.45, depthWrite: false }), PUFF) : null;
+  if (puffMesh) { puffMesh.frustumCulled = false; puffMesh.castShadow = false; root.add(puffMesh); for (let k = 0; k < PUFF; k++) puffs.push({ life: 0 }); }
+  let puffI = 0; const ptmp = new THREE.Object3D();
+  const gravel = (x, z) => !onHighway(x, z) && !(isCity(x, z) && cityCell(x, z).street);
+  function dustBehind(v, dt) {
+    const P = v.g.position, moved = v.lx != null ? Math.hypot(P.x - v.lx, P.z - v.lz) : 0; v.lx = P.x; v.lz = P.z;
+    if (moved < 0.02 || !gravel(P.x, P.z)) return;
+    v.puffT = (v.puffT ?? 0) - dt; if (v.puffT > 0) return; v.puffT = 0.09;
+    const yaw = v.g.rotation.y, bx = P.x - Math.sin(yaw) * 2.6, bz = P.z - Math.cos(yaw) * 2.6;
+    Object.assign(puffs[puffI], { life: 1.3, max: 1.3, x: bx + (Math.random() - 0.5) * 0.8, y: P.y + 0.3, z: bz + (Math.random() - 0.5) * 0.8, vx: (Math.random() - 0.5) * 0.6, vz: (Math.random() - 0.5) * 0.6, r: Math.random() * 3 });
+    puffI = (puffI + 1) % PUFF;
+  }
+  function updatePuffs(dt) {
+    if (!puffMesh) return;
+    for (let k = 0; k < PUFF; k++) {
+      const p = puffs[k];
+      if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += 0.35 * dt; }
+      const u = p.life > 0 ? 1 - p.life / p.max : 1, sc = p.life > 0 ? (0.35 + u * 1.5) * (u > 0.7 ? (1 - u) / 0.3 : 1) : 0;
+      ptmp.position.set(p.x ?? 0, p.y ?? -50, p.z ?? 0); ptmp.rotation.set(0, p.r ?? 0, 0); ptmp.scale.setScalar(sc); ptmp.updateMatrix(); puffMesh.setMatrixAt(k, ptmp.matrix);
+    }
+    puffMesh.instanceMatrix.needsUpdate = true;
+  }
+
   // ---------- Staub und Pollen ----------
   const NP = 420, dpos = new Float32Array(NP * 3), dvel = new Float32Array(NP * 3);
   for (let i = 0; i < NP; i++) { dpos[i * 3] = rr(-60, 60); dpos[i * 3 + 1] = rr(0.5, 14); dpos[i * 3 + 2] = rr(-60, 60); dvel[i * 3] = rr(0.2, 0.6); dvel[i * 3 + 1] = rr(-0.05, 0.08); dvel[i * 3 + 2] = rr(-0.2, 0.2); }
@@ -348,6 +373,7 @@ export function createLife(mats, scene, world) {
     for (const p of walkers) { const moved = speed > 0 && bridgeFollow(p, sdt); animateWalk(p, moved && p.pause <= 0, sdt, p.speed); }
     // Fahrzeuge
     if (speed > 0) for (const v of vehicles) bridgeFollow(v, sdt * 1.2);
+    if (PUFF) { if (speed > 0) for (const v of vehicles) dustBehind(v, sdt); updatePuffs(sdt); }
     // Polizei bei hoher Aufmerksamkeit
     police.g.visible = s.attention > 42;
     if (police.g.visible && speed > 0) follow(police, sdt * 1.2);
