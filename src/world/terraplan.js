@@ -258,6 +258,7 @@ export const GP_SITES = {
   luxusinsel: { focus: [30, 455] },
   safari: { focus: [-490, 10] },
   freizeitpark: { focus: [-328, 135] },
+  staudamm: { focus: [64, -398] },
 };
 /** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
 export const GP_FLATS = [
@@ -274,5 +275,6 @@ export const GP_ZONES = [
   [-514, -8, -454, 14],      // Safari: Camp und erstes Wasserloch
   [-514, -134, -460, -104],  // Safari: großes Wasserloch und Beobachtungshütte
   [-528, 10, -512, 30],      // Safari: Restaurant-Pavillon
+  [-12, -412, 116, -386],    // Staudamm, Kraftwerk, Umspannwerk
 ];
 export const inGPZone = (px, pz, pad = 0) => GP_ZONES.some(([a, b, c, d]) => px > a - pad && px < c + pad && pz > b - pad && pz < d + pad);

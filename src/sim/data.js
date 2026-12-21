@@ -765,7 +765,7 @@ export const GP = {
   ] },
   staudamm: { name: 'Staudamm & Bergsee', short: 'Bogenmauer, Kraftwerk, Wasserfall', text: 'Eine gewaltige Bogenstaumauer im Bergtal, dahinter der Bergsee, davor Kraftwerk und Wasserfall.', levels: [
     { name: 'Wehr', cost: 0.8e9, p: 22, text: 'Ein niedriges Steinwehr mit Überlauf und Wärterhaus.' },
-    { name: 'Staumauer', cost: 1.8e9, p: 35, text: 'Die Mauer wächst in die Höhe; Stützpfeiler und Krone mit Straße.' },
+    { name: 'Staumauer', cost: 1.8e9, p: 35, text: 'Die Mauer wächst in die Höhe: geneigte Luftseite, Felsflanken und eine Krone mit Straße.' },
     { name: 'Kraftwerk', cost: 3.2e9, p: 50, text: 'Maschinenhaus am Fuß der Mauer mit Druckrohren und Umspannwerk.' },
     { name: 'Hochwasserentlastung', cost: 5e9, p: 70, text: 'Breiter Überlauf, Tosbecken und tosender Wasserfall ins Tal.' },
     { name: 'Talsperre Terra Grande', cost: 8e9, p: 100, text: 'Volle Höhe, Kronenhaus, Aussichtsplattform und Schiffsanleger am Bergsee.' },
