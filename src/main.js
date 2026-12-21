@@ -1,3 +1,4 @@
+import { createThaiLife } from './world/thailife.js';
 import { createTerraLife } from './world/terralife.js';
 // Rif Empire – Einstieg: Szene, Licht, Kamera, Eingabe, Spieltakt, Speichern.
 
@@ -90,7 +91,7 @@ const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : null;
 const terraTraffic = THEME === 'terra' ? createTerraTraffic(mats, scene) : null;
-const terraLife = THEME === 'terra' ? createTerraLife(mats, scene) : null;
+const terraLife = THEME === 'terra' ? createTerraLife(mats, scene) : THEME === 'thai' ? createThaiLife(mats, scene) : null;
 const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
 const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);

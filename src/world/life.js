@@ -213,11 +213,11 @@ export function createLife(mats, scene, world) {
     return { g, route, seg: 0, t: Math.random(), dir: 1, speed, lane, pause: 0 };
   }
   const vehicles = [
-    vehicle((b) => M.pickup(b, 0xe8e4da), [...ROADS[0].p, ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1)], 8),
+    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0x2f6fd8) : M.pickup(b, 0xe8e4da)), [...ROADS[0].p, ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1)], 8),
     vehicle((b) => M.truck(b, 0xd8a040), [...ROADS[6].p], 6.5),
-    vehicle((b) => M.pickup(b, 0x3a6ab0), [...ROADS[2].p], 7),
+    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0x3aa84a) : M.pickup(b, 0x3a6ab0)), [...ROADS[2].p], 7),
     vehicle((b) => (THEME === 'mexiko' ? M.pickup(b, 0x58a99e) : M.donkeyCart(b)), [...ROADS[4].p].reverse(), THEME === 'mexiko' ? 7 : 1.6),
-    vehicle((b) => M.pickup(b, 0xb8392b), [...ROADS[3].p].reverse(), 9),
+    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0xe86a9a) : M.pickup(b, 0xb8392b)), [...ROADS[3].p].reverse(), 9),
     vehicle((b) => M.truck(b, 0x3a7a8a, 0xe8e4da), [[100, 70], ...ROADS[1].p.slice().reverse(), ...ROADS[8].p.slice(0, 6).reverse()], 6),
   ];
   vehicles.forEach((v, i) => { v.seg = i % (v.route.length - 1); });

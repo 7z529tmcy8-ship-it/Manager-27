@@ -591,3 +591,11 @@ export function flowerShrub(b, seed = 1) {
 }
 /** Getrimmte Hecke (Tempelgarten) – w Voxel lang */
 export function hedge(b, w = 12, seed = 1) { b.box(0, 0, 0, w, 3, 2.6, R(seed, 1) < 0.5 ? 0x4f7f3a : 0x466f36); }
+/** Tuk-Tuk (Koh Sawan): dreirädriges Taxi mit Dach, Voxel-Einheiten wie pickup() */
+export function tuktuk(b, color = 0x2f6fd8) {
+  b.box(0, 1.6, 0, 5.6, 3.4, 10, color); b.box(0, 5, -1, 6.2, 0.6, 9, 0x1a1a1a);
+  for (const x of [-2.9, 2.9]) b.box(x, 1.6, -1.5, 0.3, 3.8, 0.3, 0xd8d8d8);
+  b.box(0, 2.4, 4.6, 3, 2.2, 1.4, 0xe8c030); b.box(0, 3.2, 5.2, 2.6, 0.9, 0.2, 0x8ac8e8, 'g');
+  b.box(0, 0, 5.6, 1, 1.6, 1.6, 0x1a1a1a); for (const x of [-2.6, 2.6]) b.box(x, 0, -3, 1, 1.6, 1.6, 0x1a1a1a);
+  b.box(0, 3.3, -2.4, 4.6, 0.6, 3, 0xc0392b);
+}
