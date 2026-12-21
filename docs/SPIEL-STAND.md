@@ -1,6 +1,6 @@
 # Rif Empire – aktueller Stand (Briefing für andere KIs)
 
-> Zweck dieses Dokuments: Eine andere KI soll das Spiel verstehen und **passende neue Ideen** entwickeln, die zur Philosophie, zum Design und zum bestehenden Code passen. Stand: Dezember 2026.
+> Zweck dieses Dokuments: Eine andere KI soll das Spiel verstehen und **passende neue Ideen** entwickeln, die zur Philosophie, zum Design und zum bestehenden Code passen. Stand: 21. Dezember 2026.
 
 ---
 
@@ -9,7 +9,7 @@
 **Rif Empire** ist eine **Wirtschafts- und Aufbausimulation in Voxel-Grafik** (Minecraft-artige Klötzchen, Three.js) für **Handy (iPhone, hochkant) und Tablet/PC**, gespielt im Browser.
 
 - Man startet mit einem kleinen Hof in **Marsa Taziri** (fiktiver Ort im Rif-Gebirge, Marokko) und baut eine **fiktive Cannabis-Plantage** zu einem Imperium aus.
-- Später zieht man durch **7 Welten** (Marokko → Wüste → Florida → Russland → Tropen → Karibik → Amazonas) und baut jedes Mal eine neue Farm auf.
+- Später zieht man durch **8 Welten** (Marokko → Wüste → Florida → Russland → Tropen → Karibik → Amazonas → Mexiko/San Delgado) und baut jedes Mal eine neue Farm auf.
 - Spielgefühl: entspannter Idle-/Tycoon-Mix wie gute Mobile-Games: sofortige Rückmeldung, sichtbarer Fortschritt, „juicy“ Belohnungsmomente.
 - Sprache: **komplett Deutsch**, einfache, lockere Texte.
 
@@ -87,7 +87,13 @@ Jede Welt hat eine **Stufen-Obergrenze** („Cap“). Man sieht dort nur Upgrade
 | 7 | Amazonas-Dschungel | Puerto Selva | 20 | 600 Mio | breiter brauner Fluss, Tafelberg mit Wasserfall, Regenwald, Flussboote, Tiere, Regenschauer. Flusshafen an der Flussbiegung (8 Stufen, ~1,2 Mrd, bis 30.000 kg zum 2,5-fachen Preis), Klappbrücke öffnet sich für die Frachter. Sammlergarten im Baumhausimperium (ab Stufe 2, 30 Mio): offene Plattform in den Baumkronen (14 m, Steg zum Pool-Baum, Aufzug), 9 Sockel für alle Exoten, entdeckte drehen sich leuchtend, unentdeckte als Silhouette, Prestige +15 und +4 je Fund (`src/world/sammler.js`, Sammlung in `s.collection`). 4 Sammler-Exoten nur per Rezept ab Welt 7, immer mythisch, anbaubar: Amazonas-Herz, Galaxieblüte, Diamantkrone, Phönixblüte (Formen in `src/world/exotics.js`) |
 | 8 | Mexiko – San Delgado | San Delgado | 25 | 1,2 Mrd | dichte Stadt im Raster: Zentrum mit Kirche, Hangviertel aus Backstein, Industrie, Strandpromenade, Villen am Berg, Autobahn mit Tunnel. Felder sind Dachgärten auf Häusern, Nachbarblocks kaufbar. Keine Residenz/Club/Marina, dafür Hacienda del Sol auf dem Berg (8 Stufen Landhaus bis Imperio del Sol, 25 Bauteile, 6 Farbgruppen, Pferde auf der Koppel, zusammen ~3 Mrd). Güterbahnhof auf der Terrasse nördlich der Autobahn (8 Stufen Abstellgleis bis Zentralbahnhof, ~3 Mrd, bis 40.000 kg zum 2,8-fachen Preis, Züge aus dem Tunnel, ab Stufe 7 zwei Züge mit E-Loks; nutzt `s.port`, Code in `src/world/railyard.js`). Außengelände als Stadtversionen (`src/world/plotcity.js`). Hofgebäude in Stadtform, Hauptgebäude bis Stufe 25 (nur hier), Seilbahn mit 3 Stationen und 14 Gondeln, Stadtverkehr mit Ampeln, Fußgänger, Hunde, Fußball, Autobahnverkehr, Flugzeug, Klimageräte mit drehenden Ventilatoren an den Hausfronten, 14 Straßenverkäufer mit Karren und Schirm (tagsüber, mit Kundschaft), Staubwolken hinter Fahrzeugen auf Schotterwegen |
 
-Ziel-Spielzeit: etwa **1–2 Stunden pro Welt bei 4×**, mit gut ausgebauter Farm.
+Ziel-Spielzeit: etwa **1–2 Stunden pro Welt bei 4×**, mit gut ausgebauter Farm. Die echte Spielzeit (je Welt und gesamt) steht im Menü unter „Spielzeit“ (`s.playSec`).
+
+**Ortsnamen je Welt** (`LOCAL` und `localOf(s)` in `data.js`): Dorf, Hafen, Hain, Bank, Presse-Stadt und Kunden-Städte passen zur Welt. Texte (Ereignisse, Club, Bank, Sprungziele im Welt-Menü, Shop-Kunden) nehmen diese Namen statt fest „Marsa Taziri“.
+
+**Amazonas-Extras**: Außengelände am Fluss bekommen Bootsanleger (Logistik mit Frachtbooten statt Lkw), der Fuhrpark hat einen eigenen Steg. Schiffe fahren auf eigenen Spuren, die Klappbrücke wird vor dem Öffnen gesperrt (Leute gehen schnell runter, Autos warten).
+
+**San Delgado-Extras**: Autobahn-Ausfahrten zu Güterbahnhof und Versandzentrum (Lkw kommen über die Autobahn), Treppe zur Seilbahn-Bergstation. **Gondel antippen**: Die Kamera fährt mit der Gondel mit, Karte ziehen beendet das.
 
 **Gegner-Familie je Welt**: Welt 1–3 **Driss El Mansouri** (Gut El Mansouri), Welt 4 **Viktor Götting** (die Göttings), Welt 5–7 **Samir Ayri** (Familie Ayri).
 
@@ -112,6 +118,8 @@ Die Farm ist ein **zusammenhängendes Anwesen** mit Mauern, Toren, einer Hauptst
 | Erntemaschinen | 7 | Handkorb → … → Ernte-Roboter → Schwarm-Ernte (fahren sichtbar übers Feld) |
 | Sprinkler | 6 | Kreisregner → … → Nebelanlage → Regenmacher (mit Regenbögen) |
 | Dein Anwesen | 3 | Bauernhaus → Villa → Luxus-Anwesen |
+
+**Gebäude-Optik (Umbau läuft in Etappen)**: Etappe 1 ist fertig – generische Upgrade-Deko ist weg (Flutlichtmasten, Schornsteine, Neon, Antennen, Goldkuppeln, Radarturm, Laternen- und Pollerwald, sinnlose Türme an Lager und Versandhaus). Pro Gebäude gibt es nur noch ein Schild und ab Stufe 6 zwei Pflanzkübel. Gewächshaus-Lichter bleiben. Etappen 2–5 (regionale Architektur, Gewächshäuser, Gesamtbild der Farm) sind geplant; Werte und Spielstände bleiben gleich.
 
 **Extras** (14 kleine Ausbauten an Gebäuden): Hochregale, Gabelstapler, Klimaraum, Geheimer Keller, Vakuum-Verpackung, Umluft-Ventilatoren, Curing-Raum, Ersatzteillager, Notstrom, Kantine, Innenhof mit Schatten, Kameras, Wachhunde, Feine Siebe.
 
@@ -155,6 +163,8 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
 - **Großhandel**: abends um 18 Uhr, begrenzte Nachfrage. Marktpreis schwankt.
 - **Online-Shop** (eigene App im Spiel, wie ein Shop-Backend):
   - Darknet-Shop (teuer, riskanter) oder Tarn-Shop (wirkt wie Kräuterladen).
+  - Shop-Baukasten (Startseite aus Blöcken) und Handy-Browser mit Produktseite, Warenkorb, Live-Käufern.
+  - **Versandzentrum** am Kartenrand (jede Welt, 8 Stufen, viel mehr Pack-Kapazität), siehe unten.
   - Eigener Shop-Name, Theme (Clean, Dark, Street, Souk), Produkte und Preise, Werbung.
   - Bestellungen, Bewertungen, Packstation.
   - Versand: Kurier, Paketbox, Express-Drohne oder **Pizza-Roller** (Ware im Pizzakarton).
@@ -162,6 +172,7 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
 - **Hasch-Linien** (Presse): Gold-Siegel, Atlas-Kristall, Sultan-Reserve, Saharastern, Mondsiegel. Sie sind auch Shop-Produkte.
 - **Eigene Marke** (5 Stufen: Stempel → … → Kultmarke): Symbol und Farbe wählbar, Schilder vor Lager, Presse und Versandhaus, mehr Preis und Ruf.
 - **Schmuggel-Bucht** (5 Stufen: Fischerboot → … → Halbtaucher): Boote fahren nachts raus (22–5 Uhr), Verkauf um 3 Uhr mit Aufpreis. Die Küstenwache kann eine Fahrt abfangen.
+- **Flusshafen** (Amazonas, 8 Stufen, Klappbrücke) und **Güterbahnhof** (San Delgado, 8 Stufen, Züge aus dem Tunnel) nutzen dieselbe Logik wie der Frachthafen (`s.port`).
 - **Frachthafen** (nur Karibik, 8 Stufen: Holzsteg → … → Mega-Terminal):
   - Eigene Hafeninsel vor dem Riff mit Hängebrücke.
   - Kräne laden, Frachter legen um 18 Uhr ab (mit Schleppern). Ladung bis 20.000 kg, bis +120 % Preis.
@@ -223,8 +234,11 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
   4. Menü in `ui.js`
   5. Modell als statischer VB plus bewegte Teile mit `tick()` in `world/`
   6. Test in `tests/economy.test.mjs`
-- **Tests**: `npm test` (node --test), aktuell 52 Tests.
+- **Tests**: `npm test` (node --test), aktuell 65 Tests (u. a. „keine Felder/Grundstücke im Wasser“, Güterbahnhof, Sammler-Exoten, Versandzentrum).
+- **Welten-Check**: `node tools/weltcheck.cjs <0-7>` (Server auf Port 4180) baut alles aus und meldet Gebäude im Wasser, schwebende Teile, Überschneidungen, Straßen durch Häuser und Fahrzeuge an Land. Stand: alle 8 Welten 0 Funde.
 - **Leistung**: Zielgerät iPhone. Viele Dinge sind instanziert oder zusammengefasst. Der Dschungel ist die schwerste Welt (~2.800 Bäume).
+  - San Delgado hat eine **Fernansicht** (`src/world/farlod.js`): ab ~200 m Kameraabstand werden Stadt und Farm je Material zu wenigen Meshes zusammengefasst (Kamera-Ebenen: 0 normal, 1 kleine Figuren, 2 Fernkopie, 3 Originale nur nah). Kleine Figuren erst ab 300 m aus, ihre Schatten nur unter 150 m. Gemessen mit Schattenpass: Übersicht 220 m von ~630 auf ~170 Zeichenaufrufe, 450 m von ~900 auf ~200.
+  - Im Labor/Mischkessel rechnet die Welt nicht mit (kein Ruckeln beim Mischen).
 
 ---
 
@@ -244,7 +258,8 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
 - Sammel-Ziele (Sortenbuch komplett, Exoten-Sammlung), Erfolge, Rekordbuch.
 - Neue Exoten-Sorten mit eigenem „juicy“ Look.
 - Mehr Minispiele (comic-haft, kurz, freiwillig).
-- Endgame nach Welt 7 (Prestige-Neustart, Weltkarte, Imperium-Übersicht).
+- Endgame nach Welt 8 (Prestige-Neustart, Weltkarte, Imperium-Übersicht).
+- Gebäude-Optik Etappen 2–5 (regionale Architektur je Welt, Gewächshäuser, Gesamtbild).
 
 ## Versandzentrum (jede Welt)
 Großes Logistikgelände am Kartenrand (`src/world/vz.js`, Gelände `VZSITE` in `map.js`): Ostrand am Straßenende (Land-Karten, Fernstraße aus der Karte), Palmeninsel mit Kaimauer und Brücke (Atoll), nordwestlich an der Autobahn (San Delgado). 8 Stufen (+250 bis +4.500 Pakete pro Tag zur Shop-Kapazität), Preis je Welt (`VZ_FACTOR`, Welt 1 ~140 Mio gesamt, Welt 8 ~2 Mrd), Lkw fahren aus der Karte, ab Stufe 7 Drohnen. Kauf im Shop (Einstellungen) oder per Antippen in der Welt; Zustand `s.vz`.
