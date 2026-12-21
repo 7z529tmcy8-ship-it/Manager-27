@@ -10,12 +10,13 @@ import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
+import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus } from './urbanbase.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
-import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS, portLevels } from '../sim/data.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS, portLevels, HAC } from '../sim/data.js';
 
 const Y = 2.0;
 // Standorte für Markenschilder, Hasch-Paletten und den Maschinen-Parkplatz
@@ -98,7 +99,7 @@ export function estateLayout(s) {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null;
+  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null, hacDyn = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -414,6 +415,7 @@ export function createFarm(mats, root) {
       if (u < 0.8) for (let q = 0; q < 3; q++) spawn({ mode: 0, gy: CANOPY.y, x: A.box.min.x + Math.random() * (A.box.max.x - A.box.min.x), y: A.box.min.y + Math.random() * (A.box.max.y - A.box.min.y) * u, z: A.box.min.z + Math.random() * (A.box.max.z - A.box.min.z), vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 3, life: 0.9, size: 0.3, col: [1, 0.85, 0.4] });
       if (u >= 1) { A.g.scale.setScalar(1); canopyAnim = null; }
     }
+    hacDyn?.tick(time);
     if (portDyn) { const L = portLevels(s)[(s.port?.level ?? 0) - 1]; portDyn.tick(time, hf, !!L && s.day % L.every === 0, hf >= 19.5 || hf < 6 ? 1 : 0); }
     return updateParticles(dt);
   }
@@ -530,11 +532,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.canopy?.level ?? 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.canopy?.level ?? 0, s.hacienda ?? null, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
-    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null; canopyDyn = null; canopyAnim = null;
+    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null; canopyDyn = null; canopyAnim = null; hacDyn = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -588,6 +590,14 @@ export function createFarm(mats, root) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(PORT.x1 - PORT.x0, 1, PORT.z1 - PORT.z0), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set((PORT.x0 + PORT.x1) / 2, PORT.y + 0.4, (PORT.z0 + PORT.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
       portDyn = buildPortDynamic(L, mats); built.add(portDyn.group);
+    }
+    // Hacienda del Sol auf dem Berg (Welt 8)
+    if (MEX) {
+      const g = pickGroup(buildHaciendaStatic(s.hacienda), { kind: 'hacienda' });
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(HAC.x1 - HAC.x0, 8, HAC.z1 - HAC.z0), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((HAC.x0 + HAC.x1) / 2, HAC.y + 4, (HAC.z0 + HAC.z1) / 2); hit.userData.pick = { kind: 'hacienda' }; g.add(hit);
+      if ((s.hacienda?.level ?? 0) > 0) built.add(buildHaciendaRoad(new VB()).build(mats));
+      hacDyn = buildHaciendaDynamic(s.hacienda, mats); built.add(hacDyn.group);
     }
     // Flusshafen im Amazonas (Welt 7): Ostufer der Flussbiegung, Klappbrücke an der Küstenstraße
     if (THEME === 'dschungel') {

@@ -122,7 +122,7 @@ const api = {
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
-  showBuild: (id) => { buildSound(); const p = id === 'marina' ? { x: -154, z: 130 } : id === 'fleet' ? { x: -227, z: 135 } : id === 'port' ? { x: 228, z: 222 } : id === 'canopy' ? { x: -37, z: -164 } : id === 'club' ? { x: 86, z: -10 } : id === 'res' ? { x: -154, z: 60 } : id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
+  showBuild: (id) => { buildSound(); const p = id === 'marina' ? { x: -154, z: 130 } : id === 'fleet' ? { x: -227, z: 135 } : id === 'port' ? { x: 228, z: 222 } : id === 'canopy' ? { x: -37, z: -164 } : id === 'hacienda' ? { x: -196, z: -159 } : id === 'club' ? { x: 86, z: -10 } : id === 'res' ? { x: -154, z: 60 } : id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);

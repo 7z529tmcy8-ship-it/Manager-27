@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { MEX_WORLD, RIVER_WORLD, portLevels, portName, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD } from '../sim/data.js';
+import { MEX_WORLD, RIVER_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -254,6 +254,8 @@ export function createUI(api) {
     else if (a === 'fleet') r = E.buildFleet(s);
     else if (a === 'port') r = E.buildPort(s);
     else if (a === 'canopy') r = E.buildCanopy(s);
+    else if (a === 'hacbuild') r = E.buildHacienda(s);
+    else if (a === 'hacpart') r = E.buildHacPart(s, arg);
     else if (a === 'recipe') r = LAB.buyRecipe(s, arg);
     else if (a === 'brand') r = E.buyBrand(s);
     else if (a === 'discard') { const st = (s.custom ?? []).find((x) => x.id === arg); r = LAB.discardCustom(s, arg); if (r.ok) { book = null; bookFilter = 'eigene'; undoList = [st]; } }
@@ -281,6 +283,7 @@ export function createUI(api) {
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
+    if (r?.ok && (a === 'hacbuild' || a === 'hacpart')) api.showBuild('hacienda');
     if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
@@ -730,6 +733,7 @@ export function createUI(api) {
     body.innerHTML = prefix + `${city ? '' : `<div class="sec">Nachtclub</div>
       <div class="item" data-clubopen="1"><div class="ic">${icon('cafe', 26)}</div><div class="grow"><div class="t">${CB?.owned ? esc(CB.name) : 'Grundstück in Taziri'}</div><div class="s">${CB?.owned ? `${CLUB_LEVELS[CB.level - 1].name} · ${dh(E.clubIncome(s))} pro Nacht` : `ab ${dh(CLUB_LEVELS[0].cost)} – Neon, DJ, VIP-Lounge, Dachterrasse`}</div></div><span class="small muted">›</span></div>`}
       ${(s.world ?? 0) === CANOPY_WORLD ? `<div class="sec">Baumhausimperium</div><div class="item" data-canopyopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.canopy?.level ?? 0) ? `${CANOPY_LEVELS[s.canopy.level - 1].name} ${dots(s.canopy.level, CANOPY_LEVELS.length)}` : 'Riesenbäume am Wasserfall'}</div><div class="s">${(s.canopy?.level ?? 0) ? `Stufe ${s.canopy.level} von ${CANOPY_LEVELS.length} · Prestige ${Math.round(prestige(s))}` : `ab ${dh(CANOPY_LEVELS[0].cost)} – Luxus in den Baumkronen unter dem Tafelberg`}</div></div><span class="small muted">›</span></div>` : ''}
+      ${city ? `<div class="sec">Hacienda del Sol</div><div class="item" data-hacopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.hacienda?.level ?? 0) ? `${HAC_LEVELS[s.hacienda.level - 1].name} ${dots(s.hacienda.level, HAC_LEVELS.length)}` : 'Berggrundstück über der Stadt'}</div><div class="s">${(s.hacienda?.level ?? 0) ? `${(s.hacienda.parts ?? []).length} von ${Object.keys(HAC_PARTS).length} Bauteilen · Prestige ${Math.round(hacPrestige(s))}` : `ab ${dh(HAC_LEVELS[0].cost)} – Landhaus bis Imperio del Sol, Pools, Pferde, Sport`}</div></div><span class="small muted">›</span></div>` : ''}
       ${city ? '' : `      <div class="sec">Residenz am Meer</div>
       <div class="item" data-resopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${R?.owned ? `${RES_STYLES[R.style].name} · Prestige ${Math.round(prestige(s))}` : 'Grundstück mit Meerblick'}</div><div class="s">${R?.owned ? `${R.parts.length} von ${Object.keys(RES_PARTS).length} Bauteilen · ${R.cars.length} Autos` : `${dh(RES.cost)} – dann Haus, Pools, Garten, Zoo und mehr bauen`}</div></div><span class="small muted">›</span></div>
       ${R?.owned ? `<div class="item" data-marinaopen="1"><div class="ic">${icon('boot', 26)}</div><div class="grow"><div class="t">Privat-Marina</div><div class="s">${(s.marina?.level ?? 0) ? MARINA_LEVELS[s.marina.level - 1].name : `ab ${dh(MARINA_LEVELS[0].cost)} – Steg, Yachten, Mole, Clubhaus`}</div></div><span class="small muted">›</span></div>` : ''}`}
@@ -746,6 +750,7 @@ export function createUI(api) {
     body.querySelector('[data-clubopen]')?.addEventListener('click', () => api.select({ kind: 'club' }, true));
     body.querySelector('[data-resopen]')?.addEventListener('click', () => api.select({ kind: 'res' }, true));
     body.querySelector('[data-canopyopen]')?.addEventListener('click', () => api.select({ kind: 'canopy' }, true));
+    body.querySelector('[data-hacopen]')?.addEventListener('click', () => api.select({ kind: 'hacienda' }, true));
     body.querySelector('[data-look]')?.addEventListener('click', () => api.select({ kind: 'building', id: 'haus' }, true));
   }
   function propRow(s, p) {
@@ -832,6 +837,22 @@ export function createUI(api) {
       h += `<div class="sec">Ausbau</div><div class="list">${FLEET_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· ${l.cap} kg, +${Math.round((l.price - 1) * 100)} %</span></div><div class="s">${l.text}</div></div>${i < F.level ? '<span class="small good">da</span>' : i === F.level ? `<button class="btn small" data-act="fleet" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>
         <p class="small muted">Die Boote nehmen Ware aus dem Lager mit. Abgefangene Fahrten kosten die Ladung und bringen Aufmerksamkeit.</p>`;
       body.innerHTML = h;
+    } else if (d.kind === 'hacienda') {
+      const H = s.hacienda ?? { level: 0, parts: [], colors: {} }, L = H.level ?? 0, cur = HAC_LEVELS[L - 1], next = HAC_LEVELS[L], owned = new Set(H.parts ?? []);
+      setHead('Hacienda del Sol', 'hotel');
+      let h = `<div class="cp-head"><div><span>Ausbau</span><b>${L} / ${HAC_LEVELS.length}</b></div><div><span>Bauteile</span><b>${owned.size} / ${Object.keys(HAC_PARTS).length}</b></div><div><span>Prestige</span><b>${Math.round(hacPrestige(s))}</b></div></div>`;
+      h += `<p class="muted" style="margin:10px 0">Ein großes Berggrundstück hoch über San Delgado, mit Blick über die Dächer bis zum Meer. Vom Landhaus bis zum Imperio del Sol – dazu Pools, Pferde, Sportplätze und alles, was eine Hacienda braucht.</p>`;
+      if (cur) h += `<div class="impact"><div class="full"><span>Jetzt</span><b>${cur.name}</b></div></div>`;
+      if (next) h += `<div class="cp-next"><small>Nächste Stufe</small><b>${L + 1}. ${next.name}</b><span>${next.text}</span><button class="btn wide" data-act="hacbuild" data-cost="${next.cost}">${L ? 'Ausbauen' : 'Bauen'} für ${dh(next.cost)}</button></div>`;
+      else h += '<p class="small good">Imperio del Sol – höchste Stufe erreicht.</p>';
+      if (L) {
+        const groups = {}; for (const [id, P] of Object.entries(HAC_PARTS)) (groups[P.g] ??= []).push([id, P]);
+        h += `<div class="sec">Farben</div>` + Object.entries({ fassade: 'Fassade', dach: 'Dächer', rahmen: 'Fensterrahmen', boden: 'Böden', akzent: 'Akzente', pool: 'Poolwasser' }).map(([k, l]) => `<div class="small muted" style="margin:6px 0 4px">${l}</div><div class="swatches">${HAC_COLORS[k].map(([n, c], i) => `<button class="sw-c ${(H.colors?.[k] ?? 0) === i ? 'on' : ''}" data-haccol="${k}:${i}" title="${n}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>`).join('');
+        for (const [g, list] of Object.entries(groups)) h += `<div class="sec">${g}</div><div class="list">${list.map(([id, P]) => { const lock = P.lvl && L < P.lvl ? `ab Stufe ${P.lvl}` : P.need && !owned.has(P.need) ? `braucht ${HAC_PARTS[P.need].name}` : ''; return `<div class="item"><div class="grow"><div class="t">${P.name} <span class="small muted">· Prestige +${P.p}</span></div><div class="s">${P.text}${lock ? ` <em class="warnc">(${lock})</em>` : ''}</div></div>${owned.has(id) ? '<span class="small good">da</span>' : lock ? `<span class="small muted">${dh(P.cost)}</span>` : `<button class="btn small" data-act="hacpart" data-arg="${id}" data-cost="${P.cost}">${dh(P.cost)}</button>`}</div>`; }).join('')}</div>`;
+      }
+      h += `<div class="sec">Alle Stufen</div><div class="list">${HAC_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· Prestige +${l.p}</span></div><div class="s">${l.text}</div></div>${i < L ? '<span class="small good">da</span>' : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>`;
+      body.innerHTML = h;
+      body.querySelectorAll('[data-haccol]').forEach((b) => b.addEventListener('click', () => { const [k, i] = b.dataset.haccol.split(':'); E.setHacColor(s, k, +i); api.changed(); render(); }));
     } else if (d.kind === 'canopy') {
       const L = s.canopy?.level ?? 0, cur = CANOPY_LEVELS[L - 1], next = CANOPY_LEVELS[L];
       setHead('Baumhausimperium', 'hotel');

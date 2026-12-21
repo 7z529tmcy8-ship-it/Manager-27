@@ -12,6 +12,7 @@ export function setTheme(t) {
     for (const k of ['hof', ...LAND_ORDER]) LAND[k].rects.forEach((r, i) => { r.ground = r.ground ?? r.y; r.y = roofOf({ ...r, y: r.ground }, i); });
     for (const r of ALL_RECTS) { const src = LAND[r.parcel].rects[+r.key.split(':')[1]]; r.ground = src.ground; r.y = src.y; }
     delete PADS.club; delete PADS.residenz;
+    PADS.hacienda = { x0: HAC.x0, z0: HAC.z0, x1: HAC.x1, z1: HAC.z1 + 34, y: HAC.y }; FLATS.push([HAC.x0, HAC.z0, HAC.x1, HAC.z1, HAC.y, 12]);   // Berggrundstück der Hacienda (+ Zufahrt)
     const north = ROADS.find((r) => r.p.at(-1)[1] === -182); if (north) north.p = north.p.filter(([, z]) => z > -140);   // keine Schotterstraße den Hang hinauf zur Autobahn
   }
   // Welt 6: Hängebrücke vom Hafenort hinaus zur Hafeninsel
@@ -80,7 +81,7 @@ export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 
 export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME === 'dschungel' ? 2.8 : 1);   // Dschungel: breiter Amazonas
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
-import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS } from '../sim/data.js';
+import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC } from '../sim/data.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };

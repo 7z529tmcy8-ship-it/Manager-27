@@ -66,3 +66,21 @@ test('Flusshafen im Amazonas (Welt 7): eigene Stufen, Abfahrten, stärker als di
   assert.equal(s.port.trips, 1); assert.ok(s.cash > cash0, 'Verkauf bringt Geld'); assert.ok(s.port.kg <= 30000);
   const m = Object.assign(E.newGame(3), { world: D.MEX_WORLD }); m.cash = 1e10; assert.equal(E.buildPort(m).ok, false, 'nicht in San Delgado');
 });
+
+test('Hacienda del Sol: 8 Stufen, 25 Bauteile, Farben, Prestige, nur in San Delgado', () => {
+  assert.equal(D.HAC_LEVELS.length, 8); assert.equal(Object.keys(D.HAC_PARTS).length, 25);
+  const total = D.HAC_LEVELS.reduce((a, l) => a + l.cost, 0) + Object.values(D.HAC_PARTS).reduce((a, p) => a + p.cost, 0);
+  assert.ok(total > 2.6e9 && total < 3.4e9, `rund 3 Mrd (${total})`);
+  const jungle = Object.assign(E.newGame(4), { world: 6 }); jungle.cash = 1e10; assert.equal(E.buildHacienda(jungle).ok, false);
+  const s = Object.assign(E.newGame(4), { world: D.MEX_WORLD }); s.cash = 1e10;
+  assert.equal(E.buildHacPart(s, 'tor').ok, false, 'erst das Landhaus');
+  assert.equal(E.buildHacienda(s).ok, true); const p0 = D.prestige(s); assert.ok(p0 >= 8);
+  assert.equal(E.buildHacPart(s, 'fluegel').ok, false, 'Flügel erst ab Stufe 3');
+  assert.equal(E.buildHacPart(s, 'koppel').ok, false, 'Koppel braucht Stall');
+  assert.equal(E.buildHacPart(s, 'stall').ok, true); assert.equal(E.buildHacPart(s, 'koppel').ok, true);
+  for (let i = 0; i < 9; i++) E.buildHacienda(s);
+  assert.equal(s.hacienda.level, 8);
+  for (const id of Object.keys(D.HAC_PARTS)) E.buildHacPart(s, id);
+  assert.equal(s.hacienda.parts.length, 25); assert.ok(D.prestige(s) > p0 + 300);
+  assert.equal(E.setHacColor(s, 'fassade', 3).ok, true); assert.equal(s.hacienda.colors.fassade, 3); assert.equal(E.setHacColor(s, 'fassade', 99).ok, false);
+});

@@ -378,10 +378,58 @@ export const CANOPY_LEVELS = [
   { name: 'Canopy City', cost: 250e6, p: 60, text: 'Ein privates Baumkronendorf mit Personal, Besuchern, Laternen und vielen Brücken.' },
   { name: 'Amazonas-Krone', cost: 500e6, p: 90, text: 'Ein monumentaler Zentralbaum, gläserne Brücken, leuchtende Gärten und ein goldener Kronenpalast.' },
 ];
+// ---------- Hacienda del Sol (nur Welt 8, San Delgado): Luxusresidenz auf dem Berg über der Stadt ----------
+export const HAC = { x0: -246, x1: -146, z0: -193, z1: -125, y: 15.5, gate: { x: -196, z: -125 } };
+export const HAC_LEVELS = [
+  { name: 'Landhaus', cost: 10e6, p: 8, text: 'Ein einstöckiges Landhaus mit Veranda und niedriger Mauer auf dem Berg.' },
+  { name: 'Mexikanische Villa', cost: 25e6, p: 12, text: 'Zwei Geschosse, Bogenfenster und eine schattige Veranda.' },
+  { name: 'Hacienda', cost: 50e6, p: 18, text: 'Zwei Seitenflügel um einen Innenhof – die klassische Hacienda.' },
+  { name: 'Luxus-Hacienda', cost: 100e6, p: 26, text: 'Längere Flügel, ein Obergeschoss im Haupthaus und ein kleiner Glockenturm.' },
+  { name: 'Privatpalast', cost: 180e6, p: 36, text: 'Ein hoher Mittelbau mit Balustrade und großer Freitreppe.' },
+  { name: 'Grand Hacienda', cost: 300e6, p: 48, text: 'Ein geschlossener Hof mit vier Ecktürmen.' },
+  { name: 'Palacio del Sol', cost: 500e6, p: 64, text: 'Eine goldene Sonne an der Fassade, Terrassen in Stufen und ein Prunksaal.' },
+  { name: 'Imperio del Sol', cost: 800e6, p: 90, text: 'Zweiter Hof, riesige Sonnenscheibe auf dem Dach und Licht über der ganzen Stadt.' },
+];
+export const HAC_PARTS = {
+  tor:        { g: 'Eingang', name: 'Monumentales Eingangstor', cost: 12e6, p: 4, text: 'Steinbogen mit Sonnenwappen und schmiedeeisernem Tor.' },
+  auffahrt:   { g: 'Eingang', name: 'Lange Palmenauffahrt', cost: 8e6, p: 3, text: 'Gepflasterte Auffahrt mit hohen Palmen links und rechts.' },
+  statue:     { g: 'Eingang', name: 'Goldene Statue', cost: 40e6, p: 8, text: 'Ein goldener Reiter auf einem Sockel am Ende der Auffahrt.' },
+  garage:     { g: 'Eingang', name: 'Luxusgarage', cost: 30e6, p: 5, text: 'Garage mit Glastoren und drei Sportwagen davor.' },
+  saeulen:    { g: 'Haus', name: 'Große Säulengänge', cost: 25e6, p: 5, text: 'Arkaden mit Rundbögen vor dem ganzen Haus.' },
+  dach:       { g: 'Haus', name: 'Terrakottadächer', cost: 15e6, p: 3, text: 'Ziegeldächer in deiner Dachfarbe statt flacher Dächer.' },
+  fluegel:    { g: 'Haus', name: 'Zusätzliche Gebäudeflügel', cost: 60e6, p: 8, lvl: 3, text: 'Zwei weitere Flügel außen an den Seiten.' },
+  innenhof:   { g: 'Haus', name: 'Innenhof mit Garten', cost: 20e6, p: 4, lvl: 3, text: 'Orangenbäume, Beete und ein kleiner Brunnen im Hof.' },
+  dachterrasse:{ g: 'Haus', name: 'Begehbare Dachterrasse', cost: 18e6, p: 4, lvl: 2, text: 'Liegen, Sonnensegel und Blick über die ganze Stadt.' },
+  gaeste:     { g: 'Haus', name: 'Gästevilla', cost: 45e6, p: 6, text: 'Eigene kleine Villa für Gäste im Westen.' },
+  turm:       { g: 'Haus', name: 'Aussichtsturm', cost: 35e6, p: 6, text: 'Schlanker Turm an der Mauerecke mit Blick bis zum Meer.' },
+  brunnen:    { g: 'Wasser', name: 'Zentraler Springbrunnen', cost: 14e6, p: 4, text: 'Großer Brunnen mit drei Schalen vor dem Haupthaus.' },
+  infinity:   { g: 'Wasser', name: 'Infinitypool', cost: 55e6, p: 8, text: 'Der Rand verschwindet über der Stadt.' },
+  wasserfall: { g: 'Wasser', name: 'Wasserfallpool', cost: 50e6, p: 7, text: 'Pool mit Felsen, von denen Wasser herabfällt.' },
+  poolbar:    { g: 'Wasser', name: 'Poolbar', cost: 12e6, p: 3, need: 'infinity', text: 'Bar mit Hockern direkt am Infinitypool.' },
+  see:        { g: 'Wasser', name: 'Privater See', cost: 70e6, p: 8, text: 'Ein kleiner See mit Steg und Ruderboot.' },
+  kakteen:    { g: 'Garten', name: 'Kaktusgarten', cost: 6e6, p: 2, text: 'Riesige Säulenkakteen, Agaven und Steine.' },
+  party:      { g: 'Garten', name: 'Partyterrasse', cost: 28e6, p: 5, text: 'Holzdeck mit Lichterketten, Lounge und DJ-Pult.' },
+  kino:       { g: 'Garten', name: 'Open-Air-Kino', cost: 22e6, p: 4, text: 'Große Leinwand und Liegen unter dem Sternenhimmel.' },
+  stall:      { g: 'Pferde', name: 'Pferdestall', cost: 40e6, p: 6, text: 'Stall mit Boxen und drei Pferden.' },
+  koppel:     { g: 'Pferde', name: 'Pferdekoppel', cost: 25e6, p: 4, need: 'stall', text: 'Eingezäunte Weide, auf der die Pferde laufen.' },
+  fussball:   { g: 'Sport', name: 'Privater Fußballplatz', cost: 35e6, p: 5, text: 'Rasenplatz mit Toren und Flutlicht.' },
+  tennis:     { g: 'Sport', name: 'Tennisplatz', cost: 20e6, p: 4, text: 'Sandplatz mit Netz und Zaun.' },
+  basketball: { g: 'Sport', name: 'Basketballplatz', cost: 15e6, p: 3, text: 'Betonplatz mit zwei Körben.' },
+  helipad:    { g: 'Sport', name: 'Helikopterlandeplatz', cost: 60e6, p: 7, text: 'Landeplatz mit Lichtern und eigenem Hubschrauber.' },
+};
+export const HAC_COLORS = {
+  fassade: [['Weiß', 0xf2ead8], ['Ocker', 0xd9a56b], ['Terrakotta', 0xc46b45], ['Rosa', 0xe0a090], ['Gelb', 0xe3bd63], ['Türkis', 0x58a99e]],
+  dach: [['Terrakotta', 0xb8553a], ['Rot', 0x9a2f22], ['Braun', 0x6a4a30], ['Grün', 0x3a6a4a], ['Schiefer', 0x3a3f48]],
+  rahmen: [['Holz', 0x6a4a30], ['Weiß', 0xf2f2ee], ['Schwarz', 0x1a1a1a], ['Grün', 0x2f6a4a], ['Blau', 0x2f5fa8]],
+  boden: [['Terrakotta', 0xc46b45], ['Sandstein', 0xd8c8a8], ['Marmor', 0xece8e0], ['Schiefer', 0x5a5f68]],
+  akzent: [['Gold', 0xd8a830], ['Kobalt', 0x2f4fa8], ['Rot', 0xc0392b], ['Grün', 0x2f8a5a], ['Türkis', 0x2fb0a8]],
+  pool: [['Türkis', 0x43b9bd], ['Blau', 0x2f7fc8], ['Smaragd', 0x2fa88a], ['Lagune', 0x7fd8e0]],
+};
+export const hacPrestige = (s) => { const h = s.hacienda; if (!h?.level) return 0; return HAC_LEVELS.slice(0, h.level).reduce((a, l) => a + l.p, 0) + (h.parts ?? []).reduce((a, id) => a + (HAC_PARTS[id]?.p ?? 0), 0); };
 /** Prestige der Residenz */
 export function prestige(s) {
   const r = s.res, c = s.club;
-  const club = (c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0) + MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.p, 0) + CANOPY_LEVELS.slice(0, s.canopy?.level ?? 0).reduce((a, l) => a + l.p, 0);
+  const club = hacPrestige(s) + (c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0) + MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.p, 0) + CANOPY_LEVELS.slice(0, s.canopy?.level ?? 0).reduce((a, l) => a + l.p, 0);
   if (!r?.owned) return club;
   return club + r.parts.reduce((a, id) => a + (RES_PARTS[id]?.p ?? 0), 0) + r.cars.reduce((a, c2) => a + (RES_CARS[c2.type]?.p ?? 0), 0);
 }
