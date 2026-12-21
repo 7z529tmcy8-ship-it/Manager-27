@@ -5,6 +5,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
 import { ROADS, FARM, PLACES, coastZ, THEME } from './map.js';
+import { BRIDGE } from './riverport.js';
 import { fieldRects, loadout, PLOTS, PLOT_TYPES } from '../sim/data.js';
 import { SPOTS } from './farm.js';
 
@@ -189,6 +190,17 @@ export function createLife(mats, scene, world) {
   }
 
   // ---------- Fahrzeuge ----------
+  /** Wie follow, aber vor einer offenen Klappbrücke (Amazonas) warten: wer schon drauf ist, fährt runter */
+  function bridgeFollow(v, dt) {
+    if (!(BRIDGE.open > 0.03 && BRIDGE.mid)) return follow(v, dt);
+    const [mx, mz] = BRIDGE.mid, P = v.g.position, d0 = Math.hypot(P.x - mx, P.z - mz);
+    const keep = { seg: v.seg, t: v.t, dir: v.dir, pause: v.pause, x: P.x, y: P.y, z: P.z, ry: v.g.rotation.y };
+    const moved = follow(v, dt), d1 = Math.hypot(P.x - mx, P.z - mz);
+    if (d1 < d0 && d1 < BRIDGE.len / 2 + 6 && d0 > BRIDGE.len / 2) {   // würde auf die offene Brücke fahren: zurück und warten
+      Object.assign(v, { seg: keep.seg, t: keep.t, dir: keep.dir, pause: keep.pause }); P.set(keep.x, keep.y, keep.z); v.g.rotation.y = keep.ry; return false;
+    }
+    return moved;
+  }
   function vehicle(draw, route, speed, lane = 1.1) {
     const b = new VB(); draw(b); const g = b.build(mats); g.scale.setScalar(1); root.add(g);
     return { g, route, seg: 0, t: Math.random(), dir: 1, speed, lane, pause: 0 };
@@ -333,9 +345,9 @@ export function createLife(mats, scene, world) {
       p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
     }
     // Passanten
-    for (const p of walkers) { const moved = speed > 0 && follow(p, sdt); animateWalk(p, moved && p.pause <= 0, sdt, p.speed); }
+    for (const p of walkers) { const moved = speed > 0 && bridgeFollow(p, sdt); animateWalk(p, moved && p.pause <= 0, sdt, p.speed); }
     // Fahrzeuge
-    if (speed > 0) for (const v of vehicles) follow(v, sdt * 1.2);
+    if (speed > 0) for (const v of vehicles) bridgeFollow(v, sdt * 1.2);
     // Polizei bei hoher Aufmerksamkeit
     police.g.visible = s.attention > 42;
     if (police.g.visible && speed > 0) follow(police, sdt * 1.2);

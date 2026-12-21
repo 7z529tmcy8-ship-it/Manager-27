@@ -10,6 +10,8 @@ import * as M from './models.js';
 export const RIVERPORT = { x0: 44, x1: 76, z0: 44, z1: 94, y: 1.5, berth: { x: 32.5, z: 64 }, berth2: { x: 24, z: 64 } };
 const Y = RIVERPORT.y, SEA = 0.15, WOOD = 0x7a5a3a, DARKW = 0x5a3e24, STEEL = 0x8a8e92;
 
+/** Zustand der Klappbrücke für den Verkehr (0 = zu, 1 = ganz offen) */
+export const BRIDGE = { open: 0, mid: null, len: 0 };
 /** Lage der Küstenstraßen-Brücke über den Fluss (Anfang/Ende der Wasserstrecke) */
 export function bascule() {
   const r = ROADS[6]; if (!r) return null;
@@ -128,7 +130,7 @@ export function buildRiverDynamic(L, mats) {
       group.add(h.build(mats));
     }
   }
-  if (!L) return { group, tick(time) { leaves.forEach((p) => { p.rotation.x = 0; }); void time; } };
+  if (!L) return { group, tick(time) { BRIDGE.open = 0; leaves.forEach((p) => { p.rotation.x = 0; }); void time; } };
   const berths = [RIVERPORT.berth, ...(L >= 7 ? [RIVERPORT.berth2] : [])].map((bp, k) => {
     const v = new VB(); v.at(0, 0, 0, 0, 1); const len = vessel(v, L, k);
     const g = new THREE.Group(); g.add(v.build(mats)); group.add(g);
@@ -152,7 +154,7 @@ export function buildRiverDynamic(L, mats) {
       b.g.position.set(x, SEA + 0.1 + Math.sin(time * 1.3 + b.x) * 0.05, z); b.g.rotation.set(0, back ? yaw + Math.PI : yaw, Math.sin(time * 0.9) * 0.01);
       if (B) { const dz = Math.abs(z - B.mid[1]); open = Math.max(open, 1 - Math.min(1, Math.max(0, (dz - b.len * 0.6) / 30))); }
     }
-    const ang = -open * 1.25;
+    const ang = -open * 1.25; BRIDGE.open = open; if (B) { BRIDGE.mid = B.mid; BRIDGE.len = B.len; }
     leaves.forEach((p) => { p.rotation.x = ang; });
   }
   return { group, tick };
