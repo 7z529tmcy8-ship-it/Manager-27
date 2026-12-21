@@ -1,19 +1,27 @@
 // Welt 6 Karibik-Atoll: Fähren pendeln zwischen den Inseln, ein Wasserflugzeug landet auf der Lagune.
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
-import { waterAt, ATOLL } from './map.js';
+import { waterAt, ATOLL, roadAt, PORT } from './map.js';
 
 const SEA = 0.15;
 // Inseln, zwischen denen Routen gesucht werden: Hof, Dorf, Hafenort, Residenz, Club, Technik-Platz, Piste
 const ANCHORS = [[-74, -10], [46, -26], [100, 74], [-152, 59], [86, -10], [-119, -78], [-224, -50], [-20, 100],
   ...Array.from({ length: 12 }, (_, i) => [ATOLL.x + Math.cos(i * Math.PI / 6) * (ATOLL.r - 4), ATOLL.z + Math.sin(i * Math.PI / 6) * (ATOLL.r - 4)])];
 
+// Wasser, auf dem nichts steht: Hafen mit Stegen und Mole, Frachthafen-Insel, Brücken
+const BLOCK = [[74, 92, 140, 146], [PORT.x0 - 16, PORT.z0 - 16, PORT.x1 + 16, PORT.z1 + 40], [-250, 100, -200, 170]];
+function clear(x, z, a, b) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+  for (const o of [0, -7, 7]) { const px = x + nx * o, pz = z + nz * o; if (!waterAt(px, pz) || roadAt(px, pz)) return false; if (BLOCK.some(([x0, z0, x1, z1]) => px > x0 && px < x1 && pz > z0 && pz < z1)) return false; }
+  for (const [dx, dz] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) if (roadAt(x + dx, z + dz)) return false;
+  return true;
+}
 /** Längste zusammenhängende Wasserstrecke auf der Linie a→b (in Metern) */
 function waterStretch(a, b) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 2);
   let best = null, cur = null;
   for (let i = 0; i <= n; i++) {
-    const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, w = !!waterAt(x, z);
+    const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, w = clear(x, z, a, b);
     if (w) { if (!cur) cur = { t0: t }; cur.t1 = t; } else if (cur) { if (!best || cur.t1 - cur.t0 > best.t1 - best.t0) best = cur; cur = null; }
   }
   if (cur && (!best || cur.t1 - cur.t0 > best.t1 - best.t0)) best = cur;
@@ -82,7 +90,7 @@ export function createAtollTraffic(mats, root) {
       const r = routes[0], c = (time % 60) / 60, ux = (r.b[0] - r.a[0]) / r.len, uz = (r.b[1] - r.a[1]) / r.len;
       const s = (c - 0.5) * 2;                   // -1 … 1 entlang der Strecke (verlängert in die Luft)
       const along = s * (r.len / 2 + 160), mx = (r.a[0] + r.b[0]) / 2, mz = (r.a[1] + r.b[1]) / 2;
-      const onWater = Math.abs(along) < r.len / 2 - 6, h = onWater ? 0 : (Math.abs(along) - (r.len / 2 - 6)) * 0.22;
+      const onWater = Math.abs(along) < r.len / 2 - 6, h = onWater ? 0 : (Math.abs(along) - (r.len / 2 - 6)) * 0.5;
       plane.position.set(mx + ux * along, SEA + h, mz + uz * along);
       plane.rotation.set(onWater ? 0 : (along < 0 ? 0.08 : -0.12), Math.atan2(ux, uz), 0);
     }

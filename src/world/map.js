@@ -177,7 +177,10 @@ export function islandDist(x, z) {
   d += fbm(x / 16, z / 16, 2) * 5;
   const rr = Math.hypot(x - ATOLL.x, z - ATOLL.z), ring = Math.abs(rr - ATOLL.r) - 7 + Math.max(0, fbm(x / 26, z / 26, 2)) * 26;
   const islet = (0.4 - fbm(x / 22 + 40, z / 22 - 30, 2)) * 60;              // kleine Sandinseln in der Lagune
-  return Math.min(d, ring, rr < ATOLL.r - 30 ? islet : 99, portDist(x, z) + 0.01);
+  const v = Math.min(d, ring, rr < ATOLL.r - 30 ? islet : 99, portDist(x, z) + 0.01);
+  // Schmuggel-Bucht: Fahrrinne nach Süden durch das Riff frei halten (Steg und Boote liegen im Wasser)
+  if (x > -250 && x < -200 && z > 128) return Math.max(v, 4 + Math.min(10, (z - 128) * 0.6));
+  return v;
 }
 export function waterAt(x, z) {
   if (THEME === 'atoll') {

@@ -259,7 +259,9 @@ export function buildPortDynamic(L, mats) {
   const trucks = [];
   const nT = L >= 7 ? 6 : L >= 4 ? 4 : L >= 2 ? 2 : 0;
   const mkTruck = (k) => { const v = new VB(); v.at(0, 0, 0, 0); M.truck(v, [0xf2f2ee, 0x2f6fc0, 0xc0392b, 0xd8b030][k % 4], contCol(k, 9)); const g = v.build(mats); group.add(g); return g; };
-  for (let k = 0; k < nT; k++) trucks.push({ g: mkTruck(k), path: loop, loop: true, off: k / nT, speed: 7 });
+  // Lkw pendeln zwischen Kai und Containerlager: Fahrt, Halt zum Be-/Entladen, zurück – nur wenn ein Schiff liegt
+  const LANES = [200, 252, 214, 266, 232, 244];
+  for (let k = 0; k < nT; k++) trucks.push({ g: mkTruck(k), shuttle: { x: LANES[k % LANES.length], z0: 197, z1: 223 }, off: k * 0.37, speed: 7 });
   trucks.push({ g: mkTruck(7), path: roadPts, loop: false, off: 0, speed: 9 });
   // Portalhubwagen pendeln zwischen Stapel und Kai
   const strads = [];
@@ -325,6 +327,14 @@ export function buildPortDynamic(L, mats) {
       T.cable.position.set(0, T.H - 1.4 - hang / 2, z); T.cable.scale.set(1, hang, 1);
     }
     for (const T of trucks) {
+      if (T.shuttle) {   // Pendelfahrt: 0–0.35 zum Kai, 0.35–0.5 laden, 0.5–0.85 zum Lager, 0.85–1 abladen
+        const Sh = T.shuttle, on = docked[0] || docked[1], c = on ? (time * 0.035 + T.off) % 1 : 0.9;
+        let u, toQuay;
+        if (c < 0.35) { const e = c / 0.35; u = e * e * (3 - 2 * e); toQuay = true; } else if (c < 0.5) { u = 1; toQuay = true; } else if (c < 0.85) { const e = (c - 0.5) / 0.35; u = 1 - e * e * (3 - 2 * e); toQuay = false; } else { u = 0; toQuay = false; }
+        const z = Sh.z0 + (Sh.z1 - Sh.z0) * u;
+        T.g.position.set(Sh.x, Y, z); T.g.rotation.y = toQuay ? 0 : Math.PI;
+        continue;
+      }
       let d, fwd = true;
       if (T.loop) d = time * T.speed / 2 + T.off * T.path.length;
       else { const n = T.path.length - 1, t = (time * T.speed / 2) % (2 * n + 40); d = t < n ? t : t < n + 20 ? n : t < 2 * n + 20 ? 2 * n + 20 - t : 0; fwd = t < n + 20; }
