@@ -3,7 +3,7 @@
 // Alles abstrakte Spielmechanik.
 
 import { clamp, rand, pay, gain, note, freeCash, gate } from './economy.js';
-import { strainOf, HASH_LINES, BRAND_LEVELS, vzCap } from './data.js';
+import { strainOf, HASH_LINES, BRAND_LEVELS, vzCap, localOf } from './data.js';
 
 export const SHOP_COST = 5000;
 export const MODES = {
@@ -70,7 +70,6 @@ export const PACKS = [100, 250, 500];
 export const BADGES = { '': 'Kein', neu: 'Neu', best: 'Bestseller', limit: 'Limitiert' };
 const NICK = ['nightowl', 'atlas', 'greenfox', 'rifrider', 'sahara', 'kif_lover', 'moonwalker', 'casa_k', 'tanger77', 'blueberry', 'zenmaster', 'nomad', 'falcon', 'lowkey', 'medina'];
 const NAMES = ['Lina', 'Yassin', 'Marco', 'Sofia', 'Karim', 'Elena', 'Jonas', 'Amina', 'Luca', 'Nora', 'Tarek', 'Mia', 'Omar', 'Lea', 'Rayan'];
-const CITIES = ['Tanger', 'Casablanca', 'Rabat', 'Fès', 'Marrakesch', 'Agadir', 'Tétouan', 'Oujda'];
 export const HASCH = 'hasch';
 
 // Werbekanäle: Regler 0–100, Ausgaben steigen kubisch bis max DH/Tag. reach = Besucher, conv = Kauflust, attn = Spuren
@@ -170,7 +169,7 @@ export function openShop(s, cfg) {
 function customer(s) {
   const sh = s.shop;
   if (sh.mode === 'darknet') return `${NICK[Math.floor(rand(s) * NICK.length)]}${Math.floor(rand(s) * 900 + 100)}`;
-  const reg = regionOf(sh), far = reg.cities && rand(s) < Math.min(0.75, reg.reach / (1 + reg.reach)), list = far ? reg.cities : CITIES;
+  const reg = regionOf(sh), far = reg.cities && rand(s) < Math.min(0.75, reg.reach / (1 + reg.reach)), list = far ? reg.cities : localOf(s).cities;
   return `${NAMES[Math.floor(rand(s) * NAMES.length)]} · ${list[Math.floor(rand(s) * list.length)]}`;
 }
 
@@ -234,7 +233,7 @@ export function shopHour(s) {
         const wait = (s.day * 24 + s.hour - o.t) / 24, p = productOf(s, o.product);
         let stars = 2.6 + s.quality / 100 * 2.4 - Math.max(0, wait - 1.5) * 0.7 - Math.max(0, p.price - 1.1) * 1.6 + (o.ship === 'drohne' ? 0.4 : o.ship === 'pizza' ? 0.3 : 0) + (rand(s) - 0.5) * 1.2;
         stars = Math.max(1, Math.min(5, Math.round(stars)));
-        const texts = { 5: ['Top Qualität, schnell da!', 'Wie immer perfekt.', 'Bester Shop im Rif.'], 4: ['Gute Ware, gerne wieder.', 'Passt, Lieferung ok.'], 3: ['Geht so, etwas teuer.', 'Okay, aber hat gedauert.'], 2: ['Zu lange gewartet.', 'Qualität war schon besser.'], 1: ['Nie wieder.', 'Kam viel zu spät an.'] };
+        const texts = { 5: ['Top Qualität, schnell da!', 'Wie immer perfekt.', 'Bester Shop weit und breit.'], 4: ['Gute Ware, gerne wieder.', 'Passt, Lieferung ok.'], 3: ['Geht so, etwas teuer.', 'Okay, aber hat gedauert.'], 2: ['Zu lange gewartet.', 'Qualität war schon besser.'], 1: ['Nie wieder.', 'Kam viel zu spät an.'] };
         sh.reviews.unshift({ who: o.who, stars, text: texts[stars][Math.floor(rand(s) * texts[stars].length)], product: o.product, day: s.day });
         if (sh.reviews.length > 40) sh.reviews.length = 40;
         const last = sh.reviews.slice(0, 25); sh.rating = last.reduce((a, r) => a + r.stars, 0) / last.length;

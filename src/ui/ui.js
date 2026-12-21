@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost } from '../sim/data.js';
+import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost , localOf } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -301,7 +301,7 @@ export function createUI(api) {
       ${N ? `<div class="wc-bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="wc-sub">${dh(free)} von ${dh(N.cost)}</div>` : ''}</div>`;
   }
   function renderWelt(s) {
-    setHead(s.company || 'Marsa Taziri', 'welt');
+    setHead(s.company || worldOf(s).town, 'welt');
     body.innerHTML = `
       ${worldCardHTML(s)}
       <div class="places">${Object.entries(PLACES).map(([k, p]) => `<button data-fly="${k}">${p.name}</button>`).join('')}</div>
@@ -700,7 +700,7 @@ export function createUI(api) {
       h += `<div class="split"><div class="stat"><span>Kreditrahmen</span><b data-v="limit"></b></div><div class="stat"><span>Schulden</span><b data-v="debt"></b></div></div>
         <p class="small muted">Kredit: 0,6 % Zinsen pro Tag. Konto im Minus wird zum Dispo mit 1,5 %. Liegen die Schulden 3 Tage über dem Rahmen, ist der Betrieb pleite.</p>
         <div class="list">
-          <div class="item"><div class="grow"><div class="t">Kredit aufnehmen</div><div class="s">Banque Populaire du Rif</div></div><button class="btn ghost small" data-act="loan" data-arg="5000">+5.000</button><button class="btn small" data-act="loan" data-arg="15000">+15.000</button></div>
+          <div class="item"><div class="grow"><div class="t">Kredit aufnehmen</div><div class="s">${localOf(s).bank}</div></div><button class="btn ghost small" data-act="loan" data-arg="5000">+5.000</button><button class="btn small" data-act="loan" data-arg="15000">+15.000</button></div>
           <div class="item"><div class="grow"><div class="t">Tilgen</div><div class="s">Dispo wird zuerst getilgt</div></div><button class="btn ghost small" data-act="repay" data-arg="5000">5.000</button><button class="btn small" data-act="repay" data-arg="all">Alles</button></div>
         </div>`;
     }
@@ -736,7 +736,7 @@ export function createUI(api) {
     const CB = s.club;
     const city = (s.world ?? 0) === MEX_WORLD;
     body.innerHTML = prefix + `${city ? '' : `<div class="sec">Nachtclub</div>
-      <div class="item" data-clubopen="1"><div class="ic">${icon('cafe', 26)}</div><div class="grow"><div class="t">${CB?.owned ? esc(CB.name) : 'Grundstück in Taziri'}</div><div class="s">${CB?.owned ? `${CLUB_LEVELS[CB.level - 1].name} · ${dh(E.clubIncome(s))} pro Nacht` : `ab ${dh(CLUB_LEVELS[0].cost)} – Neon, DJ, VIP-Lounge, Dachterrasse`}</div></div><span class="small muted">›</span></div>`}
+      <div class="item" data-clubopen="1"><div class="ic">${icon('cafe', 26)}</div><div class="grow"><div class="t">${CB?.owned ? esc(CB.name) : `Grundstück in ${localOf(s).village}`}</div><div class="s">${CB?.owned ? `${CLUB_LEVELS[CB.level - 1].name} · ${dh(E.clubIncome(s))} pro Nacht` : `ab ${dh(CLUB_LEVELS[0].cost)} – Neon, DJ, VIP-Lounge, Dachterrasse`}</div></div><span class="small muted">›</span></div>`}
       ${(s.world ?? 0) === CANOPY_WORLD ? `<div class="sec">Baumhausimperium</div><div class="item" data-canopyopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.canopy?.level ?? 0) ? `${CANOPY_LEVELS[s.canopy.level - 1].name} ${dots(s.canopy.level, CANOPY_LEVELS.length)}` : 'Riesenbäume am Wasserfall'}</div><div class="s">${(s.canopy?.level ?? 0) ? `Stufe ${s.canopy.level} von ${CANOPY_LEVELS.length} · Prestige ${Math.round(prestige(s))}` : `ab ${dh(CANOPY_LEVELS[0].cost)} – Luxus in den Baumkronen unter dem Tafelberg`}</div></div><span class="small muted">›</span></div>` : ''}
       ${city ? `<div class="sec">Hacienda del Sol</div><div class="item" data-hacopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.hacienda?.level ?? 0) ? `${HAC_LEVELS[s.hacienda.level - 1].name} ${dots(s.hacienda.level, HAC_LEVELS.length)}` : 'Berggrundstück über der Stadt'}</div><div class="s">${(s.hacienda?.level ?? 0) ? `${(s.hacienda.parts ?? []).length} von ${Object.keys(HAC_PARTS).length} Bauteilen · Prestige ${Math.round(hacPrestige(s))}` : `ab ${dh(HAC_LEVELS[0].cost)} – Landhaus bis Imperio del Sol, Pools, Pferde, Sport`}</div></div><span class="small muted">›</span></div>` : ''}
       ${city ? '' : `      <div class="sec">Residenz am Meer</div>
@@ -747,7 +747,7 @@ export function createUI(api) {
         ${an ? `<div class="row" style="margin-top:10px"><div class="grow small muted">Nächste Stufe: <b style="color:var(--text)">${an.name}</b></div><button class="btn small" data-act="up" data-arg="anwesen" data-cost="${an.cost}">${dh(an.cost)}</button></div>` : '<p class="small good" style="margin:8px 0 0">Höchste Stufe – das prächtigste Anwesen im Rif.</p>'}</div>
       <div class="sec">Tarnfirmen</div>
       <div class="split"><div class="stat"><span>Besitz</span><b>${owned.length} / ${PROPERTIES.length}</b></div><div class="stat"><span>Einnahmen/Tag</span><b class="good">${dh(total)}</b></div></div>
-      <div class="sec">Angebote in Marsa Taziri</div>
+      <div class="sec">Angebote in ${worldOf(s).town}</div>
       <div class="list">${PROPERTIES.map((p) => propRow(s, p)).join('')}</div>
       <p class="small muted">Tarnfirmen bringen sauberes Geld und lassen die Aufmerksamkeit schneller sinken. Tippe auf einen Eintrag, um hinzufliegen.</p>`;
     body.querySelectorAll('[data-prop]').forEach((el) => el.addEventListener('click', () => api.select({ kind: 'property', id: el.dataset.prop }, true)));
@@ -918,7 +918,7 @@ export function createUI(api) {
       setHead(c.owned ? c.name : 'Nachtclub', 'cafe');
       let h = '';
       const hex = (v) => `#${v.toString(16).padStart(6, '0')}`;
-      if (!c.owned) h = `<p class="muted" style="margin:0 0 10px">Freies Grundstück am Rand von Marsa Taziri, nur ein paar Schritte vom Dorfplatz. Hier entsteht dein Club – von der Bar bis zum Mega-Club mit LED-Wand und Lasern.</p>
+      if (!c.owned) h = `<p class="muted" style="margin:0 0 10px">Freies Grundstück am Rand von ${worldOf(s).town}, nur ein paar Schritte vom Ortskern. Hier entsteht dein Club – von der Bar bis zum Mega-Club mit LED-Wand und Lasern.</p>
         <div class="impact"><div class="full"><span>Einnahmen</span><b>nur nachts, 20–4 Uhr</b></div><div class="full"><span>Erste Stufe</span><b>${CLUB_LEVELS[0].name} · ${dh(CLUB_LEVELS[0].income)}/Nacht</b></div></div>
         <button class="btn wide" data-act="clubbuild" data-cost="${CLUB_LEVELS[0].cost}">Club eröffnen · ${dh(CLUB_LEVELS[0].cost)}</button>`;
       else {

@@ -3,7 +3,7 @@
 // Alles fiktiv und abstrakt.
 
 import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth, ext } from './economy.js';
-import { STRAINS, UPGRADES, protection, rivalOf } from './data.js';
+import { STRAINS, UPGRADES, protection, rivalOf, localOf } from './data.js';
 import { shopHour } from './shop.js';
 import { labHour } from './lab.js';
 
@@ -91,11 +91,11 @@ export const LAGEN = {
     cat: 'behoerden', title: 'Journalistin recherchiert', tab: 'personal', days: 5,
     hint: 'Zufriedene Leute und gute Qualität sorgen für einen freundlichen Artikel.',
     chance: (s) => (s.fields.length >= 3 ? 0.03 : 0),
-    start: (s) => { addMod(s, 'attention', 0.3, 24 * 5, 'Presse'); return 'Salma Idrissi aus Rabat stellt im Dorf Fragen über den Hof auf dem Hügel.'; },
+    start: (s) => { addMod(s, 'attention', 0.3, 24 * 5, 'Presse'); return `Eine Journalistin aus ${localOf(s).press} stellt in ${localOf(s).village} Fragen über deinen Hof.`; },
     end: (s) => {
       const good = s.satisfaction >= 55 && s.quality >= 50;
       s.reputation = clamp(s.reputation + (good ? 6 : -6));
-      return good ? { text: 'Der Artikel erscheint: „Der Bauer, der dem Dorf Arbeit gibt.“ Dein Ruf steigt.', kind: 'good' } : { text: 'Der Artikel stellt unbequeme Fragen über deinen Betrieb. Dein Ruf leidet.', kind: 'bad' };
+      return good ? { text: `Der Artikel erscheint: „Der Bauer, der ${localOf(s).village} Arbeit gibt.“ Dein Ruf steigt.`, kind: 'good' } : { text: 'Der Artikel stellt unbequeme Fragen über deinen Betrieb. Dein Ruf leidet.', kind: 'bad' };
     },
   },
 };
@@ -118,11 +118,11 @@ const ONCE = [
     run: (s) => { if (s.sliders.lohn >= 45) { pay(s, 1200, 'loehne'); return { text: 'Arbeitsunfall bei der Ernte. Der Betrieb zahlt die Klinik (1.200 DH). Weniger Überstunden senken das Risiko.', kind: 'info' }; }
       s.satisfaction = clamp(s.satisfaction - 8); s.reputation = clamp(s.reputation - 3); return { text: 'Arbeitsunfall – bei den niedrigen Löhnen fühlt sich niemand verantwortlich. Stimmung und Ruf sinken.', kind: 'bad' }; } },
   { id: 'dorffest', cat: 'betrieb', chance: (s) => (s.satisfaction > 65 && s.reputation > 40 ? 0.05 : 0),
-    run: (s) => { s.reputation = clamp(s.reputation + 4); s.attention = clamp(s.attention - 3); return { text: 'Beim Dorffest in Taziri spricht man gut über dich. Ruf +4.', kind: 'good' }; } },
+    run: (s) => { s.reputation = clamp(s.reputation + 4); s.attention = clamp(s.attention - 3); return { text: `Beim Fest in ${localOf(s).village} spricht man gut über dich. Ruf +4.`, kind: 'good' }; } },
   { id: 'geruechte', cat: 'personal', chance: (s) => (s.satisfaction < 35 ? 0.15 : 0),
     run: (s) => { s.reputation = clamp(s.reputation - 4); return { text: 'Im Café erzählen ehemalige Arbeiter Schlechtes über dich. Ruf −4.', kind: 'bad' }; } },
   { id: 'bank', cat: 'finanzen', chance: (s) => (s.cash < 8000 && s.loan === 0 && !s.flags.bankangebot ? 0.5 : 0),
-    run: (s) => { s.flags.bankangebot = 1; s.flags.sonderkredit = s.day + 10; return { text: 'Die Banque Populaire du Rif bietet 10 Tage lang einen Sonderkredit zu 0,4 % statt 0,6 % Zinsen (Finanzen → Bank).', kind: 'info' }; } },
+    run: (s) => { s.flags.bankangebot = 1; s.flags.sonderkredit = s.day + 10; return { text: `Die ${localOf(s).bank} bietet 10 Tage lang einen Sonderkredit zu 0,4 % statt 0,6 % Zinsen (Finanzen → Bank).`, kind: 'info' }; } },
   { id: 'spende', cat: 'betrieb', chance: (s) => (s.day >= 3 && !s.flags.brunnen && s.cash > 15000 ? 0.15 : 0),
     run: (s) => { s.flags.brunnen = 1; if (s.reputation >= 30) { pay(s, 1500); s.reputation = clamp(s.reputation + 6); return { text: 'Dein Betrieb hat 1.500 DH für den neuen Dorfbrunnen gespendet. Hadj Moussa ist dankbar.', kind: 'good' }; }
       return { text: 'Das Dorf sammelt für einen Brunnen. Mit mehr Ruf hätte man dich gefragt.', kind: 'info' }; } },

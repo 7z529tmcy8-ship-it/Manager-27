@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -188,7 +188,7 @@ export function sellCar(s, i) {
   return { ok: true };
 }
 // ---------- Nachtclub ----------
-const clubOf = (s) => (s.club ??= { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false });
+const clubOf = (s) => (s.club ??= { owned: false, level: 0, name: `Club ${localOf(s).village}`, wall: 0, neon: 0, pool: false });
 export const clubIncome = (s) => (s.club?.owned ? CLUB_LEVELS[s.club.level - 1].income * (s.club.pool ? 1.15 : 1) * (0.7 + s.reputation / 100 * 0.6) : 0);
 export function buildClub(s) {
   const c = clubOf(s), next = CLUB_LEVELS[c.level];
@@ -311,7 +311,7 @@ export function buildClubPool(s) {
 }
 export function setClubLook(s, { name, wall, neon }) {
   const c = clubOf(s);
-  if (name != null) c.name = String(name).replace(/[<>&"]/g, '').trim().slice(0, 18) || 'Club Taziri';
+  if (name != null) c.name = String(name).replace(/[<>&"]/g, '').trim().slice(0, 18) || `Club ${localOf(s).village}`;
   if (wall != null && CLUB_WALL[wall]) c.wall = wall;
   if (neon != null && CLUB_NEON[neon]) c.neon = neon;
   return { ok: true };

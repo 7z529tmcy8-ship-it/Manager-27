@@ -474,6 +474,18 @@ export const WORLDS = [
   { id: 'mexiko', name: 'Mexiko – San Delgado', theme: 'mexiko', cap: 25, cost: 1.2e9, town: 'San Delgado', text: 'Eine bunte Küstenstadt am Hang: enge Gassen, Flachdächer, Strandpromenade und Villen am Berg. Dein Anbau wandert auf die Dächer – kaufe Nachbarhäuser und ganze Blocks.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
+// Ortsnamen je Welt (Texte, Sprungziele, Kunden-Städte). Alles erfunden bzw. nur grobe Regionen.
+export const LOCAL = {
+  gruen:     { village: 'Taziri', port: 'Hafen Marsa', grove: 'Olivenhaine', region: 'Rif', bank: 'Banque Populaire du Rif', press: 'Rabat', cities: ['Tanger', 'Casablanca', 'Rabat', 'Fès', 'Marrakesch', 'Agadir', 'Tétouan', 'Oujda'] },
+  wueste:    { village: 'Tamdult', port: 'Flusshafen Tamdult', grove: 'Dattelpalmen', region: 'Süden', bank: 'Banque du Sud', press: 'Marrakesch', cities: ['Marrakesch', 'Ouarzazate', 'Zagora', 'Errachidia', 'Agadir', 'Tinghir', 'Merzouga', 'Guelmim'] },
+  lagune:    { village: 'Mangrove Key', port: 'Bootshafen Key', grove: 'Zitrushaine', region: 'Lagune', bank: 'Gulf Coast Savings', press: 'Miami', cities: ['Miami', 'Tampa', 'Orlando', 'Key West', 'Naples', 'Fort Myers', 'Sarasota', 'Tallahassee'] },
+  russland:  { village: 'Beresowka', port: 'Hafen Beresowka', grove: 'Birkenwald', region: 'Taiga', bank: 'Taiga-Kreditbank', press: 'Nowosibirsk', cities: ['Moskau', 'Nowosibirsk', 'Omsk', 'Tomsk', 'Krasnojarsk', 'Irkutsk', 'Jekaterinburg', 'Kasan'] },
+  tropen:    { village: 'Isla Verde', port: 'Hafen Isla Verde', grove: 'Bananenhaine', region: 'Insel', bank: 'Banco Isleño', press: 'der Hauptstadt', cities: ['Puerto Sol', 'Bahía Azul', 'San Lucas', 'Playa Roja', 'Cayo Largo', 'Vista Mar', 'El Faro', 'Monte Verde'] },
+  atoll:     { village: 'Coral Cay', port: 'Frachthafen Coral Cay', grove: 'Kokospalmen', region: 'Atoll', bank: 'Caribbean Reef Bank', press: 'Nassau', cities: ['Nassau', 'Kingston', 'Bridgetown', 'Havanna', 'Santo Domingo', 'Port of Spain', 'San Juan', 'Willemstad'] },
+  dschungel: { village: 'Puerto Selva', port: 'Flusshafen Puerto Selva', grove: 'Regenwald', region: 'Amazonas', bank: 'Banco del Río', press: 'Manaus', cities: ['Manaus', 'Iquitos', 'Belém', 'Leticia', 'Santarém', 'Pucallpa', 'Porto Velho', 'Tabatinga'] },
+  mexiko:    { village: 'San Delgado', port: 'Hafen San Delgado', grove: 'Agavenfelder', region: 'Küste', bank: 'Banco del Pacífico', press: 'Guadalajara', cities: ['Guadalajara', 'Monterrey', 'Puebla', 'Oaxaca', 'Mazatlán', 'Acapulco', 'Mérida', 'Tijuana'] },
+};
+export const localOf = (s) => LOCAL[worldOf(s).id] ?? LOCAL.gruen;
 /** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */
 // Gegner-Familie je Welt: Welt 1–3 El Mansouri, Welt 4 die Göttings, Welt 5–6 Familie Ayri
 export const RIVALS = [
@@ -558,7 +570,7 @@ export const CLUB_NEON = [['Pink', 0xff4fd8], ['Cyan', 0x3ae8ff], ['Lila', 0xa05
 
 // Immobilien in der Welt. income = DH pro Tag (Grundwert), upkeep = DH pro Tag.
 export const PROPERTIES = [
-  { id: 'dorfhaus', name: 'Wohnhaus in Taziri', kind: 'Wohnhaus', price: 16000, income: 230, upkeep: 30, minRep: 0,
+  { id: 'dorfhaus', name: 'Wohnhaus im Ort', kind: 'Wohnhaus', price: 16000, income: 230, upkeep: 30, minRep: 0,
     text: 'Zwei Etagen, Dachterrasse, zuverlässige Mieter. Über die Miete fließt sauberes Geld.' },
   { id: 'marktstand', name: 'Stand am Souk', kind: 'Handel', price: 11000, income: 210, upkeep: 40, minRep: 0, repFactor: true,
     text: 'Gewürze und Trockenfrüchte. Läuft besser, je bekannter du bist.' },

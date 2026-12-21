@@ -22,7 +22,7 @@ import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { fieldRects, LAND, PLOTS } from './sim/data.js';
 import { load, save, wipe, stash, loadSlot, setMaxWorld, maxWorld, slotKey, META } from './sim/save.js';
-import { PROPERTIES, strainOf, worldOf, rivalOf } from './sim/data.js';
+import { PROPERTIES, strainOf, worldOf, rivalOf, localOf } from './sim/data.js';
 
 const HOUR_SEC = 1.25;               // Echtzeit-Sekunden pro Spielstunde bei 1×
 const canvas = document.getElementById('view');
@@ -96,6 +96,9 @@ let s = load();
 const hadSave = !!s;
 if (!s) s = E.newGame();
 PLACES.driss.name = rivalOf(s).place;
+{ const L = localOf(s), W = worldOf(s);   // Sprungziele mit den Namen der aktuellen Welt
+  PLACES.taziri.name = W.id === 'mexiko' ? 'Altstadt' : L.village; PLACES.hafen.name = L.port; PLACES.oliven.name = L.grove;
+  PLACES.strand.name = W.id === 'dschungel' ? 'Flussufer' : W.id === 'russland' ? 'Seeufer' : 'Strand'; }
 let speed = 1, lastSpeed = 1;
 const pauses = new Set();
 let dirty = true;
