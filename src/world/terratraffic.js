@@ -1,4 +1,5 @@
 // Welt 10 Terra Grande: Personenzug auf der Rundstrecke (hält an allen Bahnhöfen) und Verkehr auf den Autobahnen.
+import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
 import { terraLines, TERRA_OFF } from './terra.js';
@@ -57,17 +58,46 @@ export function createTerraTraffic(mats, root) {
     cars.push({ g, H, s: (i * 137) % H.T.total, dir: i % 2 ? 1 : -1, v: i % 4 === 3 ? 18 : 24 + (i % 3) * 3 });
   }
   // Stadt- und Landstraßen: Autos, Lieferwagen und Busse fahren hin und zurück (dieselben Höhenprofile wie die Fahrbahn)
-  const local = L.roads.filter((r) => (r.t === 'city' || r.t === 'main') && r.total > 40).map((r) => ({ r, T: track(r.p, false), y: (s) => r.yAt(s) }));
-  for (let i = 0; i < 26 && local.length; i++) {
+  const local = L.roads.filter((r) => (r.t === 'city' || r.t === 'main' || r.t === 'avenue') && r.total > 40).map((r) => ({ r, T: track(r.p, false), y: (s) => r.yAt(s) }));
+  const avenues = local.filter((H) => H.r.t === 'avenue' || (H.r.t === 'city' && H.r.total > 150));
+  const laneOf = (H) => (H.r.t === 'avenue' ? 3.6 : H.r.t === 'city' ? 1.7 : 1.9);
+  for (let i = 0; i < 22 && local.length; i++) {
     const H = local[(i * 7) % local.length], b = new VB();
     if (i % 6 === 5) M.truck(b, COLS[(i + 2) % 8], 0xe8e4da); else if (i % 7 === 3) M.sportsCar(b, COLS[i % 8]); else M.pickup(b, COLS[(i * 3) % 8]);
     const g = b.build(mats); g.name = 'fz:stadt'; root.add(g);
-    cars.push({ g, H, s: (i * 53) % H.T.total, dir: i % 2 ? 1 : -1, v: 9 + (i % 4) * 2, lane: H.r.t === 'city' ? 1.7 : 1.9 });
+    cars.push({ g, H, s: (i * 53) % H.T.total, dir: i % 2 ? 1 : -1, v: 9 + (i % 4) * 2, lane: laneOf(H) });
   }
+  // Stadtbusse auf den Avenidas und langen Straßen, Motorroller überall
+  for (let i = 0; i < 4 && avenues.length; i++) {
+    const H = avenues[(i * 3) % avenues.length], b = new VB(); b.at(0, 0, 0, 0, 1);
+    const col = [0xe8b030, 0x2f8a5a, 0xc0392b, 0x2f6fd8][i];
+    b.box(0, 0.45, 0, 2.5, 2.7, 10, col); b.box(0, 3.15, 0, 2.4, 0.25, 9.6, 0xf2f2ee); for (const sx of [-1.26, 1.26]) b.box(sx, 1.5, 0.2, 0.04, 1.1, 8.4, 0x2a3540, 'g'); b.box(0, 1.4, 5.01, 2.2, 1.4, 0.04, 0x2a3540, 'g');
+    b.box(0, 0.6, -0.5, 2.52, 0.3, 9, 0xf2f2ee); for (const z of [3.4, -3.4]) for (const sx of [-1.1, 1.1]) b.box(sx, 0, z, 0.3, 0.9, 0.9, 0x1a1a1a); b.box(0, 2.6, 5.02, 1.6, 0.35, 0.04, 0xffe08a, 'e');
+    const g = b.build(mats); g.name = 'fz:bus'; root.add(g);
+    cars.push({ g, H, s: (i * 97) % H.T.total, dir: i % 2 ? 1 : -1, v: 8, lane: laneOf(H) });
+  }
+  for (let i = 0; i < 10 && local.length; i++) {
+    const H = local[(i * 5 + 2) % local.length], b = new VB(); M.pizzaScooter(b, true);
+    const g = b.build(mats); g.name = 'fz:roller'; root.add(g);
+    cars.push({ g, H, s: (i * 71) % H.T.total, dir: i % 2 ? -1 : 1, v: 11 + (i % 3) * 2, lane: laneOf(H) - 0.9 });
+  }
+  // Fußgänger auf den Gehwegen (vier Instanz-Gruppen nach Kleidungsfarbe: vier Zeichenaufrufe)
+  const peds = [], PN = 96, groupsP = [];
+  { const walkRoads = L.roads.filter((r) => ['city', 'avenue', 'gasse'].includes(r.t));
+    [0xe8e4da, 0xc0392b, 0x2f6fd8, 0xe8b030].forEach((shirt, gi) => {
+      const pb = new VB(); pb.at(0, 0.75, 0); M.personBody(pb, shirt, [0xe8bf96, 0xc89064, 0xa06c48, 0x6e4a32][gi]); pb.at(-0.12, 0.75, 0); M.personLeg(pb, 0x3a3a48); pb.at(0.12, 0.75, 0); M.personLeg(pb, 0x3a3a48);
+      const tmpl = pb.build(mats); let mesh0 = null; tmpl.traverse((m) => { if (m.isMesh && !mesh0) mesh0 = m; });
+      if (!mesh0 || !walkRoads.length) return;
+      const IM = new THREE.InstancedMesh(mesh0.geometry, mesh0.material, PN / 4); IM.name = 'fussgaenger'; IM.castShadow = false; IM.frustumCulled = false; root.add(IM); groupsP.push(IM);
+      for (let i = 0; i < PN / 4; i++) { const k = gi * 31 + i * 7, r = walkRoads[k % walkRoads.length]; peds.push({ IM, k: i, r, T: track(r.p, false), s: (k * 37) % Math.max(10, r.total), dir: k % 2 ? 1 : -1, side: k % 3 ? 1 : -1, v: 1.1 + (k % 5) * 0.12, ph: k }); }
+    });
+  }
+  const tm = new THREE.Object3D();
   function place(g, x, y, z, yaw, pitch = 0) { g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.rotateX(-pitch); }
   return {
-    update(dt) {
+    update(dt, cam) {
       dt = Math.min(dt, 0.1);
+      const near = !cam || cam.dist < 380; if (near !== this.near) { this.near = near; for (const c of cars) if (c.lane != null) c.g.visible = near; for (const IM of groupsP) IM.visible = near; }   // Stadtverkehr aus großer Höhe ausblenden
       // Zug fährt, bremst vor Bahnhöfen und hält 8 s
       if (train.wait > 0) train.wait -= dt;
       else {
@@ -92,6 +122,12 @@ export function createTerraTraffic(mats, root) {
         const y0 = c.H.y(c.s), y1 = c.H.y(c.s + c.dir * 2);
         place(c.g, q.x - nx * lane, y0 + 0.04, q.z - nz * lane, yaw, Math.atan2(y1 - y0, 2));
       }
+      for (const p of peds) {
+        p.s += p.dir * p.v * dt; if (p.s > p.r.total - 2 || p.s < 2) { p.dir *= -1; p.s = Math.max(2, Math.min(p.r.total - 2, p.s)); }
+        const q = p.T.at(p.s), off = p.r.t === 'gasse' ? 1.2 : p.r.w / 2 - 0.75, nx = Math.cos(q.yaw), nz = -Math.sin(q.yaw);
+        tm.position.set(q.x + nx * off * p.side, p.r.yAt(p.s) + (p.r.t === 'gasse' ? 0.02 : 0.16) + Math.abs(Math.sin(p.s * 3 + p.ph)) * 0.05, q.z + nz * off * p.side); tm.rotation.set(0, q.yaw + (p.dir < 0 ? Math.PI : 0), 0); tm.updateMatrix(); p.IM.setMatrixAt(p.k, tm.matrix);
+      }
+      for (const IM of groupsP) IM.instanceMatrix.needsUpdate = true;
     },
   };
 }

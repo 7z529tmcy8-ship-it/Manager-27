@@ -466,7 +466,7 @@ function step(now) {
   // Im Labor ist die Welt nicht zu sehen: Leben, Pflanzen und Stadt nicht unsichtbar mitrechnen
   if (!labView) life.update(dt, s, sp, cam);
   if (!labView) atollTraffic?.update(dt, now / 1000);
-  if (!labView && speed > 0) terraTraffic?.update(dt);
+  if (!labView && speed > 0) terraTraffic?.update(dt, cam);
   if (!labView) terraLife?.update(dt, now / 1000, cam);
   plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);

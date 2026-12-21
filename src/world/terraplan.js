@@ -138,14 +138,16 @@ export const SITES = {
 };
 /** Stadtviertel als organische Flächen */
 export const DISTRICTS = [
-  { id: 'zentrum', name: 'Historisches Zentrum', poly: blob(10, 150, 62, 48, 1.1, 24, 0.14), col: '#e0b48a' },
-  { id: 'geschaeft', name: 'Geschäftsviertel', poly: blob(125, 120, 52, 58, 2.6, 22, 0.16), col: '#d9a27c' },
-  { id: 'wohnen', name: 'Wohnviertel', poly: blob(-150, 175, 95, 70, 3.9, 26, 0.16), col: '#e6c09a' },
-  { id: 'luxus', name: 'Villenviertel am Hang', poly: blob(-200, 85, 50, 22, 4.4, 20, 0.18), col: '#efd5b4' },
-  { id: 'freizeit', name: 'Stadtpark & Stadion', poly: blob(130, 230, 48, 42, 5.5, 22, 0.14), col: '#a7c47a' },
-  { id: 'promenade', name: 'Strandpromenade, Nachtclub, Marina', poly: [[-200, 290], [-100, 282], [0, 288], [90, 280], [170, 278], [180, 298], [120, 302], [60, 306], [0, 314], [-60, 308], [-150, 302], [-200, 308]], col: '#f0dcb0' },
-  { id: 'hafenviertel', name: 'Altstadt am Hafen', poly: blob(-50, 232, 46, 34, 6.6, 20, 0.15), col: '#e8b890' },
+  { id: 'luxus', name: 'Villenviertel am Hang', poly: [[-252, 62], [-140, 62], [-140, 118], [-252, 118]], col: '#efd5b4' },
+  { id: 'wohnen', name: 'Wohnviertel', poly: [[-252, 118], [-140, 118], [-75, 120], [-75, 282], [-252, 282]], col: '#e6c09a' },
+  { id: 'geschaeft', name: 'Mercado & Geschäftsstraßen', poly: [[-140, 62], [182, 62], [182, 158], [62, 158], [62, 122], [-140, 118]], col: '#d9a27c' },
+  { id: 'zentrum', name: 'Historisches Zentrum mit Zócalo', poly: [[-75, 120], [62, 122], [62, 226], [-75, 226]], col: '#e0b48a' },
+  { id: 'hafenviertel', name: 'Altstadt am Hafen', poly: [[-75, 226], [62, 226], [62, 282], [-75, 282]], col: '#e8b890' },
+  { id: 'freizeit', name: 'Stadion & Stadtpark', poly: [[66, 162], [182, 162], [182, 284], [66, 284]], col: '#a7c47a' },
+  { id: 'promenade', name: 'Strandpromenade', poly: [[-252, 284], [182, 284], [182, 300], [-252, 300]], col: '#f0dcb0' },
 ];
+/** Hauptplätze der Stadt */
+export const PLAZAS_T = { zocalo: [-28, 142, 28, 198], mercado: [-58, 232, -32, 252] };
 /** Freie Naturflächen zwischen den Großprojekten (dürfen nicht bebaut werden) */
 export const NATURE = [
   { name: 'Olivenhain-Hügel West', r: [-420, -390, -340, -170] }, { name: 'Canyonland', r: [-545, -385, -440, -340] },
@@ -181,18 +183,20 @@ export const ROADS_T = [
   { t: 'main', name: 'Industriestraße', p: [[205, 106], [305, 106], [305, 236], [205, 236], [205, 106]] },
   { t: 'main', name: 'Hafenkai', p: [[205, 236], [205, 300]] },
   { t: 'main', name: 'Deltastraße', p: [[400, 40], [420, 150], [470, 270], [462, 328]] },
-  { t: 'main', name: 'Stadt-Hauptstraße', p: [[-60, 40], [-40, 120], [10, 150], [90, 190]] },
+  { t: 'main', name: 'Stadt-Hauptstraße', p: [[-60, 40], [-40, 58], [0, 72]] },
   { t: 'main', name: 'Küstenstraße', p: [[-250, 300], [-60, 296], [100, 292], [180, 290], [205, 290]] },
   { t: 'side', name: 'Tempelweg', p: [[-250, 300], [-294, 300]] },
   { t: 'side', name: 'Fußweg zum Bahnhalt', p: [[-195, -15], [-160, 0]] },
 ];
 /** Geplante Kreuzungsbauwerke (aus der automatischen Prüfung, siehe planCheck) */
-// Stadtstraßen der Hauptstadt: Raster aus Längs- und Querstraßen (Park und Promenade bleiben frei)
-{ const pipP = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
-  const park = DISTRICTS.find((d) => d.id === 'freizeit').poly, ok = (x, z) => !pipP(park, x, z) && z < 282 && z > 62;
-  const add = (pts) => { if (pts.length >= 2 && Math.hypot(pts.at(-1)[0] - pts[0][0], pts.at(-1)[1] - pts[0][1]) > 20) ROADS_T.push({ t: 'city', name: 'Stadtstraße', p: [pts[0], pts.at(-1)] }); };
-  for (const x of [-230, -190, -150, -110, -70, -30, 10, 50, 90, 130, 170]) { let run = []; for (let z = 64; z <= 282; z += 2) { if (ok(x, z)) run.push([x, z]); else { add(run); run = []; } } add(run); }
-  for (const z of [82, 118, 154, 190, 226, 262]) { let run = []; for (let x = -250; x <= 182; x += 2) { if (ok(x, z)) run.push([x, z]); else { add(run); run = []; } } add(run); }
+// Stadtstraßen der Hauptstadt: Avenidas (Boulevards mit Palmen), Straßen unterschiedlicher Abstände und schmale Gassen.
+// Blöcke werden dadurch unterschiedlich groß; der Zócalo und das Stadion bleiben frei.
+{ const S = (t, p) => ROADS_T.push({ t, name: t === 'avenue' ? 'Avenida' : t === 'gasse' ? 'Gasse' : 'Stadtstraße', p });
+  S('avenue', [[0, 72], [0, 142]]); S('avenue', [[0, 198], [0, 286]]);                                   // Avenida Central (teilt sich am Zócalo)
+  S('avenue', [[-250, 165], [-30, 165]]);                                                                  // Avenida del Sol nach Westen
+  for (const [x, z0, z1] of [[-220, 120, 286], [-175, 64, 286], [-130, 64, 286], [-95, 120, 286], [-60, 64, 286], [-30, 100, 286], [30, 100, 286], [62, 64, 286], [110, 64, 160], [150, 64, 160]]) S('city', [[x, z0], [x, z1]]);
+  for (const [z, x0, x1] of [[80, -252, 182], [120, -252, 182], [142, -60, 62], [198, -95, 62], [226, -252, 62], [258, -252, 62], [160, 62, 182]]) S('city', [[x0, z], [x1, z]]);
+  for (const [a, b] of [[[-45, 172], [-45, 196]], [[15, 200], [15, 224]], [[-75, 172], [-60, 182]], [[-15, 228], [-15, 284]], [[-60, 270], [30, 270]], [[-200, 226], [-200, 258]], [[-152, 172], [-152, 222]]]) S('gasse', [a, b]);
 }
 export const FERRIES = [
   { name: 'Fähre Luxusinsel', from: [0, 318], to: [10, 395] },
@@ -230,7 +234,7 @@ export function planCheck() {
   for (const [k, r] of top) if (k !== 'industrie' && lineInRect(rail, r, 3)) conflicts.push(`Bahn durch Fläche ${k}`);
   // Straßen durch fremde Flächen (Zufahrten enden am Rand: Toleranz 1 m)
   for (const rd of ROADS_T) for (const [k, r] of top) {
-    if ((k === 'farm' && rd.name.startsWith('Farmzufahrt')) || (k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg', 'Stadtstraße'].includes(rd.name))) continue;
+    if ((k === 'farm' && rd.name.startsWith('Farmzufahrt')) || (k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg', 'Stadtstraße', 'Avenida', 'Gasse'].includes(rd.name))) continue;
     if (lineInRect(rd.p, [r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1], 0)) conflicts.push(`${rd.name} durch Fläche ${k}`);
   }
   // Flüsse durch Flächen
