@@ -44,7 +44,7 @@ test('Weiterziehen von San Delgado nach Koh Sawan, danach Terra Grande als letzt
 
 test('Stufen 26–30 nur auf Koh Sawan, mit eigener Optik-Beschreibung', () => {
   for (const k of ['lager', 'trockner', 'werkstatt', 'unterkunft', 'presse', 'bewaesserung', 'sicherung', 'brunnen', 'solar', 'fuhrpark']) {
-    const L = D.UPGRADES[k].levels; assert.equal(L.length, 31, k);
+    const L = D.UPGRADES[k].levels; assert.equal(L.length, 36, k);
     for (let i = 26; i <= 30; i++) { assert.ok(L[i].cost > L[i - 1].cost, `${k} ${i} teurer`); assert.ok(L[i].look, `${k} ${i} hat Optik`); }
   }
   const city = Object.assign(E.newGame(1), { world: D.MEX_WORLD }); city.cash = 1e16; city.upgrades.lager = 25;

@@ -82,6 +82,7 @@ export function setBrand(s, sym, col) {
 export function gate(s, len, lvl) {
   if (lvl > 20 && worldOf(s).cap < 25) return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
   if (lvl > 25 && worldOf(s).cap < 30) return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
+  if (lvl > 30 && worldOf(s).cap < 35) return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
   if (lvl <= allowedLevel(s, len)) return null;
   return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
 }

@@ -1089,6 +1089,38 @@ export function createFarm(mats, root) {
       for (const [k, v] of Object.entries(parts)) if (!v.empty && !((MEX || THEME === 'thai') && URBAN.has(k))) pickGroup(v, k === 'versand' ? { kind: 'shop' } : { kind: 'building', id: k });
       if (!rest.empty) built.add(rest.build(mats));
     }
+    // Terra Grande: Stufen 31–35 veredeln die Hülle der Hauptgebäude (bleibt im eigenen Grundriss)
+    if (THEME === 'terra') {
+      const ids = ['lager', 'trockner', 'werkstatt', 'unterkunft', 'bewaesserung', 'presse'], box = {};
+      for (const g of pickables) { const pk = g.userData.pick; if (pk?.kind !== 'building' || !ids.includes(pk.id)) continue; g.updateWorldMatrix(true, true); g.traverse((m) => { if (!m.isMesh) return; m.geometry.computeBoundingBox(); const q = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld); (box[pk.id] ??= q.clone()).union(q); }); }
+      const ray = new THREE.Raycaster(), groups = (id) => pickables.filter((g) => g.userData.pick?.kind === 'building' && g.userData.pick.id === id);
+      for (const id of ids) {
+        const L = u[id] ?? 0, q = box[id]; if (L < 31 || !q) continue;
+        const G = groups(id), b = new VB(), y0 = q.min.y, cx = (q.min.x + q.max.x) / 2, cz = (q.min.z + q.max.z) / 2;
+        const hit = (o, d, far) => { ray.set(o, d); ray.far = far; const h = ray.intersectObjects(G, true).find((e) => e.object.material?.visible !== false); return h?.point ?? null; };
+        const roofAt = (x, z) => hit(new THREE.Vector3(x, q.max.y + 2, z), new THREE.Vector3(0, -1, 0), q.max.y - y0 + 2)?.y ?? y0 + 3;
+        // Wandflächen per Strahl finden: von außen auf jede Seite, in 1,1-m-Schritten, auf 1,5 m Höhe
+        const faces = [];
+        for (const [ax, sz, nx, nz] of [['x', q.min.z - 2, 0, 1], ['x', q.max.z + 2, 0, -1], ['z', q.min.x - 2, 1, 0], ['z', q.max.x + 2, -1, 0]]) {
+          const [lo, hi] = ax === 'x' ? [q.min.x, q.max.x] : [q.min.z, q.max.z];
+          for (let t = lo + 0.8; t < hi - 0.6; t += 1.1) { const o = ax === 'x' ? new THREE.Vector3(t, y0 + 1.5, sz) : new THREE.Vector3(sz, y0 + 1.5, t); const p = hit(o, new THREE.Vector3(nx, 0, nz), (ax === 'x' ? q.max.z - q.min.z : q.max.x - q.min.x) / 2 + 2); if (p) faces.push({ x: p.x, z: p.z, nx: -nx, nz: -nz, side: nz ? (nz > 0 ? 'n' : 's') : 'w', along: ax }); }
+        }
+        for (const f of faces) {
+          const w = f.along === 'x' ? 1.12 : 0.3, d = f.along === 'x' ? 0.3 : 1.12, ox = f.nx * 0.15, oz = f.nz * 0.15;
+          b.boxM(f.x + ox, y0, f.z + oz, w, 1.0, d, 0x9a8f7a);                                                               // 31: Natursteinsockel
+          const top = roofAt(f.x - f.nx * 0.5, f.z - f.nz * 0.5);
+          if (L >= 32 && top - y0 > 2.6) b.boxM(f.x + f.nx * 0.06, y0 + 1.0, f.z + f.nz * 0.06, f.along === 'x' ? 0.14 : 0.08, top - y0 - 1.3, f.along === 'x' ? 0.08 : 0.14, 0x9a6a3e);   // 32: Holzlamellen
+          if (L >= 33 && f.along === 'x') { b.boxM(f.x + f.nx * 0.85, y0, f.z + f.nz * 0.85, 1.12, 0.5, 0.8, 0x8a8478); b.boxM(f.x + f.nx * 0.85, y0 + 0.5, f.z + f.nz * 0.85, 0.8, 0.45 + (Math.round(f.x) % 3) * 0.12, 0.6, (Math.round(f.x) & 1) ? 0x4f8a3a : 0x5f9a42); }   // 33: Pflanzbeete
+          if (L >= 35 && top - y0 > 2.6) b.boxM(f.x + f.nx * 0.1, top - 0.45, f.z + f.nz * 0.1, f.along === 'x' ? 1.12 : 0.2, 0.45, f.along === 'x' ? 0.2 : 1.12, 0xb8733a, 'c');   // 35: Kupferkante
+        }
+        if (L >= 34) {   // 34: Glas-Vordach an der Südseite, in der Mitte der Fassade
+          const sf = faces.filter((f) => f.side === 's'); if (sf.length >= 4) { const m = sf.slice(Math.floor(sf.length / 2) - 2, Math.floor(sf.length / 2) + 2), zf = Math.max(...m.map((f) => f.z)), xa = m[0].x, xb = m[m.length - 1].x;
+            b.boxM((xa + xb) / 2, y0 + 3.1, zf + 0.9, xb - xa + 1.2, 0.12, 1.8, 0x9ad0e0, 'g'); for (const x of [xa - 0.4, xb + 0.4]) b.boxM(x, y0, zf + 1.65, 0.14, 3.1, 0.14, 0x3a3a3a); }
+        }
+        void cx; void cz;
+        pickGroup(b, { kind: 'building', id });
+      }
+    }
     // Sichtbare Extras
     const X = new Set(s.ext ?? []);
     if (X.size) {

@@ -7,7 +7,7 @@ export const YIELD_PER_FIELD = 100;     // kg pro Ernte und Parzelle (bei mittle
 export const BASE_PRICE = 70;          // DH pro kg, Mittelwert des Marktes
 
 /** Kosten der nächsten Parzelle (n = Anzahl vorhandener Parzellen) */
-export const fieldCost = (n) => Math.round(9000 * (1 + Math.max(0, n - 2) * 0.45) / 100) * 100;
+export const fieldCost = (n) => Math.round(9000 * (1 + Math.max(0, n - 2) * 0.45) / 100) * 100 * (n >= 30 ? 25 : 1);   // ab Feld 31 (nur Mega-Farm) deutlich teurer
 
 // ---------- Land: Hof + kaufbare Landstücke (Meter, Weltkoordinaten) ----------
 const R = (x, z, w, d, y = 2) => ({ x, z, w, d, y });
@@ -23,6 +23,15 @@ export const LAND = {
   nord: { id: 'nord', name: 'Bergterrasse', region: { x0: -66, z0: -110, x1: -30, z1: -56 }, cost: 80000, price: 0.12,
     text: 'Terrassen am Hang. Die Höhenlage macht die Ernte 12 % wertvoller.', rects: [R(-57, -68, 14, 13, 3), R(-40, -68, 14, 13, 3), R(-57, -84, 14, 13, 4.5), R(-40, -84, 14, 13, 4.5), R(-57, -100, 14, 13, 6), R(-40, -100, 14, 13, 6)] },
 };
+// Welt 10: vier Mega-Feld-Blöcke mit zusammen 70 weiteren Feldern (Lage und Felder setzt die Karte, siehe map.js setupTerra)
+const MEGA = (id, name, cost, text) => ({ id, name, region: { x0: 0, z0: 0, x1: 0, z1: 0 }, cost, text, rects: [] });
+Object.assign(LAND, {
+  mega1: MEGA('mega1', 'Mega-Felder Süd', 3e8, 'Erster Block der Mega-Farm südlich vom Hof.'),
+  mega2: MEGA('mega2', 'Mega-Felder Südost', 6e8, 'Weite Felder bis zum Bahndamm.'),
+  mega3: MEGA('mega3', 'Mega-Felder Ost', 1.2e9, 'Felder zwischen Hof und Bergfluss.'),
+  mega4: MEGA('mega4', 'Mega-Felder Nordost', 2.4e9, 'Der letzte Block – damit hat die Mega-Farm 100 Felder.'),
+});
+export const MEGA_LANDS = ['mega1', 'mega2', 'mega3', 'mega4'];
 export const LAND_ORDER = ['fluss', 'west', 'sued', 'nord'];
 /** Felder in Kauf-Reihenfolge: erst der Hof, dann die Landstücke in der Reihenfolge, in der sie gekauft wurden */
 export const fieldRects = (s) => ['hof', ...(s.land ?? [])].flatMap((k) => LAND[k].rects.map((r, i) => ({ ...r, parcel: k, key: `${k}:${i}` })));
@@ -231,6 +240,24 @@ extendTo30('sicherung', 6, (k, p) => ({ calm: +(p.calm + 0.1).toFixed(2) }));
 extendTo30('brunnen', 6, (k, p) => ({ heat: 1, grow: +(p.grow + 0.012).toFixed(3) }));
 extendTo30('solar', 6, (k, p) => ({ save: +Math.min(0.88, p.save + 0.006).toFixed(3), lab: +(p.lab + 0.06).toFixed(2) }));
 extendTo30('fuhrpark', 6, (k, p) => ({ cap: +(p.cap + 0.18).toFixed(2), name: { 30: 'Insel-Logistikhafen' }[k] ?? p.name }));
+// ---------- Welt 10 (Terra Grande): Hauptgebäude bis Stufe 35 ----------
+export const MAX_LEVEL_TERRA = 35;
+const LOOKS35 = { 31: 'Natursteinsockel rund ums Gebäude', 32: 'Fassade aus Holzlamellen', 33: 'Pflanzbeete an den Längsseiten', 34: 'Glas-Vordach am Eingang', 35: 'Kupferverkleidete Gebäudeecken' };
+function extendTo35(key, mult, fn) {
+  const u = UPGRADES[key], L = u.levels, last = L.length - 1; if (last !== MAX_LEVEL_THAI) return;
+  const c0 = L[last].cost, r = Math.pow(mult, 1 / (MAX_LEVEL_TERRA - last));
+  for (let k = last + 1; k <= MAX_LEVEL_TERRA; k++) L.push({ ...fn(k, L[k - 1]), cost: Math.round(c0 * r ** (k - last) / 1e6) * 1e6, look: LOOKS35[k] });
+}
+extendTo35('lager', 5, (k, p) => ({ cap: Math.round(p.cap * 1.2 / 50) * 50 }));
+extendTo35('bewaesserung', 5, (k, p) => ({ grow: +(p.grow + 0.02).toFixed(3) }));
+extendTo35('trockner', 5, (k, p) => ({ q: p.q + 1 }));
+extendTo35('werkstatt', 5, (k, p) => ({ auto: 1, wear: +((p.wear ?? 0) + 0.03).toFixed(2) }));
+extendTo35('unterkunft', 5, (k, p) => ({ beds: p.beds + 20, sat: p.sat + 1 }));
+extendTo35('presse', 5, (k, p) => ({ bonus: +(p.bonus + 0.03).toFixed(2) }));
+extendTo35('sicherung', 5, (k, p) => ({ calm: +(p.calm + 0.08).toFixed(2) }));
+extendTo35('brunnen', 5, (k, p) => ({ heat: 1, grow: +(p.grow + 0.01).toFixed(3) }));
+extendTo35('solar', 5, (k, p) => ({ save: +Math.min(0.9, p.save + 0.004).toFixed(3), lab: +(p.lab + 0.05).toFixed(2) }));
+extendTo35('fuhrpark', 5, (k, p) => ({ cap: +(p.cap + 0.15).toFixed(2), name: { 35: 'Mega-Logistikzentrum' }[k] ?? p.name }));
 UPGRADES.ernte.levels.push({ cost: 400e6, yield: 0.32, name: 'Ernte-Roboter' }, { cost: 2000e6, yield: 0.4, name: 'Schwarm-Ernte' });
 UPGRADES.sprinkler.levels.push({ cost: 300e6, grow: 0.22, name: 'Nebelanlage' }, { cost: 1500e6, grow: 0.28, name: 'Regenmacher' });
 
@@ -491,7 +518,7 @@ export const WORLDS = [
   { id: 'dschungel', name: 'Amazonas-Dschungel', theme: 'dschungel', cap: 20, cost: 6e8, town: 'Puerto Selva', text: 'Dichter Regenwald an einem riesigen braunen Fluss, Wasserfall vom Tafelberg, Papageien und Affen in den Baumkronen, schwüle Regenschauer.' },
   { id: 'mexiko', name: 'Mexiko – San Delgado', theme: 'mexiko', cap: 25, cost: 1.2e9, town: 'San Delgado', text: 'Eine bunte Küstenstadt am Hang: enge Gassen, Flachdächer, Strandpromenade und Villen am Berg. Dein Anbau wandert auf die Dächer – kaufe Nachbarhäuser und ganze Blocks.' },
   { id: 'thai', name: 'Thailand – Koh Sawan', theme: 'thai', cap: 30, cost: 3e9, town: 'Koh Sawan', text: 'Sechs Inseln im jadegrünen Meer zwischen hohen Kalkfelsen: Hauptinsel, Dorf, Reisterrassen, Hafen, Tempel und eine Luxusinsel für den Jade Palace. Gebäude bis Stufe 30.' },
-  { id: 'terra', name: 'Terra Grande', theme: 'terra', cap: 30, cost: 1e10, town: 'Terra Grande', text: 'Die letzte und größte Welt: doppelt so groß, alle Landschaften auf einer Karte – Schneegebirge, Wüste, Savanne, Regenwald, Mangroven, Küstenstadt und Inseln. Autobahn, Eisenbahn und Platz für die Mega-Farm.' },
+  { id: 'terra', name: 'Terra Grande', theme: 'terra', cap: 35, cost: 1e10, town: 'Terra Grande', text: 'Die letzte und größte Welt: doppelt so groß, alle Landschaften auf einer Karte – Schneegebirge, Wüste, Savanne, Regenwald, Mangroven, Küstenstadt und Inseln. Autobahn, Eisenbahn und Platz für die Mega-Farm.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 // Ortsnamen je Welt (Texte, Sprungziele, Kunden-Städte). Alles erfunden bzw. nur grobe Regionen.
@@ -526,7 +553,7 @@ export const THAI_WORLD = 8;
 export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world >= 8 ? 4 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
-export const worldFor = (len, lvl) => (lvl > 25 ? WORLDS.findIndex((w) => w.cap >= 30) : lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
+export const worldFor = (len, lvl) => (lvl > 30 ? WORLDS.findIndex((w) => w.cap >= 35) : lvl > 25 ? WORLDS.findIndex((w) => w.cap >= 30) : lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
 export const worldLabel = (w) => `Welt ${w + 1}: ${WORLDS[w].name}`;
 
 // ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------

@@ -43,7 +43,7 @@ test('Welt 8: Felder werden Dachgärten auf Häusern, Stadt im Raster', async ()
 
 test('Welt 8: Gebäude bis Stufe 25, aber erst in San Delgado', () => {
   for (const k of ['lager', 'trockner', 'werkstatt', 'unterkunft', 'presse', 'bewaesserung', 'sicherung', 'brunnen', 'solar', 'fuhrpark']) {
-    const L = D.UPGRADES[k].levels; assert.equal(L.length, 31, k);
+    const L = D.UPGRADES[k].levels; assert.equal(L.length, 36, k);
     for (let i = 21; i <= 25; i++) { assert.ok(L[i].cost > L[i - 1].cost, `${k} ${i} teurer`); assert.ok(L[i].look); }
   }
   const atoll = Object.assign(E.newGame(1), { world: 6 }); atoll.cash = 1e15; atoll.upgrades.lager = 20;

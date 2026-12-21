@@ -46,3 +46,18 @@ test('Terra Grande: Höhenprofile ohne Stufen – Bahn max. 3 %, Autobahn max. 5
   for (const r of L.roads) for (let s = 0; s + 2 <= r.total; s += 2) assert.ok(Math.abs(r.yAt(s + 2) - r.yAt(s)) <= (r.t === 'hw' ? 0.1 : r.t === 'main' ? 0.2 : 0.24) + 1e-6, `${r.name} bei ${s} m`);
   for (const c of L.levelX) assert.ok(Math.abs(terraDeckY(c.x, c.z) - c.y) < 0.6, `Bahnübergang ${c.road} eben`);
 });
+
+test('Terra Grande Phase 2: Mega-Farm mit 100 Feldern, Stufen 31–35 nur hier', async () => {
+  const E = await import('../src/sim/economy.js');
+  assert.equal(D.ALL_RECTS.length, 100, '100 Felder auf der Karte');
+  const s = E.newGame(5); s.world = D.TERRA_WORLD; s.map = 'terra'; s.cash = 1e15;
+  for (let k = 0; k < 3; k++) for (const id of D.LAND_ORDER) E.buyLand(s, id);
+  assert.equal(D.maxFields(s), 100);
+  for (const r of D.fieldRects(s)) assert.equal(M.waterAt(r.x, r.z), null, `Feld ${r.key} an Land`);
+  const rs = D.fieldRects(s); for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.z - b.z) >= (a.d + b.d) / 2, `${a.key} × ${b.key}`); }
+  assert.ok(D.fieldCost(40) > D.fieldCost(29) * 20, 'Mega-Felder teurer');
+  for (const k of ['lager', 'trockner']) { const L = D.UPGRADES[k].levels; assert.equal(L.length, 36); for (let i = 31; i <= 35; i++) assert.ok(L[i].look); }
+  const thai = Object.assign(E.newGame(6), { world: D.THAI_WORLD }); thai.cash = 1e16; thai.upgrades.lager = 30;
+  assert.equal(E.buyUpgrade(thai, 'lager').ok, false, 'Stufe 31 erst in Terra Grande');
+  s.upgrades.lager = 30; assert.equal(E.buyUpgrade(s, 'lager').ok, true);
+});

@@ -296,7 +296,7 @@ test('Nachtclub: Stufen, Pool, Einnahmen nur nachts, Gestaltung', () => {
 test('Spätspiel: 15 Stufen, Marina, Palast-Teile, große Außengelände', async () => {
   const D = await import('../src/sim/data.js');
   const s = ng(87); s.cash = 2e9;
-  for (const k of Object.keys(D.UPGRADES)) if (!['anwesen', 'ernte', 'sprinkler'].includes(k)) { assert.equal(D.UPGRADES[k].base, 15, k); assert.equal(D.UPGRADES[k].levels.length, 31, k); }
+  for (const k of Object.keys(D.UPGRADES)) if (!['anwesen', 'ernte', 'sprinkler'].includes(k)) { assert.equal(D.UPGRADES[k].base, 15, k); assert.equal(D.UPGRADES[k].levels.length, 36, k); }
   const costs = D.UPGRADES.lager.levels.map((l) => l.cost);
   for (let i = 1; i < costs.length; i++) assert.ok(costs[i] > costs[i - 1], 'Preise steigen');
   for (let i = 0; i < 15; i++) assert.ok(E.buyUpgrade(s, 'lager').ok);

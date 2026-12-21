@@ -124,8 +124,8 @@ export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 
 export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME === 'dschungel' ? 2.8 : 1);   // Dschungel: breiter Amazonas
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
-import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN } from '../sim/data.js';
-import { TERRA_OFF, terraInit, terraHeight, terraWater, terraColor, terraRoadAt } from './terra.js';
+import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN, MEGA_LANDS } from '../sim/data.js';
+import { TERRA_OFF, terraInit, terraHeight, terraWater, terraColor, terraRoadAt, terraRailAt } from './terra.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };
@@ -687,4 +687,29 @@ function setupTerra() {
   at('taziri', 10, 150, 'Hauptstadt Terra Grande'); at('hafen', 255, 270, 'Frachthafen'); at('oliven', 62, -450, 'Bergsee & Staudamm');
   at('driss', 343, -160, 'Regenwald am Amazonas'); at('strand', 0, 295, 'Strandpromenade');
   terraInit(FLATS);
+  // Mega-Farm: 70 weitere Felder (22 × 15 m im 25 × 18-m-Raster) in vier Blöcken südlich und östlich vom Hof
+  { const F = { x0: -278, z0: -166, x1: 192, z1: 185 }, cells = [];
+    const own = (x, z) => LAND_ORDER.some((k) => inRegion(x, z, LAND[k].region, 2)) || inFarm(x, z, 3) || Object.values(PLOTS).some((p) => Math.abs(x - p.x) < p.w / 2 + 3 && Math.abs(z - p.z) < p.d / 2 + 3) || inPad(x, z, 3);
+    const freeCell = (cx, cz) => { for (let dx = -13; dx <= 13; dx += 3.25) for (let dz = -9; dz <= 9; dz += 3) { const x = cx + dx, z = cz + dz; if (x < F.x0 || x > F.x1 || z < F.z0 || z > F.z1 || waterAt(x, z) || roadAt(x, z) || own(x, z) || terraRailAt(x, z, 4)) return false; } return true; };
+    for (let cz = 112; cz < 182; cz += 18) for (let cx = -265; cx < 180; cx += 25) if (freeCell(cx, cz)) cells.push([cx, cz]);    // Süden, zeilenweise
+    for (let cx = 120; cx < 186; cx += 25) for (let cz = -150; cz < 104; cz += 18) if (freeCell(cx, cz)) cells.push([cx, cz]);    // Osten
+    // Blöcke: je eine Feldreihe im Süden, der Rest (Osten) ist der letzte Block; insgesamt genau 70 Felder
+    const east = cells.filter((c) => c[1] <= 86).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 16);
+    // Süden spaltenweise von Ost nach West: ganze Spalten je Block (keine überlappenden Grundstücke)
+    const cols = [...new Set(cells.filter((c) => c[1] > 104).map((c) => c[0]))].sort((a, b) => b - a).map((x) => cells.filter((c) => c[1] > 104 && c[0] === x));
+    const need = 70 - east.length, groups = [[], [], []]; let g = 0, n = 0;
+    for (const col of cols) { if (n >= need) break; const take = col.slice(0, need - n); groups[g].push(...take); n += take.length; if (groups[g].length >= need / 3 && g < 2) g++; }
+    groups.push(east);
+    MEGA_LANDS.forEach((id, i) => {
+      const L = LAND[id], mine = groups[i];
+      if (!mine.length) return;
+      const x0 = Math.min(...mine.map((c) => c[0])) - 12.5, x1 = Math.max(...mine.map((c) => c[0])) + 12.5, z0 = Math.min(...mine.map((c) => c[1])) - 9, z1 = Math.max(...mine.map((c) => c[1])) + 9;
+      const y = Math.max(2, Math.round(heightAt((x0 + x1) / 2, (z0 + z1) / 2) * 2) / 2);
+      L.region = { x0, z0, x1, z1 }; L.rects.length = 0; mine.forEach(([x, z]) => L.rects.push({ x, z, w: 22, d: 15, y }));
+      for (const [x, z] of mine) FLATS.push([x - 12.5, z - 9, x + 12.5, z + 9, y, 6]);
+      if (!LAND_ORDER.includes(id)) LAND_ORDER.push(id);
+      L.rects.forEach((r, j) => ALL_RECTS.push({ ...r, parcel: id, key: `${id}:${j}` }));
+    });
+    terraInit(FLATS);
+  }
 }
