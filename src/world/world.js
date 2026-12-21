@@ -378,8 +378,9 @@ export function buildWorld(mats, scene) {
 
   /** Bodenhöhe für Figuren und Fahrzeuge (Brücken und Wasser beachtet) */
   function ground(x, z) {
-    const w = waterAt(x, z);
-    if ((w === 'fluss' || (THEME === 'atoll' && w)) && roadAt(x, z)) return 1.35;
+    // Wasser nach derselben 2-m-Kachel wie das Gelände – sonst landet man an Küstenkanten auf dem Meeresgrund
+    const i = ti(x), j = ti(z), wt = i < 0 || j < 0 || i >= N || j >= N ? 1 : W[j * N + i], w = wt || waterAt(x, z);
+    if ((wt === 3 || waterAt(x, z) === 'fluss' || (THEME === 'atoll' && w)) && roadAt(x, z)) return 1.35;
     if (w) return SEA;
     return tileTop(x, z);
   }

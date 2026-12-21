@@ -138,7 +138,7 @@ export function patioItem(b, x, Y, z, k) {
 }
 
 /** Stufen 21–25 (nur San Delgado): Fassade + Vorplatz, Flügel + Dachaufbau, zwei Geschosse, Glasfront + grüner Hof, Luxus */
-export function cityPlus(b, x, z, Y, dim, L) {
+export function cityPlus(b, x, z, Y, dim, L, side = -1) {
   if (L < 21 || !dim) return;
   const { w, d, top, col } = dim, small = dim.small;
   // 21: neue Fassade (Sockel aus Naturstein, Gesimsband) und größerer Vorplatz mit Pflanzkübeln
@@ -147,7 +147,7 @@ export function cityPlus(b, x, z, Y, dim, L) {
   if (!small) b.boxM(x, top - 0.6, z, w + 0.2, 0.3, d + 0.2, 0xf2ead8);
   for (const sx of [-1, 1]) { b.boxM(x + sx * (w / 2 + 1), Y, z + d / 2 + 3.6, 1, 0.7, 1, 0x99978c); b.boxM(x + sx * (w / 2 + 1), Y + 0.7, z + d / 2 + 3.6, 0.8, 0.5, 0.8, 0x4a9a3a); }
   // 22: Seitenflügel (halbe Höhe) mit Dachaufbau
-  const ww = Math.max(3, w * 0.45), wh = Math.max(3, (top - Y) * 0.6), wx = x - w / 2 - ww / 2 - 0.1;
+  const ww = Math.max(3, w * 0.45), wh = Math.max(3, (top - Y) * 0.6), wx = x + side * (w / 2 + ww / 2 + 0.1);   // side: −1 Westen, +1 Osten
   if (L >= 22) {
     b.boxM(wx, Y, z, ww, wh, d * 0.8, col); b.boxM(wx, Y + wh, z, ww + 0.2, 0.2, d * 0.8 + 0.2, M.darker(col, 0.75));
     for (let f = 0; f < Math.floor(wh / 3); f++) b.boxM(wx, Y + f * 3 + 0.9, z + d * 0.4 + 0.03, ww * 0.7, 1.3, 0.08, GLASS, 'w');
@@ -194,8 +194,8 @@ export function cityMilestones(b, x, z, Y, dim, L, acc = 0xc0392b) {
   if (L >= 8) { b.boxM(x, top - 1.4, z + d / 2 + 0.12, Math.min(w - 1, 6), 0.9, 0.12, acc); b.boxM(x, top - 1.25, z + d / 2 + 0.2, Math.min(w - 1.6, 5), 0.5, 0.04, 0xf2f2ee); b.boxM(x + w / 4, Y + 2.6, z + d / 2 + 0.7, w / 2.5, 0.12, 1.4, acc, 'm', { tilt: -0.25 }); }
   // 10: Solarpaneele auf dem Dach
   if (L >= 10) for (let k = 0; k < 3; k++) { b.boxM(x - w / 4 + k * (w / 4), rt + 0.4, front, w / 4 - 0.3, 0.08, 1.6, 0x1f3a78, 'g', { tilt: -0.4 }); b.boxM(x - w / 4 + k * (w / 4), rt, front + 0.4, 0.1, 0.5, 0.1, 0x8a8e92, 'c'); }
-  // 12: Anbau mit Ladetor an der Ostseite
-  if (L >= 12) { const ax = x + w / 2 + 2.2; b.boxM(ax, Y, z + d / 4, 4.2, 3.4, d / 2, 0x99978c); b.boxM(ax, Y + 3.4, z + d / 4, 4.4, 0.2, d / 2 + 0.2, 0x5a5a5e); b.boxM(ax + 2.12, Y, z + d / 4, 0.08, 2.8, Math.min(3, d / 2 - 1), 0x8a8e92, 'c'); }
+  // 12: Anbau mit Ladetor an der Rückseite
+  if (L >= 12) { const az = z - d / 2 - 2.1, aw = Math.min(w - 1, 8); b.boxM(x, Y, az, aw, 3.4, 4.2, 0x99978c); b.boxM(x, Y + 3.4, az, aw + 0.2, 0.2, 4.4, 0x5a5a5e); b.boxM(x, Y, az - 2.12, Math.min(3, aw - 1), 2.8, 0.08, 0x8a8e92, 'c'); }   // Anbau hinten, nicht in den Nachbarn
   // 14: kleines Glashaus mit Pflanzen auf dem Dach
   if (L >= 14) { const gx = x - w / 4, gz = front; b.boxM(gx, rt + 1.2, gz + 1.8, 2.6, 0.08, 2, 0xbfe4ee, 'g'); for (const [dx, dz] of [[-1.25, 0.9], [1.25, 0.9], [-1.25, 2.7], [1.25, 2.7]]) b.boxM(gx + dx, rt, gz + dz, 0.1, 1.2, 0.1, 0x3a3a3a); b.boxM(gx, rt, gz + 1.8, 2.4, 0.4, 1.8, 0x4a9a3a); }
   // 16: Wandbild an der Seite und Blumenkästen

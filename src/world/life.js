@@ -4,7 +4,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
-import { ROADS, FARM, PLACES, coastZ, THEME, isCity, cityCell, onHighway } from './map.js';
+import { ROADS, FARM, PLACES, coastZ, THEME, isCity, cityCell, onHighway, waterAt } from './map.js';
 import { BRIDGE } from './riverport.js';
 import { fieldRects, loadout, PLOTS, PLOT_TYPES } from '../sim/data.js';
 import { SPOTS } from './farm.js';
@@ -241,6 +241,13 @@ export function createLife(mats, scene, world) {
     boats.push({ g, moving: true, cx: [60, 150, -60][i], cz: [150, 145, 150][i], rx: [40, 20, 50][i], rz: [14, 10, 12][i], a: Math.random() * 6, sp: rr(0.05, 0.09) * (i % 2 ? 1 : -1), ph: 0 });
   }
 
+  // Fischerboote auf Rundkurs: nur Ellipsen, die ganz im Wasser liegen (sonst kleiner/verschoben, notfalls weglassen)
+  for (const b of boats) if (b.moving) {
+    const wet = () => { for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2; for (const f of [1, 1.12]) { const x = b.cx + Math.cos(a) * b.rx * f, z = b.cz + Math.sin(a) * b.rz * f; if (!waterAt(x, z)) return false; } } return true; };
+    let ok = wet();
+    for (let q = 0; q < 8 && !ok; q++) { if (q % 2) b.cz += 8; else { b.rx *= 0.8; b.rz *= 0.85; } ok = wet(); }
+    if (!ok) { b.moving = false; b.g.visible = false; b.hidden = true; }
+  }
   // ---------- Staubwolken hinter Fahrzeugen auf Schotterwegen (San Delgado) ----------
   const PUFF = THEME === 'mexiko' ? 70 : 0, puffs = [];
   const puffMesh = PUFF ? new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xd8c4a0, roughness: 1, transparent: true, opacity: 0.45, depthWrite: false }), PUFF) : null;
@@ -408,7 +415,7 @@ export function createLife(mats, scene, world) {
     for (const b of boats) {
       b.ph += dt;
       if (b.moving) { if (speed > 0) b.a += b.sp * sdt; const x = b.cx + Math.cos(b.a) * b.rx, z = b.cz + Math.sin(b.a) * b.rz; b.g.position.set(x, world.sea - 0.3, z); b.g.rotation.y = Math.atan2(-Math.sin(b.a) * b.rx * Math.sign(b.sp), Math.cos(b.a) * b.rz * Math.sign(b.sp)); }
-      else b.g.position.y = world.sea - 0.3 + Math.sin(b.ph * 1.3 + b.h.x) * 0.06;
+      else if (!b.hidden) b.g.position.y = world.sea - 0.3 + Math.sin(b.ph * 1.3 + b.h.x) * 0.06;
       b.g.rotation.z = Math.sin(b.ph * 1.1 + (b.h?.z ?? 0)) * 0.04;
     }
     // Staub folgt der Kamera

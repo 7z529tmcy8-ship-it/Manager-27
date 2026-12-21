@@ -804,7 +804,8 @@ export function createFarm(mats, root) {
       const acc = BRAND_COLORS[s.brand?.col ?? 0] ?? 0xc0392b;
       for (const [id, L] of [['haus', u.anwesen ?? 0], ['lager', u.lager ?? 0], ['trockner', u.trockner ?? 0], ['werkstatt', u.werkstatt ?? 0], ['unterkunft', u.unterkunft ?? 0], ['bewaesserung', u.bewaesserung ?? 0], ['presse', u.presse ?? 0]]) {
         if (id === 'presse' && !L) continue;
-        sh(id); const b = new VB(), dim = urbanBuilding(b, id, BASE[id], Y, L, s, acc); if (id !== 'haus') { cityMilestones(b, BASE[id].x, BASE[id].z, Y, dim, L, acc); cityPlus(b, BASE[id].x, BASE[id].z, Y, dim, L); } pickGroup(b, { kind: 'building', id });
+        sh(id); const bp = id === 'presse' ? { x: BASE.presse.x + 2.5, z: BASE.presse.z } : BASE[id];   // Presse etwas abgerückt, sonst wächst sie in den Trockner
+        const b = new VB(), dim = urbanBuilding(b, id, bp, Y, L, s, acc); if (id !== 'haus') { cityMilestones(b, bp.x, bp.z, Y, dim, L, acc); cityPlus(b, bp.x, bp.z, Y, dim, L, id === 'presse' ? 1 : -1); } pickGroup(b, { kind: 'building', id });
       }
     }
     // Haschpresse
@@ -869,7 +870,7 @@ export function createFarm(mats, root) {
     if ((u.solar ?? 0) > 0) {
       const b = new VB(), p = BASE.solar, L = Math.min(3, u.solar), Yt = 3.5, rows = [0, 2, 4, 6][L];
       for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) {
-        b.at(p.x - 9 + c * 6, Yt, p.z + 10 - r * 4.2, 0);
+        b.at(p.x - 9 + c * 6, Yt, p.z + 8 - r * 4.2, 0);   // 2 m Abstand zum Brunnenhaus
         b.box(-6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c'); b.box(6, 0, 0, 0.6, 3, 0.6, 0x8a8a84, 'c');
         b.box(0, 3, 0, 22, 0.4, 9, 0x1f3a78, 'g', { tilt: -0.45 });
         for (let k = -1; k <= 1; k++) b.box(k * 7.3, 3.3, 0, 0.3, 0.2, 9, 0xb8c4e0, 'c', { tilt: -0.45 });

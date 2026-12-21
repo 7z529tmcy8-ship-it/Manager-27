@@ -16,9 +16,9 @@ export function buildVZStatic(b, L, brand = 0xc0392b) {
   if (S.bridge) { b.boxM(cx, Y - 0.3, z0 - 0.4, W + 0.8, 0.6, 0.8, 0x7a7870); b.boxM(cx, Y - 0.3, z1 + 0.4, W + 0.8, 0.6, 0.8, 0x7a7870); b.boxM(x1 + 0.4, Y - 0.3, cz, 0.8, 0.6, D, 0x7a7870); }
   if (S.bridge) for (const [ax, az, bx, bz] of S.bridge) {   // Holzbrücke (gerade Stücke entlang x oder z)
     const alongX = az === bz, len = Math.hypot(bx - ax, bz - az) + 4.4, mx = (ax + bx) / 2, mz = (az + bz) / 2, w = alongX ? len : 4.4, d = alongX ? 4.4 : len;
-    b.boxM(mx, Y - 0.35, mz, w, 0.5, d, 0x8a6440);
-    for (const s of [-1, 1]) b.boxM(mx + (alongX ? 0 : s * 2.1), Y + 0.15, mz + (alongX ? s * 2.1 : 0), alongX ? w : 0.15, 0.9, alongX ? 0.15 : d, 0x5a3e24);
-    for (let q = 0; q <= len - 4.4; q += 3) for (const s of [-1.8, 1.8]) b.boxM(alongX ? Math.min(ax, bx) + q : mx + s, -1.5, alongX ? mz + s : Math.min(az, bz) + q, 0.5, Y - 0.1 + 1.5, 0.5, 0x5a3e24);
+    b.boxM(mx, 1.0, mz, w, 0.35, d, 0x8a6440);   // gleiche Höhe wie die Hängebrücke
+    for (const s of [-1, 1]) b.boxM(mx + (alongX ? 0 : s * 2.1), 1.35, mz + (alongX ? s * 2.1 : 0), alongX ? w : 0.15, 0.9, alongX ? 0.15 : d, 0x5a3e24);
+    for (let q = 0; q <= len - 4.4; q += 3) for (const s of [-1.8, 1.8]) b.boxM(alongX ? Math.min(ax, bx) + q : mx + s, -1.5, alongX ? mz + s : Math.min(az, bz) + q, 0.5, 2.5, 0.5, 0x5a3e24);
   }
   if (!L) {   // Bauplatz
     for (const [u, v] of [[-W / 2 + 1, -D / 2 + 1], [W / 2 - 1, -D / 2 + 1], [-W / 2 + 1, D / 2 - 1], [W / 2 - 1, D / 2 - 1]]) { box(u, 0, v, 0.25, 1.4, 0.25, 0xeeeeee); box(u, 1, v, 0.3, 0.3, 0.3, 0xd02020); }
@@ -103,7 +103,7 @@ export function buildVZDynamic(L, mats, brand = 0xc0392b) {
   const total = cum.at(-1), off = !S.bridge;   // fährt aus der Karte hinaus
   const trucks = Array.from({ length: n }, (_, k) => { const g = truckVB([brand, 0x2f5fa8, 0xe3bd63, 0x3a8a5a][k % 4]).build(mats); group.add(g); return { g, ph: k / n }; });
   const at = (d) => { let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const t = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), a = path[i - 1], b = path[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])]; };
-  const groundY = (x, z) => (S.bridge && x < S.x0 && x > 182 ? S.y : x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1 ? S.y : heightAt(x, z));
+  const groundY = (x, z) => (S.bridge && x < S.x0 && x > 182 ? 1.35 : x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1 ? S.y : heightAt(x, z));
   // Drohnen ab Stufe 7
   const drones = [];
   if (L >= 7) for (let k = 0; k < 4; k++) { const v = new VB(); v.at(0, 0, 0, 0, 1); v.box(0, 0, 0, 0.8, 0.25, 0.8, 0x2a2a2a); for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) v.box(dx, 0.2, dz, 0.5, 0.04, 0.5, 0x9a9a9a); v.box(0, -0.45, 0, 0.5, 0.4, 0.5, 0xc8a070); v.box(0, 0.25, 0, 0.12, 0.12, 0.12, 0xff3a2a, 'e'); const g = v.build(mats); group.add(g); drones.push(g); }

@@ -35,7 +35,7 @@ export function setTheme(t) {
     if (THEME === 'mexiko') {   // nordwestlich an der Autobahn, Ausfahrt nach Süden, Lkw fahren auf der Autobahn nach Westen raus
       Object.assign(VZSITE, { x0: -250, x1: -198, z0: -256, z1: -222, y: 10.5, gate: 'S', path: [[-224, -232], [-224, -218], [-224, -209], [-300, -209]] });
     } else if (THEME === 'atoll') {   // Palmeninsel am Ostrand, Kaimauer rundum, Brücke zur Straße
-      Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', bridge: [[185, 76, 197, 76], [185, 62, 185, 76]], path: [[226, 76], [196, 76], [185, 76], [185, 62], [183, 58]] });
+      Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', bridge: [[188.6, 76, 197, 76]], path: [[226, 76], [196, 76], [188, 76], [182.6, 57]] });   // Brücke mündet in die Hängebrücke zum Hafen
     } else {   // Ostrand am Ende der Straße: Zufahrt im Westen, Fernstraße nach Osten aus der Karte hinaus
       Object.assign(VZSITE, { x0: 196, x1: 248, z0: 37, z1: 71, gate: 'WE', path: [[226, 59], [248, 59], [262, 59], [300, 59]] });
       VZSITE.y = Math.max(1.5, Math.round(heightAt(222, 54) * 2) / 2);

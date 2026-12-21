@@ -133,7 +133,7 @@ export function createJungleLife(mats, scene, world) {
 
   // ---------- Kaimane: liegen am Ufer, gleiten ab und zu ins Wasser ----------
   for (let k = 0; k < 8; k++) {
-    const z = -160 + k * 34 + hash(k) * 10; if (z > coastZ(riverX(z)) - 10 || roadAt(riverX(z), z)) continue;
+    const z = -160 + k * 34 + hash(k) * 10; if (z > coastZ(riverX(z)) - 10 || roadAt(riverX(z), z) || (z > 36 && z < 100)) continue;   // nicht am Flusshafen und an den Anlegern
     const side = k % 2 ? 1 : -1, xb = riverX(z) + side * (riverHalf(z) + 1.2), xw = riverX(z) + side * (riverHalf(z) - 3);
     const v = new VB(); v.at(0, 0, 0, 0, 1); caiman(v); const g = v.build(mats); g.scale.setScalar(1.4); group.add(g);
     const yb = Math.max(SEA, heightAt(xb, z)), yaw = side > 0 ? -Math.PI / 2 : Math.PI / 2;
