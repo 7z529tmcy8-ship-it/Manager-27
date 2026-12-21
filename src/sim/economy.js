@@ -81,6 +81,7 @@ export function setBrand(s, sym, col) {
 /** Welt-Grenze: Stufe lvl von len erlaubt? Sonst Grund */
 export function gate(s, len, lvl) {
   if (lvl > 20 && worldOf(s).cap < 25) return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
+  if (lvl > 25 && worldOf(s).cap < 30) return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
   if (lvl <= allowedLevel(s, len)) return null;
   return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
 }

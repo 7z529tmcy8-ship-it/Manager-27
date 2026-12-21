@@ -18,6 +18,7 @@ import { riverDock, jungleFleet } from './plotriver.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
+import { thaiBuilding, thaiPlot, thaiFarmPlot } from './thaibase.js';
 import { cityPlot } from './plotcity.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
@@ -557,7 +558,7 @@ export function createFarm(mats, root) {
     const st = new VB();
 
     // Felder: Beete, Bewässerung, Gewächshäuser / freie Parzelle mit Schild / gepflügte Reserve
-    const rects = fieldRects(s), MEX = THEME === 'mexiko', RENO = MEX ? renoLevel(s) : 0;
+    const rects = fieldRects(s), MEX = THEME === 'mexiko', THAI = THEME === 'thai', RENO = MEX ? renoLevel(s) : 0;
     rects.forEach((r, i) => {
       const b = new VB(), Yr = r.y;
       if (MEX) roofHouse(b, r, RENO, i, { accent: BRAND_COLORS[s.brand?.col ?? 0] ?? 0xc0392b });
@@ -694,7 +695,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'land', id: k });
     }
     // Wohnhaus (immer)
-    if (!MEX) { sh('haus'); const b = new VB(), p = BASE.haus, A = u.anwesen ?? 0;
+    if (!MEX && !THAI) { sh('haus'); const b = new VB(), p = BASE.haus, A = u.anwesen ?? 0;
       if (A === 0) { b.at(p.x, Y, p.z, Math.PI / 2); M.adobeHouse(b, 36, 26, 2, 0xd4bd90, 101); b.at(p.x + 6, Y, p.z + 6, 0); M.pickup(b, 0xe8e4da); }
       else {
         // Hofplatz aus Stein
@@ -736,7 +737,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'haus' }); }
 
     // Lagerhalle: wächst mit der Stufe
-    if (!MEX) {
+    if (!MEX && !THAI) {
       sh('lager'); const b = new VB(), p = BASE.lager, L = Math.min(5, u.lager);
       const w = [24, 32, 40, 48, 56, 64][L], d = [20, 26, 32, 40, 44, 48][L], h = [12, 14, 16, 20, 22, 24][L];
       b.at(p.x, Y, p.z, Math.PI / 2);
@@ -751,7 +752,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'lager' });
     }
     // Trockenhaus
-    if (!MEX) {
+    if (!MEX && !THAI) {
       sh('trockner'); const b = new VB(), p = BASE.trockner, L = Math.min(2, u.trockner);
       b.at(p.x, Y, p.z, Math.PI / 2);
       if (L === 0) { b.box(0, 0, 0, 14, 0.5, 10, 0x9a8a6a); for (const [x, z] of [[-6, -4], [6, -4], [-6, 4], [6, 4]]) b.box(x, 0, z, 0.8, 7, 0.8, 0x7a5a3a); b.box(0, 7, 0, 15, 0.5, 11, 0xd8c59a); }
@@ -765,7 +766,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'trockner' });
     }
     // Werkstatt + Traktor
-    if (!MEX) {
+    if (!MEX && !THAI) {
       sh('werkstatt'); const b = new VB(), p = BASE.werkstatt, L = Math.min(2, u.werkstatt);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 12, 7, 10, 0x9a7a58); b.box(0, 7, 0, 13, 0.6, 11, 0x7a5a3a); b.box(0, 0, 5.2, 6, 5, 0.3, 0x3a2a20); }
@@ -778,7 +779,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'werkstatt' });
     }
     // Unterkünfte
-    if (!MEX) {
+    if (!MEX && !THAI) {
       sh('unterkunft'); const b = new VB(), p = BASE.unterkunft, L = Math.min(4, u.unterkunft);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 18, 0.4, 12, 0xbd9a62); b.box(-4, 0, 0, 7, 6, 8, 0xe8dcc0); b.box(-4, 6, 0, 0.4, 2, 0.4, 0x7a5a3a); b.box(5, 0, 0, 7, 6, 8, 0xd8c070); }
@@ -786,7 +787,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'unterkunft' });
     }
     // Wasserturm (Bewässerung)
-    if (!MEX) {
+    if (!MEX && !THAI) {
       sh('bewaesserung'); const b = new VB(), p = BASE.bewaesserung, L = Math.min(2, u.bewaesserung);
       b.at(p.x, Y, p.z, 0);
       if (L === 0) { b.box(0, 0, 0, 6, 3, 6, 0xbd9a62); b.box(0, 3, 0, 4, 0.4, 4, 0x3fa0a8); b.box(3, 3, 0, 0.4, 5, 0.4, 0x7a5a3a); b.box(1.5, 8, 0, 3.4, 0.4, 0.4, 0x7a5a3a); }
@@ -799,6 +800,13 @@ export function createFarm(mats, root) {
       }
       pickGroup(b, { kind: 'building', id: 'bewaesserung' });
     }
+    // Koh Sawan: Thai-Versionen der Hofgebäude (gleiche Plätze, gleiche Stufen, eigenes Wachstum bis Stufe 30)
+    if (THAI) {
+      for (const [id, L] of [['haus', u.anwesen ?? 0], ['lager', u.lager ?? 0], ['trockner', u.trockner ?? 0], ['werkstatt', u.werkstatt ?? 0], ['unterkunft', u.unterkunft ?? 0], ['bewaesserung', u.bewaesserung ?? 0], ['presse', u.presse ?? 0]]) {
+        if (id === 'presse' && !L) continue;
+        sh(id); const b = new VB(); thaiBuilding(b, id, Y, L); pickGroup(b, { kind: 'building', id });
+      }
+    }
     // San Delgado: Stadtversionen der Hofgebäude (gleiche Plätze, gleiche Stufen)
     if (MEX) {
       const acc = BRAND_COLORS[s.brand?.col ?? 0] ?? 0xc0392b;
@@ -809,7 +817,7 @@ export function createFarm(mats, root) {
       }
     }
     // Haschpresse
-    if (!MEX && (u.presse ?? 0) > 0) {
+    if (!MEX && !THAI && (u.presse ?? 0) > 0) {
       sh('presse'); const b = new VB(), p = BASE.presse, L = Math.min(2, u.presse);
       b.at(p.x, Y, p.z, 0);
       M.adobeHouse(b, L === 1 ? 20 : 26, 18, 1, 0xbd9a62, 88);
@@ -966,6 +974,7 @@ export function createFarm(mats, root) {
       }
       for (const key of tiles) { const [i, j] = key.split(':').map(Number), cx = -HALF + i * TILE + 1, cz = -HALF + j * TILE + 1; if (waterAt(cx, cz) || inRegion(cx, cz, { x0, z0, x1, z1 })) continue; b.boxM(cx, heightAt(cx, cz), cz, TILE, 0.06, TILE, C.dirt[(i + j) & 1]); }
       if (MEX) { cityPlot(b, P, o, plotPts, o.strain ?? 'beldia'); pickGroup(b, { kind: 'plot', id }); continue; }
+      if (THAI && o.type && o.type !== 'farm') { b.boxM(P.x, y, P.z, P.w, 0.05, P.d, 0xb9a682); if (thaiPlot(b, P, o)) { pickGroup(b, { kind: 'plot', id }); continue; } }
       // Kiesfläche (die Mauer kommt von der gemeinsamen Außenmauer)
       b.boxM(P.x, y, P.z, P.w, 0.05, P.d, 0x9a8a6a);
       const L = o.level;
@@ -977,16 +986,17 @@ export function createFarm(mats, root) {
           // Echte Pflanzen wie auf dem Hof (Instanzen, wachsen täglich bis zur Lieferung um 16 Uhr)
           for (let pz = cz - fd / 2 + 1.4; pz < cz + fd / 2 - 0.9; pz += 1.6) for (let px = cx - fw / 2 + 1.2; px < cx + fw / 2 - 0.8; px += 1.3) plotPts.push([px + ((pz * 7) % 1) * 0.2, y + 0.15, pz, o.strain ?? 'beldia', L >= 4, plotPts.length]); }
         b.at(x0 + 7, y, z0 + 3.5, 0); M.adobeHouse(b, 22, 16, 1, 0xd8c59a, 13);
-        b.at(x1 - 5, y, z0 + 3.5, 0); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.box(x, 0, z, 0.8, 12, 0.8, 0x8a6a44); b.box(0, 12, 0, 9, 7, 9, 0x9a7a58);
+        if (THAI) thaiFarmPlot(b, P, L, x0, x1, z0, z1);
+        else { b.at(x1 - 5, y, z0 + 3.5, 0); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.box(x, 0, z, 0.8, 12, 0.8, 0x8a6a44); b.box(0, 12, 0, 9, 7, 9, 0x9a7a58); }
         if (L >= 2) { b.at(x1 - 12, y, z0 + 3.5, Math.PI / 2); M.tractor(b, 0x3a7a3a); }
         if (L >= 4) for (let k = 0; k < nf; k++) {   // Glasdächer über allen Feldern
           const cx = x0 + 3 + fw / 2 + (k % cols) * fw, cz = z0 + 8 + fd / 2 + Math.floor(k / cols) * fd, gw = fw - 1.2, gd = fd - 1.2;
           for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(cx + px * gw / 2, y, cz + pz * gd / 2, 0.15, 2.6, 0.15, 0xe8e8e8, 'c');
-          if (L >= 6) b.boxM(cx, y + 2.4, cz, gw - 1, 0.1, 0.15, 0xff4fd8, 'e');
+          if (L >= 6 && !THAI) b.boxM(cx, y + 2.4, cz, gw - 1, 0.1, 0.15, 0xff4fd8, 'e');
           b.boxM(cx, y + 2.6, cz, gw, 0.08, gd, 0xd8eef2, 'g'); b.boxM(cx, y + 0.1, cz - gd / 2, gw, 2.5, 0.06, 0xd8eef2, 'g'); b.boxM(cx, y + 0.1, cz + gd / 2, gw, 2.5, 0.06, 0xd8eef2, 'g');
         }
-        if (L >= 5) { b.at(x1 - 5, y, z1 - 4, 0); b.box(0, 0, 0, 30, 14, 22, 0xe8e4da); b.box(0, 14, 0, 31, 1, 23, 0x3a6ab0); for (let k = -1; k <= 1; k++) b.box(k * 9, 15, 0, 4, 3, 4, 0x9a9a92, 'c'); }
-        if (L >= 6) { for (const dz of [0, 4]) { b.at(x0 + 2.5, y, z1 - 3 - dz, 0); b.box(0, 0, 0, 12, 40, 12, 0xd8d6cc, 'c'); b.box(0, 40, 0, 8, 4, 8, 0x9a9a92, 'c'); } b.at(P.x, y, z0 + 0.6, 0); b.box(0, 8, 0, 40, 6, 1, 0x1d2433); b.box(0, 9, 0.6, 36, 4, 0.3, 0x6aff9a, 'e'); for (const dx of [-16, 16]) b.box(dx, 0, 0, 1, 8, 1, 0x5a5a5a, 'c'); }
+        if (L >= 5 && !THAI) { b.at(x1 - 5, y, z1 - 4, 0); b.box(0, 0, 0, 30, 14, 22, 0xe8e4da); b.box(0, 14, 0, 31, 1, 23, 0x3a6ab0); for (let k = -1; k <= 1; k++) b.box(k * 9, 15, 0, 4, 3, 4, 0x9a9a92, 'c'); }
+        if (L >= 6 && !THAI) { for (const dz of [0, 4]) { b.at(x0 + 2.5, y, z1 - 3 - dz, 0); b.box(0, 0, 0, 12, 40, 12, 0xd8d6cc, 'c'); b.box(0, 40, 0, 8, 4, 8, 0x9a9a92, 'c'); } b.at(P.x, y, z0 + 0.6, 0); b.box(0, 8, 0, 40, 6, 1, 0x1d2433); b.box(0, 9, 0.6, 36, 4, 0.3, 0x6aff9a, 'e'); for (const dx of [-16, 16]) b.box(dx, 0, 0, 1, 8, 1, 0x5a5a5a, 'c'); }
       } else if (o.type === 'lager') {
         const L3 = Math.min(3, L), w = L >= 6 ? Math.round(P.w * 4 - 64) : [44, 64, 84][L3 - 1], d = L >= 6 ? Math.round(P.d * 4 - 50) : [32, 44, 56][L3 - 1], h = L >= 6 ? 40 : [16, 20, 26][L3 - 1];
         b.at(P.x, y, P.z + 1, 0); b.box(0, 0, 0, w + 2, 1, d + 2, 0x8a8478); b.box(0, 1, 0, w, h, d, 0xc2b8a4);
@@ -1053,7 +1063,7 @@ export function createFarm(mats, root) {
       const swap = (k) => { sh(k); cur = k ? (parts[k] ??= new VB()) : rest; };
       buildMilestones(B, s, BASE, Y, fieldRects(s), swap); swap(); buildMilestones20(B, s, BASE, Y, swap); swap(); setShift();
       const URBAN = new Set(['lager', 'bewaesserung', 'trockner', 'werkstatt', 'unterkunft', 'presse']);   // San Delgado: eigene Stadt-Meilensteine
-      for (const [k, v] of Object.entries(parts)) if (!v.empty && !(MEX && URBAN.has(k))) pickGroup(v, k === 'versand' ? { kind: 'shop' } : { kind: 'building', id: k });
+      for (const [k, v] of Object.entries(parts)) if (!v.empty && !((MEX || THEME === 'thai') && URBAN.has(k))) pickGroup(v, k === 'versand' ? { kind: 'shop' } : { kind: 'building', id: k });
       if (!rest.empty) built.add(rest.build(mats));
     }
     // Sichtbare Extras
@@ -1100,7 +1110,7 @@ export function createFarm(mats, root) {
       const resReg = { x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1 };
       const lay = estateLayout(s), regs = lay.regs;
       const Lw = estate ? Math.max(1, L) : L;
-      const hh = Lw === 0 ? (MEX ? 1.4 : 1.3) : Lw === 1 ? (estate ? 2.6 : 2.2) : LS >= 12 ? 4.4 : 3, col = MEX ? (LS >= 3 ? 0xe7dfca : 0xd68b80) : estate || LS >= 3 ? 0xc8b48a : 0xc2a06a;
+      const hh = Lw === 0 ? (MEX ? 1.4 : 1.3) : Lw === 1 ? (estate ? 2.6 : 2.2) : LS >= 12 ? 4.4 : 3, col = MEX ? (LS >= 3 ? 0xe7dfca : 0xd68b80) : THAI ? (LS >= 21 ? 0xe9dfc6 : 0xb8ab8e) : estate || LS >= 3 ? 0xc8b48a : 0xc2a06a;
       const capC = estate ? RES_COLORS.accent[s.res.colors?.accent ?? 0][1] : col;
       const westX = Math.min(...regs.filter((r) => r.z0 <= -50 && r.z1 >= -50).map((r) => r.x0));
       // Öffnungen: [Mitte, halbe Breite, Seite]
@@ -1130,10 +1140,11 @@ export function createFarm(mats, root) {
               const th = LS >= 12 ? 1.2 : 0.6;
               b.boxM(x, y, z, along ? len / steps + 0.05 : th, hh, along ? th : len / steps + 0.05, col);
               if (estate) b.boxM(x, y + hh, z, along ? len / steps + 0.1 : th + 0.15, 0.2, along ? th + 0.15 : len / steps + 0.1, capC);
+              if (THAI) { b.boxM(x, y + hh, z, along ? len / steps + 0.06 : th + 0.7, 0.22, along ? th + 0.7 : len / steps + 0.06, 0xa65e3c); b.boxM(x, y + hh + 0.22, z, along ? len / steps + 0.06 : 0.35, 0.18, along ? 0.35 : len / steps + 0.06, 0x8c4a30); if (q % 5 === 2) b.boxM(x, y + 0.3, z, along ? 0.5 : th + 0.12, hh - 0.6, along ? th + 0.12 : 0.5, 0x9a8f74); }   // Ziegelkappe statt Zinnen, Pfeilervorlagen
               if (MEX && LS >= 23 && q % 3 === 1) b.boxM(x, y + hh, z, along ? len / steps * 0.8 : th + 0.3, 0.5, along ? th + 0.3 : len / steps * 0.8, 0x4a9a3a);
               if (MEX && LS >= 21 && q % 9 === 0) b.boxM(x + nx * (th / 2 + 0.05), y + hh - 0.5, z + nz * (th / 2 + 0.05), along ? len / steps : 0.08, 0.12, along ? 0.08 : len / steps, 0xfff0b0, 'e');
               if (MEX) { if (q % 9 === 4) b.boxM(x + nx * (th / 2 + 0.02), y + 0.4, z + nz * (th / 2 + 0.02), along ? len / steps * 3 : 0.04, hh - 0.8, along ? 0.04 : len / steps * 3, [0xe3bd63, 0x58a99e, 0x6595b6, 0xc0392b][(q + ri) % 4]); if (LS >= 3) b.boxM(x, y + hh, z, along ? len / steps : 0.08, 0.35, along ? 0.08 : len / steps, 0x7a7e82, 'c'); }
-              else if (LS >= 3 && q % 2 === 0) b.boxM(x, y + hh + (estate ? 0.2 : 0), z, along ? 0.9 : th + 0.1, 0.6, along ? th + 0.1 : 0.9, col);
+              else if (!THAI && LS >= 3 && q % 2 === 0) b.boxM(x, y + hh + (estate ? 0.2 : 0), z, along ? 0.9 : th + 0.1, 0.6, along ? th + 0.1 : 0.9, col);
             }
           }
         }
@@ -1142,6 +1153,7 @@ export function createFarm(mats, root) {
           if (inside !== 1 && inside !== 3) continue;                                   // nur echte Außenecken
           if (regs.slice(0, ri).some((o) => [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]].length && Math.abs(o.x0 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x0 - x) + Math.abs(o.z1 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z1 - z) < 0.1)) continue;   // Ecke schon gebaut
           const y = groundY(x, z);
+          if (THAI) { b.boxM(x, y, z, 1.5, hh + 0.9, 1.5, 0x9a8f74); b.boxM(x, y + hh + 0.9, z, 2.2, 0.25, 2.2, 0xa65e3c); b.boxM(x, y + hh + 1.15, z, 1.4, 0.3, 1.4, 0xa65e3c); b.boxM(x, y + hh + 1.45, z, 0.6, 0.35, 0.6, 0x8c4a30); continue; }
           if (MEX) { b.boxM(x, y, z, 1.2, hh + 1, 1.2, col); b.boxM(x, y + hh + 1, z, 1.4, 0.2, 1.4, LS >= 25 ? 0xc8a040 : 0x99978c); if (LS >= 22) { b.boxM(x, y + hh + 1.2, z, 0.3, 2.5, 0.3, 0x2a2a2a); b.boxM(x, y + hh + 3.7, z, 0.7, 0.5, 0.7, 0xfff0b0, 'e'); } b.boxM(x, y + hh + 1.2, z, 0.4, 0.4, 0.4, 0xfff0b0, 'e'); if (LS >= 6) { b.boxM(x + 0.5, y + hh + 0.4, z + 0.5, 0.3, 0.3, 0.6, 0x2a2a2a); b.boxM(x + 0.5, y + hh + 0.5, z + 0.82, 0.1, 0.1, 0.04, 0xff3a3a, 'e'); } continue; }
           if (LS >= 9) { b.boxM(x, y, z, 3.4, 8, 3.4, col); for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3], [0, -1.3], [0, 1.3], [-1.3, 0], [1.3, 0]]) b.boxM(x + dx, y + 8, z + dz, 0.7, 0.8, 0.7, col); b.boxM(x, y + 5.5, z + 1.75, 0.6, 1, 0.1, 0x2a2420); }
           else { for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);

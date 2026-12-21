@@ -213,6 +213,24 @@ extendTo25('sicherung', 12, (k, p) => ({ calm: +(p.calm + 0.12).toFixed(2) }));
 extendTo25('brunnen', 12, (k, p) => ({ heat: 1, grow: +(p.grow + 0.015).toFixed(3) }));
 extendTo25('solar', 12, (k, p) => ({ save: +Math.min(0.85, p.save + 0.02).toFixed(3), lab: +(p.lab + 0.08).toFixed(2) }));
 extendTo25('fuhrpark', 12, (k, p) => ({ cap: +(p.cap + 0.2).toFixed(2), name: { 25: 'Stadt-Logistikzentrum' }[k] ?? p.name }));
+// ---------- Welt 9 (Koh Sawan): Hauptgebäude bis Stufe 30 ----------
+export const MAX_LEVEL_THAI = 30;
+const LOOKS30 = { 26: 'Teakholz-Galerie und Steinsockel', 27: 'Zweiter Flügel mit gestuftem Dach', 28: 'Hof mit Lotusbecken', 29: 'Gartenpavillon im Hof', 30: 'Palastanlage mit goldenen Giebelzierden' };
+function extendTo30(key, mult, fn) {
+  const u = UPGRADES[key], L = u.levels, last = L.length - 1; if (last !== MAX_LEVEL_CITY) return;
+  const c0 = L[last].cost, r = Math.pow(mult, 1 / (MAX_LEVEL_THAI - last));
+  for (let k = last + 1; k <= MAX_LEVEL_THAI; k++) L.push({ ...fn(k, L[k - 1]), cost: Math.round(c0 * r ** (k - last) / 1e6) * 1e6, look: LOOKS30[k] });
+}
+extendTo30('lager', 6, (k, p) => ({ cap: Math.round(p.cap * 1.2 / 50) * 50 }));
+extendTo30('bewaesserung', 6, (k, p) => ({ grow: +(p.grow + 0.025).toFixed(3) }));
+extendTo30('trockner', 6, (k, p) => ({ q: p.q + 1.2 }));
+extendTo30('werkstatt', 6, (k, p) => ({ auto: 1, wear: +((p.wear ?? 0) + 0.04).toFixed(2) }));
+extendTo30('unterkunft', 6, (k, p) => ({ beds: p.beds + 15, sat: p.sat + 1 }));
+extendTo30('presse', 6, (k, p) => ({ bonus: +(p.bonus + 0.04).toFixed(2) }));
+extendTo30('sicherung', 6, (k, p) => ({ calm: +(p.calm + 0.1).toFixed(2) }));
+extendTo30('brunnen', 6, (k, p) => ({ heat: 1, grow: +(p.grow + 0.012).toFixed(3) }));
+extendTo30('solar', 6, (k, p) => ({ save: +Math.min(0.88, p.save + 0.006).toFixed(3), lab: +(p.lab + 0.06).toFixed(2) }));
+extendTo30('fuhrpark', 6, (k, p) => ({ cap: +(p.cap + 0.18).toFixed(2), name: { 30: 'Insel-Logistikhafen' }[k] ?? p.name }));
 UPGRADES.ernte.levels.push({ cost: 400e6, yield: 0.32, name: 'Ernte-Roboter' }, { cost: 2000e6, yield: 0.4, name: 'Schwarm-Ernte' });
 UPGRADES.sprinkler.levels.push({ cost: 300e6, grow: 0.22, name: 'Nebelanlage' }, { cost: 1500e6, grow: 0.28, name: 'Regenmacher' });
 
@@ -504,7 +522,7 @@ export const THAI_WORLD = 8;
 export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world >= 8 ? 4 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
-export const worldFor = (len, lvl) => (lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
+export const worldFor = (len, lvl) => (lvl > 25 ? WORLDS.findIndex((w) => w.cap >= 30) : lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
 export const worldLabel = (w) => `Welt ${w + 1}: ${WORLDS[w].name}`;
 
 // ---------- Schmuggel-Bucht: eigene Boote bringen Ware nachts ins Ausland ----------

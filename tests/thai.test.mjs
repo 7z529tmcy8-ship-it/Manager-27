@@ -40,3 +40,27 @@ test('Weiterziehen von San Delgado nach Koh Sawan, danach ist Schluss', () => {
   assert.equal(a.next.world, D.THAI_WORLD); assert.equal(a.next.map, 'thai');
   a.next.cash = 1e13; assert.equal(E.advanceWorld(a.next).ok, false, 'letzte Welt');
 });
+
+test('Stufen 26–30 nur auf Koh Sawan, mit eigener Optik-Beschreibung', () => {
+  for (const k of ['lager', 'trockner', 'werkstatt', 'unterkunft', 'presse', 'bewaesserung', 'sicherung', 'brunnen', 'solar', 'fuhrpark']) {
+    const L = D.UPGRADES[k].levels; assert.equal(L.length, 31, k);
+    for (let i = 26; i <= 30; i++) { assert.ok(L[i].cost > L[i - 1].cost, `${k} ${i} teurer`); assert.ok(L[i].look, `${k} ${i} hat Optik`); }
+  }
+  const city = Object.assign(E.newGame(1), { world: D.MEX_WORLD }); city.cash = 1e16; city.upgrades.lager = 25;
+  const r = E.buyUpgrade(city, 'lager'); assert.equal(r.ok, false); assert.match(r.why, /Welt 9/);
+  const thai = Object.assign(E.newGame(1), { world: D.THAI_WORLD }); thai.cash = 1e16; thai.upgrades.lager = 25;
+  for (let i = 0; i < 5; i++) assert.equal(E.buyUpgrade(thai, 'lager').ok, true);
+  assert.equal(thai.upgrades.lager, 30); assert.equal(E.buyUpgrade(thai, 'lager').ok, false);
+});
+
+test('Thai-Hofgebäude bleiben in ihrem Bauplatz (alle Stufen)', async () => {
+  const { VB } = await import('../src/world/voxel.js');
+  const { thaiBuilding, THAI_LOTS } = await import('../src/world/thaibase.js');
+  for (const [id, lot] of Object.entries(THAI_LOTS)) for (const L of id === 'haus' ? [0, 1, 2, 3] : [0, 1, 3, 5, 8, 12, 15, 18, 21, 25, 26, 27, 28, 29, 30]) {
+    const b = new VB(); thaiBuilding(b, id, 2, L);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const P of Object.values(b.parts)) for (let i = 0; i < P.pos.length; i += 3) { x0 = Math.min(x0, P.pos[i]); x1 = Math.max(x1, P.pos[i]); z0 = Math.min(z0, P.pos[i + 2]); z1 = Math.max(z1, P.pos[i + 2]); }
+    const tol = 1.6;   // Dachüberstände
+    assert.ok(x0 > lot.cx - lot.W / 2 - tol && x1 < lot.cx + lot.W / 2 + tol && z0 > lot.cz - lot.D / 2 - tol && z1 < lot.cz + lot.D / 2 + tol, `${id} Stufe ${L} ragt aus dem Bauplatz: ${[x0, z0, x1, z1].map((v) => v.toFixed(1))}`);
+  }
+});
