@@ -13,6 +13,7 @@ import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
+import { cityPlot } from './plotcity.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
@@ -909,6 +910,7 @@ export function createFarm(mats, root) {
       const o = s.plots?.[id], b = new VB(), y = P.y, x0 = P.x - P.w / 2, x1 = P.x + P.w / 2, z0 = P.z - P.d / 2, z1 = P.z + P.d / 2;
       const gate = P.road.at(-1), gz = gate && Math.abs(gate[1] - P.z) > Math.abs(gate[0] - P.x) ? (gate[1] < P.z ? z0 : z1) : null, gx = gate && gz == null ? (gate[0] < P.x ? x0 : x1) : null;
       const merged = o && estate.connected.has(`plot:${id}`);
+      if (!o && MEX) { cityPlot(b, P, null, plotPts); pickGroup(b, { kind: 'plot', id }); continue; }
       if (!o) {
         // Zu verkaufen: Pflöcke, Absperrband, Schild
         for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { b.boxM(cx, y, cz, 0.3, 1.6, 0.3, 0xd8c070); b.boxM(cx, y + 1.6, cz, 0.35, 0.3, 0.35, 0xff5a3c); }
@@ -925,6 +927,7 @@ export function createFarm(mats, root) {
           for (let dx = -2; dx <= 2; dx += 2) for (let dz = -2; dz <= 2; dz += 2) { const i = Math.floor((px + dx + HALF) / TILE), j = Math.floor((pz + dz + HALF) / TILE); const cx = -HALF + i * TILE + 1, cz = -HALF + j * TILE + 1; if (Math.hypot(cx - px, cz - pz) < 2.3) tiles.add(`${i}:${j}`); } }
       }
       for (const key of tiles) { const [i, j] = key.split(':').map(Number), cx = -HALF + i * TILE + 1, cz = -HALF + j * TILE + 1; if (waterAt(cx, cz) || inRegion(cx, cz, { x0, z0, x1, z1 })) continue; b.boxM(cx, heightAt(cx, cz), cz, TILE, 0.06, TILE, C.dirt[(i + j) & 1]); }
+      if (MEX) { cityPlot(b, P, o, plotPts, o.strain ?? 'beldia'); pickGroup(b, { kind: 'plot', id }); continue; }
       // Kiesfläche (die Mauer kommt von der gemeinsamen Außenmauer)
       b.boxM(P.x, y, P.z, P.w, 0.05, P.d, 0x9a8a6a);
       const L = o.level;

@@ -139,7 +139,7 @@ export function createLife(mats, scene, world) {
   const cowGeo = (k) => cowGeos[k] ??= (() => { const b = new VB(); if (k === 'haus') M.cow(b, 0x8a5a38, 0xf2ece0); else if (k === 'angus') M.cow(b, 0x1c1c1e, null); else M.cow(b, 0x3a2418, 0x2a1a10); return b.geometry(); })();
   const cows = []; let cowSig = '';
   function setCows(s) {
-    const herds = Object.entries(s.plots ?? {}).filter(([, o]) => o?.type === 'ranch' && o.level > 0);
+    const herds = THEME === 'mexiko' ? [] : Object.entries(s.plots ?? {}).filter(([, o]) => o?.type === 'ranch' && o.level > 0);   // in der Stadt keine Rinder (Taquería)
     const sig = herds.map(([id, o]) => id + o.level).join(',');
     if (sig === cowSig) return;
     cowSig = sig; cows.forEach((c) => c.g.removeFromParent()); cows.length = 0;
