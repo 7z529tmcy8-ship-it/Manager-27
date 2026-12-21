@@ -1,3 +1,4 @@
+import { createTerraLife } from './world/terralife.js';
 // Rif Empire – Einstieg: Szene, Licht, Kamera, Eingabe, Spieltakt, Speichern.
 
 import { createTerraTraffic } from './world/terratraffic.js';
@@ -89,6 +90,7 @@ const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : null;
 const terraTraffic = THEME === 'terra' ? createTerraTraffic(mats, scene) : null;
+const terraLife = THEME === 'terra' ? createTerraLife(mats, scene) : null;
 const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
 const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);
@@ -464,6 +466,7 @@ function step(now) {
   if (!labView) life.update(dt, s, sp, cam);
   if (!labView) atollTraffic?.update(dt, now / 1000);
   if (!labView && speed > 0) terraTraffic?.update(dt);
+  if (!labView) terraLife?.update(dt, now / 1000, cam);
   plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
   farm.setLod(cam.dist > 160);
