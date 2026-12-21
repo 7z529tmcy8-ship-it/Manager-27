@@ -257,6 +257,7 @@ export function planCheck() {
 export const GP_SITES = {
   luxusinsel: { focus: [30, 455] },
   safari: { focus: [-490, 10] },
+  freizeitpark: { focus: [-328, 135] },
 };
 /** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
 export const GP_FLATS = [
