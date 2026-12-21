@@ -12,7 +12,7 @@ import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
-import { urbanBuilding, patioItem, tree, cityPlus } from './urbanbase.js';
+import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
@@ -771,7 +771,7 @@ export function createFarm(mats, root) {
       const acc = BRAND_COLORS[s.brand?.col ?? 0] ?? 0xc0392b;
       for (const [id, L] of [['haus', u.anwesen ?? 0], ['lager', u.lager ?? 0], ['trockner', u.trockner ?? 0], ['werkstatt', u.werkstatt ?? 0], ['unterkunft', u.unterkunft ?? 0], ['bewaesserung', u.bewaesserung ?? 0], ['presse', u.presse ?? 0]]) {
         if (id === 'presse' && !L) continue;
-        sh(id); const b = new VB(), dim = urbanBuilding(b, id, BASE[id], Y, L, s, acc); if (id !== 'haus') cityPlus(b, BASE[id].x, BASE[id].z, Y, dim, L); pickGroup(b, { kind: 'building', id });
+        sh(id); const b = new VB(), dim = urbanBuilding(b, id, BASE[id], Y, L, s, acc); if (id !== 'haus') { cityMilestones(b, BASE[id].x, BASE[id].z, Y, dim, L, acc); cityPlus(b, BASE[id].x, BASE[id].z, Y, dim, L); } pickGroup(b, { kind: 'building', id });
       }
     }
     // Haschpresse
@@ -1013,7 +1013,8 @@ export function createFarm(mats, root) {
       const B = new Proxy({}, { get: (_, k) => { const v = cur[k]; return typeof v === 'function' ? v.bind(cur) : v; } });
       const swap = (k) => { sh(k); cur = k ? (parts[k] ??= new VB()) : rest; };
       buildMilestones(B, s, BASE, Y, fieldRects(s), swap); swap(); buildMilestones20(B, s, BASE, Y, swap); swap(); setShift();
-      for (const [k, v] of Object.entries(parts)) if (!v.empty) pickGroup(v, k === 'versand' ? { kind: 'shop' } : { kind: 'building', id: k });
+      const URBAN = new Set(['lager', 'bewaesserung', 'trockner', 'werkstatt', 'unterkunft', 'presse']);   // San Delgado: eigene Stadt-Meilensteine
+      for (const [k, v] of Object.entries(parts)) if (!v.empty && !(MEX && URBAN.has(k))) pickGroup(v, k === 'versand' ? { kind: 'shop' } : { kind: 'building', id: k });
       if (!rest.empty) built.add(rest.build(mats));
     }
     // Sichtbare Extras
