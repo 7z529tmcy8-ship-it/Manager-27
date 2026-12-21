@@ -580,7 +580,7 @@ test('Welt 7 Dschungel: nach Karibik, Stufen über Basis bleiben „ab Welt 6“
   assert.equal(D.WORLDS[6].theme, 'dschungel'); assert.equal(D.WORLDS[6].cap, 20);
   assert.equal(D.worldFor(15, 18), 5, 'Stufe 18 gibt es ab Welt 6');
   const s = E.newGame(); s.world = 6; s.cash = 1e10;
-  assert.equal(E.buildPort(s).ok, false, 'Frachthafen nur im Atoll');
+  assert.equal(D.portName(s), 'Flusshafen', 'im Dschungel gibt es den Flusshafen statt Frachthafen');
   for (let i = 0; i < 20; i++) E.buyUpgrade(s, 'lager');
   assert.ok(s.upgrades.lager >= 16, 'bis Stufe 20 ausbaubar');
 });

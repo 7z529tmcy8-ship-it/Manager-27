@@ -440,6 +440,21 @@ export const PORT_LEVELS = [
   { name: 'Doppelterminal', cost: 180e6, cap: 15000, price: 2.0, every: 1, ships: 2, text: 'Zweiter Liegeplatz an einer neuen Mole, vier Kräne, große Lagerhalle. Jeden Tag legen Schiffe ab.' },
   { name: 'Mega-Terminal', cost: 260e6, cap: 20000, price: 2.2, every: 1, ships: 2, text: 'Der größte Hafen der Karibik: Mega-Frachter, Halle mit deinem Logo, Hubschrauberlandeplatz.' },
 ];
+// Flusshafen (nur Welt 7, Amazonas): eigener Hafen an der Flussbiegung, Flussfrachter und Schubverbände flussabwärts zum Meer
+export const RIVER_WORLD = 6;
+export const RIVER_LEVELS = [
+  { name: 'Holzsteg & Bootsschuppen', cost: 8e6, cap: 2000, price: 1.5, every: 4, ships: 1, text: 'Ein Steg auf Holzpfählen, ein Schuppen mit Wellblech und ein kleines Flussboot. Alle 4 Tage legt es ab.' },
+  { name: 'Ponton-Anleger', cost: 18e6, cap: 3500, price: 1.6, every: 4, ships: 1, text: 'Schwimmende Pontons, die mit dem Wasserstand steigen. Ein größerer Flussfrachter passt an.' },
+  { name: 'Stelzenkran', cost: 35e6, cap: 5500, price: 1.7, every: 3, ships: 1, text: 'Ein Ladekran auf hohen Holzstelzen hebt Paletten direkt aufs Schiff. Alle 3 Tage.' },
+  { name: 'Lagerhaus auf Stelzen', cost: 60e6, cap: 8000, price: 1.8, every: 3, ships: 1, text: 'Ein großes Lagerhaus über dem Ufer, Rampen und Förderband zum Anleger.' },
+  { name: 'Schubverband', cost: 100e6, cap: 12000, price: 1.95, every: 2, ships: 1, text: 'Ein Schubschiff drückt drei Lastkähne flussabwärts. Alle 2 Tage.' },
+  { name: 'Trockendock & Funkturm', cost: 160e6, cap: 16000, price: 2.1, every: 2, ships: 1, text: 'Eigene Werft, Funkturm mit Antennen, Flutlicht für die Nachtschicht.' },
+  { name: 'Doppelanleger', cost: 300e6, cap: 22000, price: 2.3, every: 1, ships: 2, text: 'Zweiter Anleger, zwei Kräne, jeden Tag fahren zwei Verbände los.' },
+  { name: 'Amazonas-Terminal', cost: 520e6, cap: 30000, price: 2.5, every: 1, ships: 2, text: 'Das größte Terminal am Fluss: Kranbrücke, Halle mit deinem Logo, Klappbrücke öffnet sich für deine Frachter.' },
+];
+/** Hafen-Stufen der aktuellen Welt (Frachthafen im Atoll, Flusshafen im Amazonas) */
+export const portLevels = (s) => ((s?.world ?? 0) === RIVER_WORLD ? RIVER_LEVELS : PORT_LEVELS);
+export const portName = (s) => ((s?.world ?? 0) === RIVER_WORLD ? 'Flusshafen' : 'Frachthafen');
 export const FLEET_LEVELS = [
   { name: 'Umgebautes Fischerboot', cost: 250000, cap: 60, price: 1.3, risk: 0.1, boats: 1, text: 'Ein alter Kutter mit doppeltem Boden. Langsam, aber unauffällig.' },
   { name: 'Zwei Schnellboote', cost: 900000, cap: 150, price: 1.4, risk: 0.08, boats: 2, text: 'Zwei flache Motorboote, die nachts ohne Licht fahren.' },

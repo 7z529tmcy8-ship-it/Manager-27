@@ -9,12 +9,13 @@ import { buildClubModel, buildClubLot } from './club.js';
 import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
+import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus } from './urbanbase.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
-import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS } from '../sim/data.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS, portLevels } from '../sim/data.js';
 
 const Y = 2.0;
 // Standorte für Markenschilder, Hasch-Paletten und den Maschinen-Parkplatz
@@ -413,7 +414,7 @@ export function createFarm(mats, root) {
       if (u < 0.8) for (let q = 0; q < 3; q++) spawn({ mode: 0, gy: CANOPY.y, x: A.box.min.x + Math.random() * (A.box.max.x - A.box.min.x), y: A.box.min.y + Math.random() * (A.box.max.y - A.box.min.y) * u, z: A.box.min.z + Math.random() * (A.box.max.z - A.box.min.z), vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 3, life: 0.9, size: 0.3, col: [1, 0.85, 0.4] });
       if (u >= 1) { A.g.scale.setScalar(1); canopyAnim = null; }
     }
-    if (portDyn) { const L = PORT_LEVELS[(s.port?.level ?? 0) - 1]; portDyn.tick(time, hf, !!L && s.day % L.every === 0, hf >= 19.5 || hf < 6 ? 1 : 0); }
+    if (portDyn) { const L = portLevels(s)[(s.port?.level ?? 0) - 1]; portDyn.tick(time, hf, !!L && s.day % L.every === 0, hf >= 19.5 || hf < 6 ? 1 : 0); }
     return updateParticles(dt);
   }
   const fieldCenter = (f) => (lastS ? fieldRects(lastS)[f] : ALL_RECTS[0]) ?? ALL_RECTS[0];
@@ -587,6 +588,15 @@ export function createFarm(mats, root) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(PORT.x1 - PORT.x0, 1, PORT.z1 - PORT.z0), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set((PORT.x0 + PORT.x1) / 2, PORT.y + 0.4, (PORT.z0 + PORT.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
       portDyn = buildPortDynamic(L, mats); built.add(portDyn.group);
+    }
+    // Flusshafen im Amazonas (Welt 7): Ostufer der Flussbiegung, Klappbrücke an der Küstenstraße
+    if (THEME === 'dschungel') {
+      const b = new VB(), L = s.port?.level ?? 0;
+      buildRiverStatic(b, L, BRAND_COLORS[s.brand?.col ?? 0]);
+      const g = pickGroup(b, { kind: 'port' }), R = RIVERPORT;
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(R.x1 - R.x0 + 12, 4, R.z1 - R.z0), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((R.x0 + R.x1) / 2 - 6, R.y + 1.5, (R.z0 + R.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
+      portDyn = buildRiverDynamic(L, mats); built.add(portDyn.group);
     }
     // Baumhausimperium im Amazonas (Welt 7): jede Stufe eigene Gruppe, die neue setzt sich animiert zusammen
     if (THEME === 'dschungel') {

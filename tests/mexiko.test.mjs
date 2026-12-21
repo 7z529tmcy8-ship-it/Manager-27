@@ -53,3 +53,16 @@ test('Welt 8: Gebäude bis Stufe 25, aber erst in San Delgado', () => {
   assert.equal(city.upgrades.lager, 25); assert.equal(E.buyUpgrade(city, 'lager').ok, false);
   assert.equal(D.worldFor(15, 22), D.MEX_WORLD);
 });
+
+test('Flusshafen im Amazonas (Welt 7): eigene Stufen, Abfahrten, stärker als die Karibik', () => {
+  assert.equal(D.RIVER_LEVELS.length, 8);
+  const sum = D.RIVER_LEVELS.reduce((a, l) => a + l.cost, 0); assert.ok(sum > 1.1e9 && sum < 1.3e9, 'rund 1,2 Mrd');
+  assert.equal(D.RIVER_LEVELS.at(-1).cap, 30000); assert.equal(D.RIVER_LEVELS.at(-1).price, 2.5);
+  const s = Object.assign(E.newGame(3), { world: D.RIVER_WORLD }); s.cash = 2e9;
+  for (let i = 0; i < 9; i++) E.buildPort(s);
+  assert.equal(s.port.level, 8); assert.equal(D.portLevels(s), D.RIVER_LEVELS); assert.equal(D.portName(s), 'Flusshafen');
+  s.inventory = 50000; s.hour = 17; const cash0 = s.cash;
+  for (let h = 0; h < 2 && s.port.trips === 0; h++) E.tickHour(s);
+  assert.equal(s.port.trips, 1); assert.ok(s.cash > cash0, 'Verkauf bringt Geld'); assert.ok(s.port.kg <= 30000);
+  const m = Object.assign(E.newGame(3), { world: D.MEX_WORLD }); m.cash = 1e10; assert.equal(E.buildPort(m).ok, false, 'nicht in San Delgado');
+});

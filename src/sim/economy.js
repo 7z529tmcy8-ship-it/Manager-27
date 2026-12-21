@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, portLevels, portName } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -218,14 +218,14 @@ export function buildFleet(s) {
   return { ok: true };
 }
 // ---------- Frachthafen (Welt 6) ----------
-export const portDay = (s) => { const L = PORT_LEVELS[(s.port?.level ?? 0) - 1]; return !!L && s.day % L.every === 0; };
+export const portDay = (s) => { const L = portLevels(s)[(s.port?.level ?? 0) - 1]; return !!L && s.day % L.every === 0; };
 export function buildPort(s) {
-  const p = (s.port ??= { level: 0, trips: 0, kg: 0, dh: 0 }), next = PORT_LEVELS[p.level];
-  if ((s.world ?? 0) !== PORT_WORLD) return { ok: false, why: 'Den Frachthafen gibt es nur im Karibik-Atoll (Welt 6).' };
+  const p = (s.port ??= { level: 0, trips: 0, kg: 0, dh: 0 }), next = portLevels(s)[p.level];
+  if ((s.world ?? 0) !== PORT_WORLD && (s.world ?? 0) !== RIVER_WORLD) return { ok: false, why: 'Einen Hafen gibt es nur im Karibik-Atoll (Welt 6) und am Amazonas (Welt 7).' };
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau'); p.level++;
-  note(s, `Frachthafen: ${next.name} fertig.`, 'good');
+  note(s, `${portName(s)}: ${next.name} fertig.`, 'good');
   return { ok: true };
 }
 // ---------- Baumhausimperium (Welt 7) ----------
@@ -240,7 +240,7 @@ export function buildCanopy(s) {
 }
 /** Erwartete Ladung beim nächsten Ablegen */
 export function portEstimate(s, e = estimate(s)) {
-  const L = PORT_LEVELS[(s.port?.level ?? 0) - 1];
+  const L = portLevels(s)[(s.port?.level ?? 0) - 1];
   if (!L) return { kg: 0, value: 0 };
   const kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.8);
   return { kg, value: kg * e.priceBase * L.price, L, inDays: (L.every - (s.day % L.every)) % L.every };
@@ -671,12 +671,12 @@ export function tickHour(s) {
   }
   // Frachthafen: an Abfahrtstagen legen die Frachter um 18 Uhr ab
   if (s.hour === 18 && (s.port?.level ?? 0) > 0 && portDay(s)) {
-    const L = PORT_LEVELS[s.port.level - 1], kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.8);
+    const L = portLevels(s)[s.port.level - 1], kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.8);
     if (kg >= 1) {
       const val = kg * e.priceBase * s.invMult * L.price;
       s.inventory -= kg; s.port.trips = (s.port.trips ?? 0) + 1; s.port.kg = (s.port.kg ?? 0) + kg; s.port.dh = (s.port.dh ?? 0) + val;
       gain(s, val, 'export'); s.today.soldKg += kg; s.attention = clamp(s.attention + kg * 0.0006);
-      out.push(note(s, `Frachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg in Containern verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
+      out.push(note(s, (s.world ?? 0) === RIVER_WORLD ? `Flussfrachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg flussabwärts verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.` : `Frachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg in Containern verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
     }
   }
   // Rinderfarmen: sauberes Geld aus Fleisch, stündlich

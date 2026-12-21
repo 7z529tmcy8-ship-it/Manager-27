@@ -97,6 +97,7 @@ export function buildWorld(mats, scene) {
         b.at(0, 0, 0, 0); void hy;
       }
       if (!bridgeWater(x, z)) continue;
+      if (THEME === 'dschungel' && r === ROADS[6]) continue;   // Klappbrücke kommt beweglich vom Flusshafen
       const b = chunkOf(x, z);
       b.at(x, 0, z, yaw, 1);
       b.box(0, 1.0, 0, 5.2, 0.35, 1.05, C.bridge);
