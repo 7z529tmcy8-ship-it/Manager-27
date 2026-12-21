@@ -5,6 +5,7 @@ import { makeMaterials } from './world/voxel.js';
 import { buildWorld } from './world/world.js';
 import { createFarm } from './world/farm.js';
 import { createLife } from './world/life.js';
+import { createFarLod, setFarView, LAYER_NEAR } from './world/farlod.js';
 import { PLACES, HALF, setTheme, THEME, THEME_SKY, themeColorMap, VZSITE } from './world/map.js';
 import { setTreeTheme } from './world/models.js';
 import { setColorMap } from './world/voxel.js';
@@ -90,6 +91,10 @@ const RAIN_SKY = new THREE.Color(0x8a9a94);
 const lab3d = createLab3d(mats);
 let labView = false, labBox = { sheet: 0, top: 98, side: 0 };   // Maße von Menü und Leisten (alle 0,25 s gemessen, nicht jedes Bild)
 const life = createLife(mats, scene, world);
+// Fernansicht nur in der Stadt (viele Einzelteile): Welt und Farm je Material zusammengefasst
+const farLod = THEME === 'mexiko' ? createFarLod(scene, world.root) : null;
+let farOn = false, farKey = 2;
+setFarView(camera, false);
 
 // ---------- Spielstand ----------
 let s = load();
@@ -251,6 +256,7 @@ function keyInput(dt) {
 
 // ---------- Auswahl ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+ray.layers.enable(LAYER_NEAR);   // Originale bleiben antippbar, auch wenn aus der Ferne die Kopie zu sehen ist
 let selected = null;
 const marker = document.getElementById('marker');
 function pickAt(x, y) {
@@ -324,13 +330,17 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---------- Welt an den Spielstand anpassen ----------
+let propSig = '';
 function syncWorld() {
-  farm.rebuild(s);
+  let changed = farm.rebuild(s);
+  const ps = PROPERTIES.map((p) => (s.properties[p.id] ? 1 : 0)).join('');
+  if (ps !== propSig) { propSig = ps; changed = true; }
   for (const p of PROPERTIES) {
     const spot = world.propertySpots[p.id]; if (!spot) continue;
     const owned = !!s.properties[p.id];
     spot.sign.visible = !owned; spot.flag.visible = owned;
   }
+  if (changed) farLod?.invalidate();   // Fernansicht neu zusammenfassen, sobald sie wieder gebraucht wird
   dirty = false;
 }
 
@@ -451,6 +461,11 @@ function step(now) {
   plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
   farm.setLod(cam.dist > 160);
+  if (farLod) {   // Stadt aus der Höhe: zusammengefasste Kopie ab ~200 m, kleine Figuren erst ab ~300 m ausblenden
+    const want = !labView && !photo.on && cam.dist > (farOn ? 185 : 200), figs = cam.dist < 300 || photo.on, key = (want ? 1 : 0) + (figs ? 2 : 0);
+    if (want) farLod.ensure();
+    if (key !== farKey) { farKey = key; farOn = want; setFarView(camera, want, figs); }
+  }
   if (world.smallDeco) world.smallDeco.visible = cam.dist < 230;   // Kleindeko nur aus der Nähe
   const arrived = labView ? 0 : farm.update(dt, now / 1000, s, hourNow);
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());

@@ -59,9 +59,9 @@ export function buildWorld(mats, scene) {
       n = hAt(i, j - 1); if (n < h) land.quad([[x + s, n, z - s], [x - s, n, z - s], [x - s, h, z - s], [x + s, h, z - s]], [0, 0, -1], base, 'm', side);
     }
     const lg = land.build({ m: landMat }, { shadow: false, receive: true });
-    lg.children.forEach((m) => { m.receiveShadow = true; });
+    lg.children.forEach((m) => { m.receiveShadow = true; m.userData.noFar = true; });
     root.add(lg);
-    if (!water.empty) { const wg = water.build({ m: waterMat }, { shadow: false }); root.add(wg); }
+    if (!water.empty) { const wg = water.build({ m: waterMat }, { shadow: false }); wg.userData.noFar = true; root.add(wg); }
   }
 
   // Tiefsee bis zum Horizont

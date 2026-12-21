@@ -13,6 +13,8 @@ const FY = 2.0;
 const rr = (a, b) => a + Math.random() * (b - a);
 
 export function createLife(mats, scene, world) {
+  const small = (g) => { g.traverse((o) => o.layers.set(1)); return g; };
+  let figShadow = true;   // Schatten kleiner Figuren nur aus der Nähe (spart auf dem Handy viele Zeichenaufrufe)   // kleine Figuren: Ebene 1 (aus großer Höhe ausgeblendet)
   const root = new THREE.Group(); scene.add(root);
 
   // ---------- Figuren ----------
@@ -32,10 +34,10 @@ export function createLife(mats, scene, world) {
     const hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
     body.position.y = -0.75 + (robe ? 0 : 0); hip.add(body);
     const legs = [];
-    if (!robe) for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.set(sx, 0, 0); l.castShadow = true; hip.add(l); legs.push(l); }
+    if (!robe) for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.set(sx, 0, 0); l.userData.leg = 1; hip.add(l); legs.push(l); }
     body.position.y = -0.75;
     g.userData = { hip, legs, phase: Math.random() * 6 };
-    root.add(g);
+    root.add(small(g));
     return g;
   }
   function animateWalk(p, moving, dt, speed) {
@@ -92,9 +94,9 @@ export function createLife(mats, scene, world) {
       const g = new THREE.Group(), hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
       const body = new THREE.Mesh(guardGeo(w.arm ?? 'none'), pmat); body.position.y = -0.75; body.castShadow = true; hip.add(body);
       const legs = [];
-      for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.x = sx; l.castShadow = true; hip.add(l); legs.push(l); }
+      for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.x = sx; l.userData.leg = 1; hip.add(l); legs.push(l); }
       g.userData = { hip, legs, phase: Math.random() * 6 };
-      root.add(g);
+      root.add(small(g));
       guards.push({ g, seg: k % 4, t: (k * 0.37) % 1, dir: k % 2 ? 1 : -1, pause: 0, x: 0, z: 0 });
     });
   }
@@ -112,8 +114,8 @@ export function createLife(mats, scene, world) {
     for (const [, i, [cx, cz, hx, hz]] of want) {
       const g = new THREE.Group(), hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
       const body = new THREE.Mesh(crewGeo, pmat); body.position.y = -0.75; body.castShadow = true; hip.add(body);
-      const legs = []; for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.x = sx; hip.add(l); legs.push(l); }
-      g.userData = { hip, legs, phase: Math.random() * 6 }; root.add(g);
+      const legs = []; for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(legGeo, pmat); l.position.x = sx; l.userData.leg = 1; hip.add(l); legs.push(l); }
+      g.userData = { hip, legs, phase: Math.random() * 6 }; root.add(small(g));
       const pts = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
       crews.push({ g, pts, seg: i % 4, t: (i * 0.4) % 1, pause: 0, x: pts[i % 4][0], z: pts[i % 4][1] });
     }
@@ -149,7 +151,7 @@ export function createLife(mats, scene, world) {
       if (box.z1 - box.z0 < 2) { box.z0 = P.z - 1; box.z1 = P.z + 1; }
       if (o.level >= 6) box.x1 -= 9;        // Platz für die Räucherei
       for (let i = 0; i < L.herd; i++) {
-        const g = new THREE.Mesh(cowGeo(kind), pmat); g.castShadow = true; root.add(g);
+        const g = new THREE.Mesh(cowGeo(kind), pmat); g.castShadow = true; root.add(small(g));
         const c = { g, box, x: rr(box.x0, box.x1), z: rr(box.z0, box.z1), tx: 0, tz: 0, t: rr(0, 6), state: 'idle', ph: Math.random() * 6 };
         g.rotation.y = Math.random() * 6.28; cows.push(c);
       }
@@ -169,13 +171,13 @@ export function createLife(mats, scene, world) {
     const g = new THREE.Group(), hip = new THREE.Group(); hip.position.y = 0.75; g.add(hip);
     const body = new THREE.Mesh(bb.geometry(), pmat); body.position.y = -0.75; body.castShadow = true; hip.add(body);
     const lg = lb.geometry(), legs = [];
-    for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(lg, pmat); l.position.x = sx; l.castShadow = true; hip.add(l); legs.push(l); }
+    for (const sx of [-0.13, 0.13]) { const l = new THREE.Mesh(lg, pmat); l.position.x = sx; l.userData.leg = 1; hip.add(l); legs.push(l); }
     const ring = new VB(); ring.at(0, 0.05, 0);
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ring.box(Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2, 1.4, 0.15, 1.4, 0xff5a3c, 'e', { yaw: -a }); }
     g.add(ring.build({ e: mats.e }, { shadow: false }));
     g.scale.setScalar(1.08);
     g.userData = { hip, legs, phase: 0 };
-    root.add(g); player.g = g;
+    root.add(small(g)); player.g = g;
   }
 
   // Passanten (folgen Straßen und Plätzen)
@@ -228,7 +230,7 @@ export function createLife(mats, scene, world) {
   const tractors = [0, 1, 2, 3, 4].map((k) => { const tb = new VB(); M.tractor(tb, [0xb83a2a, 0x3a7a3a, 0x2f5fa8, 0xd8a040, 0xb83a2a][k]); const g = tb.build(mats); g.visible = false; root.add(g); return { g, t: k * 0.37 }; });
   const dogB = new VB(); dogB.box(0, 1.6, 0, 1.2, 1.4, 3.2, 0x5a3a22); dogB.box(0, 2.6, 1.8, 1, 1.2, 1.2, 0x5a3a22); dogB.box(0, 2.6, 2.6, 0.6, 0.5, 0.6, 0x2a1a10); dogB.box(0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18); dogB.box(-0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18);
   for (const [x, z] of [[-0.4, -1.2], [0.4, -1.2], [-0.4, 1.1], [0.4, 1.1]]) dogB.box(x, 0, z, 0.35, 1.7, 0.35, 0x4a2a18); dogB.box(0, 2.6, -1.9, 0.3, 0.3, 1.2, 0x5a3a22, 'm', { tilt: -0.6 });
-  const dog = { g: dogB.build(mats), x: -46, z: -10, tx: -46, tz: -10, wait: 1 }; dog.g.visible = false; root.add(dog.g);
+  const dog = { g: dogB.build(mats), x: -46, z: -10, tx: -46, tz: -10, wait: 1 }; dog.g.visible = false; root.add(small(dog.g));
 
   // ---------- Boote ----------
   const boats = world.harborBoats.map((h) => {
@@ -304,6 +306,7 @@ export function createLife(mats, scene, world) {
 
   let time = 0;
   function update(dt, s, speed, camTarget) {
+    { const want = !camTarget || camTarget.dist < 150; if (want !== figShadow) { figShadow = want; root.traverse((o) => { if (o.isMesh && o.layers.mask === 2 && !o.userData.leg) o.castShadow = want; }); } }
     time += dt;
     const sdt = dt * Math.min(speed, 2.5);   // Figuren laufen bei 4x nicht absurd schnell
     // Arbeiter
