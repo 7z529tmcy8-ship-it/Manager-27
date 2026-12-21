@@ -260,6 +260,7 @@ export const GP_SITES = {
   freizeitpark: { focus: [-328, 135] },
   staudamm: { focus: [64, -398] },
   winterresort: { focus: [310, -455] },
+  baumhaus: { focus: [348, -158] },
 };
 /** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
 export const GP_FLATS = [
