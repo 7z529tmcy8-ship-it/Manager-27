@@ -1,116 +1,241 @@
-// Welt 10 „Terra Grande“ – Masterplan (Phase 1). Alle Koordinaten in Metern, Karte 1.120 × 1.120 m
-// (x −560…560 nach Osten, z −560…560 nach Süden). Norden = oben = −z.
-// Hier stehen alle Regionen, reservierten Bauflächen (in maximaler Ausbaustufe), Straßen, Bahn und Fähren.
-// Spätere Phasen bauen nur noch auf diese Flächen – keine Umbauten der Grundordnung.
+// Welt 10 „Terra Grande“ – Masterplan (Phase 1, überarbeitet). Alle Koordinaten in Metern,
+// Karte 1.120 × 1.120 m (x −560…560 nach Osten, z −560…560 nach Süden). Norden = oben = −z.
+// Alle Flächen sind in ihrer MAXIMALEN Ausbaustufe geplant, mit den echten Modellgrößen aus dem Spiel.
+// Spätere Phasen bauen nur noch auf diese Flächen.
 
-export const TG = { HALF: 560, coastZ: 300 };
+export const TG = { HALF: 560 };
 
-/** Landschaften (grobe Ausdehnung; Übergänge werden im Gelände weich gemischt) */
+// ---------- Natur ----------
+/** Unregelmäßiger Umriss (für Inseln, Lagunen, Seen, Stadtviertel): reproduzierbar aus seed */
+export function blob(cx, cz, rx, rz, seed = 1, n = 28, rough = 0.18) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const w = 1 + rough * (Math.sin(a * 3 + seed) * 0.6 + Math.sin(a * 5 + seed * 2.3) * 0.3 + Math.sin(a * 9 + seed * 4.1) * 0.15);
+    pts.push([Math.round(cx + Math.cos(a) * rx * w), Math.round(cz + Math.sin(a) * rz * w)]);
+  }
+  return pts;
+}
+/** Südküste (Meer südlich davon), mit Buchten und der Flussmündung */
+export const COAST = [[-560, 345], [-470, 352], [-400, 338], [-330, 326], [-300, 318], [-250, 322], [-200, 310], [-150, 304], [-60, 312], [0, 318], [60, 308], [120, 304], [170, 300], [188, 312], [198, 300], [250, 304], [330, 312], [370, 300], [400, 312], [440, 330], [500, 360], [560, 380]];
+/** Flüsse: Bergfluss (vom Staudamm durch die Mitte, Mündung zwischen Stadt und Industriegebiet), Amazonas mit Delta */
+export const RIVERS = [
+  { id: 'bergfluss', name: 'Bergfluss', w: 9, p: [[62, -392], [110, -388], [155, -372], [182, -320], [193, -250], [195, -60], [194, 40], [195, 160], [192, 250], [193, 306]] },
+  { id: 'amazonas', name: 'Amazonas', w: 24, p: [[500, -560], [485, -420], [455, -300], [415, -190], [398, -100], [390, 0], [395, 100], [415, 190], [445, 260]] },
+  { id: 'delta1', name: 'Deltaarm West', w: 12, p: [[445, 260], [430, 320], [420, 380]] },
+  { id: 'delta2', name: 'Deltaarm Ost', w: 14, p: [[445, 260], [490, 320], [520, 400]] },
+];
+export const LAKES = [
+  { id: 'bergsee', name: 'Bergsee', poly: blob(60, -455, 90, 48, 2.2, 30, 0.14) },
+  { id: 'jade', name: 'Jade-Lagune', poly: blob(-215, 392, 64, 24, 5.1, 30, 0.12) },
+];
+/** Inseln (Meer) */
+export const ISLANDS = [
+  { id: 'luxus', name: 'Private Luxusinsel', poly: blob(30, 472, 160, 86, 1.7, 36, 0.12) },
+  { id: 'lagune', name: 'Kalkfelsen-Lagune (Thailand)', poly: blob(-235, 392, 105, 48, 8.2, 34, 0.14), col: '#5fae8c' },
+  { id: 'vulkan', name: 'Vulkaninsel', poly: blob(-455, 482, 88, 66, 3.3, 32, 0.16) },
+  { id: 'karibik1', name: 'Karibik – Hauptinsel', poly: blob(340, 480, 70, 42, 4.4, 26, 0.2) },
+  { id: 'karibik2', name: 'Karibik – Palmeninsel', poly: blob(450, 500, 46, 30, 6.1, 22, 0.22) },
+  { id: 'karibik3', name: 'Karibik – Sandinsel', poly: blob(265, 525, 34, 20, 7.7, 20, 0.22) },
+];
+/** Landschaften (grob; Übergänge werden im Gelände weich gemischt) */
+/** Inseln in Seen (werden nach den Seen gezeichnet) */
+export const LAKE_ISLANDS = [{ id: 'jadeinsel', name: 'Jade-Insel', poly: blob(-210, 391, 32, 15, 2.9, 22, 0.1) }];
 export const REGIONS = [
-  { id: 'russland', name: 'Schneegebirge (Russland)', poly: [[-200, -560], [560, -560], [560, -300], [180, -290], [-60, -320], [-200, -380]], col: '#dfe7ee' },
-  { id: 'wueste', name: 'Wüste & Canyons', poly: [[-560, -560], [-200, -560], [-200, -380], [-260, -200], [-280, 0], [-560, 0]], col: '#e3c48c' },
-  { id: 'safari', name: 'Savanne (Safari)', poly: [[-560, 0], [-280, 0], [-260, 200], [-560, 210]], col: '#c9b46a' },
-  { id: 'marokko', name: 'Mediterrane Hügel (Marokko)', poly: [[-260, -200], [-200, -380], [-60, -320], [180, -290], [190, 100], [-260, 110], [-280, 0]], col: '#9fb86a' },
-  { id: 'amazonas', name: 'Regenwald (Amazonas)', poly: [[180, -290], [560, -300], [560, 220], [330, 230], [190, 100]], col: '#2f7a34' },
-  { id: 'florida', name: 'Mangrovendelta (Florida)', poly: [[330, 230], [560, 220], [560, 420], [330, 380]], col: '#6f9a56' },
-  { id: 'mexiko', name: 'Küstenstadt (Mexiko)', poly: [[-260, 110], [190, 100], [330, 230], [330, 300], [-260, 300]], col: '#d8a074' },
-  { id: 'thai', name: 'Kalkfelsen-Lagune (Thailand)', poly: [[-300, 300], [-130, 300], [-130, 430], [-300, 430]], col: '#5fae8c' },
-  { id: 'tropen', name: 'Vulkaninsel (Tropen)', poly: [[-520, 380], [-330, 380], [-330, 540], [-520, 540]], col: '#3e9a44' },
-  { id: 'karibik', name: 'Inselgruppe (Karibik)', poly: [[200, 430], [540, 430], [540, 550], [200, 550]], col: '#f2e6c0' },
+  { id: 'russland', name: 'Schneegebirge (Russland)', poly: [[-200, -560], [560, -560], [560, -330], [300, -300], [200, -360], [-60, -380], [-200, -420]], col: '#e4ebf0' },
+  { id: 'wueste', name: 'Wüste & Canyons', poly: [[-560, -560], [-200, -560], [-200, -420], [-300, -300], [-340, -200], [-560, -200]], col: '#e3c48c' },
+  { id: 'safari', name: 'Savanne', poly: [[-560, -200], [-340, -200], [-380, -40], [-340, 60], [-260, 50], [-260, 330], [-560, 345]], col: '#cdb872' },
+  { id: 'marokko', name: 'Mediterrane Hügel (Marokko)', poly: [[-340, -200], [-300, -300], [-200, -420], [-60, -380], [200, -360], [205, 40], [-260, 50], [-340, 60], [-380, -40]], col: '#a3bb6e' },
+  { id: 'amazonas', name: 'Regenwald (Amazonas)', poly: [[200, -360], [300, -300], [560, -330], [560, 380], [440, 250], [360, 260], [360, 100], [205, 40]], col: '#2f7a34' },
+  { id: 'florida', name: 'Mangrovendelta (Florida)', poly: [[360, 260], [440, 250], [560, 300], [560, 420], [420, 420], [380, 330]], col: '#6f9a56' },
+  { id: 'mexiko', name: 'Küstenstadt (Mexiko)', poly: [[-260, 50], [205, 40], [360, 100], [360, 330], [-260, 330]], col: '#d8a074' },
+];
+/** Kalkfelsen-Gruppen der Lagune und Vulkan (für Phase 3 freizuhalten) */
+export const LANDMARKS = [
+  { id: 'vulkan', name: 'Vulkan', at: [-458, 480], r: 34 },
+  { id: 'karst1', name: 'Kalkfelsen', at: [-300, 405], r: 12 }, { id: 'karst2', name: 'Kalkfelsen', at: [-155, 412], r: 10 }, { id: 'karst3', name: 'Kalkfelsen', at: [-250, 360], r: 8 },
+  { id: 'wasserfall', name: 'Wasserfall am Staudamm', at: [62, -385], r: 6 },
 ];
 
-/**
- * Reservierte Bauflächen in maximaler Ausbaustufe [x0, z0, x1, z1]. y = geplante Geländehöhe (eingeebnet).
- * gate = Haupteinfahrt (Straßenanschluss).
- */
-export const SITES = {
-  // Mega-Farm (320 × 300 m) und ihre Bereiche
-  farm: { name: 'Mega-Farm', r: [-240, -270, 80, 30], y: 6, gate: [80, -120] },
-  felder: { name: 'Feldbereich (100 Felder)', r: [-240, -270, -40, -60], in: 'farm' },
-  gebaeude: { name: 'Produktionsgebäude', r: [-30, -270, 80, -150], in: 'farm' },
-  fahrzeuge: { name: 'Fahrzeughof & Werkstätten', r: [-30, -140, 80, -70], in: 'farm' },
-  versorgung: { name: 'Solar & Wasser', r: [-240, -50, -120, 30], in: 'farm' },
-  personal: { name: 'Mitarbeiter-Wohnhöfe', r: [-110, -50, -30, 30], in: 'farm' },
-  privat: { name: 'Villa, Pools, Garage', r: [-20, -60, 80, 30], in: 'farm' },
-  // Erweiterungsgrundstücke rund um die Farm (Außengelände)
-  plots: { name: 'Erweiterungsgrundstücke', list: [[-300, -270, -262, -210], [-300, -200, -262, -140], [-300, -130, -262, -70], [-300, -60, -262, 0], [-240, -318, -170, -282], [-160, -318, -90, -282], [-80, -318, -10, -282], [0, -318, 70, -282], [-240, 42, -170, 80], [-160, 42, -90, 80], [135, -270, 175, -200], [135, -60, 175, 0]] },
-  // Stadt
-  stadt: { name: 'Hauptstadt (Küste)', r: [-240, 130, 180, 300] },
-  zentrum: { name: 'Historisches Zentrum', r: [-30, 170, 80, 240], in: 'stadt' },
-  wohnen: { name: 'Wohnviertel', r: [-240, 150, -40, 250], in: 'stadt' },
-  geschaeft: { name: 'Geschäftsviertel', r: [90, 140, 180, 220], in: 'stadt' },
-  strand: { name: 'Strandpromenade, Nachtclub, Marina', r: [-150, 262, 120, 300], in: 'stadt' },
-  freizeitviertel: { name: 'Stadtpark & Stadion', r: [90, 225, 180, 290], in: 'stadt' },
-  luxusviertel: { name: 'Villenviertel am Hang', r: [-240, 130, -120, 150], in: 'stadt' },
-  industrie: { name: 'Industrieviertel', r: [205, 125, 330, 220] },
-  // Große Anlagen
-  hafen: { name: 'Frachthafen', r: [200, 300, 330, 380], gate: [240, 300] },
-  bahnhof: { name: 'Güterbahnhof', r: [205, 55, 330, 102], gate: [240, 102] },
-  lkw: { name: 'Lkw-Terminal', r: [-380, 215, -270, 290], gate: [-325, 215] },
-  flughafen: { name: 'Flughafen', r: [-560, 225, -400, 330], gate: [-410, 225] },
-  freizeitpark: { name: 'Freizeitpark', r: [-370, 90, -270, 200], gate: [-270, 140] },
-  safari: { name: 'Safari-Reservat', r: [-550, -10, -390, 200], gate: [-390, 100] },
-  winterresort: { name: 'Winterresort', r: [250, -520, 420, -400], gate: [300, -400] },
-  staudamm: { name: 'Staudamm & Bergsee', r: [-40, -470, 160, -340], gate: [60, -340] },
-  baumhaus: { name: 'Baumhausimperium', r: [320, -170, 420, -70], gate: [320, -120] },
-  luxusinsel: { name: 'Private Luxusinsel', r: [-90, 410, 150, 545] },
-  jade: { name: 'Jade Palace (Lagune)', r: [-250, 350, -170, 420] },
-  solar: { name: 'Solarfelder (Wüste)', r: [-500, -290, -360, -180], gate: [-360, -235] },
-  winterdorf: { name: 'Winterdorf', r: [170, -370, 270, -300] },
-  mangroven: { name: 'Stelzenhaus-Dorf (Florida)', r: [470, 300, 550, 380] },
-  tempel: { name: 'Tempel (Thailand)', r: [-300, 310, -260, 350] },
+// ---------- Mega-Farm (470 × 295 m) ----------
+// Echte Größen: Feld 22 × 15 m (+3 m Wege) → 100 Felder = 10 × 10 Raster à 25 × 18 m = 250 × 180 m.
+// Gebäude in maximaler Stufe (gemessen): Lager 20×20, Trockenhaus 15×16, Werkstatt 18×16, Presse 10×16,
+// Unterkünfte 23×14, Wasserspeicher 17×9, Versandhaus 30×30, Labor 12×12, Tiefbrunnen 14×18 + Becken 40×22,
+// Solarfeld 24×27, Fuhrpark 60×40 + Piste 90×32, Villa (Residenz) 68×62.
+export const FARM10 = { r: [-330, -310, 140, -15], y: 6, gateE: [140, -115], gateS: [-60, -15] };
+export const FIELD_GRID = { x0: -320, z0: -300, cols: 10, rows: 10, cw: 25, cd: 18, fw: 22, fd: 15 };
+export const fieldRects10 = () => {
+  const G = FIELD_GRID, out = [];
+  for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) out.push({ x: G.x0 + i * G.cw + G.fw / 2 + 1.5, z: G.z0 + j * G.cd + G.fd / 2 + 1.5, w: G.fw, d: G.fd, key: `tg:${i + j * G.cols}` });
+  return out;
 };
+/** Bereiche der Mega-Farm */
+export const FARM_AREAS = {
+  felder: { name: 'Feldbereich (100 Felder)', r: [-320, -300, -70, -120] },
+  gebaeude: { name: 'Produktionsgebäude', r: [-55, -300, 130, -170] },
+  fahrzeuge: { name: 'Fahrzeugbereich', r: [-55, -165, 130, -92] },
+  versorgung: { name: 'Versorgung (Solar & Wasser)', r: [-320, -105, -200, -25] },
+  personal: { name: 'Mitarbeiter-Wohnhöfe', r: [-188, -105, -72, -25] },
+  privat: { name: 'Villa, Pools, Garage', r: [-55, -82, 130, -25] },
+};
+/** Gebäude-Grundflächen (maximale Stufe) innerhalb der Farm */
+export const FARM_BUILDINGS = [
+  // Produktionsgebäude an der inneren Straße z = −235 (Nordreihe Front nach Süden, Südreihe Front nach Norden)
+  { id: 'lager', r: [-50, -292, -30, -272] }, { id: 'trockner', r: [-20, -290, -5, -274] }, { id: 'presse', r: [5, -290, 15, -274] },
+  { id: 'werkstatt', r: [25, -291, 43, -275] }, { id: 'versand', r: [55, -298, 85, -268] }, { id: 'labor', r: [97, -288, 109, -276] },
+  { id: 'bewaesserung', r: [-50, -228, -33, -219] }, { id: 'halle1', r: [-22, -228, 18, -200] }, { id: 'halle2', r: [30, -228, 70, -200] }, { id: 'kuehlhaus', r: [82, -226, 122, -204] },
+  // Fahrzeugbereich
+  { id: 'fuhrpark', r: [-50, -162, 10, -122] }, { id: 'piste', r: [22, -152, 112, -120] }, { id: 'maschinen', r: [-50, -106, 0, -96] },
+  // Versorgung
+  { id: 'solar1', r: [-315, -100, -291, -73] }, { id: 'solar2', r: [-285, -100, -261, -73] }, { id: 'solar3', r: [-315, -63, -291, -36] }, { id: 'solar4', r: [-285, -63, -261, -36] },
+  { id: 'brunnen', r: [-250, -100, -236, -82] }, { id: 'becken', r: [-250, -72, -210, -50] },
+  // Personal: drei Wohnhöfe mit begrüntem Innenhof
+  { id: 'unterkunft1', r: [-182, -98, -159, -84] }, { id: 'unterkunft2', r: [-142, -98, -119, -84] }, { id: 'unterkunft3', r: [-102, -98, -79, -84] },
+  { id: 'hof', r: [-182, -72, -79, -34] },
+  // Privatbereich
+  { id: 'villa', r: [-40, -80, 28, -18] }, { id: 'garage', r: [40, -76, 70, -60] }, { id: 'pools', r: [40, -52, 110, -24] },
+];
+/** Interne Privatwege der Farm (Asphalt) */
+export const FARM_PATHS = [
+  { name: 'Farm-Hauptachse', p: [[-325, -115], [140, -115]] },
+  { name: 'Gebäudestraße', p: [[-60, -235], [130, -235]] },
+  { name: 'Feld-Mittelweg', p: [[-62, -305], [-62, -20]] },
+  { name: 'Versorgungsweg', p: [[-195, -115], [-195, -20]] },
+];
+/** Erweiterungsgrundstücke (echte Größen der 10 Außengelände) in einer Reihe nördlich der Farm (10 m Abstand → gemeinsame Mauer) */
+export const PLOTS10 = {
+  weinberg: [-320, -362, -272, -320], palmen: [-262, -354, -218, -320], tal: [-208, -356, -164, -320], ost: [-154, -350, -118, -320], kueste: [-108, -336, -54, -320],
+  nord: [-44, -350, -20, -320], hafen: [-10, -340, 24, -320], westhang: [34, -340, 68, -320], feigenhof: [78, -340, 108, -320], steinfeld: [118, -364, 140, -320],
+};
+/** Gemeinsame Außenmauer um Farm und Grundstücke (ein Umriss) mit Toren */
+export const ESTATE_WALL = { poly: [[-330, -366], [142, -366], [142, -15], [-330, -15]], gates: [[140, -115], [-60, -15], [-195, -15]] };
 
-/** Personen- und Güterbahnhöfe an der Rundstrecke */
+// ---------- Reservierte Flächen (max. Ausbau) ----------
+export const SITES = {
+  // Hauptstadt mit organischen Vierteln (Polygone) – Häuser 2–4 Geschosse
+  stadt: { name: 'Hauptstadt Terra Grande', r: [-255, 58, 185, 300] },
+  // Industriegebiet Ost (zusammenhängend zwischen Bergfluss und Amazonas)
+  industrie: { name: 'Industriegebiet Ost', r: [206, 52, 362, 300] },
+  bahnhof: { name: 'Güterbahnhof (Gleisfeld 135 × 45 m)', r: [210, 56, 352, 100], in: 'industrie' },
+  lkw: { name: 'Lkw-Terminal (90 × 60 m)', r: [210, 112, 300, 172], in: 'industrie', gate: [210, 140] },
+  hallen: { name: 'Lagerhallen & Werkstätten', r: [310, 112, 356, 230], in: 'industrie' },
+  vz: { name: 'Versandzentrum (52 × 34 m)', r: [210, 182, 262, 216], in: 'industrie' },
+  werkhof: { name: 'Werkhöfe', r: [270, 182, 300, 230], in: 'industrie' },
+  hafen: { name: 'Frachthafen (Kai 90 × 60 m + Liegeplätze)', r: [210, 238, 300, 300], in: 'industrie', berth: [[210, 300, 330, 345]] },
+  // Westen und Norden
+  flughafen: { name: 'Flughafen (Piste 300 m, Terminal, Hangars)', r: [-545, -545, -215, -395], gate: [-330, -395] },
+  solar: { name: 'Solarfelder', r: [-540, -330, -425, -200], gate: [-425, -265] },
+  safari: { name: 'Safari-Reservat mit Lodges', r: [-550, -190, -435, 55], gate: [-435, 20] },
+  freizeitpark: { name: 'Freizeitpark (Riesenrad, Achterbahn)', r: [-385, 72, -268, 190], gate: [-330, 72] },
+  staudamm: { name: 'Staudamm, Kraftwerk & Bergsee', r: [-45, -515, 165, -388], gate: [62, -388] },
+  winterresort: { name: 'Winterresort (Pisten, Seilbahn)', r: [280, -555, 470, -470] },
+  winterdorf: { name: 'Winterdorf (Blockhäuser, Talstation)', r: [230, -462, 330, -405], gate: [260, -405] },
+  baumhaus: { name: 'Baumhausimperium am Amazonas', r: [306, -212, 380, -112], gate: [306, -160], dock: [380, -165] },
+  jade: { name: 'Jade Palace (Lagunen-Insel)', r: [-236, 381, -184, 401] },
+  tempel: { name: 'Tempelanlage', r: [-338, 268, -294, 312] },
+  mangroven: { name: 'Stelzenhaus-Dorf', r: [442, 330, 480, 375] },
+  luxusinsel: { name: 'Private Luxusinsel (Palast, Lagune, Golf, Yachthafen)', r: [-125, 395, 185, 552] },
+};
+/** Stadtviertel als organische Flächen */
+export const DISTRICTS = [
+  { id: 'zentrum', name: 'Historisches Zentrum', poly: blob(10, 150, 62, 48, 1.1, 24, 0.14), col: '#e0b48a' },
+  { id: 'geschaeft', name: 'Geschäftsviertel', poly: blob(125, 120, 52, 58, 2.6, 22, 0.16), col: '#d9a27c' },
+  { id: 'wohnen', name: 'Wohnviertel', poly: blob(-150, 175, 95, 70, 3.9, 26, 0.16), col: '#e6c09a' },
+  { id: 'luxus', name: 'Villenviertel am Hang', poly: blob(-200, 85, 50, 22, 4.4, 20, 0.18), col: '#efd5b4' },
+  { id: 'freizeit', name: 'Stadtpark & Stadion', poly: blob(130, 230, 48, 42, 5.5, 22, 0.14), col: '#a7c47a' },
+  { id: 'promenade', name: 'Strandpromenade, Nachtclub, Marina', poly: [[-200, 290], [-100, 282], [0, 288], [90, 280], [170, 278], [180, 298], [120, 302], [60, 306], [0, 314], [-60, 308], [-150, 302], [-200, 308]], col: '#f0dcb0' },
+  { id: 'hafenviertel', name: 'Altstadt am Hafen', poly: blob(-50, 232, 46, 34, 6.6, 20, 0.15), col: '#e8b890' },
+];
+/** Freie Naturflächen zwischen den Großprojekten (dürfen nicht bebaut werden) */
+export const NATURE = [
+  { name: 'Olivenhain-Hügel West', r: [-420, -390, -340, -170] }, { name: 'Canyonland', r: [-545, -385, -440, -340] },
+  { name: 'Bergwald Nord', r: [-200, -510, -60, -395] }, { name: 'Gipfelregion', r: [170, -555, 275, -475] },
+  { name: 'Regenwald-Kern', r: [215, -330, 290, -40] }, { name: 'Regenwald Ost', r: [415, -320, 555, 150] },
+  { name: 'Hügel zwischen Farm und Stadt', r: [-250, 0, -150, 12] }, { name: 'Savannensaum', r: [-425, -40, -350, 40] },
+];
+
+// ---------- Verkehr ----------
+/** Bahnhöfe an der Rundstrecke */
 export const STATIONS = [
-  { id: 'stadt', name: 'Hauptbahnhof Terra Grande', at: [60, 112], kind: 'personen' },
-  { id: 'gueter', name: 'Güterbahnhof', at: [265, 80], kind: 'gueter' },
-  { id: 'farm', name: 'Halt Mega-Farm', at: [-160, 100], kind: 'personen' },
-  { id: 'wueste', name: 'Halt Canyon', at: [-430, -120], kind: 'personen' },
-  { id: 'berg', name: 'Halt Bergsee', at: [60, -320], kind: 'personen' },
-  { id: 'wald', name: 'Halt Regenwald', at: [300, -20], kind: 'personen' },
+  { id: 'stadt', name: 'Hauptbahnhof Terra Grande', at: [40, 20], kind: 'personen', building: [10, 4, 70, 14] },
+  { id: 'gueter', name: 'Güterbahnhof', at: [280, 78], kind: 'gueter' },
+  { id: 'farm', name: 'Halt Mega-Farm', at: [-150, 20], kind: 'personen' },
+  { id: 'canyon', name: 'Halt Canyon', at: [-414, -150], kind: 'personen' },
+  { id: 'berg', name: 'Halt Bergsee', at: [20, -382], kind: 'personen' },
+  { id: 'wald', name: 'Halt Regenwald', at: [298, -90], kind: 'personen' },
 ];
-
-/** Eisenbahn-Rundstrecke (geschlossen). Brücken/Tunnel als Abschnitte markiert. */
-export const RAIL_LOOP = [[60, 112], [-160, 100], [-330, 60], [-430, -120], [-380, -300], [-200, -330], [60, -320], [230, -280], [300, -120], [300, -20], [330, 40], [280, 80], [150, 92], [60, 112]];
-export const RAIL_SPECIAL = [
-  { kind: 'tunnel', from: [-200, -330], to: [-60, -325], name: 'Bergtunnel Nord' },
-  { kind: 'bridge', from: [160, -300], to: [215, -288], name: 'Bergflussbrücke' },
-  { kind: 'bridge', from: [215, 86], to: [172, 90], name: 'Stadtflussbrücke' },
-  { kind: 'bridge', from: [-430, -120], to: [-418, -175], name: 'Canyon-Viadukt' },
-  { kind: 'tunnel', from: [-420, -190], to: [-400, -260], name: 'Canyon-Tunnel' },
-];
-
+/** Eisenbahn-Rundstrecke (geschlossen) */
+export const RAIL_LOOP = [[40, 20], [-150, 20], [-300, 20], [-420, -60], [-412, -250], [-345, -378], [-200, -382], [-60, -382], [40, -382], [160, -378], [180, -358], [270, -260], [298, -100], [325, 0], [352, 56], [352, 74], [215, 74], [200, 30], [150, 24], [40, 20]];
 /** Straßen: Autobahn (hw), Hauptstraße (main), Nebenstraße (side), Feldweg (dirt) */
 export const ROADS_T = [
-  { t: 'hw', name: 'Autobahn Ost–West', p: [[-560, 205], [-400, 205], [-270, 120], [-100, 118], [100, 122], [190, 115], [330, 150], [560, 160]] },
-  { t: 'hw', name: 'Autobahn Nord', p: [[100, 122], [110, 40], [100, -120], [80, -290], [180, -330], [300, -400]] },
-  { t: 'main', name: 'Farmstraße', p: [[100, -120], [80, -120]] },
-  { t: 'main', name: 'Wüstenstraße', p: [[-270, 120], [-340, -50], [-360, -235], [-300, -380]] },
-  { t: 'main', name: 'Regenwaldstraße', p: [[330, 150], [320, -120], [330, -260]] },
-  { t: 'main', name: 'Hafenstraße', p: [[215, 120], [240, 220], [240, 300]] },
-  { t: 'main', name: 'Deltastraße', p: [[330, 150], [440, 250], [490, 300]] },
-  { t: 'main', name: 'Flughafenstraße', p: [[-400, 205], [-410, 225]] },
-  { t: 'main', name: 'Lkw-Terminal-Zufahrt', p: [[-325, 205], [-325, 215]] },
-  { t: 'main', name: 'Staudammstraße', p: [[80, -290], [60, -340]] },
-  { t: 'side', name: 'Küstenstraße West', p: [[-240, 290], [-280, 330], [-260, 360]] },
-  { t: 'side', name: 'Freizeitpark-Zufahrt', p: [[-270, 120], [-270, 140]] },
-  { t: 'side', name: 'Safari-Zufahrt', p: [[-340, -50], [-390, 100]] },
-  { t: 'dirt', name: 'Feldweg West', p: [[-255, -300], [-255, 30], [-240, 30]] },
-  { t: 'dirt', name: 'Feldweg Nord', p: [[-255, -276], [80, -276]] },
+  { t: 'hw', name: 'Autobahn West–Ost', p: [[-560, 72], [-440, 66], [-330, 48], [-150, 40], [40, 38], [150, 38], [200, 40], [360, 40], [400, 40], [560, 34]] },
+  { t: 'hw', name: 'Autobahn Nord', p: [[150, 38], [165, -20], [165, -200], [180, -290], [215, -350], [260, -405]] },
+  { t: 'main', name: 'Farmzufahrt Ost', p: [[165, -115], [140, -115]] },
+  { t: 'main', name: 'Farmzufahrt Süd', p: [[-60, -15], [-60, 40]] },
+  { t: 'main', name: 'Wüstenstraße', p: [[-330, 48], [-365, -40], [-378, -200], [-362, -300], [-330, -395]] },
+  { t: 'main', name: 'Safari-Zufahrt', p: [[-342, 20], [-435, 20]] },
+  { t: 'main', name: 'Solarzufahrt', p: [[-368, -265], [-425, -265]] },
+  { t: 'main', name: 'Freizeitpark-Zufahrt', p: [[-330, 48], [-330, 72]] },
+  { t: 'main', name: 'Staudammstraße', p: [[180, -290], [150, -368], [62, -388]] },
+  { t: 'main', name: 'Regenwaldstraße', p: [[360, 40], [330, -20], [298, -100], [296, -160], [306, -160]] },
+  { t: 'main', name: 'Industriestraße', railBridge: true, p: [[300, 40], [300, 106], [305, 106], [305, 236], [205, 236], [205, 106], [300, 106]] },
+  { t: 'main', name: 'Hafenkai', p: [[205, 236], [205, 300]] },
+  { t: 'main', name: 'Deltastraße', p: [[400, 40], [420, 150], [470, 270], [462, 328]] },
+  { t: 'main', name: 'Stadt-Hauptstraße', p: [[-60, 40], [-40, 120], [10, 150], [100, 200], [170, 280]] },
+  { t: 'main', name: 'Küstenstraße', p: [[-250, 300], [-60, 296], [100, 292], [180, 290]] },
+  { t: 'side', name: 'Tempelweg', p: [[-250, 300], [-294, 300]] },
+  { t: 'side', name: 'Fußweg zum Bahnhalt', p: [[-195, -15], [-150, 12]] },
 ];
-
-/** Flüsse und Seen: Bergfluss vom Staudamm durch die Mitte zur Küste, Amazonas von Nordost ins Delta */
-export const RIVERS = [
-  { name: 'Bergfluss', w: 8, p: [[60, -336], [150, -318], [195, -260], [195, 0], [192, 120], [190, 300]] },
-  { name: 'Amazonas', w: 22, p: [[500, -560], [470, -320], [390, -120], [370, 60], [420, 260], [470, 420]] },
-];
-export const LAKES = [{ name: 'Bergsee', x: 60, z: -410, rx: 80, rz: 45 }, { name: 'Jade-Lagune', x: -210, z: 385, rx: 60, rz: 40 }];
-export const COAST = [[-560, 340], [-300, 330], [-150, 302], [190, 302], [330, 300], [560, 420]];   // Südküste (Meer südlich davon)
-
-/** Fährverbindungen zu den Inseln (Fährterminals an beiden Enden) */
+/** Geplante Kreuzungsbauwerke (aus der automatischen Prüfung, siehe planCheck) */
 export const FERRIES = [
-  { name: 'Fähre Luxusinsel', from: [20, 300], to: [20, 415] },
-  { name: 'Fähre Karibik', from: [300, 380], to: [330, 440] },
-  { name: 'Fähre Vulkaninsel', from: [-300, 360], to: [-340, 420] },
+  { name: 'Fähre Luxusinsel', from: [0, 318], to: [10, 395] },
+  { name: 'Fähre Karibik', from: [300, 345], to: [335, 440] },
+  { name: 'Fähre Vulkaninsel', from: [-405, 342], to: [-440, 420] },
+  { name: 'Boot Lagune', from: [-250, 318], to: [-250, 346] },
 ];
+
+// ---------- Prüfung: Überschneidungen und Kreuzungen ----------
+const segX = (a, b, c, d) => {   // Schnittpunkt zweier Strecken oder null
+  const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+  return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999 ? [a[0] + r[0] * t, a[1] + r[1] * t] : null;
+};
+const crossLines = (P, Q) => { const out = []; for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < Q.length - 1; j++) { const x = segX(P[i], P[i + 1], Q[j], Q[j + 1]); if (x) out.push(x.map(Math.round)); } return out; };
+const segInRect = (a, b, [x0, z0, x1, z1], pad = 0) => { for (let k = 1; k < 20; k++) { const t = k / 20, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; if (x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) return true; } return false; };
+const lineInRect = (P, r, pad) => P.some((p, i) => i < P.length - 1 && segInRect(p, P[i + 1], r, pad));
+/** Alle Kreuzungen (Brücken, Bahnübergänge, Überführungen) und alle Konflikte */
+export function planCheck() {
+  const cross = [], conflicts = [];
+  const rail = RAIL_LOOP, rivers = RIVERS;
+  for (const R of rivers) for (const x of crossLines(rail, R.p)) cross.push({ kind: 'Bahnbrücke', at: x, over: R.name });
+  for (const r of ROADS_T) {
+    for (const x of crossLines(r.p, rail)) cross.push({ kind: r.t === 'hw' ? 'Autobahnbrücke über die Bahn' : r.railBridge ? 'Straßenbrücke über die Gleise' : 'Bahnübergang', at: x, over: r.name });
+    for (const R of rivers) for (const x of crossLines(r.p, R.p)) cross.push({ kind: 'Straßenbrücke', at: x, over: `${r.name} über ${R.name}` });
+  }
+  const hw = ROADS_T.filter((r) => r.t === 'hw');
+  for (const r of ROADS_T) if (r.t !== 'hw') for (const h of hw) for (const x of crossLines(r.p, h.p)) { const end = [r.p[0], r.p[r.p.length - 1]].some((e) => Math.hypot(e[0] - x[0], e[1] - x[1]) < 5); cross.push({ kind: end ? 'Autobahnanschluss' : 'Überführung (Autobahn)', at: x, over: `${r.name} × ${h.name}` }); }
+  // Flächen untereinander (ohne enthaltene Teilflächen)
+  const top = Object.entries(SITES).filter(([, s]) => !s.in).map(([k, s]) => [k, s.r]);
+  top.push(['farm', [...FARM10.r.slice(0, 1), -366, ...FARM10.r.slice(2)]]);
+  for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) { const [a, A] = top[i], [b, B] = top[j]; if (Math.min(A[2], B[2]) - Math.max(A[0], B[0]) > -5 && Math.min(A[3], B[3]) - Math.max(A[1], B[1]) > -5) conflicts.push(`Flächen zu nah/überlappend: ${a} × ${b}`); }
+  // Bahn durch Flächen (außer Bahnhöfe)
+  for (const [k, r] of top) if (k !== 'industrie' && lineInRect(rail, r, 3)) conflicts.push(`Bahn durch Fläche ${k}`);
+  // Straßen durch fremde Flächen (Zufahrten enden am Rand: Toleranz 1 m)
+  for (const rd of ROADS_T) for (const [k, r] of top) {
+    if ((k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg'].includes(rd.name))) continue;
+    if (lineInRect(rd.p, [r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1], 0)) conflicts.push(`${rd.name} durch Fläche ${k}`);
+  }
+  // Flüsse durch Flächen
+  for (const R of rivers) for (const [k, r] of top) if (!(k === 'staudamm' && R.id === 'bergfluss') && lineInRect(R.p, r, R.w / 2)) conflicts.push(`${R.name} durch Fläche ${k}`);
+  // Mega-Farm: Gebäude untereinander (mind. 4 m Abstand), gegen interne Wege (6 m breit), Felder gegen Wege
+  const B = FARM_BUILDINGS, F = fieldRects10().map((f) => ({ id: f.key, r: [f.x - f.w / 2, f.z - f.d / 2, f.x + f.w / 2, f.z + f.d / 2] }));
+  const near = (A, C, g) => Math.min(A[2], C[2]) - Math.max(A[0], C[0]) > -g && Math.min(A[3], C[3]) - Math.max(A[1], C[1]) > -g;
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) if (B[i].id !== 'hof' && B[j].id !== 'hof' && near(B[i].r, B[j].r, 4)) conflicts.push(`Farm: ${B[i].id} zu nah an ${B[j].id}`);
+  for (const P of FARM_PATHS) for (const b of [...B, ...F]) if (lineInRect(P.p, b.r, 3)) conflicts.push(`Farm: ${P.name} durch ${b.id}`);
+  const FR = FARM10.r;
+  for (const b of [...B, ...F]) if (b.r[0] < FR[0] || b.r[1] < FR[1] || b.r[2] > FR[2] || b.r[3] > FR[3]) conflicts.push(`Farm: ${b.id} außerhalb der Farm`);
+  const pl = Object.entries(PLOTS10);
+  for (let i = 0; i < pl.length; i++) { if (pl[i][1][3] > FR[1] - 8) conflicts.push(`Grundstück ${pl[i][0]} zu nah an der Farm`); for (let j = i + 1; j < pl.length; j++) if (near(pl[i][1], pl[j][1], 4)) conflicts.push(`Grundstücke ${pl[i][0]} × ${pl[j][0]}`); }
+  return { cross, conflicts };
+}
