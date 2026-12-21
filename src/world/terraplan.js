@@ -191,12 +191,15 @@ export const ROADS_T = [
 /** Geplante Kreuzungsbauwerke (aus der automatischen Prüfung, siehe planCheck) */
 // Stadtstraßen der Hauptstadt: Avenidas (Boulevards mit Palmen), Straßen unterschiedlicher Abstände und schmale Gassen.
 // Blöcke werden dadurch unterschiedlich groß; der Zócalo und das Stadion bleiben frei.
-{ const S = (t, p) => ROADS_T.push({ t, name: t === 'avenue' ? 'Avenida' : t === 'gasse' ? 'Gasse' : 'Stadtstraße', p });
+{ const S = (t, p) => ROADS_T.push({ t, name: t === 'avenue' ? 'Avenida' : t === 'gasse' ? 'Gasse' : t === 'calle' ? 'Calle' : 'Stadtstraße', p });
   S('avenue', [[0, 72], [0, 142]]); S('avenue', [[0, 198], [0, 286]]);                                   // Avenida Central (teilt sich am Zócalo)
   S('avenue', [[-250, 165], [-30, 165]]);                                                                  // Avenida del Sol nach Westen
-  for (const [x, z0, z1] of [[-220, 120, 286], [-175, 64, 286], [-130, 64, 286], [-95, 120, 286], [-60, 64, 286], [-30, 100, 286], [30, 100, 286], [62, 64, 286], [110, 64, 160], [150, 64, 160]]) S('city', [[x, z0], [x, z1]]);
-  for (const [z, x0, x1] of [[80, -252, 182], [120, -252, 182], [142, -60, 62], [198, -95, 62], [226, -252, 62], [258, -252, 62], [160, 62, 182]]) S('city', [[x0, z], [x1, z]]);
-  for (const [a, b] of [[[-45, 172], [-45, 196]], [[15, 200], [15, 224]], [[-75, 172], [-60, 182]], [[-15, 228], [-15, 284]], [[-60, 270], [30, 270]], [[-200, 226], [-200, 258]], [[-152, 172], [-152, 222]]]) S('gasse', [a, b]);
+  for (const [x, z0, z1] of [[-220, 120, 286], [-175, 64, 286], [-130, 64, 286], [-95, 120, 286], [-60, 64, 286], [62, 64, 286], [110, 64, 160], [150, 64, 160]]) S('city', [[x, z0], [x, z1]]);
+  for (const [z, x0, x1] of [[80, -252, 182], [120, -252, 182], [226, -252, 62], [258, -252, 62], [160, 62, 182]]) S('city', [[x0, z], [x1, z]]);
+  // Altstadtkern: schmale Calles (7 m mit schmalen Gehwegen)
+  for (const [x, z0, z1] of [[-30, 100, 286], [30, 100, 286]]) S('calle', [[x, z0], [x, z1]]);
+  for (const [z, x0, x1] of [[142, -60, 62], [198, -95, 62]]) S('calle', [[x0, z], [x1, z]]);
+  for (const [a, b] of [[[-75, 172], [-60, 182]], [[-15, 228], [-15, 284]], [[-60, 270], [30, 270]], [[-200, 226], [-200, 258]], [[-152, 172], [-152, 222]]]) S('gasse', [a, b]);
 }
 export const FERRIES = [
   { name: 'Fähre Luxusinsel', from: [0, 318], to: [10, 395] },
@@ -234,7 +237,7 @@ export function planCheck() {
   for (const [k, r] of top) if (k !== 'industrie' && lineInRect(rail, r, 3)) conflicts.push(`Bahn durch Fläche ${k}`);
   // Straßen durch fremde Flächen (Zufahrten enden am Rand: Toleranz 1 m)
   for (const rd of ROADS_T) for (const [k, r] of top) {
-    if ((k === 'farm' && rd.name.startsWith('Farmzufahrt')) || (k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg', 'Stadtstraße', 'Avenida', 'Gasse'].includes(rd.name))) continue;
+    if ((k === 'farm' && rd.name.startsWith('Farmzufahrt')) || (k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg', 'Stadtstraße', 'Avenida', 'Gasse', 'Calle'].includes(rd.name))) continue;
     if (lineInRect(rd.p, [r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1], 0)) conflicts.push(`${rd.name} durch Fläche ${k}`);
   }
   // Flüsse durch Flächen

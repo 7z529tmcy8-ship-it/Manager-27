@@ -4,6 +4,7 @@
 // Strandpromenade mit Kiosken, großes Fußballstadion mit Vorplatz und Parkplatz.
 // Maßstab: 1 Geschoss = 3,2 m, Gehweg 1,5 m, Auto 4,4 m, Figur 1,8 m. Modelle aus models.js in Voxel-Einheiten.
 import * as M from './models.js';
+import { buildQuarter } from './terraquarter.js';
 import { DISTRICTS, SITES, ROADS_T, PLAZAS_T } from './terraplan.js';
 import { TERRA_OFF, terraRoadAt, terraWater, terraRailAt, shoreDistP, T_ROADW } from './terra.js';
 
@@ -69,21 +70,39 @@ function fountain(b) { b.box(0, 0, 0, 6, 0.7, 6, 0xd8d0bc); b.box(0, 0.7, 0, 5.2
 function stand(b, r) { b.box(0, 0, 0, 2.8, 0.9, 1.6, 0x8a6440); for (const s of [-1.3, 1.3]) b.box(s, 0, -0.7, 0.1, 2.3, 0.1, 0x6a5038); b.box(0, 2.3, 0, 3.2, 0.12, 2.2, pick(AWN, r)); for (let k = 0; k < 4; k++) b.box(-1 + k * 0.66, 0.9, 0.2, 0.5, 0.3, 0.6, [0xe88a2a, 0xc0392b, 0xe8c04a, 0x7a9a3a][(k + Math.floor(r * 4)) % 4]); }
 function tables(b, r) { for (const [x, z] of [[-1.4, 0], [1.4, 0]]) { b.box(x, 0, z, 0.9, 0.75, 0.9, 0xe8e2d0); b.box(x, 0, z, 0.08, 2.3, 0.08, 0xd8d8d8); b.box(x, 2.3, z, 2.2, 0.1, 2.2, pick(AWN, r + x)); for (const s of [-0.7, 0.7]) b.box(x + s, 0, z, 0.4, 0.45, 0.4, 0x6a4a30); } }
 
+// Beispielviertel: Rechteck und Blockzellen (Straßenmitten, Plankoordinaten)
+const QUARTER = [-62, 118, 64, 228];
+const QUARTER_CELLS = [
+  [-60, 120, -30, 142], [-60, 142, -30, 165], [-60, 165, -30, 198], [-60, 198, -30, 226],
+  [-30, 120, 0, 142], [0, 120, 30, 142], [-30, 198, 0, 226], [0, 198, 30, 226],
+  [30, 120, 62, 142], [30, 142, 62, 198], [30, 198, 62, 226],
+];
 export function buildTerraCity({ chunkOf, smallOf, mark, tileTop }) {
   const [sx0, sz0, sx1, sz1] = SITES.stadt.r, placed = []; STATS.placed = placed;
-  const stadium = DISTRICTS.find((d) => d.id === 'freizeit').poly, roads = ROADS_T.filter((r) => ['city', 'avenue', 'gasse'].includes(r.t));
+  const stadium = DISTRICTS.find((d) => d.id === 'freizeit').poly, roads = ROADS_T.filter((r) => ['city', 'avenue', 'gasse', 'calle'].includes(r.t));
   const inPlaza = (x, z, pad = 0) => Object.values(PLAZAS_T).some(([a, b, c, d]) => x > a - pad && x < c + pad && z > b - pad && z < d + pad);
   const overlaps = (x0, z0, x1, z1) => placed.some((q) => x0 < q[2] && x1 > q[0] && z0 < q[3] && z1 > q[1]);
   const clear = (x0, z0, x1, z1) => {
     if (x0 < sx0 || x1 > sx1 || z0 < sz0 || z1 > 284) return (STATS.bounds++, false);
     if (Object.values(TERRA_PROPS).some(([px, pz]) => px - O.x > x0 - 8 && px - O.x < x1 + 8 && pz - O.z > z0 - 8 && pz - O.z < z1 + 8)) return (STATS.prop++, false);
     if (overlaps(x0, z0, x1, z1)) return (STATS.overlap++, false);
+    if (inQ(x0, z0, x1, z1)) return (STATS.quarterSkip = (STATS.quarterSkip ?? 0) + 1, false);
     for (let x = x0 - 0.3; x <= x1 + 0.31; x += 1.5) for (let z = z0 - 0.3; z <= z1 + 0.31; z += 1.5) { const gx = x + O.x, gz = z + O.z; if (terraRoadAt(gx, gz)) return (STATS.road++, false); if (terraWater(gx, gz) || terraRailAt(gx, gz, 3) || pip(stadium, x, z) || inPlaza(x, z, 1)) return (STATS.other++, false); }
     return true;
   };
   const put = (px, pz, rot, draw, small = false) => { const gx = px + O.x, gz = pz + O.z, b = small ? smallOf(gx, gz) : chunkOf(gx, gz); b.at(gx, tileTop(gx, gz), gz, rot, 1); draw(b); b.at(0, 0, 0, 0); };
   const putV = (px, pz, rot, draw) => { const gx = px + O.x, gz = pz + O.z, b = smallOf(gx, gz); b.at(gx, tileTop(gx, gz), gz, rot); draw(b); b.at(0, 0, 0, 0); };   // Modelle in Voxel-Einheiten
   let n = 0;
+  // ---------- Beispielviertel Centro Histórico: geschlossene Blockrandbebauung um den Zócalo ----------
+  const Q = QUARTER, inQ = (x0, z0, x1, z1) => x1 > Q[0] && x0 < Q[2] && z1 > Q[1] && z0 < Q[3];
+  { const SW = {};   // Gehwege liegen innerhalb der Straßenbreite
+    // Blockkante: von der Straßenmitte nach innen bis zum Ende von Fahrbahn + Gehweg
+    const edge = (fx, fz, dx, dz) => { let k = 0, t = null; for (; k < 12; k += 0.25) { const r = terraRoadAt(fx + dx * k + O.x, fz + dz * k + O.z); if (!r) break; t = r; } return k + (SW[t] ?? 0) + 0.15; };
+    const blocks = QUARTER_CELLS.map(([x0, z0, x1, z1]) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      return [x0 + edge(x0, cz, 1, 0), z0 + edge(cx, z0, 0, 1), x1 - edge(x1, cz, -1, 0), z1 - edge(cx, z1, 0, -1)]; });
+    const zc = PLAZAS_T.zocalo, isPlaza = (x, z) => x > zc[0] - 1 && x < zc[2] + 1 && z > zc[1] - 1 && z < zc[3] + 1;
+    const res = buildQuarter({ chunkOf, smallOf, mark, tileTop }, blocks, zc, isPlaza);
+    for (const q of res.placed) placed.push(q); n += res.n; STATS.quarter = res.n; STATS.blocks = blocks; }
   // ---------- Häuser an den Straßen (Front zur Straße) ----------
   for (const r of roads) {
     const [[ax, az], [bx, bz]] = r.p, horiz = Math.abs(bz - az) < Math.abs(bx - ax), len = Math.hypot(bx - ax, bz - az), half = (T_ROADW[r.t] ?? 9) / 2;
@@ -117,18 +136,10 @@ export function buildTerraCity({ chunkOf, smallOf, mark, tileTop }) {
     const r = hash(x, z); if (r > 0.62) continue;
     const gx = x + O.x, gz = z + O.z; if (overlaps(x - 1.5, z - 1.5, x + 1.5, z + 1.5) || pip(stadium, x, z) || inPlaza(x, z, 2) || terraWater(gx, gz)) continue;
     let near = false; for (const [dx, dz] of [[0, 0], [3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]]) if (terraRoadAt(gx + dx, gz + dz)) near = true; if (near) continue;
-    const D = districtAt(x, z); if (D === 'promenade') continue;
+    const D = districtAt(x, z); if (D === 'promenade' || inQ(x, z, x, z)) continue;
     putV(x, z, r * 9, (b) => { if (r < 0.12) M.palm(b, 20 + Math.floor(r * 40), Math.floor(r * 999)); else if (r < 0.26) M.frangipani(b, r * 99); else if (r < 0.34) M.oliveTree(b, r, 0.8); else M.flowerShrub(b, r * 77); });
     mark(gx, gz, 1);
   }
-  // ---------- Zócalo: Kathedrale, Musikpavillon, Brunnen, Markt, Bäume ----------
-  { const [a, b0, c, d] = PLAZAS_T.zocalo, cx = (a + c) / 2, cz = (b0 + d) / 2;
-    put(cx, cz, 0, (b) => { b.box(0, 0, 0, c - a, 0.12, d - b0, 0xd8c8a4); for (let k = -2; k <= 2; k++) b.box(k * 10, 0.12, 0, 0.6, 0.02, d - b0, 0xc8b48a); });
-    put(cx, b0 + 9, 0, cathedral); put(cx, cz + 6, 0, bandstand); put(cx - 16, cz + 14, 0, fountain);
-    for (let i = 0; i < 6; i++) put(cx + 8 + (i % 3) * 4.5, cz + 12 + Math.floor(i / 3) * 4.2, 0, (b) => stand(b, hash(i, 3)), true);
-    for (let i = 0; i < 8; i++) putV(a + 3 + (i % 4) * ((c - a - 6) / 3), (i < 4 ? b0 + 22 : d - 3), i, (b) => M.oliveTree(b, i, 0.9));
-    for (let i = 0; i < 3; i++) put(cx - 14 + i * 5, d - 7, 0, (b) => tables(b, hash(i, 9)), true);
-    mark(cx + O.x, cz + O.z, 28); n += 12; }
   // ---------- Mercado in der Altstadt: offene Markthalle und Stände ----------
   { const [a, b0, c, d] = PLAZAS_T.mercado, cx = (a + c) / 2, cz = (b0 + d) / 2;
     put(cx, cz, 0, (b) => { b.box(0, 0, 0, c - a, 0.12, d - b0, 0xd8c8a4); for (let x = -9; x <= 9; x += 6) for (const z of [-6, 6]) b.box(x, 0, z, 0.5, 4.5, 0.5, 0x7a5a3a); b.box(0, 4.5, 0, 22, 0.3, 15, 0xb5532d); b.box(0, 4.8, 0, 18, 0.6, 10, 0xa84a28); });

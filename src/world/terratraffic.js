@@ -58,9 +58,9 @@ export function createTerraTraffic(mats, root) {
     cars.push({ g, H, s: (i * 137) % H.T.total, dir: i % 2 ? 1 : -1, v: i % 4 === 3 ? 18 : 24 + (i % 3) * 3 });
   }
   // Stadt- und Landstraßen: Autos, Lieferwagen und Busse fahren hin und zurück (dieselben Höhenprofile wie die Fahrbahn)
-  const local = L.roads.filter((r) => (r.t === 'city' || r.t === 'main' || r.t === 'avenue') && r.total > 40).map((r) => ({ r, T: track(r.p, false), y: (s) => r.yAt(s) }));
+  const local = L.roads.filter((r) => (r.t === 'city' || r.t === 'main' || r.t === 'avenue' || r.t === 'calle') && r.total > 40).map((r) => ({ r, T: track(r.p, false), y: (s) => r.yAt(s) }));
   const avenues = local.filter((H) => H.r.t === 'avenue' || (H.r.t === 'city' && H.r.total > 150));
-  const laneOf = (H) => (H.r.t === 'avenue' ? 3.6 : H.r.t === 'city' ? 1.7 : 1.9);
+  const laneOf = (H) => (H.r.t === 'avenue' ? 3.6 : H.r.t === 'city' ? 1.7 : H.r.t === 'calle' ? 1.2 : 1.9);
   for (let i = 0; i < 22 && local.length; i++) {
     const H = local[(i * 7) % local.length], b = new VB();
     if (i % 6 === 5) M.truck(b, COLS[(i + 2) % 8], 0xe8e4da); else if (i % 7 === 3) M.sportsCar(b, COLS[i % 8]); else M.pickup(b, COLS[(i * 3) % 8]);
@@ -83,7 +83,7 @@ export function createTerraTraffic(mats, root) {
   }
   // Fußgänger auf den Gehwegen (vier Instanz-Gruppen nach Kleidungsfarbe: vier Zeichenaufrufe)
   const peds = [], PN = 96, groupsP = [];
-  { const walkRoads = L.roads.filter((r) => ['city', 'avenue', 'gasse'].includes(r.t));
+  { const walkRoads = L.roads.filter((r) => ['city', 'avenue', 'gasse', 'calle'].includes(r.t));
     [0xe8e4da, 0xc0392b, 0x2f6fd8, 0xe8b030].forEach((shirt, gi) => {
       const pb = new VB(); pb.at(0, 0.75, 0); M.personBody(pb, shirt, [0xe8bf96, 0xc89064, 0xa06c48, 0x6e4a32][gi]); pb.at(-0.12, 0.75, 0); M.personLeg(pb, 0x3a3a48); pb.at(0.12, 0.75, 0); M.personLeg(pb, 0x3a3a48);
       const tmpl = pb.build(mats); let mesh0 = null; tmpl.traverse((m) => { if (m.isMesh && !mesh0) mesh0 = m; });
@@ -124,7 +124,7 @@ export function createTerraTraffic(mats, root) {
       }
       for (const p of peds) {
         p.s += p.dir * p.v * dt; if (p.s > p.r.total - 2 || p.s < 2) { p.dir *= -1; p.s = Math.max(2, Math.min(p.r.total - 2, p.s)); }
-        const q = p.T.at(p.s), off = p.r.t === 'gasse' ? 1.2 : p.r.w / 2 - 0.75, nx = Math.cos(q.yaw), nz = -Math.sin(q.yaw);
+        const q = p.T.at(p.s), off = p.r.t === 'gasse' ? 1.2 : p.r.t === 'calle' ? p.r.w / 2 - 0.55 : p.r.w / 2 - 0.75, nx = Math.cos(q.yaw), nz = -Math.sin(q.yaw);
         tm.position.set(q.x + nx * off * p.side, p.r.yAt(p.s) + (p.r.t === 'gasse' ? 0.02 : 0.16) + Math.abs(Math.sin(p.s * 3 + p.ph)) * 0.05, q.z + nz * off * p.side); tm.rotation.set(0, q.yaw + (p.dir < 0 ? Math.PI : 0), 0); tm.updateMatrix(); p.IM.setMatrixAt(p.k, tm.matrix);
       }
       for (const IM of groupsP) IM.instanceMatrix.needsUpdate = true;

@@ -65,14 +65,14 @@ export function buildTerraInfra({ chunkOf, smallOf, mark, tileTop }) {
   // ---------- Straßen: durchgehende Fahrbahn auf dem Höhenprofil, Brücken mit Pfeilern, Leitplanken ----------
   const ASP = 0x4c4d4f, GRAV = 0xa09888, LINE = 0xe8e2d0;
   for (const r of L.roads) {
-    const hw = r.t === 'hw', col = r.t === 'side' ? GRAV : r.t === 'gasse' ? 0xc4ac86 : ASP;
+    const hw = r.t === 'hw', col = r.t === 'side' ? GRAV : r.t === 'gasse' ? 0xc4ac86 : r.t === 'calle' ? 0x6a6560 : ASP;
     const others = L.roads.filter((o) => o !== r), inOther = (x, z, pad = 0.2) => others.some((o) => o.p.some((pt, i) => i < o.p.length - 1 && segD(x, z, pt, o.p[i + 1]) < o.w / 2 + pad));
     const earlier = L.roads.slice(0, L.roads.indexOf(r));
     walk(r.p, 2, (x, z, yaw, s) => {
       if (earlier.some((o) => o.p.some((pt, i) => i < o.p.length - 1 && segD(x, z, pt, o.p[i + 1]) < o.w / 2 - 0.3))) return;   // Einmündung: die andere Fahrbahn liegt schon da
       const y = r.yAt(s), br = isBridge(x, z, y), b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
       b.box(0, br ? -0.25 : -0.7, 0, r.w, br ? 0.29 : 0.74, 2.06, col);           // Fahrbahn (füllt bis zum Gelände)
-      if (r.t === 'city' || r.t === 'avenue') { const sw = r.t === 'avenue' ? 2 : 1.5, nx = Math.cos(yaw), nz = -Math.sin(yaw);
+      if (r.t === 'city' || r.t === 'avenue' || r.t === 'calle') { const sw = r.t === 'avenue' ? 2 : r.t === 'calle' ? 1.1 : 1.5, nx = Math.cos(yaw), nz = -Math.sin(yaw);
         for (const sx of [-(r.w / 2 - sw / 2), r.w / 2 - sw / 2]) if (!inOther(x + nx * sx, z + nz * sx, 0.6)) b.box(sx, 0.04, 0, sw, 0.12, 2.06, 0xb8b4aa); }   // Gehwege (nicht über Kreuzungen)
       if (r.t === 'avenue' && !inOther(x, z, 1)) { b.box(0, 0.04, 0, 2.4, 0.3, 2.06, 0x9a9488); b.box(0, 0.34, 0, 2.0, 0.08, 2.06, 0x5f9a42);   // Mittelstreifen mit Palmen
         if (Math.round(s) % 14 < 2) { const sb = smallOf(x, z); sb.at(x, y + 0.42, z, s); M.palm(sb, 24, Math.floor(s)); sb.at(0, 0, 0, 0); } }

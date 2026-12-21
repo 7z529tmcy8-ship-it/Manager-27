@@ -7,7 +7,7 @@ export const TERRA_OFF = { x: 52, z: 200 };
 export const SEA_Y = 0.15;
 const OX = TERRA_OFF.x, OZ = TERRA_OFF.z, HALF = 560;
 /** Straßenbreite je Typ (m) */
-export const T_ROADW = { hw: 12, main: 7, side: 4.5, city: 9, avenue: 15, gasse: 5 };
+export const T_ROADW = { hw: 12, main: 7, side: 4.5, city: 9, avenue: 15, gasse: 5, calle: 7 };
 export const RAIL_W = 5;
 
 // ---------- Rauschen (eigene Kopie, damit es keine Kreis-Abhängigkeit mit map.js gibt) ----------
@@ -269,7 +269,7 @@ export function terraColor(x, z, h, farmColor) {
   const px = x - OX, pz = z - OZ, ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1;
   const rd = terraRoadAt(x, z);
   if (rd === 'gasse') return ck ? 0xc8b08a : 0xbda47e;
-  if (rd === 'hw' || rd === 'main' || rd === 'city' || rd === 'avenue') { const r = data().roads.find((q) => q.t === rd && lineInfo(q, px, pz).d < q.w / 2); const I = lineInfo(r, px, pz); if (rd === 'hw' && I.d < 0.9 && (Math.floor(I.t * r.total / 4) & 1)) return TC.line; return TC.asphalt[ck]; }
+  if (rd === 'hw' || rd === 'main' || rd === 'city' || rd === 'avenue' || rd === 'calle') { const r = data().roads.find((q) => q.t === rd && lineInfo(q, px, pz).d < q.w / 2); const I = lineInfo(r, px, pz); if (rd === 'hw' && I.d < 0.9 && (Math.floor(I.t * r.total / 4) & 1)) return TC.line; return TC.asphalt[ck]; }
   if (rd === 'side') return TC.gravel[ck];
   if (terraRailAt(x, z)) return TC.ballast[ck];
   const fc = farmColor(x, z); if (fc != null) return fc;
