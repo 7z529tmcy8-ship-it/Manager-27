@@ -500,9 +500,23 @@ export const RIVER_LEVELS = [
   { name: 'Doppelanleger', cost: 300e6, cap: 22000, price: 2.3, every: 1, ships: 2, text: 'Zweiter Anleger, zwei Kräne, jeden Tag fahren zwei Verbände los.' },
   { name: 'Amazonas-Terminal', cost: 520e6, cap: 30000, price: 2.5, every: 1, ships: 2, text: 'Das größte Terminal am Fluss: Kranbrücke, Halle mit deinem Logo, Klappbrücke öffnet sich für deine Frachter.' },
 ];
-/** Hafen-Stufen der aktuellen Welt (Frachthafen im Atoll, Flusshafen im Amazonas) */
-export const portLevels = (s) => ((s?.world ?? 0) === RIVER_WORLD ? RIVER_LEVELS : PORT_LEVELS);
-export const portName = (s) => ((s?.world ?? 0) === RIVER_WORLD ? 'Flusshafen' : 'Frachthafen');
+// Güterbahnhof (nur Welt 8, San Delgado): Terrasse nördlich der Autobahn, Güterzüge fahren durch Tunnel ins Hinterland.
+// Gleiche Felder wie beim Hafen; ships = Züge pro Abfahrtstag
+export const RAIL_WORLD = 7;
+export const RAIL = { x0: 122, x1: 240, z0: -252, z1: -216, y: 12.5, track: -233, track2: -239, tunW: 124, tunE: 238 };
+export const RAIL_LEVELS = [
+  { name: 'Abstellgleis & Laderampe', cost: 20e6, cap: 3000, price: 1.6, every: 4, ships: 1, text: 'Ein Gleis aus dem Tunnel, eine Laderampe aus Holz und eine alte Diesellok mit drei Güterwagen. Alle 4 Tage.' },
+  { name: 'Lokschuppen & Signale', cost: 45e6, cap: 5000, price: 1.7, every: 3, ships: 1, text: 'Ein Lokschuppen aus Backstein, Formsignale und ein längerer Zug. Alle 3 Tage.' },
+  { name: 'Verladekran', cost: 90e6, cap: 8000, price: 1.85, every: 3, ships: 1, text: 'Ein Portalkran über dem Gleis hebt Container auf die Wagen. Auf der Rampe stehen Lkw vom Highway.' },
+  { name: 'Güterhalle', cost: 160e6, cap: 12000, price: 2.0, every: 2, ships: 1, text: 'Eine lange Halle mit Bahnsteig und Rolltoren. Alle 2 Tage ein voller Zug.' },
+  { name: 'Stellwerk & zweites Gleis', cost: 280e6, cap: 17000, price: 2.15, every: 2, ships: 1, text: 'Ein Stellwerk mit Glaskanzel, zweites Gleis, Weichen und Prellböcke.' },
+  { name: 'Containerterminal', cost: 450e6, cap: 23000, price: 2.3, every: 1, ships: 1, text: 'Containerstapel, Flutlichtmasten und ein Greifstapler. Jeden Tag fährt ein Zug.' },
+  { name: 'Elektrifizierung', cost: 750e6, cap: 30000, price: 2.5, every: 1, ships: 2, text: 'Oberleitung über beiden Gleisen und E-Loks. Zwei Züge am Tag.' },
+  { name: 'Zentralbahnhof San Delgado', cost: 1.2e9, cap: 40000, price: 2.8, every: 1, ships: 2, text: 'Eine große Bahnhofshalle mit Uhrturm und deinem Logo, extralange Züge mit zwölf Wagen.' },
+];
+/** Hafen-Stufen der aktuellen Welt (Frachthafen im Atoll, Flusshafen im Amazonas, Güterbahnhof in San Delgado) */
+export const portLevels = (s) => ((s?.world ?? 0) === RAIL_WORLD ? RAIL_LEVELS : (s?.world ?? 0) === RIVER_WORLD ? RIVER_LEVELS : PORT_LEVELS);
+export const portName = (s) => ((s?.world ?? 0) === RAIL_WORLD ? 'Güterbahnhof' : (s?.world ?? 0) === RIVER_WORLD ? 'Flusshafen' : 'Frachthafen');
 export const FLEET_LEVELS = [
   { name: 'Umgebautes Fischerboot', cost: 250000, cap: 60, price: 1.3, risk: 0.1, boats: 1, text: 'Ein alter Kutter mit doppeltem Boden. Langsam, aber unauffällig.' },
   { name: 'Zwei Schnellboote', cost: 900000, cap: 150, price: 1.4, risk: 0.08, boats: 2, text: 'Zwei flache Motorboote, die nachts ohne Licht fahren.' },

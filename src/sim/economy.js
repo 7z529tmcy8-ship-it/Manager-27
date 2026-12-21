@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -221,7 +221,7 @@ export function buildFleet(s) {
 export const portDay = (s) => { const L = portLevels(s)[(s.port?.level ?? 0) - 1]; return !!L && s.day % L.every === 0; };
 export function buildPort(s) {
   const p = (s.port ??= { level: 0, trips: 0, kg: 0, dh: 0 }), next = portLevels(s)[p.level];
-  if ((s.world ?? 0) !== PORT_WORLD && (s.world ?? 0) !== RIVER_WORLD) return { ok: false, why: 'Einen Hafen gibt es nur im Karibik-Atoll (Welt 6) und am Amazonas (Welt 7).' };
+  if (![PORT_WORLD, RIVER_WORLD, RAIL_WORLD].includes(s.world ?? 0)) return { ok: false, why: 'Einen Hafen gibt es nur im Karibik-Atoll (Welt 6) und am Amazonas (Welt 7), einen Güterbahnhof in San Delgado (Welt 8).' };
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau'); p.level++;
@@ -700,7 +700,7 @@ export function tickHour(s) {
       const val = kg * e.priceBase * s.invMult * L.price;
       s.inventory -= kg; s.port.trips = (s.port.trips ?? 0) + 1; s.port.kg = (s.port.kg ?? 0) + kg; s.port.dh = (s.port.dh ?? 0) + val;
       gain(s, val, 'export'); s.today.soldKg += kg; s.attention = clamp(s.attention + kg * 0.0006);
-      out.push(note(s, (s.world ?? 0) === RIVER_WORLD ? `Flussfrachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg flussabwärts verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.` : `Frachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg in Containern verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
+      out.push(note(s, (s.world ?? 0) === RAIL_WORLD ? `${L.ships > 1 ? 'Güterzüge fahren' : 'Güterzug fährt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg ins Hinterland, +${Math.round(val).toLocaleString('de-DE')} DH.` : (s.world ?? 0) === RIVER_WORLD ? `Flussfrachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg flussabwärts verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.` : `Frachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg in Containern verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
     }
   }
   // Rinderfarmen: sauberes Geld aus Fleisch, stündlich

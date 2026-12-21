@@ -70,6 +70,7 @@ const MODELS = {
   stand: () => [...box(0, 0, 0, 2, 0, 1, '#8a6440'), ...box(0, 2, 0, 2, 2, 1, '#2f5fa8')],
   solar: () => plane(['bbbbb', 'bwbwb', 'bbbbb', 'bwbwb', '..g..'], { b: '#2a4a8a', w: '#8ab4ff', g: '#9aa6c0' }),
   brunnen: () => plane(['.ggg.', 'g...g', 'gbbbg', 'gbbbg', 'ggggg'], { g: '#9a9a92', b: '#3fa0d8' }),
+  zug: () => plane(['..ww...', 'rrrrrrr', 'rwrrrrr', 'yyyyyyy', 'rrrrrrr', 'k.k.k.k'], { r: '#d85a2a', w: '#8fb4c8', y: '#e3bd63', k: '#2a2a2a' }, 2),
   truck: () => [...box(0, 0, 0, 2, 1, 0, '#d8a040'), ...box(3, 0, 0, 3, 2, 0, '#c0392b')],
   ernte: () => [...box(0, 0, 0, 3, 1, 1, '#d8b04a'), ...box(2, 2, 0, 3, 3, 1, '#8fb4c8'), ...box(-1, 0, -1, -1, 0, 2, '#7a7a72'), [0, -1, 0, '#2a2a2a'], [3, -1, 0, '#2a2a2a']],
   sprinkler: () => plane(['b.b.b', '.bbb.', '..b..', '..g..', '.ggg.'], { b: '#6ac8f0', g: '#7a7a72' }),

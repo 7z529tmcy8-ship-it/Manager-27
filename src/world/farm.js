@@ -10,6 +10,7 @@ import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
+import { buildRailStatic, buildRailDynamic } from './railyard.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
@@ -17,7 +18,7 @@ import { cityPlot } from './plotcity.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
-import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS, portLevels, HAC } from '../sim/data.js';
+import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS, portLevels, HAC, RAIL } from '../sim/data.js';
 
 const Y = 2.0;
 // Standorte für Markenschilder, Hasch-Paletten und den Maschinen-Parkplatz
@@ -599,6 +600,15 @@ export function createFarm(mats, root) {
       hit.position.set((HAC.x0 + HAC.x1) / 2, HAC.y + 4, (HAC.z0 + HAC.z1) / 2); hit.userData.pick = { kind: 'hacienda' }; g.add(hit);
       if ((s.hacienda?.level ?? 0) > 0) built.add(buildHaciendaRoad(new VB()).build(mats));
       hacDyn = buildHaciendaDynamic(s.hacienda, mats); built.add(hacDyn.group);
+    }
+    // Güterbahnhof an der Autobahn (Welt 8)
+    if (MEX) {
+      const b = new VB(), L = s.port?.level ?? 0;
+      buildRailStatic(b, L, BRAND_COLORS[s.brand?.col ?? 0]);
+      const g = pickGroup(b, { kind: 'port' });
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(RAIL.x1 - RAIL.x0, 6, RAIL.z1 - RAIL.z0), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((RAIL.x0 + RAIL.x1) / 2, RAIL.y + 3, (RAIL.z0 + RAIL.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
+      portDyn = buildRailDynamic(L, mats); built.add(portDyn.group);
     }
     // Flusshafen im Amazonas (Welt 7): Ostufer der Flussbiegung, Klappbrücke an der Küstenstraße
     if (THEME === 'dschungel') {

@@ -64,7 +64,22 @@ test('Flusshafen im Amazonas (Welt 7): eigene Stufen, Abfahrten, stärker als di
   s.inventory = 50000; s.hour = 17; const cash0 = s.cash;
   for (let h = 0; h < 2 && s.port.trips === 0; h++) E.tickHour(s);
   assert.equal(s.port.trips, 1); assert.ok(s.cash > cash0, 'Verkauf bringt Geld'); assert.ok(s.port.kg <= 30000);
-  const m = Object.assign(E.newGame(3), { world: D.MEX_WORLD }); m.cash = 1e10; assert.equal(E.buildPort(m).ok, false, 'nicht in San Delgado');
+  const w = Object.assign(E.newGame(3), { world: 4 }); w.cash = 1e10; assert.equal(E.buildPort(w).ok, false, 'nicht in den Tropen');
+});
+
+test('Güterbahnhof in San Delgado (Welt 8): 8 Stufen, deutlich stärker als der Flusshafen', () => {
+  assert.equal(D.RAIL_WORLD, D.MEX_WORLD); assert.equal(D.RAIL_LEVELS.length, 8);
+  const sum = D.RAIL_LEVELS.reduce((a, l) => a + l.cost, 0); assert.ok(sum > 2.8e9 && sum < 3.2e9, 'rund 3 Mrd');
+  assert.ok(D.RAIL_LEVELS.at(-1).cap > D.RIVER_LEVELS.at(-1).cap && D.RAIL_LEVELS.at(-1).price > D.RIVER_LEVELS.at(-1).price);
+  const s = Object.assign(E.newGame(3), { world: D.MEX_WORLD }); s.cash = 5e9;
+  for (let i = 0; i < 9; i++) E.buildPort(s);
+  assert.equal(s.port.level, 8); assert.equal(D.portLevels(s), D.RAIL_LEVELS); assert.equal(D.portName(s), 'Güterbahnhof');
+  s.inventory = 80000; s.hour = 17; const cash0 = s.cash;
+  for (let h = 0; h < 2 && s.port.trips === 0; h++) E.tickHour(s);
+  assert.equal(s.port.trips, 1); assert.ok(s.cash > cash0); assert.ok(s.port.kg <= 40000);
+  assert.ok(s.log.some((l) => l.text.includes('Güterzüge fahren ab')), 'eigene Meldung');
+  // Gelände: Bahnhof liegt nördlich der Autobahn, außerhalb des Stadtrasters
+  assert.ok(D.RAIL.z1 < -213 && D.RAIL.x0 > 110, 'nicht auf der Autobahn, nicht an der Seilbahn');
 });
 
 test('Hacienda del Sol: 8 Stufen, 25 Bauteile, Farben, Prestige, nur in San Delgado', () => {
