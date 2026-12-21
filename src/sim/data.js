@@ -378,6 +378,22 @@ export const CANOPY_LEVELS = [
   { name: 'Canopy City', cost: 250e6, p: 60, text: 'Ein privates Baumkronendorf mit Personal, Besuchern, Laternen und vielen Brücken.' },
   { name: 'Amazonas-Krone', cost: 500e6, p: 90, text: 'Ein monumentaler Zentralbaum, gläserne Brücken, leuchtende Gärten und ein goldener Kronenpalast.' },
 ];
+// ---------- Versandzentrum am Kartenrand (jede Welt): mehr Pack-Kapazität für den Online-Shop ----------
+// cap = zusätzliche Pakete pro Tag, cost = Grundpreis (× Weltfaktor), trucks = Lkw im Umlauf
+export const VZ_LEVELS = [
+  { name: 'Umschlaghalle', cost: 1.5e6, cap: 250, trucks: 1, text: 'Eine Halle mit vier Laderampen am Kartenrand, eigene Zufahrt, der erste Sattelzug.' },
+  { name: 'Sortieranlage', cost: 4e6, cap: 500, trucks: 1, text: 'Ein Sortiergebäude und ein Förderband in luftiger Höhe zwischen den Hallen.' },
+  { name: 'Lkw-Hof', cost: 9e6, cap: 800, trucks: 2, text: 'Großer Hof mit Parkplätzen, Pförtnerhaus und Schranke. Zwei Lkw im Umlauf.' },
+  { name: 'Hochregallager', cost: 18e6, cap: 1200, trucks: 2, text: 'Ein 18 Meter hohes Regallager mit deinem Zeichen.' },
+  { name: 'Paketroboter', cost: 35e6, cap: 1700, trucks: 3, text: 'Roboterarme auf dem Dach, Drohnen-Landeplatz. Drei Lkw.' },
+  { name: 'Kühlhalle & Werkstatt', cost: 65e6, cap: 2400, trucks: 3, text: 'Eine zweite Halle mit Kühlung und eine Werkstatt für die Flotte.' },
+  { name: 'Drohnenturm', cost: 120e6, cap: 3200, trucks: 4, text: 'Ein Turm, von dem Paketdrohnen starten und kreisen.' },
+  { name: 'Mega-Verteilzentrum', cost: 220e6, cap: 4500, trucks: 4, text: 'Ein Stahldach über dem ganzen Hof, Lichtmasten und eine riesige Leuchtwand mit deinem Logo.' },
+];
+/** Preis passend zur Welt: frühe Welten günstiger, späte teurer */
+export const VZ_FACTOR = [0.3, 0.45, 0.7, 1, 1.5, 2.2, 3, 4.2];
+export const vzCost = (s, i) => Math.round(VZ_LEVELS[i].cost * (VZ_FACTOR[s?.world ?? 0] ?? 1) / 1e5) * 1e5;
+export const vzCap = (s) => VZ_LEVELS[(s?.vz?.level ?? 0) - 1]?.cap ?? 0;
 /** Sammlergarten im Baumhausimperium: Ausstellung aller entdeckten Exoten auf einer Plattform in den Baumkronen */
 export const GARDEN = { cost: 30e6, need: 2, p: 15, pEach: 4, x0: -48.5, x1: -31, z0: -149.4, z1: -141.4, h: 14 };   // h = Deckhöhe über dem Baumhaus-Boden
 // ---------- Hacienda del Sol (nur Welt 8, San Delgado): Luxusresidenz auf dem Berg über der Stadt ----------

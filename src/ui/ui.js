@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN } from '../sim/data.js';
+import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -258,6 +258,7 @@ export function createUI(api) {
     else if (a === 'port') r = E.buildPort(s);
     else if (a === 'canopy') r = E.buildCanopy(s);
     else if (a === 'garden') r = E.buildGarden(s);
+    else if (a === 'vz') r = E.buildVZ(s);
     else if (a === 'hacbuild') r = E.buildHacienda(s);
     else if (a === 'hacpart') r = E.buildHacPart(s, arg);
     else if (a === 'recipe') r = LAB.buyRecipe(s, arg);
@@ -288,7 +289,7 @@ export function createUI(api) {
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
     if (r?.ok && (a === 'hacbuild' || a === 'hacpart')) api.showBuild('hacienda');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'vz') api.showBuild('vz'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -881,6 +882,17 @@ export function createUI(api) {
       if (L) h += `<div class="impact"><div class="full"><span>Ausbau</span><b>${L.name}</b></div><div class="full"><span>Ladung je Abfahrt</span><b>bis ${L.cap.toLocaleString('de-DE')} kg (80 % vom Lager)</b></div><div class="full"><span>${rail ? 'Preis im Hinterland' : 'Preis in Übersee'}</span><b class="good">+${Math.round((L.price - 1) * 100)} %</b></div><div class="full"><span>Abfahrt</span><b>${L.every === 1 ? 'jeden Tag' : `alle ${L.every} Tage`} um 18 Uhr${L.ships > 1 ? (rail ? ' · 2 Züge' : ' · 2 Schiffe') : ''}</b></div><div class="full"><span>Nächste Abfahrt</span><b>${est.inDays === 0 ? (s.hour < 18 ? 'heute' : `in ${L.every} Tag${L.every > 1 ? 'en' : ''}`) : `in ${est.inDays} Tag${est.inDays > 1 ? 'en' : ''}`} · ${Math.round(est.kg).toLocaleString('de-DE')} kg ≈ ${dh(est.value)}</b></div><div class="full"><span>${rail ? 'Bisher verladen' : 'Bisher verschifft'}</span><b>${(P.trips ?? 0)} Fahrten · ${Math.round(P.kg ?? 0).toLocaleString('de-DE')} kg · ${dh(P.dh ?? 0)}</b></div></div>`;
       h += `<div class="sec">Ausbau</div><div class="list">${LV.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· ${l.cap.toLocaleString('de-DE')} kg, +${Math.round((l.price - 1) * 100)} %</span></div><div class="s">${l.text}</div></div>${i < P.level ? '<span class="small good">da</span>' : i === P.level ? `<button class="btn small" data-act="port" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>
         <p class="small muted">${rail ? 'Die Züge nehmen Ware aus dem Lager mit. Je größer der Bahnhof, desto länger die Züge – und desto öfter fahren sie.' : 'Die Frachter nehmen Ware aus dem Lager mit. Je größer der Hafen, desto größer die Schiffe – und desto öfter legen sie ab.'}</p>`;
+      body.innerHTML = h;
+    } else if (d.kind === 'vz') {
+      const L = s.vz?.level ?? 0, cur = VZ_LEVELS[L - 1], next = VZ_LEVELS[L];
+      setHead('Versandzentrum', 'truck');
+      let h = `<p class="muted" style="margin:0 0 10px">Dein großes Versandzentrum am Kartenrand mit eigener Zufahrt. Jede Stufe packt mehr Pakete pro Tag – so schafft dein Shop auch ein großes Werbebudget. Die Lkw fahren von den Rampen hinaus aus der Gegend.</p>`;
+      if (!s.shop) h += '<p class="small muted">Erst den Online-Shop eröffnen.</p>';
+      if (cur) h += `<div class="impact"><div class="full"><span>Ausbau</span><b>${cur.name}</b></div><div class="full"><span>Zusätzlich</span><b class="good">+${cur.cap.toLocaleString('de-DE')} Pakete pro Tag</b></div><div class="full"><span>Lkw im Umlauf</span><b>${cur.trucks}</b></div></div>`;
+      if (next && s.shop) h += `<div class="cp-next"><small>Nächste Stufe</small><b>${L + 1}. ${next.name}</b><span>${next.text} +${next.cap.toLocaleString('de-DE')} Pakete pro Tag.</span><button class="btn wide" data-act="vz" data-cost="${vzCost(s, L)}">${L ? 'Ausbauen' : 'Bauen'} für ${dh(vzCost(s, L))}</button></div>`;
+      else if (!next) h += '<p class="small good">Mega-Verteilzentrum – höchste Stufe erreicht.</p>';
+      h += `<div class="sec">Alle Stufen</div><div class="list">${VZ_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· +${l.cap.toLocaleString('de-DE')} Pakete/Tag</span></div><div class="s">${l.text}</div></div>${i < L ? '<span class="small good">da</span>' : `<span class="small muted">${dh(vzCost(s, i))}</span>`}</div>`).join('')}</div>
+        <p class="small muted">Der Preis richtet sich nach der Welt: in den ersten Welten günstiger, später teurer.</p>`;
       body.innerHTML = h;
     } else if (d.kind === 'brand') {
       const B = s.brand ?? { level: 0, sym: 'stern', col: 0 }, next = BRAND_LEVELS[B.level + 1];

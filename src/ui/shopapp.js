@@ -3,7 +3,8 @@
 
 import * as SH from '../sim/shop.js';
 import { strainIcon, icon } from './icons.js';
-import { strainOf } from '../sim/data.js';
+import { strainOf, VZ_LEVELS, vzCap, vzCost } from '../sim/data.js';
+import * as E from '../sim/economy.js';
 import { siteHTML, siteLogo, createBrowser } from './shopsite.js';
 
 const $ = (id) => document.getElementById(id);
@@ -205,7 +206,10 @@ export function createShopApp(api) {
         <p class="sa-note">So viel vom Lager bekommen die Händler nicht – es bleibt für Online-Bestellungen.</p></section>
       <section class="sa-card"><div class="sa-row"><div><b>Versandhaus</b><span class="sa-muted">Stufe ${sh.capacity ?? 0} von ${SH.PACK_UP.length - 1} · ${SH.capacity(s)} Pakete pro Tag</span></div>${next ? `<button class="sa-btn" data-pack>Ausbauen · ${dh(next.cost)}</button>` : '<span class="sa-ok">Max.</span>'}</div>
         <div class="sa-pack"><i style="width:${(sh.capacity ?? 0) / (SH.PACK_UP.length - 1) * 100}%"></i></div>
-        ${next ? `<p class="sa-note">Nächste Stufe: <b>${next.name}</b> · +${next.cap - (SH.PACK_UP[sh.capacity ?? 0].cap ?? 0)} Pakete pro Tag<br>${SH.PACK_TEXT[(sh.capacity ?? 0) + 1] ?? ''}</p>` : '<p class="sa-note">Dein Fracht-Hub ist voll ausgebaut.</p>'}</section>`;
+        ${next ? `<p class="sa-note">Nächste Stufe: <b>${next.name}</b> · +${next.cap - (SH.PACK_UP[sh.capacity ?? 0].cap ?? 0)} Pakete pro Tag<br>${SH.PACK_TEXT[(sh.capacity ?? 0) + 1] ?? ''}</p>` : '<p class="sa-note">Dein Fracht-Hub ist voll ausgebaut.</p>'}</section>
+      <section class="sa-card"><div class="sa-row"><div><b>Versandzentrum am Kartenrand</b><span class="sa-muted">${(s.vz?.level ?? 0) ? `Stufe ${s.vz.level} von ${VZ_LEVELS.length} · +${vzCap(s).toLocaleString('de-DE')} Pakete pro Tag` : 'Riesige Halle mit eigener Zufahrt – für großes Werbebudget'}</span></div>${VZ_LEVELS[s.vz?.level ?? 0] ? `<button class="sa-btn" data-vz>${(s.vz?.level ?? 0) ? 'Ausbauen' : 'Bauen'} · ${dh(vzCost(s, s.vz?.level ?? 0))}</button>` : '<span class="sa-ok">Max.</span>'}</div>
+        <div class="sa-pack"><i style="width:${(s.vz?.level ?? 0) / VZ_LEVELS.length * 100}%"></i></div>
+        <p class="sa-note">${VZ_LEVELS[s.vz?.level ?? 0] ? `Nächste Stufe: <b>${VZ_LEVELS[s.vz?.level ?? 0].name}</b> · +${VZ_LEVELS[s.vz?.level ?? 0].cap.toLocaleString('de-DE')} Pakete pro Tag` : 'Mega-Verteilzentrum fertig.'} · <a href="#" data-vzshow>Auf der Karte zeigen</a></p></section>`;
   }
 
   // ---------- Webseiten-Baukasten ----------
@@ -279,6 +283,8 @@ export function createShopApp(api) {
     body.querySelectorAll('[data-badd2]').forEach((b) => b.addEventListener('click', () => { const r = SH.addBlock(sh, b.dataset.badd2); if (!r.ok && r.why) api.toast(r.why, 'bad'); act(); }));
     body.querySelector('[data-browse]')?.addEventListener('click', () => browser.open());
     body.querySelector('[data-pack]')?.addEventListener('click', () => { const r = SH.upgradePacking(s); if (!r.ok) api.toast(r.why, 'bad'); else api.buildSound?.(); act(); });
+    body.querySelector('[data-vz]')?.addEventListener('click', () => { const r = E.buildVZ(s); if (!r.ok) api.toast(r.why, 'bad'); else { api.buildSound?.(); api.changed?.(); } act(); });
+    body.querySelector('[data-vzshow]')?.addEventListener('click', (ev) => { ev.preventDefault(); close(); api.showBuild?.('vz'); });
   }
 
   /** Neue Bestellungen seit dem letzten Blick in die Bestellungen */

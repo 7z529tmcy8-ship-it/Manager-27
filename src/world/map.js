@@ -23,7 +23,23 @@ export function setTheme(t) {
     // Flusshafen an der Flussbiegung (Ostufer): freier, ebener Platz
     PADS.flusshafen = { x0: 44, z0: 44, x1: 76, z1: 94, y: 1.5 }; FLATS.push([44, 44, 76, 94, 1.5, 6]);
     PADS.sammler = { x0: GARDEN.x0, z0: GARDEN.z0, x1: GARDEN.x1, z1: GARDEN.z1, y: 2.5 }; }   // unter dem Sammlergarten (Plattform in den Baumkronen) keine Bäume
+  // Versandzentrum am Kartenrand: eingeebnete Fläche, Zufahrt, Lkw-Weg aus der Karte hinaus
+  { for (let i = ROADS.length - 1; i >= 0; i--) if (ROADS[i].vz) ROADS.splice(i, 1); for (let i = FLATS.length - 1; i >= 0; i--) if (FLATS[i].vz) FLATS.splice(i, 1); delete PADS.vz; delete VZSITE.bridge;
+    if (THEME === 'mexiko') {   // nordwestlich an der Autobahn, Ausfahrt nach Süden, Lkw fahren auf der Autobahn nach Westen raus
+      Object.assign(VZSITE, { x0: -250, x1: -198, z0: -256, z1: -222, y: 10.5, gate: 'S', path: [[-224, -232], [-224, -218], [-224, -209], [-300, -209]] });
+    } else if (THEME === 'atoll') {   // Palmeninsel am Ostrand, Kaimauer rundum, Brücke zur Straße
+      Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', bridge: [[185, 76, 197, 76], [185, 62, 185, 76]], path: [[226, 76], [196, 76], [185, 76], [185, 62], [183, 58]] });
+    } else {   // Ostrand am Ende der Straße: Zufahrt im Westen, Fernstraße nach Osten aus der Karte hinaus
+      Object.assign(VZSITE, { x0: 196, x1: 248, z0: 37, z1: 71, gate: 'WE', path: [[226, 59], [248, 59], [262, 59], [300, 59]] });
+      VZSITE.y = Math.max(1.5, Math.round(heightAt(222, 54) * 2) / 2);
+      ROADS.push({ t: 'dirt', vz: true, p: [[182, 56], [196, 59]] }, { t: 'dirt', vz: true, p: [[248, 59], [280, 59]] });
+    }
+    PADS.vz = { x0: VZSITE.x0, z0: VZSITE.z0, x1: VZSITE.x1, z1: VZSITE.z1, y: VZSITE.y };
+    if (THEME !== 'atoll') { const f = [VZSITE.x0, VZSITE.z0, VZSITE.x1, VZSITE.z1, VZSITE.y, THEME === 'mexiko' ? 5 : 8]; f.vz = true; FLATS.push(f); }
+  }
 }
+/** Versandzentrum: Gelände je Karte (wird in setTheme gesetzt) */
+export const VZSITE = { x0: 196, x1: 248, z0: 37, z1: 71, y: 2, gate: 'WE', path: [] };
 // Frachthafen (nur Atoll): flache Insel in der Südost-Ecke außerhalb des Riffs, Kai im Süden
 export const PORT = { x0: 186, z0: 186, x1: 270, z1: 240, y: 2, berth: { x: 233, z: 250 }, berth2: { x: 172, z: 252 } };
 export const PORT_ROAD = { t: 'dirt', port: true, p: [[182, 56], [194, 104], [202, 150], [206, 186], [206, 196]] };

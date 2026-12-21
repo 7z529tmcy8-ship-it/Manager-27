@@ -5,7 +5,7 @@ import { makeMaterials } from './world/voxel.js';
 import { buildWorld } from './world/world.js';
 import { createFarm } from './world/farm.js';
 import { createLife } from './world/life.js';
-import { PLACES, HALF, setTheme, THEME, THEME_SKY, themeColorMap } from './world/map.js';
+import { PLACES, HALF, setTheme, THEME, THEME_SKY, themeColorMap, VZSITE } from './world/map.js';
 import { setTreeTheme } from './world/models.js';
 import { setColorMap } from './world/voxel.js';
 import { createAtollTraffic } from './world/atoll.js';
@@ -122,11 +122,11 @@ const api = {
   preview: (cv) => { try { return createPreview(cv); } catch { return null; } },
   goalCheck: () => {},   // Ziel-Leiste entfernt (Wunsch des Spielers)
   hintField: () => { const r = fieldRects(s)[0]; selected = new THREE.Vector3(r.x, 4.5, r.z); hintUntil = performance.now() + 7000; },
-  showBuild: (id) => { buildSound(); const p = id === 'marina' ? { x: -154, z: 130 } : id === 'fleet' ? { x: -227, z: 135 } : id === 'port' ? (THEME === 'mexiko' ? { x: 181, z: -234 } : THEME === 'dschungel' ? { x: 52, z: 69 } : { x: 228, z: 222 }) : id === 'canopy' ? { x: -37, z: -164 } : id === 'garden' ? { x: -39.7, z: -145.4 } : id === 'hacienda' ? { x: -196, z: -159 } : id === 'club' ? { x: 86, z: -10 } : id === 'res' ? { x: -154, z: 60 } : id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
+  showBuild: (id) => { buildSound(); const p = id === 'marina' ? { x: -154, z: 130 } : id === 'fleet' ? { x: -227, z: 135 } : id === 'port' ? (THEME === 'mexiko' ? { x: 181, z: -234 } : THEME === 'dschungel' ? { x: 52, z: 69 } : { x: 228, z: 222 }) : id === 'canopy' ? { x: -37, z: -164 } : id === 'garden' ? { x: -39.7, z: -145.4 } : id === 'vz' ? { x: (VZSITE.x0 + VZSITE.x1) / 2, z: (VZSITE.z0 + VZSITE.z1) / 2 } : id === 'hacienda' ? { x: -196, z: -159 } : id === 'club' ? { x: 86, z: -10 } : id === 'res' ? { x: -154, z: 60 } : id.startsWith('plot:') ? PLOTS[id.slice(5)] : id.startsWith('feld:') ? fieldRects(s)[+id.slice(5)] : id === 'feld' ? fieldRects(s)[Math.max(0, s.fields.length - 1)] : LAND[id] ? { x: (LAND[id].region.x0 + LAND[id].region.x1) / 2, z: (LAND[id].region.z0 + LAND[id].region.z1) / 2 } : SPOTS[id]; if (p) flyTo(p.x, p.z, Math.min(cam.tdist, 95)); },
   applyOpts,
 };
 const ui = createUI(api);
-const shopApp = createShopApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound });
+const shopApp = createShopApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, showBuild: (id) => api.showBuild(id) });
 shopApp.init(s);
 document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); shopApp.open(); });
 

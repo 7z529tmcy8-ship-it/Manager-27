@@ -13,13 +13,14 @@ import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
 import { buildRailStatic, buildRailDynamic } from './railyard.js';
 import { exoShape } from './exotics.js';
 import { buildGardenStatic, buildGardenDynamic } from './sammler.js';
+import { buildVZStatic, buildVZDynamic } from './vz.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
 import { cityPlot } from './plotcity.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
-import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY } from './map.js';
+import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY, VZSITE } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS, portLevels, HAC, RAIL } from '../sim/data.js';
 
 const Y = 2.0;
@@ -103,7 +104,7 @@ export function estateLayout(s) {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null, hacDyn = null, gardenDyn = null;
+  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null, hacDyn = null, gardenDyn = null, vzDyn = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -425,6 +426,7 @@ export function createFarm(mats, root) {
     fleetDyn?.tick(time, hf);
     canopyDyn?.tick(time, hf, s.day, dt);
     gardenDyn?.tick(time, dt);
+    vzDyn?.tick(time);
     if (canopyAnim) {   // Aufbau-Animation: wächst mit Überschwung aus dem Boden, Funken fliegen
       const A = canopyAnim; A.t += dt; const u = Math.min(1, A.t / 1.4), e = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2);
       A.g.scale.set(Math.max(0.01, e), Math.max(0.01, u < 0.6 ? u / 0.6 * e : e), Math.max(0.01, e));
@@ -548,11 +550,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.canopy?.level ?? 0, s.canopy?.garden ? Object.keys(s.collection ?? {}).join() : 0, s.hacienda ?? null, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.shop ? s.vz?.level ?? 0 : -1, s.canopy?.level ?? 0, s.canopy?.garden ? Object.keys(s.collection ?? {}).join() : 0, s.hacienda ?? null, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
-    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null; canopyDyn = null; canopyAnim = null; hacDyn = null; gardenDyn = null;
+    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null; canopyDyn = null; canopyAnim = null; hacDyn = null; gardenDyn = null; vzDyn = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -614,6 +616,15 @@ export function createFarm(mats, root) {
       hit.position.set((HAC.x0 + HAC.x1) / 2, HAC.y + 4, (HAC.z0 + HAC.z1) / 2); hit.userData.pick = { kind: 'hacienda' }; g.add(hit);
       if ((s.hacienda?.level ?? 0) > 0) built.add(buildHaciendaRoad(new VB()).build(mats));
       hacDyn = buildHaciendaDynamic(s.hacienda, mats); built.add(hacDyn.group);
+    }
+    // Versandzentrum am Kartenrand (jede Welt, sobald der Shop existiert)
+    if (s.shop) {
+      const b = new VB(), L = s.vz?.level ?? 0, col = BRAND_COLORS[s.brand?.col ?? 0];
+      buildVZStatic(b, L, col);
+      const g = pickGroup(b, { kind: 'vz' });
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(VZSITE.x1 - VZSITE.x0, 8, VZSITE.z1 - VZSITE.z0), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((VZSITE.x0 + VZSITE.x1) / 2, VZSITE.y + 4, (VZSITE.z0 + VZSITE.z1) / 2); hit.userData.pick = { kind: 'vz' }; g.add(hit);
+      vzDyn = buildVZDynamic(L, mats, col); built.add(vzDyn.group);
     }
     // Güterbahnhof an der Autobahn (Welt 8)
     if (MEX) {

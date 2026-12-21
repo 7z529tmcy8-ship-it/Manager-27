@@ -121,3 +121,22 @@ test('Sammler-Exoten und Sammlergarten (Welt 7): nur per Rezept, mythisch, Samml
   assert.equal(D.prestige(s) - p0, D.GARDEN.p + 4 * D.GARDEN.pEach);
   const m8 = Object.assign(E.newGame(3), { world: D.MEX_WORLD, canopy: { level: 5 } }); m8.cash = 1e9; assert.equal(E.buildGarden(m8).ok, false, 'nur im Dschungel');
 });
+
+test('Versandzentrum: jede Welt, Preis je Welt, mehr Pack-Kapazität', async () => {
+  const SH = await import('../src/sim/shop.js');
+  assert.equal(D.VZ_LEVELS.length, 8);
+  const s = E.newGame(9); s.cash = 1e10;
+  assert.equal(E.buildVZ(s).ok, false, 'erst mit Shop');
+  SH.ensureShop(s).open = true; const c0 = SH.capacity(s);
+  for (let i = 0; i < 9; i++) E.buildVZ(s);
+  assert.equal(s.vz.level, 8); assert.equal(SH.capacity(s) - c0, D.VZ_LEVELS.at(-1).cap);
+  const early = D.vzCost({ world: 0 }, 7), late = D.vzCost({ world: 7 }, 7); assert.ok(late > early * 10, 'späte Welten teurer');
+  // Gelände liegt am Kartenrand und auf jeder Karte frei
+  const M = await import('../src/world/map.js');
+  for (const th of ['gruen', 'wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko']) {
+    M.setTheme(th); const V = M.VZSITE;
+    assert.ok(Math.max(Math.abs(V.x0), Math.abs(V.x1), Math.abs(V.z0), Math.abs(V.z1)) > M.HALF - 40, `${th}: am Rand`);
+    assert.ok(!M.inFarm((V.x0 + V.x1) / 2, (V.z0 + V.z1) / 2, 10), `${th}: nicht auf dem Hof`);
+  }
+  M.setTheme('gruen');
+});

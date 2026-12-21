@@ -245,3 +245,6 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
 - Neue Exoten-Sorten mit eigenem „juicy“ Look.
 - Mehr Minispiele (comic-haft, kurz, freiwillig).
 - Endgame nach Welt 7 (Prestige-Neustart, Weltkarte, Imperium-Übersicht).
+
+## Versandzentrum (jede Welt)
+Großes Logistikgelände am Kartenrand (`src/world/vz.js`, Gelände `VZSITE` in `map.js`): Ostrand am Straßenende (Land-Karten, Fernstraße aus der Karte), Palmeninsel mit Kaimauer und Brücke (Atoll), nordwestlich an der Autobahn (San Delgado). 8 Stufen (+250 bis +4.500 Pakete pro Tag zur Shop-Kapazität), Preis je Welt (`VZ_FACTOR`, Welt 1 ~140 Mio gesamt, Welt 8 ~2 Mrd), Lkw fahren aus der Karte, ab Stufe 7 Drohnen. Kauf im Shop (Einstellungen) oder per Antippen in der Welt; Zustand `s.vz`.

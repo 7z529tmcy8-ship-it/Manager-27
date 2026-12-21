@@ -3,7 +3,7 @@
 // Alles abstrakte Spielmechanik.
 
 import { clamp, rand, pay, gain, note, freeCash, gate } from './economy.js';
-import { strainOf, HASH_LINES, BRAND_LEVELS } from './data.js';
+import { strainOf, HASH_LINES, BRAND_LEVELS, vzCap } from './data.js';
 
 export const SHOP_COST = 5000;
 export const MODES = {
@@ -129,7 +129,7 @@ export function refPrice(s, id) {
 }
 export const salePrice = (s, id) => { const p = productOf(s, id); return refPrice(s, id) * p.price * (1 - p.discount / 100) * (1 - (ensureShop(s).code?.pct ?? 0) / 100); };
 /** Pack-/Versandkapazität pro Tag */
-export const capacity = (s) => 12 + s.workers.length * 3 + (PACK_UP[ensureShop(s).capacity ?? 0]?.cap ?? 0);
+export const capacity = (s) => 12 + s.workers.length * 3 + (PACK_UP[ensureShop(s).capacity ?? 0]?.cap ?? 0) + vzCap(s);
 
 /** Kennzahlen für die Übersicht (Schätzung pro Tag) */
 export function shopEstimate(s) {
