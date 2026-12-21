@@ -564,6 +564,11 @@ function thaiColor(x, z, h) {
   if (h > 7 && !paddyAt(x, z)) c = lerpC(c, TH_C.green, 0.3);
   return c;
 }
+/** Wasserlauf an dieser Stelle (Koh Sawan: Bach über die Reisterrassen) – Mauern lassen ihn frei */
+export function channelAt(x, z, pad = 1.5) {
+  if (THEME !== 'thai' || x < THAI.terrace[0] || z > -60) return false;
+  return Math.abs(x - (z < -126 ? 192 : 201)) < 0.8 + pad;
+}
 /** Farbe der Kachel-Seitenwände: Klippen und Terrassenmauern aus Kalkstein */
 export function sideColor(x, z, h, base) {
   if (THEME !== 'thai') return base;
@@ -595,6 +600,7 @@ function setupThai() {
   ROADS.push({ t: 'mud', p: [[-118, -116], [-136, -140], [-160, -166], [-185, -190], [-196, -200]] });   // Holzbrücke zur Tempelinsel
   ROADS.push({ t: 'mud', p: [[-40, 98], [-40, 130], [-42, 162], [-50, 176]] });                          // Brücke zur Luxusinsel
   if (!ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
+  ROADS.push({ t: 'dirt', p: [[262, 213], [276, 213], [345, 213]] });   // Festlandbrücke vom Lkw-Terminal nach Osten
   // Reisfelder auf der obersten Terrasse und im Westen, Bananen- und Palmenhaine
   GREEN_FIELDS.length = 0;   // Reisfelder sind Gelände (paddyAt), keine Feld-Rechtecke
   OLIVE_GROVES.length = 0;

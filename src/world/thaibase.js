@@ -21,7 +21,7 @@ export const THAI_LOTS = {
 };
 
 /** Lokaler Rahmen eines Bauplatzes: lx nach rechts, lz zur Front */
-function frame(b, lot, Y) {
+export function frame(b, lot, Y) {
   const { cx, cz, f } = lot;
   const X = (lx) => cx + lx, Z = (lz) => cz + f * lz;
   return {
@@ -36,7 +36,7 @@ function frame(b, lot, Y) {
  * Thai-Halle: Steinsockel, Wände oder offene Pfosten, Fenster mit Läden, umlaufendes Vordach und steiles Giebeldach
  * (First entlang x). o: wall, open, floors, tiers (2 = gestuftes Dach), lux (goldene Giebelzierden), porch (Veranda vorn)
  */
-function hall(F, lx, lz, w, d, o = {}) {
+export function hall(F, lx, lz, w, d, o = {}) {
   const Y = F.Y, pl = o.plinth ?? 0.45, fl = o.floors ?? 1, H = (o.h ?? 3.1) * fl, y0 = Y + pl, top = y0 + H;
   const wall = o.wall ?? CREAM, roof = o.roof ?? ROOF, trim = o.lux ? GOLD : DARK;
   F.box(lx, Y, lz, w + 0.7, pl, d + 0.7, o.lux ? STONE : STONE2);
@@ -71,7 +71,7 @@ function hall(F, lx, lz, w, d, o = {}) {
   return roofOn(F, lx, lz, w, d, top, { ...o, roof, trim });
 }
 /** Gestuftes Thai-Dach (First entlang x): Vordach rundum, steiler Giebel, optional zweite, höhere Stufe in der Mitte */
-function roofOn(F, lx, lz, w, d, top, o) {
+export function roofOn(F, lx, lz, w, d, top, o) {
   const roof = o.roof ?? ROOF, a = o.pitch ?? 0.82, ov = 0.45, trim = o.trim ?? DARK;
   // umlaufendes Vordach (flacher)
   for (const s of [1, -1]) {
@@ -100,18 +100,18 @@ function roofOn(F, lx, lz, w, d, top, o) {
 const darkC = (c) => M.darker(c, 0.7);
 
 /** Lotusbecken mit Steinrand */
-function lotusPond(F, lx, lz, w, d) {
+export function lotusPond(F, lx, lz, w, d) {
   const Y = F.Y;
   F.box(lx, Y, lz, w + 0.6, 0.45, d + 0.6, STONE);
   F.box(lx, Y + 0.05, lz, w, 0.42, d, WATER);
   for (let k = 0; k < Math.round(w * d / 3); k++) { const px = lx + ((k * 0.618) % 1 - 0.5) * (w - 0.6), pz = lz + ((k * 0.382 + 0.3) % 1 - 0.5) * (d - 0.6); F.box(px, Y + 0.48, pz, 0.5, 0.05, 0.5, LEAF); if (k % 3 === 0) F.box(px, Y + 0.52, pz, 0.2, 0.2, 0.2, LOTUS); }
 }
 /** Kübel mit Pflanze */
-function planter(F, lx, lz) {
+export function planter(F, lx, lz) {
   const Y = F.Y; F.box(lx, Y, lz, 0.8, 0.6, 0.8, STONE2); F.box(lx, Y + 0.6, lz, 0.75, 0.7, 0.75, LEAF); F.box(lx + 0.15, Y + 1.25, lz, 0.25, 0.2, 0.25, LOTUS);
 }
 /** Gartenpavillon (Sala) mit gestuftem Dach */
-function pavilion(F, lx, lz, s, lux) { return hall(F, lx, lz, s, s, { open: true, h: 2.6, tiers: 1, lux, pitch: 0.9, plinth: 0.35 }); }
+export function pavilion(F, lx, lz, s, lux) { return hall(F, lx, lz, s, s, { open: true, h: 2.6, tiers: 1, lux, pitch: 0.9, plinth: 0.35 }); }
 /** Überdachter Gang (Galerie) entlang x */
 function gallery(F, lx, lz, len) {
   const Y = F.Y;
@@ -226,7 +226,7 @@ export function thaiBuilding(b, id, Y, L) {
 
 // ---------- Außengrundstücke auf der Terrasseninsel (Front = Süden, +z, zur Querstraße) ----------
 /** Reisspeicher (Granary): Teakkasten auf Pfählen mit Walmdach */
-function granary(F, lx, lz, s = 3, lux = false) {
+export function granary(F, lx, lz, s = 3, lux = false) {
   const Y = F.Y;
   for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.box(lx + dx * (s / 2 - 0.2), Y, lz + dz * (s / 2 - 0.2), 0.3, 1.2, 0.3, DARK);
   F.box(lx, Y + 1.2, lz, s, 0.2, s, TEAK); F.box(lx, Y + 1.4, lz, s - 0.3, s * 0.8, s - 0.3, 0x8a6a48);

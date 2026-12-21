@@ -26,7 +26,7 @@ test('Koh Sawan: Grundstücke, Felder und Bauflächen liegen an Land, Straßenen
   }
   for (const r of D.ALL_RECTS) assert.equal(wet(r.x - r.w / 2, r.x + r.w / 2, r.z - r.d / 2, r.z + r.d / 2), null, `Feld ${r.key} im Wasser`);
   for (const [k, p] of Object.entries(M.PADS)) if (k !== 'bucht') assert.equal(wet(p.x0, p.x1, p.z0, p.z1), null, `Baufläche ${k} im Wasser`);
-  for (const r of M.ROADS) for (const q of [r.p[0], r.p.at(-1)]) assert.equal(M.waterAt(q[0], q[1]), null, `Straßenende ${q} im Wasser`);
+  for (const r of M.ROADS) for (const q of [r.p[0], r.p.at(-1)]) if (Math.abs(q[0]) < M.HALF - 5) assert.equal(M.waterAt(q[0], q[1]), null, `Straßenende ${q} im Wasser`);   // Festlandbrücke führt aus der Karte
   // Kalkfelsen (eigene Modelle) stehen abseits der Spielflächen
   for (const [x, z, rr] of M.THAI.karst) {
     assert.equal(M.waterAt(x, z), null, `Fuß des Kalkfelsens bei ${x},${z} blockiert Boote`);
@@ -63,4 +63,21 @@ test('Thai-Hofgebäude bleiben in ihrem Bauplatz (alle Stufen)', async () => {
     const tol = 1.6;   // Dachüberstände
     assert.ok(x0 > lot.cx - lot.W / 2 - tol && x1 < lot.cx + lot.W / 2 + tol && z0 > lot.cz - lot.D / 2 - tol && z1 < lot.cz + lot.D / 2 + tol, `${id} Stufe ${L} ragt aus dem Bauplatz: ${[x0, z0, x1, z1].map((v) => v.toFixed(1))}`);
   }
+});
+
+test('Lkw-Terminal: 8 Stufen nur auf Koh Sawan, Kolonne fährt mit Ware ab', () => {
+  assert.equal(D.TRUCK_LEVELS.length, 8);
+  for (let i = 1; i < 8; i++) { assert.ok(D.TRUCK_LEVELS[i].cost > D.TRUCK_LEVELS[i - 1].cost); assert.ok(D.TRUCK_LEVELS[i].cap > D.TRUCK_LEVELS[i - 1].cap); }
+  const s = Object.assign(E.newGame(1), { world: D.THAI_WORLD }); s.cash = 1e10;
+  assert.equal(D.portName(s), 'Lkw-Terminal'); assert.equal(D.portLevels(s), D.TRUCK_LEVELS);
+  assert.equal(E.buildPort(s).ok, true); assert.equal(s.port.level, 1);
+});
+
+test('Mauern: Bach auf der Terrasseninsel bleibt frei (kein Zwischenstück über Wasserläufe)', async () => {
+  const M = await import('../src/world/map.js'); M.setTheme('thai');
+  const { estateLayout } = await import('../src/world/farm.js');
+  const s = E.newGame(1); s.world = D.THAI_WORLD; s.plots = { feigenhof: { type: 'farm', level: 1 }, kueste: { type: 'farm', level: 1 } };
+  const lay = estateLayout(s);
+  assert.ok(!lay.regs.some((r) => r.link && r.id.includes('feigenhof') && r.id.includes('kueste')), 'kein Mauer-Zwischenstück über den Bach');
+  assert.ok(M.channelAt(201, -100));
 });

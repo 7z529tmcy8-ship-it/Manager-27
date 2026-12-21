@@ -11,6 +11,7 @@ import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
 import { buildRailStatic, buildRailDynamic } from './railyard.js';
+import { buildTruckStatic, buildTruckDynamic } from './truckyard.js';
 import { exoShape } from './exotics.js';
 import { buildGardenStatic, buildGardenDynamic } from './sammler.js';
 import { buildVZStatic, buildVZDynamic } from './vz.js';
@@ -22,7 +23,7 @@ import { thaiBuilding, thaiPlot, thaiFarmPlot } from './thaibase.js';
 import { cityPlot } from './plotcity.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
-import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY, VZSITE } from './map.js';
+import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY, VZSITE, roadAt, channelAt, PADS } from './map.js';
 import { FIELD_SLOTS, strainOf, ALL_RECTS, fieldRects, LAND, LAND_ORDER, GREENHOUSE, PLOTS, PLOT_TYPES, RES, RES_COLORS, PORT_LEVELS, BRAND_COLORS, portLevels, HAC, RAIL } from '../sim/data.js';
 
 const Y = 2.0;
@@ -93,6 +94,19 @@ export function estateLayout(s) {
   const regs = [{ ...LAND.hof.region, id: 'hof' }, ...(s.land ?? []).map((k) => ({ ...LAND[k].region, id: k }))];
   if (s.res?.owned) regs.push({ x0: RES.x0, z0: RES.z0, x1: RES.x1, z1: RES.z1, id: 'res' });
   for (const [id, o] of Object.entries(s.plots ?? {})) if (o) { const P = PLOTS[id]; regs.push({ x0: P.x - P.w / 2, z0: P.z - P.d / 2, x1: P.x + P.w / 2, z1: P.z + P.d / 2, id: `plot:${id}`, plot: id }); }
+  // Nahe beieinander liegende eigene Flächen (Lücke bis 10 m) mit einem Zwischenstück verbinden: eine gemeinsame
+  // Außenmauer statt zweier Mauern mit Gasse. Nicht über Straßen, Wasser, Bäche oder fremde Bauplätze hinweg.
+  const own = regs.slice(), blocked = (r) => {
+    for (let x = r.x0 + 0.5; x < r.x1; x += 1.5) for (let z = r.z0 + 0.5; z < r.z1; z += 1.5) if (roadAt(x, z) || waterAt(x, z) || channelAt(x, z, 0.5)) return true;
+    return Object.entries(PADS).some(([k, p]) => !own.some((o) => o.plot && k === `plot_${o.plot}`) && Math.min(p.x1, r.x1) - Math.max(p.x0, r.x0) > 0.3 && Math.min(p.z1, r.z1) - Math.max(p.z0, r.z0) > 0.3);
+  };
+  for (let i = 0; i < own.length; i++) for (let j = i + 1; j < own.length; j++) {
+    const a = own[i], b = own[j], ox0 = Math.max(a.x0, b.x0), ox1 = Math.min(a.x1, b.x1), oz0 = Math.max(a.z0, b.z0), oz1 = Math.min(a.z1, b.z1);
+    let c = null;
+    if (ox1 - ox0 > 6) { const g0 = Math.min(a.z1, b.z1), g1 = Math.max(a.z0, b.z0); if (g1 - g0 > 0.6 && g1 - g0 <= 10) c = { x0: ox0, x1: ox1, z0: g0, z1: g1 }; }
+    else if (oz1 - oz0 > 6) { const g0 = Math.min(a.x1, b.x1), g1 = Math.max(a.x0, b.x0); if (g1 - g0 > 0.6 && g1 - g0 <= 10) c = { x0: g0, x1: g1, z0: oz0, z1: oz1 }; }
+    if (c && !blocked(c)) regs.push({ ...c, id: `link:${a.id}:${b.id}`, link: true });
+  }
   const conn = new Set(['hof']); let grew = true;
   while (grew) { grew = false; for (const r of regs) if (!conn.has(r.id) && regs.some((o) => conn.has(o.id) && touches(r, o))) { conn.add(r.id); grew = true; } }
   return { regs, connected: conn };
@@ -605,6 +619,15 @@ export function createFarm(mats, root) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(PORT.x1 - PORT.x0, 1, PORT.z1 - PORT.z0), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set((PORT.x0 + PORT.x1) / 2, PORT.y + 0.4, (PORT.z0 + PORT.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
       portDyn = buildPortDynamic(L, mats); built.add(portDyn.group);
+    }
+    // Lkw-Terminal auf der Hafeninsel (nur Koh Sawan)
+    if (THEME === 'thai') {
+      const b = new VB(), L = s.port?.level ?? 0;
+      buildTruckStatic(b, L, BRAND_COLORS[s.brand?.col ?? 0]);
+      const g = pickGroup(b, { kind: 'port' });
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(PORT.x1 - PORT.x0, 4, PORT.z1 - PORT.z0), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((PORT.x0 + PORT.x1) / 2, PORT.y + 2, (PORT.z0 + PORT.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
+      portDyn = buildTruckDynamic(L, mats, portLevels(s)); built.add(portDyn.group);
     }
     // Hacienda del Sol auf dem Berg (Welt 8)
     if (MEX) {
@@ -1125,7 +1148,10 @@ export function createFarm(mats, root) {
       if ((u.fuhrpark ?? 0) >= 4) gates.push({ x: westX, z: -50, w: 2.8, side: 'w', posts: true });
       const isGate = (x, z, nx, nz) => gates.some((g) => (g.side === 'e' && nx === 1 || g.side === 'w' && nx === -1 ? Math.abs(x - g.x) < 0.5 && Math.abs(z - g.z) < g.w : (g.side === 's' && nz === 1 || g.side === 'n' && nz === -1) && Math.abs(z - g.z) < 0.5 && Math.abs(x - g.x) < g.w));
       const groundY = (x, z) => (inRegion(x, z, resReg, 0.5) && estate ? RES.y : Math.min(heightAt(x, z), inRegion(x, z, LAND.hof.region, 0.5) ? Y : 99));
+      const ranch = (R) => !!R.plot && s.plots?.[R.plot]?.type === 'ranch';
       regs.forEach((R0, ri) => {
+        // Zwischenstück zweier Flächen: gemeinsamer Innenhof mit Kiesboden
+        if (R0.link) for (let x = R0.x0 + 1; x < R0.x1; x += 2) for (let z = R0.z0 + 1; z < R0.z1; z += 2) b.boxM(x, groundY(x, z) + 0.01, z, 2.02, 0.06, 2.02, MEX ? 0x99978c : THAI ? 0xc9b896 : 0xb8a882);
         const edges = [[R0.x0, R0.z0, R0.x1, R0.z0, 0, -1], [R0.x0, R0.z1, R0.x1, R0.z1, 0, 1], [R0.x0, R0.z0, R0.x0, R0.z1, -1, 0], [R0.x1, R0.z0, R0.x1, R0.z1, 1, 0]];
         for (const [ax, az, bx, bz, nx, nz] of edges) {
           const len = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.round(len / 2));
@@ -1133,18 +1159,24 @@ export function createFarm(mats, root) {
             const t = (q + 0.5) / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
             if (regs.some((o, oi) => oi !== ri && inRegion(x + nx * 1.2, z + nz * 1.2, o))) continue;      // gemeinsame Kante: keine innere Mauer
             if (isGate(x, z, nx, nz)) continue;
-            const y = groundY(x - nx * 0.5, z - nz * 0.5), along = nz !== 0;
+            if (waterAt(x, z) || channelAt(x, z) || (roadAt(x + nx * 2.5, z + nz * 2.5) && roadAt(x - nx * 2.5, z - nz * 2.5))) continue;   // Straßen und Wasser bleiben frei
+            const y = groundY(x - nx * 0.5, z - nz * 0.5), along = nz !== 0, yl = Math.min(y, groundY(x + nx * 0.8, z + nz * 0.8)) - 0.15;   // Mauerfuß folgt dem Gelände
+            if (ranch(R0)) {   // Rinderfarm: Weidezaun aus Holz statt Mauer
+              if (q % 2 === 0) b.boxM(x, yl, z, 0.22, y - yl + 1.4, 0.22, 0x6a4a30);
+              for (const ry of [0.55, 1.05]) b.boxM(x, y + ry, z, along ? len / steps + 0.05 : 0.1, 0.12, along ? 0.1 : len / steps + 0.05, 0x8a6440);
+              continue;
+            }
             if (Lw === 0 && MEX) { b.boxM(x, y, z, along ? len / steps + 0.05 : 0.4, 0.9, along ? 0.4 : len / steps + 0.05, col); if (q % 2 === 0) b.boxM(x, y + 0.9, z, 0.08, 0.6, 0.08, 0x2a2a2a); b.boxM(x, y + 1.45, z, along ? len / steps : 0.06, 0.06, along ? 0.06 : len / steps, 0x2a2a2a); }
             else if (Lw === 0) { if (q % 2 === 0) b.boxM(x, y, z, 0.25, hh, 0.25, 0x7a5a3a); b.boxM(x, y + 1, z, along ? len / steps : 0.08, 0.08, along ? 0.08 : len / steps, 0x5a4a34); }
             else {
               const th = LS >= 12 ? 1.2 : 0.6;
-              b.boxM(x, y, z, along ? len / steps + 0.05 : th, hh, along ? th : len / steps + 0.05, col);
+              b.boxM(x, yl, z, along ? len / steps + 0.05 : th, hh + (y - yl), along ? th : len / steps + 0.05, col);
               if (estate) b.boxM(x, y + hh, z, along ? len / steps + 0.1 : th + 0.15, 0.2, along ? th + 0.15 : len / steps + 0.1, capC);
               if (THAI) { b.boxM(x, y + hh, z, along ? len / steps + 0.06 : th + 0.7, 0.22, along ? th + 0.7 : len / steps + 0.06, 0xa65e3c); b.boxM(x, y + hh + 0.22, z, along ? len / steps + 0.06 : 0.35, 0.18, along ? 0.35 : len / steps + 0.06, 0x8c4a30); if (q % 5 === 2) b.boxM(x, y + 0.3, z, along ? 0.5 : th + 0.12, hh - 0.6, along ? th + 0.12 : 0.5, 0x9a8f74); }   // Ziegelkappe statt Zinnen, Pfeilervorlagen
               if (MEX && LS >= 23 && q % 3 === 1) b.boxM(x, y + hh, z, along ? len / steps * 0.8 : th + 0.3, 0.5, along ? th + 0.3 : len / steps * 0.8, 0x4a9a3a);
               if (MEX && LS >= 21 && q % 9 === 0) b.boxM(x + nx * (th / 2 + 0.05), y + hh - 0.5, z + nz * (th / 2 + 0.05), along ? len / steps : 0.08, 0.12, along ? 0.08 : len / steps, 0xfff0b0, 'e');
               if (MEX) { if (q % 9 === 4) b.boxM(x + nx * (th / 2 + 0.02), y + 0.4, z + nz * (th / 2 + 0.02), along ? len / steps * 3 : 0.04, hh - 0.8, along ? 0.04 : len / steps * 3, [0xe3bd63, 0x58a99e, 0x6595b6, 0xc0392b][(q + ri) % 4]); if (LS >= 3) b.boxM(x, y + hh, z, along ? len / steps : 0.08, 0.35, along ? 0.08 : len / steps, 0x7a7e82, 'c'); }
-              else if (!THAI && LS >= 3 && q % 2 === 0) b.boxM(x, y + hh + (estate ? 0.2 : 0), z, along ? 0.9 : th + 0.1, 0.6, along ? th + 0.1 : 0.9, col);
+              else if (!THAI && LS >= 3) b.boxM(x, y + hh + (estate ? 0.2 : 0), z, along ? len / steps + 0.06 : th + 0.3, 0.22, along ? th + 0.3 : len / steps + 0.06, M.darker(col, 0.85));   // durchgehende Mauerkrone statt Zinnen
             }
           }
         }
@@ -1153,12 +1185,10 @@ export function createFarm(mats, root) {
           if (inside !== 1 && inside !== 3) continue;                                   // nur echte Außenecken
           if (regs.slice(0, ri).some((o) => [[R0.x0, R0.z0], [R0.x1, R0.z0], [R0.x0, R0.z1], [R0.x1, R0.z1]].length && Math.abs(o.x0 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z0 - z) < 0.1 || Math.abs(o.x0 - x) + Math.abs(o.z1 - z) < 0.1 || Math.abs(o.x1 - x) + Math.abs(o.z1 - z) < 0.1)) continue;   // Ecke schon gebaut
           const y = groundY(x, z);
+          // Eckpfeiler statt Ecktürmen: kräftiger Pfeiler mit Abdeckung in der Art der Mauer (alle Welten)
+          if (ranch(R0)) { b.boxM(x, y, z, 0.35, 1.6, 0.35, 0x6a4a30); continue; }
           if (THAI) { b.boxM(x, y, z, 1.5, hh + 0.9, 1.5, 0x9a8f74); b.boxM(x, y + hh + 0.9, z, 2.2, 0.25, 2.2, 0xa65e3c); b.boxM(x, y + hh + 1.15, z, 1.4, 0.3, 1.4, 0xa65e3c); b.boxM(x, y + hh + 1.45, z, 0.6, 0.35, 0.6, 0x8c4a30); continue; }
-          if (MEX) { b.boxM(x, y, z, 1.2, hh + 1, 1.2, col); b.boxM(x, y + hh + 1, z, 1.4, 0.2, 1.4, LS >= 25 ? 0xc8a040 : 0x99978c); if (LS >= 22) { b.boxM(x, y + hh + 1.2, z, 0.3, 2.5, 0.3, 0x2a2a2a); b.boxM(x, y + hh + 3.7, z, 0.7, 0.5, 0.7, 0xfff0b0, 'e'); } b.boxM(x, y + hh + 1.2, z, 0.4, 0.4, 0.4, 0xfff0b0, 'e'); if (LS >= 6) { b.boxM(x + 0.5, y + hh + 0.4, z + 0.5, 0.3, 0.3, 0.6, 0x2a2a2a); b.boxM(x + 0.5, y + hh + 0.5, z + 0.82, 0.1, 0.1, 0.04, 0xff3a3a, 'e'); } continue; }
-          if (LS >= 9) { b.boxM(x, y, z, 3.4, 8, 3.4, col); for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3], [0, -1.3], [0, 1.3], [-1.3, 0], [1.3, 0]]) b.boxM(x + dx, y + 8, z + dz, 0.7, 0.8, 0.7, col); b.boxM(x, y + 5.5, z + 1.75, 0.6, 1, 0.1, 0x2a2420); }
-          else { for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(x + dx, y, z + dz, 0.3, 7, 0.3, 0x7a5a3a);
-          b.boxM(x, y + 7, z, 3, 0.3, 3, 0x8a6440); b.boxM(x, y + 7.3, z, 3, 1, 0.2, 0x8a6440); b.boxM(x, y + 8.6, z, 3.4, 0.3, 3.4, 0x7a5a3a); }
-          b.boxM(x, y + 8.2, z + 1.5, 0.3, 0.3, 0.3, 0xfff0b0, 'e');
+          b.boxM(x, y, z, 1.3, hh + 0.8, 1.3, col); b.boxM(x, y + hh + 0.8, z, 1.6, 0.25, 1.6, MEX ? (LS >= 25 ? 0xc8a040 : 0x99978c) : capC);
         }
       });
       // Torpfeiler mit Laternen

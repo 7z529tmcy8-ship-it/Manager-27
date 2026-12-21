@@ -567,9 +567,21 @@ export const RAIL_LEVELS = [
   { name: 'Elektrifizierung', cost: 750e6, cap: 30000, price: 2.5, every: 1, ships: 2, text: 'Oberleitung über beiden Gleisen und E-Loks. Zwei Züge am Tag.' },
   { name: 'Zentralbahnhof San Delgado', cost: 1.2e9, cap: 40000, price: 2.8, every: 1, ships: 2, text: 'Eine große Bahnhofshalle mit Uhrturm und deinem Logo, extralange Züge mit zwölf Wagen.' },
 ];
+// ---------- Lkw-Terminal (nur Koh Sawan): auf der Hafeninsel, Lkw fahren über die Festlandbrücke im Osten ----------
+export const TRUCK_WORLD = 8;
+export const TRUCK_LEVELS = [
+  { name: 'Betriebshof', cost: 50e6, cap: 4000, price: 1.65, every: 4, ships: 2, text: 'Ein Schotterhof mit Büro unter Ziegeldach, eine Holzrampe und zwei Lkw. Alle 4 Tage fährt eine kleine Kolonne aufs Festland.' },
+  { name: 'Laderampe & Lagerhalle', cost: 110e6, cap: 6500, price: 1.75, every: 3, ships: 3, text: 'Eine niedrige Lagerhalle mit vier Rampen unter weitem Vordach, Asphalt im Hof. Alle 3 Tage.' },
+  { name: 'Speditionshof', cost: 220e6, cap: 10000, price: 1.9, every: 3, ships: 3, text: 'Markierte Lkw-Stellplätze, eine zweite Halle und Gabelstapler zwischen den Rampen.' },
+  { name: 'Umschlaghalle', cost: 400e6, cap: 15000, price: 2.05, every: 2, ships: 4, text: 'Die große Halle wächst auf acht Rampen, davor stehen Container. Alle 2 Tage eine volle Kolonne.' },
+  { name: 'Containerplatz', cost: 700e6, cap: 21000, price: 2.2, every: 2, ships: 4, text: 'Ein Containerplatz mit Greifstaplern und eine Wendeschleife für Sattelzüge.' },
+  { name: 'Logistikzentrum', cost: 1.15e9, cap: 28000, price: 2.4, every: 1, ships: 5, text: 'Eine zweite große Halle mit durchgehendem Vordach und eine Lkw-Waschanlage. Jeden Tag fährt eine Kolonne.' },
+  { name: 'Großterminal', cost: 1.9e9, cap: 37000, price: 2.6, every: 1, ships: 6, text: 'Torhaus mit Waage, Parkreihen für Sattelzüge und Containerfahrzeuge, zwei Ausfahrtsspuren.' },
+  { name: 'Logistikterminal Koh Sawan', cost: 3e9, cap: 48000, price: 2.9, every: 1, ships: 8, text: 'Die ganze Insel ist Terminal: weiße Hallen mit gestuften Dächern, Gärten, ein Lotusbecken am Torhaus und lange Sattelzug-Kolonnen.' },
+];
 /** Hafen-Stufen der aktuellen Welt (Frachthafen im Atoll, Flusshafen im Amazonas, Güterbahnhof in San Delgado) */
-export const portLevels = (s) => ((s?.world ?? 0) === RAIL_WORLD ? RAIL_LEVELS : (s?.world ?? 0) === RIVER_WORLD ? RIVER_LEVELS : PORT_LEVELS);
-export const portName = (s) => ((s?.world ?? 0) === RAIL_WORLD ? 'Güterbahnhof' : (s?.world ?? 0) === RIVER_WORLD ? 'Flusshafen' : 'Frachthafen');
+export const portLevels = (s) => ((s?.world ?? 0) === TRUCK_WORLD ? TRUCK_LEVELS : (s?.world ?? 0) === RAIL_WORLD ? RAIL_LEVELS : (s?.world ?? 0) === RIVER_WORLD ? RIVER_LEVELS : PORT_LEVELS);
+export const portName = (s) => ((s?.world ?? 0) === TRUCK_WORLD ? 'Lkw-Terminal' : (s?.world ?? 0) === RAIL_WORLD ? 'Güterbahnhof' : (s?.world ?? 0) === RIVER_WORLD ? 'Flusshafen' : 'Frachthafen');
 export const FLEET_LEVELS = [
   { name: 'Umgebautes Fischerboot', cost: 250000, cap: 60, price: 1.3, risk: 0.1, boats: 1, text: 'Ein alter Kutter mit doppeltem Boden. Langsam, aber unauffällig.' },
   { name: 'Zwei Schnellboote', cost: 900000, cap: 150, price: 1.4, risk: 0.08, boats: 2, text: 'Zwei flache Motorboote, die nachts ohne Licht fahren.' },
