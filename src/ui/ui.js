@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, TRUCK_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost , localOf } from '../sim/data.js';
+import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, TRUCK_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost , localOf, TERRA_WORLD, GP, GP_ORDER, GP_COLORS, gpLevel } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -260,6 +260,7 @@ export function createUI(api) {
     else if (a === 'garden') r = E.buildGarden(s);
     else if (a === 'vz') r = E.buildVZ(s);
     else if (a === 'hacbuild') r = E.buildHacienda(s);
+    else if (a === 'gpbuild') r = E.buildGP(s, arg);
     else if (a === 'hacpart') r = E.buildHacPart(s, arg);
     else if (a === 'recipe') r = LAB.buyRecipe(s, arg);
     else if (a === 'brand') r = E.buyBrand(s);
@@ -289,6 +290,7 @@ export function createUI(api) {
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
     if (r?.ok && (a === 'hacbuild' || a === 'hacpart')) api.showBuild('hacienda');
+    if (r?.ok && a === 'gpbuild') api.showBuild('gp:' + arg);
     if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'vz') api.showBuild('vz'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
@@ -735,7 +737,8 @@ export function createUI(api) {
     const R = s.res;
     const CB = s.club;
     const city = (s.world ?? 0) === MEX_WORLD;
-    body.innerHTML = prefix + `${city ? '' : `<div class="sec">Nachtclub</div>
+    const terra = (s.world ?? 0) === TERRA_WORLD;
+    body.innerHTML = prefix + `${terra ? `<div class="sec">Großprojekte</div>${GP_ORDER.map((id) => { const P = GP[id], L = gpLevel(s, id); return `<div class="item" data-gpopen="${id}"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${P.name}${L ? ` · ${P.levels[L - 1].name} ${dots(L, P.levels.length)}` : ''}</div><div class="s">${L ? `Stufe ${L} von ${P.levels.length}` : `ab ${dh(P.levels[0].cost)} – ${P.short}`}</div></div><span class="small muted">›</span></div>`; }).join('')}` : ''}${city ? '' : `<div class="sec">Nachtclub</div>
       <div class="item" data-clubopen="1"><div class="ic">${icon('cafe', 26)}</div><div class="grow"><div class="t">${CB?.owned ? esc(CB.name) : `Grundstück in ${localOf(s).village}`}</div><div class="s">${CB?.owned ? `${CLUB_LEVELS[CB.level - 1].name} · ${dh(E.clubIncome(s))} pro Nacht` : `ab ${dh(CLUB_LEVELS[0].cost)} – Neon, DJ, VIP-Lounge, Dachterrasse`}</div></div><span class="small muted">›</span></div>`}
       ${(s.world ?? 0) === CANOPY_WORLD ? `<div class="sec">Baumhausimperium</div><div class="item" data-canopyopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.canopy?.level ?? 0) ? `${CANOPY_LEVELS[s.canopy.level - 1].name} ${dots(s.canopy.level, CANOPY_LEVELS.length)}` : 'Riesenbäume am Wasserfall'}</div><div class="s">${(s.canopy?.level ?? 0) ? `Stufe ${s.canopy.level} von ${CANOPY_LEVELS.length} · Prestige ${Math.round(prestige(s))}` : `ab ${dh(CANOPY_LEVELS[0].cost)} – Luxus in den Baumkronen unter dem Tafelberg`}</div></div><span class="small muted">›</span></div>` : ''}
       ${city ? `<div class="sec">Hacienda del Sol</div><div class="item" data-hacopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.hacienda?.level ?? 0) ? `${HAC_LEVELS[s.hacienda.level - 1].name} ${dots(s.hacienda.level, HAC_LEVELS.length)}` : 'Berggrundstück über der Stadt'}</div><div class="s">${(s.hacienda?.level ?? 0) ? `${(s.hacienda.parts ?? []).length} von ${Object.keys(HAC_PARTS).length} Bauteilen · Prestige ${Math.round(hacPrestige(s))}` : `ab ${dh(HAC_LEVELS[0].cost)} – Landhaus bis Imperio del Sol, Pools, Pferde, Sport`}</div></div><span class="small muted">›</span></div>` : ''}
@@ -756,6 +759,7 @@ export function createUI(api) {
     body.querySelector('[data-resopen]')?.addEventListener('click', () => api.select({ kind: 'res' }, true));
     body.querySelector('[data-canopyopen]')?.addEventListener('click', () => api.select({ kind: 'canopy' }, true));
     body.querySelector('[data-hacopen]')?.addEventListener('click', () => api.select({ kind: 'hacienda' }, true));
+    body.querySelectorAll('[data-gpopen]').forEach((e) => e.addEventListener('click', () => api.select({ kind: 'gp', id: e.dataset.gpopen }, true)));
     body.querySelector('[data-look]')?.addEventListener('click', () => api.select({ kind: 'building', id: 'haus' }, true));
   }
   function propRow(s, p) {
@@ -858,6 +862,18 @@ export function createUI(api) {
       h += `<div class="sec">Alle Stufen</div><div class="list">${HAC_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· Prestige +${l.p}</span></div><div class="s">${l.text}</div></div>${i < L ? '<span class="small good">da</span>' : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>`;
       body.innerHTML = h;
       body.querySelectorAll('[data-haccol]').forEach((b) => b.addEventListener('click', () => { const [k, i] = b.dataset.haccol.split(':'); E.setHacColor(s, k, +i); api.changed(); render(); }));
+    } else if (d.kind === 'gp') {
+      const P = GP[d.id], L = gpLevel(s, d.id), cur = P.levels[L - 1], next = P.levels[L];
+      setHead(P.name, 'hotel');
+      let h = `<div class="cp-head"><div><span>Ausbau</span><b>${L} / ${P.levels.length}</b></div><div><span>Prestige</span><b>+${P.levels.slice(0, L).reduce((a, l) => a + l.p, 0)}</b></div></div>`;
+      h += `<p class="muted" style="margin:10px 0">${P.text}</p>`;
+      if (cur) h += `<div class="impact"><div class="full"><span>Jetzt</span><b>${cur.name}</b></div></div>`;
+      if (next) h += `<div class="cp-next"><small>Nächste Stufe</small><b>${L + 1}. ${next.name}</b><span>${next.text}</span><button class="btn wide" data-act="gpbuild" data-arg="${d.id}" data-cost="${next.cost}">${L ? 'Ausbauen' : 'Bauen'} für ${dh(next.cost)}</button></div>`;
+      else h += `<p class="small good">${P.levels[P.levels.length - 1].name} – höchste Stufe erreicht.</p>`;
+      if (d.id === 'luxusinsel' && L) h += `<div class="sec">Farben</div>` + Object.entries({ fassade: 'Fassade', dach: 'Dächer & Kuppel', pool: 'Poolwasser' }).map(([k, l]) => `<div class="small muted" style="margin:6px 0 4px">${l}</div><div class="swatches">${GP_COLORS[k].map(([n, c], i) => `<button class="sw-c ${(s.gpCol?.[k] ?? 0) === i ? 'on' : ''}" data-gpcol="${k}:${i}" title="${n}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('')}</div>`).join('');
+      h += `<div class="sec">Alle Stufen</div><div class="list">${P.levels.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· Prestige +${l.p}</span></div><div class="s">${l.text}</div></div>${i < L ? '<span class="small good">da</span>' : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>`;
+      body.innerHTML = h;
+      body.querySelectorAll('[data-gpcol]').forEach((b) => b.addEventListener('click', () => { const [k, i] = b.dataset.gpcol.split(':'); E.setGPColor(s, k, +i); api.changed(); render(); }));
     } else if (d.kind === 'canopy') {
       const L = s.canopy?.level ?? 0, cur = CANOPY_LEVELS[L - 1], next = CANOPY_LEVELS[L];
       setHead('Baumhausimperium', 'hotel');

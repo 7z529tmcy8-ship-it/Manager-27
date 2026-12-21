@@ -12,7 +12,7 @@ export function speedboat(b, col = 0x2a5fc0) {
   b.box(0, 3.4, -9, 2.4, 2, 2.4, 0x2a2a2a);
 }
 /** Yacht: len in Voxeln (64 = 16 m, 160 = 40 m), Nase nach +z */
-function yacht(b, len = 64, heli = false, accent = 0x1d2433) {
+export function yacht(b, len = 64, heli = false, accent = 0x1d2433) {
   const w = len * 0.2, hl = len / 2;
   const seg = (hl * 0.79) / 6;
   for (let k = 0; k < 6; k++) { const t = (k + 0.5) / 6; b.box(0, 0.4 * k, hl * 0.21 + (k + 0.5) * seg, w * (1 - t * t * 0.8), 6 - 0.4 * k, seg + 0.4, WHITE); }

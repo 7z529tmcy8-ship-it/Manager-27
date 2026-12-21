@@ -3,7 +3,7 @@
 import * as M from './models.js';
 import { terraLines, terraWater, terraWaterY, terraDeckY, terraRailAt, terraRoadAt, terraRegion, terraSite, terraIslandD, shoreDistP, TERRA_OFF, RAIL_W } from './terra.js';
 import { inFarm, inParcel, inPad, nearPlotRoad, roadAt, rnd, fbm } from './map.js';
-import { FARM10 } from './terraplan.js';
+import { FARM10, GP_ZONES } from './terraplan.js';
 
 const walk = (p, step, fn) => {   // entlang eines Linienzugs, fn(x, z, yaw, s, nx, nz)
   let s0 = 0;
@@ -134,6 +134,7 @@ export function terraVegetation({ chunkOf, smallOf, free, tileTop, houses }) {
     const site = terraSite(jx, jz, 3), y = tileTop(jx, jz), r = rnd(jx * 1.3, jz * 0.7), rot = rnd(jz, jx) * 6.28, b = chunkOf(jx, jz);
     const sd = shoreDistP(qx, qz), isl = terraIslandD(jx, jz) < 0;
     if (inF) { if (r < 0.04) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.bush(s, r * 77); } continue; }
+    if (GP_ZONES.some(([a, b0, c, d]) => qx > a && qx < c && qz > b0 && qz < d)) continue;   // Großprojekte pflanzen selbst
     if (site && site !== 'safari' && site !== 'staudamm' && site !== 'luxusinsel') { if (r < 0.03) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); } continue; }
     if (isl) {
       if (y > 9) { if (r < 0.06) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } continue; }

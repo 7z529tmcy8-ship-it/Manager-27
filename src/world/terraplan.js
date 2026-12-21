@@ -253,3 +253,18 @@ export function planCheck() {
   for (let i = 0; i < pl.length; i++) { if (pl[i][1][3] > FR[1] - 8) conflicts.push(`Grundstück ${pl[i][0]} zu nah an der Farm`); for (let j = i + 1; j < pl.length; j++) if (near(pl[i][1], pl[j][1], 4)) conflicts.push(`Grundstücke ${pl[i][0]} × ${pl[j][0]}`); }
   return { cross, conflicts };
 }
+// ---------- Großprojekte (Phase 3): Fokus für die Kamera, eingeebnete Bauflächen, vegetationsfreie Zonen ----------
+export const GP_SITES = {
+  luxusinsel: { focus: [30, 455] },
+};
+/** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
+export const GP_FLATS = [
+  { k: 'palast', r: [-14, 420, 66, 504], y: 4 },
+];
+/** In diesen Flächen wächst kein Zufallswald (die Anlagen pflanzen ihre eigenen Gärten) */
+export const GP_ZONES = [
+  [-20, 392, 120, 520],      // Palast, Ehrenhof, Parterre, Pools, Orangerie
+  [-110, 430, -40, 515],     // Gästevillen am Weststrand
+  [-110, 505, 120, 552],     // Golfplatz
+  [120, 410, 200, 500],      // Yachthafen, Helipad, Autogalerie
+];

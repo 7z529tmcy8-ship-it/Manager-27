@@ -1,7 +1,7 @@
 // Welt 10 „Terra Grande“ – Gelände, Wasser und Bodenfarben aus dem Masterplan (terraplan.js).
 // Spielkoordinaten = Plankoordinaten + TERRA_OFF (so bleibt die Farm an ihrer gewohnten Stelle).
 // Höhen werden je 2-m-Kachel einmal berechnet und zwischengespeichert.
-import { REGIONS, RIVERS, LAKES, ISLANDS, LAKE_ISLANDS, COAST, SITES, ROADS_T, RAIL_LOOP, LANDMARKS, STATIONS, FARM10 } from './terraplan.js';
+import { REGIONS, RIVERS, LAKES, ISLANDS, LAKE_ISLANDS, COAST, SITES, ROADS_T, RAIL_LOOP, LANDMARKS, STATIONS, FARM10, GP_FLATS } from './terraplan.js';
 
 export const TERRA_OFF = { x: 52, z: 200 };
 export const SEA_Y = 0.15;
@@ -49,9 +49,10 @@ function data() {
   const rail = prep(RAIL_LOOP);
   const flat = [];
   for (const k of ['flughafen', 'solar', 'freizeitpark', 'industrie', 'winterdorf', 'baumhaus', 'tempel', 'jade']) flat.push({ k, r: SITES[k].r });
+  for (const f of GP_FLATS) flat.push({ ...f });
   D = { riv, roads, rail, flat, regions: REGIONS.map(prepPoly), islands: ISLANDS.map(prepPoly), lakes: LAKES.map(prepPoly), lakeIsl: LAKE_ISLANDS.map(prepPoly), cache: new Float32Array(560 * 560).fill(NaN), wcache: new Int8Array(560 * 560).fill(-1) };
   // Höhe der eingeebneten Flächen: natürliche Höhe in der Mitte
-  for (const f of flat) { const [x0, z0, x1, z1] = f.r; f.y = Math.max(1.5, Math.round(Math.min(...[[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([a, b]) => natural(x0 + (x1 - x0) * a, z0 + (z1 - z0) * b))) * 2) / 2); }
+  for (const f of flat) { if (f.y != null) continue; const [x0, z0, x1, z1] = f.r; f.y = Math.max(1.5, Math.round(Math.min(...[[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([a, b]) => natural(x0 + (x1 - x0) * a, z0 + (z1 - z0) * b))) * 2) / 2); }
   // Höhenprofile: Bahn zuerst (max. 3 % Steigung), dann Straßen mit Brückenrampen über die Gleise und Bahnübergängen
   profile(rail, (x, z) => Math.max(1.2, lineY(x, z)), 14, 0.06, false);
   for (let i = 0; i < rail.prof.length; i++) { const q = pointAt(rail, i * STEP); const w = waterPRaw(q.x, q.z); if (w) rail.prof[i] = Math.max(rail.prof[i], waterYP(q.x, q.z) + 2.5); }

@@ -492,7 +492,7 @@ export const hacPrestige = (s) => { const h = s.hacienda; if (!h?.level) return 
 /** Prestige der Residenz */
 export function prestige(s) {
   const r = s.res, c = s.club;
-  const club = hacPrestige(s) + (c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0) + MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.p, 0) + CANOPY_LEVELS.slice(0, s.canopy?.level ?? 0).reduce((a, l) => a + l.p, 0) + (s.canopy?.garden ? GARDEN.p + Object.keys(s.collection ?? {}).length * GARDEN.pEach : 0);
+  const club = hacPrestige(s) + gpPrestige(s) + (c?.owned ? CLUB_LEVELS.slice(0, c.level).reduce((a, l) => a + l.p, 0) + (c.pool ? 4 : 0) : 0) + MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.p, 0) + CANOPY_LEVELS.slice(0, s.canopy?.level ?? 0).reduce((a, l) => a + l.p, 0) + (s.canopy?.garden ? GARDEN.p + Object.keys(s.collection ?? {}).length * GARDEN.pEach : 0);
   if (!r?.owned) return club;
   return club + r.parts.reduce((a, id) => a + (RES_PARTS[id]?.p ?? 0), 0) + r.cars.reduce((a, c2) => a + (RES_CARS[c2.type]?.p ?? 0), 0);
 }
@@ -738,3 +738,64 @@ export const CUSTOM = [];
 export const allStrains = () => [...STRAINS, ...CUSTOM];
 export const strainOf = (id) => STRAINS.find((x) => x.id === id) ?? CUSTOM.find((x) => x.id === id) ?? STRAINS[0];
 export function setCustom(list) { CUSTOM.length = 0; for (const c of list ?? []) CUSTOM.push(c); }
+// ---------- Terra Grande (Welt 10): Großprojekte – jede Stufe ergänzt neue Gebäudeflügel und Anlagen ----------
+export const GP_ORDER = ['luxusinsel', 'safari', 'freizeitpark', 'staudamm', 'winterresort', 'baumhaus', 'jade'];
+export const GP = {
+  luxusinsel: { name: 'Private Luxusinsel', short: 'Palast, Pools, Gärten, Yachthafen', text: 'Die größte Privatinsel vor der Küste: ein monumentaler Palast mit Ehrenhof, Poollandschaft, Gärten, Gästevillen und eigenem Yachthafen.', levels: [
+    { name: 'Inselvilla', cost: 1.5e9, p: 40, text: 'Eine weiße Villa mit Säulenportikus, Terrasse und Steg zur Fähre.' },
+    { name: 'Palazzo', cost: 3e9, p: 60, text: 'Der Mittelbau wächst zum Palast mit Kuppel; davor ein formaler Garten mit Brunnen.' },
+    { name: 'Palast mit Seitenflügeln', cost: 5e9, p: 80, text: 'Zwei lange Flügel bilden den Ehrenhof; hinter dem Palast die erste Poolterrasse.' },
+    { name: 'Poollandschaft & Gästevillen', cost: 8e9, p: 110, text: 'Pools in mehreren Ebenen mit Wasserfall und Poolhaus, dazu vier Gästevillen am Strand.' },
+    { name: 'Yachthafen & Golfplatz', cost: 12e9, p: 150, text: 'Mole, Liegeplätze mit Yachten, Hafenmeisterei und ein Golfplatz mit Clubhaus.' },
+    { name: 'Inselresidenz', cost: 20e9, p: 220, text: 'Eckpavillons, Orangerie, Helikopterlandeplatz, Autogalerie und Sammlergarten – die Insel ist vollendet.' },
+  ] },
+  safari: { name: 'Safari-Reservat', short: 'Savanne, Wasserstellen, Lodges', text: 'Weite Savanne im Westen mit Wasserstellen, Tierherden, Safari-Fahrzeugen und Lodges unter Strohdächern.', levels: [
+    { name: 'Wildhüter-Camp', cost: 0.6e9, p: 20, text: 'Ein Camp mit Zelten, Feuerstelle und Wasserloch, Zebras und Antilopen ziehen vorbei.' },
+    { name: 'Erste Lodge', cost: 1.2e9, p: 30, text: 'Ein Haupthaus mit Strohdach und Aussichtsdeck über der Wasserstelle.' },
+    { name: 'Lodge-Dorf', cost: 2.5e9, p: 45, text: 'Rundhütten auf Stelzen, verbunden mit Holzstegen, dazu Elefanten und Giraffen.' },
+    { name: 'Großes Wasserloch', cost: 4e9, p: 65, text: 'Ein zweiter See mit Schilf, Flusspferden, einer Beobachtungshütte und Safari-Fahrzeugen.' },
+    { name: 'Savannen-Resort', cost: 7e9, p: 95, text: 'Infinity-Pool am Abhang, Restaurant-Pavillon, Löwenfelsen und Ballonstartplatz.' },
+  ] },
+  freizeitpark: { name: 'Freizeitpark', short: 'Riesenrad, Achterbahn, Themenwelten', text: 'Ein Freizeitpark mit belebten Plätzen, Themenbereichen und Fahrgeschäften in allen Größen.', levels: [
+    { name: 'Rummelplatz', cost: 0.5e9, p: 18, text: 'Eingangstor, Karussell, Buden und ein kleiner Platz mit Brunnen.' },
+    { name: 'Riesenrad', cost: 1e9, p: 28, text: 'Ein großes Riesenrad am See mit Gondeln, die sich wirklich drehen.' },
+    { name: 'Westernstadt', cost: 2e9, p: 40, text: 'Ein Themenbereich mit Holzfassaden, Wasserturm und Wildwasserbahn.' },
+    { name: 'Achterbahn', cost: 3.5e9, p: 60, text: 'Eine große Holzachterbahn mit Looping-freien Hügeln und fahrendem Zug.' },
+    { name: 'Abenteuerpark', cost: 6e9, p: 85, text: 'Tempel-Themenbereich, Freifallturm, Bootsfahrt und ein großer Festplatz.' },
+  ] },
+  staudamm: { name: 'Staudamm & Bergsee', short: 'Bogenmauer, Kraftwerk, Wasserfall', text: 'Eine gewaltige Bogenstaumauer im Bergtal, dahinter der Bergsee, davor Kraftwerk und Wasserfall.', levels: [
+    { name: 'Wehr', cost: 0.8e9, p: 22, text: 'Ein niedriges Steinwehr mit Überlauf und Wärterhaus.' },
+    { name: 'Staumauer', cost: 1.8e9, p: 35, text: 'Die Mauer wächst in die Höhe; Stützpfeiler und Krone mit Straße.' },
+    { name: 'Kraftwerk', cost: 3.2e9, p: 50, text: 'Maschinenhaus am Fuß der Mauer mit Druckrohren und Umspannwerk.' },
+    { name: 'Hochwasserentlastung', cost: 5e9, p: 70, text: 'Breiter Überlauf, Tosbecken und tosender Wasserfall ins Tal.' },
+    { name: 'Talsperre Terra Grande', cost: 8e9, p: 100, text: 'Volle Höhe, Kronenhaus, Aussichtsplattform und Schiffsanleger am Bergsee.' },
+  ] },
+  winterresort: { name: 'Winterresort', short: 'Chalets, Pisten, Seilbahn', text: 'Ein Bergdorf mit Holzchalets und verschneiten Dächern, Pisten und einer Seilbahn bis zum Gipfel.', levels: [
+    { name: 'Berghütte', cost: 0.7e9, p: 20, text: 'Eine Holzhütte mit Schlepplift und erster Piste.' },
+    { name: 'Chaletdorf', cost: 1.5e9, p: 32, text: 'Chalets um einen Dorfplatz mit Brunnen und Kirchlein.' },
+    { name: 'Seilbahn', cost: 3e9, p: 50, text: 'Talstation, Stützen und Bergstation mit fahrenden Gondeln.' },
+    { name: 'Grandhotel', cost: 5e9, p: 72, text: 'Ein großes Berghotel mit Holzbalkonen und Panoramaterrasse.' },
+    { name: 'Alpenresort', cost: 8e9, p: 100, text: 'Gipfelrestaurant, Sessellift, Eislaufplatz und beleuchtete Pisten.' },
+  ] },
+  baumhaus: { name: 'Baumhausimperium', short: 'Plattformen und Brücken in den Baumkronen', text: 'Riesenbäume am Amazonas mit Plattformen, Hängebrücken und Häusern hoch in den Kronen.', levels: [
+    { name: 'Baumplattform', cost: 0.6e9, p: 20, text: 'Eine Plattform in einem Riesenbaum mit Leiter und Strohdach.' },
+    { name: 'Hängebrücken', cost: 1.3e9, p: 32, text: 'Drei Bäume, verbunden durch Hängebrücken, mit Baumhäusern.' },
+    { name: 'Kronendorf', cost: 2.6e9, p: 48, text: 'Ein Dorf auf mehreren Ebenen mit Treppen um die Stämme.' },
+    { name: 'Flusssteg', cost: 4e9, p: 66, text: 'Ein Bootssteg am Amazonas und ein Aufzug in die Kronen.' },
+    { name: 'Kronenpalast', cost: 7e9, p: 95, text: 'Ein großes Haupthaus im höchsten Baum mit Aussichtsdeck über dem Regenwald.' },
+  ] },
+  jade: { name: 'Jade Palace', short: 'Thai-Palast in der Lagune', text: 'Ein thailändischer Palast auf der Jade-Insel mitten in der Lagune, mit gestaffelten Dächern, Pavillons und tropischen Gärten.', levels: [
+    { name: 'Sala am Wasser', cost: 0.8e9, p: 22, text: 'Ein offener Pavillon auf Stelzen mit Steg.' },
+    { name: 'Palasthalle', cost: 1.8e9, p: 36, text: 'Eine Halle mit drei gestaffelten Dächern und Giebelzierden.' },
+    { name: 'Hofgalerien', cost: 3.2e9, p: 52, text: 'Galerien schließen den Hof; Lotosbecken und Tempelbäume.' },
+    { name: 'Chedi & Gärten', cost: 5e9, p: 74, text: 'Eine goldene Chedi, Seitenpavillons und tropische Gärten am Ufer.' },
+    { name: 'Jade Palace', cost: 8e9, p: 105, text: 'Thronhalle, Bootshaus mit Barke und Laternen über der Lagune.' },
+  ] },
+};
+export const GP_COLORS = {
+  fassade: [['Sandstein', 0xe3cfa6], ['Weiß', 0xf2ece0], ['Rosé', 0xe8c4b4], ['Ocker', 0xdcb27a]],
+  dach: [['Terrakotta', 0xb8553a], ['Schiefer', 0x4a5260], ['Kupfergrün', 0x5f9a86], ['Gold', 0xc9a040]],
+  pool: [['Türkis', 0x43b9bd], ['Blau', 0x2f7fc8], ['Lagune', 0x7fd8e0]],
+};
+export const gpLevel = (s, id) => s?.gp?.[id] ?? 0;
+export const gpPrestige = (s) => GP_ORDER.reduce((a, id) => a + GP[id].levels.slice(0, gpLevel(s, id)).reduce((b, l) => b + l.p, 0), 0);
