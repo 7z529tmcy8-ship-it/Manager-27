@@ -10,6 +10,7 @@ import { TILE, N, HALF, CX, CZ, heightAt, waterAt, groundColor, roadAt, riverX, 
 import { buildKarstGroup } from './karst.js';
 import { terraWaterY, terraDepth, terraRegion, terraSite, terraDeckY, terraIslandD } from './terra.js';
 import { buildTerraInfra, terraVegetation } from './terrainfra.js';
+import { buildTerraCity, TERRA_PROPS } from './terracity.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const rectD2 = (x, z, [x0, z0, x1, z1]) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -227,7 +228,7 @@ export function buildWorld(mats, scene) {
 
   // Kaufbare Immobilien zuerst (feste Plätze)
   // Terra Grande: die Immobilien stehen in der Hauptstadt (Plan-Koordinaten + Versatz)
-  const PROP_T = { dorfhaus: [72, 360], marktstand: [52, 352], werkstatt_dorf: [2, 432], olivenhain: [-160, 312], fischerboot: [112, 520], cafe: [152, 485], gaestehaus: [-68, 490] };
+  const PROP_T = TERRA_PROPS;
   function propGroup(id, x, z, draw, signDx = 4, signDz = 4) {
     const T = TERRA && PROP_T[id]; if (T) { setShift(T[0] - x, T[1] - z); }
     const b = new VB(); const y = tileTop(T ? T[0] : x, T ? T[1] : z);
@@ -379,6 +380,7 @@ export function buildWorld(mats, scene) {
       else if (q > 0.93) b.boxM(x - s * 0.6, SEA - 0.05, z, 2.4, 0.3, 1.6, C.coastSand);
     }
   }
+  if (TERRA) console.info(`Hauptstadt: ${buildTerraCity({ chunkOf, smallOf, mark, tileTop })} Bauten`);
   if (TERRA) trees += terraVegetation({ chunkOf, smallOf, free, tileTop, houses });
   if (TERRA) buildTerraInfra({ chunkOf, smallOf, mark, tileTop, pickables });
   if (!MEX && !TERRA) for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {

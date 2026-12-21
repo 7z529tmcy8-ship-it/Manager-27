@@ -71,6 +71,7 @@ export function buildTerraInfra({ chunkOf, smallOf, mark, tileTop }) {
       if (earlier.some((o) => o.p.some((pt, i) => i < o.p.length - 1 && segD(x, z, pt, o.p[i + 1]) < o.w / 2 - 0.3))) return;   // Einmündung: die andere Fahrbahn liegt schon da
       const y = r.yAt(s), br = isBridge(x, z, y), b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
       b.box(0, br ? -0.25 : -0.7, 0, r.w, br ? 0.29 : 0.74, 2.06, col);           // Fahrbahn (füllt bis zum Gelände)
+      if (r.t === 'city') for (const sx of [-(r.w / 2 - 0.75), r.w / 2 - 0.75]) b.box(sx, 0.04, 0, 1.5, 0.12, 2.06, 0xb8b4aa);   // Gehwege
       if (hw) { if (Math.floor(s / 4) % 2 === 0) b.box(0, 0.04, 0, 0.22, 0.02, 2.06, LINE); for (const sx of [-(r.w / 2 - 0.5), r.w / 2 - 0.5]) b.box(sx, 0.04, 0, 0.16, 0.02, 2.06, LINE); }
       if (!br) return;
       b.box(0, -1.15, 0, r.w + 1, 0.9, 2.06, CONC);                                  // Brückenträger
@@ -87,7 +88,7 @@ export function buildTerraInfra({ chunkOf, smallOf, mark, tileTop }) {
   }
   // Wendeschleifen an Straßenenden im Gelände (nicht am Kartenrand)
   for (const r of L.roads) for (const [e, q] of [[r.p[0], r.p[1]], [r.p[r.p.length - 1], r.p[r.p.length - 2]]]) {
-    const [x, z] = e; if (Math.abs(x - TERRA_OFF.x) > 540 || Math.abs(z - TERRA_OFF.z) > 540) continue;
+    const [x, z] = e; if (r.t === 'city' || Math.abs(x - TERRA_OFF.x) > 540 || Math.abs(z - TERRA_OFF.z) > 540) continue;
     if (L.roads.some((o) => o !== r && o.p.some((pt, i) => i < o.p.length - 1 && segD(x, z, pt, o.p[i + 1]) < o.w / 2 + 2))) continue;   // mündet in eine andere Straße
     const y = r.yAt(e === r.p[0] ? 0 : r.total), b = chunkOf(x, z); b.at(x, y, z, Math.atan2(x - q[0], z - q[1]), 1);
     b.box(0, -0.7, 0, r.w + 6, 0.74, r.w + 6, r.t === 'side' ? GRAV : ASP); b.box(0, -0.7, 0, r.w + 8, 0.7, r.w + 2, r.t === 'side' ? GRAV : ASP);

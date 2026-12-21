@@ -7,7 +7,7 @@ export const TERRA_OFF = { x: 52, z: 200 };
 export const SEA_Y = 0.15;
 const OX = TERRA_OFF.x, OZ = TERRA_OFF.z, HALF = 560;
 /** Straßenbreite je Typ (m) */
-export const T_ROADW = { hw: 12, main: 7, side: 4.5 };
+export const T_ROADW = { hw: 12, main: 7, side: 4.5, city: 9 };
 export const RAIL_W = 5;
 
 // ---------- Rauschen (eigene Kopie, damit es keine Kreis-Abhängigkeit mit map.js gibt) ----------
@@ -77,7 +77,7 @@ function data() {
       let t = Math.max(1, lineY(x, z));
       for (const c of cross) { const dd = Math.abs(sAt - c.s); if (c.bridge) { if (dd < c.L) t = Math.max(t, lerp(c.y, t, smooth(c.L * 0.06, c.L, dd))); } else if (dd < 24) t = lerp(c.rail, t, smooth(4, 24, dd)); }
       return t;
-    }, r.t === 'hw' ? 6 : 4, r.t === 'hw' ? 0.1 : r.t === 'main' ? 0.2 : 0.24, false, fix);
+    }, r.t === 'hw' ? 6 : 4, r.t === 'hw' ? 0.1 : r.t === 'side' ? 0.24 : 0.2, false, fix);
     for (const c of cross) if (c.bridge) c.y = profY(r, c.s);
   }
   return D;
@@ -136,8 +136,13 @@ function natural(px, pz) {
   // Farmgelände ruhig (die Farm hat eigene Flächen)
   const [fx0, fz0, fx1, fz1] = FARM10.r, fe = Math.max(fx0 - px, 0, px - fx1, fz0 - pz, 0, pz - fz1);
   h = lerp(2.6 + 0.8 * fbm(px / 50, pz / 50, 2), h, smooth(0, 60, fe));
+  // Hauptstadt: glatte Hanglage (Straßen und Häuser folgen ihr ohne Stufen-Chaos)
+  const [cx0, cz0, cx1, cz1] = SITES.stadt.r, ce = Math.max(cx0 - px, 0, px - cx1, cz0 - pz, 0, pz - cz1);
+  if (ce < 14) h = lerp(cityY(px, pz), h, smooth(0, 14, ce));
   return h;
 }
+/** Glatte Stadthöhe (Plankoordinaten): steigt von der Promenade nach Norden, Villenhügel im Nordwesten */
+export function cityY(px, pz) { return 2.2 + Math.min(1, Math.max(0, (292 - pz) / 230)) * 3.2 + 4 * Math.exp(-((px + 200) ** 2 + (pz - 85) ** 2) / (2 * 38 * 38)); }
 /** Höhe ohne Straßen und Flächen, aber mit Küste, Inseln, Flüssen, Seen */
 function base(px, pz) {
   let h = natural(px, pz);
@@ -263,7 +268,7 @@ const TC = {
 export function terraColor(x, z, h, farmColor) {
   const px = x - OX, pz = z - OZ, ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1;
   const rd = terraRoadAt(x, z);
-  if (rd === 'hw' || rd === 'main') { const r = data().roads.find((q) => q.t === rd && lineInfo(q, px, pz).d < q.w / 2); const I = lineInfo(r, px, pz); if (rd === 'hw' && I.d < 0.9 && (Math.floor(I.t * r.total / 4) & 1)) return TC.line; return TC.asphalt[ck]; }
+  if (rd === 'hw' || rd === 'main' || rd === 'city') { const r = data().roads.find((q) => q.t === rd && lineInfo(q, px, pz).d < q.w / 2); const I = lineInfo(r, px, pz); if (rd === 'hw' && I.d < 0.9 && (Math.floor(I.t * r.total / 4) & 1)) return TC.line; return TC.asphalt[ck]; }
   if (rd === 'side') return TC.gravel[ck];
   if (terraRailAt(x, z)) return TC.ballast[ck];
   const fc = farmColor(x, z); if (fc != null) return fc;

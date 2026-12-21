@@ -73,7 +73,7 @@ function birdParts(col, wingCol, beak) {
 export function createTerraLife(mats, scene) {
   const group = new THREE.Group(); group.name = 'terraleben'; scene.add(group);
   const ticks = [];
-  const mesh = (draw) => { const b = new VB(); b.at(0, 0, 0, 0, 1); draw(b); const g = b.build(mats); g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } }); group.add(g); return g; };
+  const mesh = (draw) => { const b = new VB(); b.at(0, 0, 0, 0, 1); draw(b); const g = b.build(mats); g.name = 'tier'; g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } }); group.add(g); return g; };
   const landOk = (x, z) => !terraWater(x, z) && !terraRoadAt(x, z) && !terraRailAt(x, z, 4);
   const lineOk = (ax, az, bx, bz, ok) => { const L = Math.hypot(bx - ax, bz - az); for (let s = 0; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; if (!ok(x, z)) return false; } return true; };
 

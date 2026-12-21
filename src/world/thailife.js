@@ -42,7 +42,7 @@ function birdParts(col, wing, beak) {
 export function createThaiLife(mats, scene) {
   const group = new THREE.Group(); group.name = 'thaileben'; scene.add(group);
   const ticks = [];
-  const mesh = (draw, shadow = true) => { const b = new VB(); b.at(0, 0, 0, 0, 1); draw(b); const g = b.build(mats); g.traverse((m) => { if (m.isMesh) { m.castShadow = shadow; m.receiveShadow = false; } }); group.add(g); return g; };
+  const mesh = (draw, shadow = true) => { const b = new VB(); b.at(0, 0, 0, 0, 1); draw(b); const g = b.build(mats); g.name = 'tier'; g.traverse((m) => { if (m.isMesh) { m.castShadow = shadow; m.receiveShadow = false; } }); group.add(g); return g; };
   const lineOk = (ax, az, bx, bz, ok) => { const L = Math.hypot(bx - ax, bz - az); for (let s = 0; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; if (!ok(x, z)) return false; } return true; };
   function wanderer(g, rect, ok, speed, seed, yOf, turn = 3) {
     const [x0, z0, x1, z1] = rect, A = { x: 0, z: 0, tx: 0, tz: 0, yaw: hash(seed) * 6, wait: 0 }; let k = 0;

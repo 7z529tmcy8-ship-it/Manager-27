@@ -50,7 +50,7 @@ const MAPS = ['gruen', 'wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschu
       await new Promise((res2) => setTimeout(res2, 120)); n++;
       for (const o of objs) { let vis = true; for (let q = o; q; q = q.parent) if (!q.visible) { vis = false; break; } if (!vis) { last.set(o, wp(o)); continue; }
         const [x, y, z] = wp(o), q = last.get(o), mv = Math.hypot(x - q[0], z - q[2]); if (mv < 0.05) continue; last.set(o, [x, y, z]);
-        const name = o.name || o.type; if (name === 'flugzeug' || /^Mesh$|^Group$/.test(name) && y > 5) continue;
+        const name = o.name || o.type; if (name === 'tier') continue; if (name === 'flugzeug' || /^Mesh$|^Group$/.test(name) && y > 5) continue;
         const g = M.heightAt(x, z), w = M.waterAt(x, z);
         if (y > g + 4 && !w) continue;                                                     // fliegt (Drohne, Heli)
         if (y < 0.9 && w) continue;                                                        // Boot

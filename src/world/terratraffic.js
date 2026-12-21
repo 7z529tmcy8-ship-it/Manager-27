@@ -56,6 +56,14 @@ export function createTerraTraffic(mats, root) {
     const g = b.build(mats); g.name = 'fz:autobahn'; root.add(g);
     cars.push({ g, H, s: (i * 137) % H.T.total, dir: i % 2 ? 1 : -1, v: i % 4 === 3 ? 18 : 24 + (i % 3) * 3 });
   }
+  // Stadt- und Landstraßen: Autos, Lieferwagen und Busse fahren hin und zurück (dieselben Höhenprofile wie die Fahrbahn)
+  const local = L.roads.filter((r) => (r.t === 'city' || r.t === 'main') && r.total > 40).map((r) => ({ r, T: track(r.p, false), y: (s) => r.yAt(s) }));
+  for (let i = 0; i < 26 && local.length; i++) {
+    const H = local[(i * 7) % local.length], b = new VB();
+    if (i % 6 === 5) M.truck(b, COLS[(i + 2) % 8], 0xe8e4da); else if (i % 7 === 3) M.sportsCar(b, COLS[i % 8]); else M.pickup(b, COLS[(i * 3) % 8]);
+    const g = b.build(mats); g.name = 'fz:stadt'; root.add(g);
+    cars.push({ g, H, s: (i * 53) % H.T.total, dir: i % 2 ? 1 : -1, v: 9 + (i % 4) * 2, lane: H.r.t === 'city' ? 1.7 : 1.9 });
+  }
   function place(g, x, y, z, yaw, pitch = 0) { g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.rotateX(-pitch); }
   return {
     update(dt) {
@@ -79,7 +87,7 @@ export function createTerraTraffic(mats, root) {
       for (const c of cars) {
         c.s += c.dir * c.v * dt;
         if (c.s > c.H.T.total || c.s < 0) { c.dir *= -1; c.s = Math.max(0, Math.min(c.H.T.total, c.s)); }
-        const q = c.H.T.at(c.s), yaw = q.yaw + (c.dir < 0 ? Math.PI : 0), lane = 2.6 + (c.v < 20 ? 0 : 0);
+        const q = c.H.T.at(c.s), yaw = q.yaw + (c.dir < 0 ? Math.PI : 0), lane = c.lane ?? 2.6;
         const nx = Math.cos(yaw), nz = -Math.sin(yaw);   // rechte Spur
         const y0 = c.H.y(c.s), y1 = c.H.y(c.s + c.dir * 2);
         place(c.g, q.x - nx * lane, y0 + 0.04, q.z - nz * lane, yaw, Math.atan2(y1 - y0, 2));

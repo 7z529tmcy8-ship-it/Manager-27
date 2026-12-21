@@ -181,12 +181,19 @@ export const ROADS_T = [
   { t: 'main', name: 'Industriestraße', p: [[205, 106], [305, 106], [305, 236], [205, 236], [205, 106]] },
   { t: 'main', name: 'Hafenkai', p: [[205, 236], [205, 300]] },
   { t: 'main', name: 'Deltastraße', p: [[400, 40], [420, 150], [470, 270], [462, 328]] },
-  { t: 'main', name: 'Stadt-Hauptstraße', p: [[-60, 40], [-40, 120], [10, 150], [100, 200], [170, 280]] },
+  { t: 'main', name: 'Stadt-Hauptstraße', p: [[-60, 40], [-40, 120], [10, 150], [90, 190]] },
   { t: 'main', name: 'Küstenstraße', p: [[-250, 300], [-60, 296], [100, 292], [180, 290], [205, 290]] },
   { t: 'side', name: 'Tempelweg', p: [[-250, 300], [-294, 300]] },
   { t: 'side', name: 'Fußweg zum Bahnhalt', p: [[-195, -15], [-160, 0]] },
 ];
 /** Geplante Kreuzungsbauwerke (aus der automatischen Prüfung, siehe planCheck) */
+// Stadtstraßen der Hauptstadt: Raster aus Längs- und Querstraßen (Park und Promenade bleiben frei)
+{ const pipP = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+  const park = DISTRICTS.find((d) => d.id === 'freizeit').poly, ok = (x, z) => !pipP(park, x, z) && z < 282 && z > 62;
+  const add = (pts) => { if (pts.length >= 2 && Math.hypot(pts.at(-1)[0] - pts[0][0], pts.at(-1)[1] - pts[0][1]) > 20) ROADS_T.push({ t: 'city', name: 'Stadtstraße', p: [pts[0], pts.at(-1)] }); };
+  for (const x of [-230, -190, -150, -110, -70, -30, 10, 50, 90, 130, 170]) { let run = []; for (let z = 64; z <= 282; z += 2) { if (ok(x, z)) run.push([x, z]); else { add(run); run = []; } } add(run); }
+  for (const z of [82, 118, 154, 190, 226, 262]) { let run = []; for (let x = -250; x <= 182; x += 2) { if (ok(x, z)) run.push([x, z]); else { add(run); run = []; } } add(run); }
+}
 export const FERRIES = [
   { name: 'Fähre Luxusinsel', from: [0, 318], to: [10, 395] },
   { name: 'Fähre Karibik', from: [300, 345], to: [335, 440] },
@@ -223,7 +230,7 @@ export function planCheck() {
   for (const [k, r] of top) if (k !== 'industrie' && lineInRect(rail, r, 3)) conflicts.push(`Bahn durch Fläche ${k}`);
   // Straßen durch fremde Flächen (Zufahrten enden am Rand: Toleranz 1 m)
   for (const rd of ROADS_T) for (const [k, r] of top) {
-    if ((k === 'farm' && rd.name.startsWith('Farmzufahrt')) || (k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg'].includes(rd.name))) continue;
+    if ((k === 'farm' && rd.name.startsWith('Farmzufahrt')) || (k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg', 'Stadtstraße'].includes(rd.name))) continue;
     if (lineInRect(rd.p, [r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1], 0)) conflicts.push(`${rd.name} durch Fläche ${k}`);
   }
   // Flüsse durch Flächen
