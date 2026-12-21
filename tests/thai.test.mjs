@@ -27,8 +27,11 @@ test('Koh Sawan: Grundstücke, Felder und Bauflächen liegen an Land, Straßenen
   for (const r of D.ALL_RECTS) assert.equal(wet(r.x - r.w / 2, r.x + r.w / 2, r.z - r.d / 2, r.z + r.d / 2), null, `Feld ${r.key} im Wasser`);
   for (const [k, p] of Object.entries(M.PADS)) if (k !== 'bucht') assert.equal(wet(p.x0, p.x1, p.z0, p.z1), null, `Baufläche ${k} im Wasser`);
   for (const r of M.ROADS) for (const q of [r.p[0], r.p.at(-1)]) assert.equal(M.waterAt(q[0], q[1]), null, `Straßenende ${q} im Wasser`);
-  // Kalkfelsen stehen im Meer, nicht auf den Inseln
-  for (const [x, z, rr] of M.THAI.karst) assert.ok(M.heightAt(x, z) > 6, `Kalkfelsen bei ${x},${z} ist hoch`);
+  // Kalkfelsen (eigene Modelle) stehen abseits der Spielflächen
+  for (const [x, z, rr] of M.THAI.karst) {
+    assert.equal(M.waterAt(x, z), null, `Fuß des Kalkfelsens bei ${x},${z} blockiert Boote`);
+    assert.ok(M.protDist(x, z) > rr + 4, `Kalkfelsen bei ${x},${z} steht nicht auf einer Spielfläche`);
+  }
 });
 
 test('Weiterziehen von San Delgado nach Koh Sawan, danach ist Schluss', () => {

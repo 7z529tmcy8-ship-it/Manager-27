@@ -45,7 +45,9 @@ scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.42).normalize();
 // Tag und Nacht: tagsüber exakt das bisherige Licht, abends warm, nachts dunkelblau – Lampen und Neon leuchten dann
 setTheme(load()?.map ?? 'gruen'); setTreeTheme(THEME); setColorMap(themeColorMap(THEME));
-const DAY = { sky: new THREE.Color(THEME_SKY[THEME] ?? 0x9fd4ec), hemi: new THREE.Color(0xcfeefb), sun: new THREE.Color(0xfff0d0) };
+if (THEME === 'thai') sun.shadow.radius = 5;
+const WARM = THEME === 'thai';   // Koh Sawan: warmes Tageslicht, weichere Schatten
+const DAY = { sky: new THREE.Color(THEME_SKY[THEME] ?? 0x9fd4ec), hemi: new THREE.Color(WARM ? 0xf4ecd6 : 0xcfeefb), sun: new THREE.Color(WARM ? 0xffe4b8 : 0xfff0d0) };
 const DUSK = { sky: new THREE.Color(0xe8a878), hemi: new THREE.Color(0xf0c8a8), sun: new THREE.Color(0xffa860) };
 const NIGHT = { sky: new THREE.Color(0x111a30), hemi: new THREE.Color(0x4a5a90), sun: new THREE.Color(0x8aa0e0) };
 const tmpC = new THREE.Color();
@@ -61,8 +63,8 @@ function applyDayNight(hf) {
   nightLevel = sm; mats.w.userData.night.value = Math.max(0, (sm - 0.35) / 0.65);
   const mix = (key) => (sm < 0.5 ? tmpC.copy(DAY[key]).lerp(DUSK[key], sm * 2) : tmpC.copy(DUSK[key]).lerp(NIGHT[key], (sm - 0.5) * 2));
   scene.background.copy(mix('sky')); scene.fog.color.copy(scene.background);
-  hemi.color.copy(mix('hemi')); hemi.intensity = 1.15 - 0.82 * sm;
-  sun.color.copy(mix('sun')); sun.intensity = 2.15 - 1.75 * sm;
+  hemi.color.copy(mix('hemi')); hemi.intensity = (WARM ? 1.4 : 1.15) - 0.82 * sm;
+  sun.color.copy(mix('sun')); sun.intensity = (WARM ? 1.8 : 2.15) - 1.75 * sm;
 }
 
 const mats = makeMaterials();
@@ -92,7 +94,7 @@ const lab3d = createLab3d(mats);
 let labView = false, labBox = { sheet: 0, top: 98, side: 0 };   // Maße von Menü und Leisten (alle 0,25 s gemessen, nicht jedes Bild)
 const life = createLife(mats, scene, world);
 // Fernansicht nur in der Stadt (viele Einzelteile): Welt und Farm je Material zusammengefasst
-const farLod = THEME === 'mexiko' ? createFarLod(scene, world.root) : null;
+const farLod = THEME === 'mexiko' || THEME === 'thai' ? createFarLod(scene, world.root) : null;
 let farOn = false, farKey = 2;
 setFarView(camera, false);
 

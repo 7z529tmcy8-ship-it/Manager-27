@@ -530,3 +530,64 @@ export function pizzaScooter(b, rider = true) {
 export function pizzaBoxes(b, n = 5) {
   for (let i = 0; i < n; i++) { b.box(0, i * 0.7, 0, 3.4, 0.65, 3.4, 0xe8d8b8); b.box(0, i * 0.7 + 0.66, 0, 1.6, 0.05, 1.6, 0xd8382a); }
 }
+
+// ---------- Koh Sawan: tropische Pflanzen (Einheit Voxel, 0,25 m) ----------
+const TG = [0x3f6e34, 0x4f7f3a, 0x5a8c40, 0x345d35, 0x466f36];
+/** Regenbaum: kurzer, kräftiger Stamm, sehr breite flache Schirmkrone */
+export function rainTree(b, h = 26, seed = 1) {
+  const tr = 0x6a5240;
+  b.box(0, 0, 0, 2.4, h * 0.55, 2.4, tr);
+  for (const a of [0.4, 2.5, 4.4]) b.box(Math.sin(a) * 3, h * 0.5, Math.cos(a) * 3, 1.2, 1.2, 7, tr, 'm', { yaw: a, tilt: -0.55 });
+  const w = 20 + R(seed, 1) * 8;
+  for (const [x, y, z, ww, hh, dd] of [[0, h * 0.62, 0, w, 3.4, w * 0.9], [-w * 0.25, h * 0.7, w * 0.15, w * 0.6, 3, w * 0.55], [w * 0.22, h * 0.72, -w * 0.18, w * 0.55, 2.8, w * 0.5], [0, h * 0.8, 0, w * 0.5, 2.4, w * 0.45]])
+    b.box(x, y, z, ww, hh, dd, TG[Math.floor(R(seed, x + y) * TG.length)]);
+}
+/** Hoher Tropenbaum: schlanker heller Stamm, Krone in Etagen */
+export function tallTree(b, h = 44, seed = 1) {
+  b.box(0, 0, 0, 2, h * 0.75, 2, 0x9a8a72);
+  for (const a of [0.5, 2.1, 3.7, 5.3]) b.box(Math.sin(a) * 1.5, 0, Math.cos(a) * 1.5, 0.7, 2.4, 2.2, 0x9a8a72, 'm', { yaw: a });
+  const lv = [[0.62, 12], [0.76, 10], [0.9, 7]];
+  lv.forEach(([t, s], i) => { const ox = (R(seed, i) - 0.5) * 3; b.box(ox, h * t, -ox * 0.6, s + R(seed, i + 4) * 3, 3, s, TG[(i + Math.floor(seed)) % TG.length]); });
+  b.box(0, h * 0.98, 0, 5, 2, 5, TG[2]);
+}
+/** Frangipani: kleiner Baum mit gegabelten Ästen und weißen/rosa Blüten */
+export function frangipani(b, seed = 1) {
+  b.box(0, 0, 0, 1.2, 6, 1.2, 0x8a7a68);
+  const fl = R(seed, 2) < 0.5 ? 0xf6f0e0 : 0xf2a8b8;
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + R(seed, i), x = Math.sin(a) * 2.4, z = Math.cos(a) * 2.4;
+    b.box(x / 2, 5.4, z / 2, 0.8, 0.8, 3.6, 0x8a7a68, 'm', { yaw: a, tilt: -0.6 });
+    b.box(x, 7.6, z, 3.4, 1.6, 3.4, 0x4f7f3a);
+    for (let k = 0; k < 3; k++) b.box(x + (R(seed, i * 3 + k) - 0.5) * 2.6, 9.2, z + (R(seed, k * 5 + i) - 0.5) * 2.6, 0.7, 0.5, 0.7, fl);
+  }
+}
+/** Bambushain: dichte Gruppe dünner Halme mit Blattbüscheln */
+export function bamboo(b, seed = 1) {
+  const n = 5 + Math.floor(R(seed, 1) * 4);
+  for (let i = 0; i < n; i++) {
+    const x = (R(seed, i) - 0.5) * 7, z = (R(seed, i + 30) - 0.5) * 7, h = 22 + R(seed, i + 60) * 18, lean = (R(seed, i + 90) - 0.5) * 0.25, a = R(seed, i + 120) * 6.28;
+    b.box(x, 0, z, 0.55, h, 0.55, R(seed, i + 7) < 0.5 ? 0x8aa84a : 0x7a9a40, 'm', { tilt: lean, yaw: a });
+    for (let k = 0; k < 2; k++) b.box(x + Math.sin(a) * lean * h * (0.7 + k * 0.15), h * (0.7 + k * 0.15), z + Math.cos(a) * lean * h * (0.7 + k * 0.1), 3.2 - k * 0.6, 1.2, 1.4, k & 1 ? 0x6a9a3a : 0x5a8c34, 'm', { yaw: a + k });
+  }
+}
+/** Große Blattpflanze (Elefantenohr): breite, schräg stehende Blätter */
+export function broadLeaf(b, seed = 1) {
+  const n = 4 + Math.floor(R(seed, 1) * 3);
+  for (let i = 0; i < n; i++) {
+    const a = i * (6.28 / n) + R(seed, i), h = 2.5 + R(seed, i + 9) * 2;
+    b.box(Math.sin(a) * 0.8, 0, Math.cos(a) * 0.8, 0.3, h, 0.3, 0x5a8a3a);
+    b.box(Math.sin(a) * 2, h - 0.3, Math.cos(a) * 2, 2.6, 0.3, 3.4, i & 1 ? 0x3f7a34 : 0x4a8a3a, 'm', { yaw: a, tilt: -0.5 });
+  }
+}
+/** Blühender Strauch (Hibiskus/Bougainvillea) */
+export function flowerShrub(b, seed = 1) {
+  const fl = [0xd8405a, 0xe86a9a, 0xf0b038, 0xe8e0d0, 0xc04ac0][Math.floor(R(seed, 1) * 5)];
+  const n = 2 + Math.floor(R(seed, 2) * 2);
+  for (let i = 0; i < n; i++) {
+    const x = (R(seed, i) - 0.5) * 3.5, z = (R(seed, i + 9) - 0.5) * 3.5, w = 2.6 + R(seed, i + 3) * 1.6, h = 2 + R(seed, i + 4) * 1.4;
+    b.box(x, 0, z, w, h, w, TG[(i + 1) % TG.length]);
+    for (let k = 0; k < 3; k++) b.box(x + (R(seed, i * 4 + k) - 0.5) * w * 0.8, h - 0.2, z + (R(seed, k * 7 + i) - 0.5) * w * 0.8, 0.7, 0.5, 0.7, fl);
+  }
+}
+/** Getrimmte Hecke (Tempelgarten) – w Voxel lang */
+export function hedge(b, w = 12, seed = 1) { b.box(0, 0, 0, w, 3, 2.6, R(seed, 1) < 0.5 ? 0x4f7f3a : 0x466f36); }

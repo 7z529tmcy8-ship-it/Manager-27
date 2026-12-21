@@ -6,9 +6,12 @@ import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
 import { buildCity } from './city.js';
 import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI } from './map.js';
+import { buildKarstGroup } from './karst.js';
 
 const SEA = 0.15;          // Wasseroberfläche
+const rectD2 = (x, z, [x0, z0, x1, z1]) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
+const inRegion2 = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
 const BED = -1.4;          // Grund unter Wasser
 
 export function buildWorld(mats, scene) {
@@ -42,7 +45,7 @@ export function buildWorld(mats, scene) {
         // Meer in Stufen: vom hellen Flachwasser über zwei Zwischentöne ins tiefe Blau
         if (W[k] !== 3) { const dep = THEME === 'atoll' || THEME === 'thai' ? islandDist(x, z) : z - coastZ(x), u = Math.min(1, Math.max(0, (dep - 4) / 46)), step = Math.min(3, Math.floor(u * 4 + rnd(i, j) * 0.35)); col = waterStep(step); }
         // Gischt-Saum an der Küste
-        if (W[k] === 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !W[(j + b) * N + i + a] && i + a >= 0 && i + a < N && j + b >= 0 && j + b < N)) col = 0x6cc8c8;
+        if (W[k] === 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !W[(j + b) * N + i + a] && i + a >= 0 && i + a < N && j + b >= 0 && j + b < N)) col = THEME === 'thai' ? 0x9fd2c0 : 0x6cc8c8;
         if (W[k] === 1 && z - coastZ(x) > 40) continue;   // Tiefsee: eine große Fläche (unten)
         const s = TILE / 2;
         water.quad([[x - s, SEA, z + s], [x + s, SEA, z + s], [x + s, SEA, z - s], [x - s, SEA, z - s]], [0, 1, 0], col);
@@ -65,7 +68,7 @@ export function buildWorld(mats, scene) {
   }
 
   // Tiefsee bis zum Horizont
-  { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: THEME === 'thai' ? 0x1f7d79 : 0x187a9c, roughness: 0.25, metalness: 0.05 }));
+  { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: THEME === 'thai' ? 0x468f82 : 0x187a9c, roughness: 0.25, metalness: 0.05 }));
     deep.rotation.x = -Math.PI / 2; deep.position.set(0, SEA - 0.14, 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
   // Hinterland jenseits des Kartenrands (flach, im Dunst)
   for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + 110) / 2, 2000, HALF + 110], [HALF + 1000, (-HALF + 110) / 2, 2000, HALF + 110]]) {
@@ -138,12 +141,26 @@ export function buildWorld(mats, scene) {
       const b = chunkOf(x, z); b.boxM(x, y, z + 0.6, 2.02, 0.45, 0.7, (Math.floor(x / 2) & 1) ? 0x9a9488 : 0x8e887c);
       if (rnd(x, sz) < 0.45) b.boxM(x + (rnd(sz, x) - 0.5), y, z - 0.4, 1.4, 0.7 + rnd(x, 3) * 0.5, 1.2, rnd(x, 9) < 0.5 ? 0x4f7f3a : 0x5f8f42);
     }
-    // Wasserfall an der Südseite des großen Kalkfelsens im Norden
-    for (const [kx, kz, r] of [THAI.karst[10], THAI.karst[0]]) {
-      let z = kz + r * 0.4; while (karstDist(kx, z) < 0) z += 0.5;
-      const top = tileTop(kx, z - 1.5), b = chunkOf(kx, z);
-      b.boxM(kx, SEA - 0.2, z + 0.1, 2.4, top - SEA + 0.2, 0.6, WC);
-      b.boxM(kx, SEA - 0.05, z + 1.6, 6, 0.3, 3.2, FOAM); b.boxM(kx - 2, SEA, z + 2.4, 1.2, 0.4, 1.2, FOAM);
+    // Kalkfelsen als eigene Voxel-Modelle, zwei mit Wasserfall
+    for (const rk of THAI.karst) buildKarstGroup(chunkOf(rk[0], rk[1]), [rk], SEA, { fall: rk[4] === 1 ? [rk[0], rk[1], 0.6] : rk[4] === 20 ? [rk[0], rk[1], 1.57] : rk[4] === 4 ? [rk[0], rk[1], -0.5] : null });
+    // Tempelinsel: gepflegter Garten rund um den Tempelplatz – Kiesweg, Hecken, Blühsträucher, Frangipani, zwei Teiche
+    { const [x0, z0, x1, z1] = THAI.temple, P = PADS_THAI.tempel;
+      for (let x = x0 + 4; x < x1 - 2; x += 3) for (let z = z0 + 4; z < z1 - 2; z += 3) {
+        if (waterAt(x, z) || inRegion2(x, z, P, 4) || roadAt(x, z)) continue;
+        const ring = !inRegion2(x, z, P, 7), q = rnd(x * 1.3, z * 0.7), y = tileTop(x, z), b = smallOf(x, z);
+        if (!ring) { if (((x - x0) | 0) % 6 < 3) { b.at(x, y, z, 0); M.hedge(b, 12, q * 9); } continue; }      // Heckenband direkt am Kiesweg
+        if (q < 0.12) { const bb = chunkOf(x, z); bb.at(x, y, z, q * 9); M.frangipani(bb, q * 77); }
+        else if (q < 0.4) { b.at(x, y, z, q * 6); M.flowerShrub(b, q * 41); }
+        else if (q < 0.48) { b.at(x, y, z, q * 6); M.broadLeaf(b, q * 13); }
+        mark(x, z, 1.4);
+      }
+      for (const [px, pz, w, d] of [[x0 + 12, z1 - 10, 10, 6], [x1 - 10, z0 + 14, 7, 9]]) {
+        if (waterAt(px, pz)) continue;
+        const y = tileTop(px, pz), b = chunkOf(px, pz);
+        b.boxM(px, y - 0.2, pz, w + 1.2, 0.45, d + 1.2, 0xb5b3a0); b.boxM(px, y - 0.1, pz, w, 0.4, d, 0x6fb8a8);
+        for (let k = 0; k < 3; k++) b.boxM(px - w / 3 + k * w / 3, y + 0.3, pz + (k - 1) * d / 4, 0.9, 0.12, 0.9, 0x4f7f3a);   // Seerosenblätter
+        mark(px, pz, Math.max(w, d) / 2 + 1);
+      }
     }
   }
 
@@ -348,14 +365,26 @@ export function buildWorld(mats, scene) {
       continue;
     }
     if (THEME === 'thai') {
-      if (inPort(jx, jz, 4)) continue;
-      const kd = karstDist(jx, jz);
-      if (kd < -1.2) { if (r < 0.6) { b.at(jx, y, jz, rot); if (r < 0.2) { M.jungleTree(b, 14 + Math.floor(rnd(jz, 3) * 10), r * 99); trees++; } else M.bush(b, r * 77); } continue; }   // Bewuchs oben auf den Kalkfelsen
-      if (kd < 3) { if (r < 0.25) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } continue; }
-      const di = islandDist(jx, jz), forest = Math.max(0, fbm(jx / 34, jz / 34));
-      if (di > -14 && r < 0.34) { b.at(jx, y, jz, rot); M.palm(b, 16 + Math.floor(rnd(jx, 1) * 16), Math.floor(r * 999)); trees++; }
-      else if (r < 0.06 + forest * 0.4) { b.at(jx, y, jz, rot); if (rnd(jz, 7) < 0.3) M.banana(b, r * 55); else M.jungleTree(b, 20 + Math.floor(rnd(jz, 3) * 14), r * 99); trees++; }
-      else if (r < 0.22 + forest * 0.2) { b.at(jx, y, jz, rot); if (r < 0.15) M.bush(b, r * 77); else M.fern(b, r * 9); }
+      if (inPort(jx, jz, 4) || karstDist(jx, jz) < 2) continue;
+      const di = islandDist(jx, jz), pd = protDist(jx, jz), f = forestAt(jx, jz), q = rnd(jz * 1.7, jx * 0.9);
+      if (pd < 1.5 || paddyAt(jx, jz)) continue;
+      if (rectD2(jx, jz, THAI.temple) < 0) continue;                                                       // Tempelgarten wird eigens bepflanzt
+      const small = smallOf(jx, jz), near = pd < 9;                                                          // an Spielflächen nur niedrige Pflanzen
+      if (di > -13) {                                                                                         // Küste: Palmen in Gruppen, Blattpflanzen
+        if (fbm(jx / 22 + 7, jz / 22) > -0.05 && r < 0.45) { const n = 1 + Math.floor(q * 3); for (let k = 0; k < n; k++) { const px = jx + (rnd(k, jx) - 0.5) * 5, pz = jz + (rnd(jz, k) - 0.5) * 5; if (!free(px, pz, 0.8)) continue; b.at(px, tileTop(px, pz), pz, rot + k); M.palm(b, 15 + Math.floor(rnd(px, k) * 18), Math.floor(r * 999) + k); trees++; } }
+        else if (r < 0.6) { small.at(jx, y, jz, rot); r < 0.53 ? M.broadLeaf(small, r * 31) : M.flowerShrub(small, r * 17); }
+        continue;
+      }
+      if (fbm(jx / 26 + 40, jz / 26 - 20, 2) > 0.3 && !near && r < 0.7) { b.at(jx, y, jz, rot); M.bamboo(b, r * 97); trees++; continue; }   // Bambushaine
+      if (r < 0.06 + f * 0.72) {                                                                                // Wald und Waldränder
+        if (near) { small.at(jx, y, jz, rot); M.flowerShrub(small, r * 13); continue; }
+        b.at(jx, y, jz, rot); const k = q * (f > 0.5 ? 1 : 0.6);
+        if (k < 0.22) M.tallTree(b, 36 + Math.floor(rnd(jx, 5) * 16), r * 99); else if (k < 0.45) M.rainTree(b, 20 + Math.floor(rnd(jz, 4) * 10), r * 77);
+        else if (k < 0.75) M.jungleTree(b, 22 + Math.floor(rnd(jz, 3) * 12), r * 99); else M.banana(b, r * 55);
+        trees++;
+        if (rnd(jx, jz) < 0.5) { small.at(jx + 2, tileTop(jx + 2, jz + 1), jz + 1, rot); M.broadLeaf(small, r * 7); }
+      } else if (r < 0.12 + f * 0.2) { small.at(jx, y, jz, rot); r < 0.15 ? M.flowerShrub(small, r * 21) : M.fern(small, r * 9); }    // offene Wiese: vereinzelt
+      else if (r > 0.985 && !near) { b.at(jx, y, jz, rot); M.rainTree(b, 22, r * 55); trees++; }               // einzelne Schattenbäume
       continue;
     }
     if (THEME === 'lagune') {
@@ -433,7 +462,8 @@ export function buildWorld(mats, scene) {
 }
 
 function makeWaterMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.05 });
+  // Koh Sawan: matteres, ruhigeres Wasser ohne grelle Sonnenspiegelung
+  const calm = THEME === 'thai', m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: calm ? 0.62 : 0.22, metalness: calm ? 0 : 0.05 });
   m.userData.time = { value: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = m.userData.time;
@@ -445,7 +475,7 @@ function makeWaterMaterial() {
     sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vW;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float sp = sin(vW.x * 1.7 + uTime * 1.6) * sin(vW.z * 1.3 - uTime * 1.1);
-        diffuseColor.rgb += smoothstep(0.86, 1.0, sp) * 0.10;`);
+        diffuseColor.rgb += smoothstep(0.86, 1.0, sp) * ${calm ? '0.035' : '0.10'};`);
   };
   return m;
 }
