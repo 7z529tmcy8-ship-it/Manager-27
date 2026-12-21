@@ -14,6 +14,7 @@ import { buildRailStatic, buildRailDynamic } from './railyard.js';
 import { exoShape } from './exotics.js';
 import { buildGardenStatic, buildGardenDynamic } from './sammler.js';
 import { buildVZStatic, buildVZDynamic } from './vz.js';
+import { riverDock } from './plotriver.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
@@ -955,6 +956,8 @@ export function createFarm(mats, root) {
         pickGroup(b, { kind: 'plot', id });
         continue;
       }
+      // Amazonas: Außengelände am Fluss bekommen Steg und Bootsanleger (Logistik verlädt dort auf Frachtboote)
+      const riverBoats = THEME === 'dschungel' && o.type && riverDock(b, P, o.level ?? 1, o.type === 'logistik') && o.type === 'logistik';
       // Straße vom Netz bis zum Tor (nur wenn das Grundstück nicht am Anwesen hängt)
       const pts = merged || !gate ? [] : [...P.road, gz != null ? [P.x, gz] : [gx, P.z]], tiles = new Set();
       for (let k = 0; k < pts.length - 1; k++) {
@@ -1029,7 +1032,7 @@ export function createFarm(mats, root) {
         const L3 = Math.min(3, L), w = [52, 70, 88][L3 - 1];
         b.at(P.x, y, z0 + 8, 0); b.box(0, 0, 0, w, 18, 26, 0xe8e4da); b.box(0, 18, 0, w + 2, 1, 28, 0x3a6ab0);
         const docks = 2 + L3; for (let k = 0; k < docks; k++) { const dx = -w / 2 + 6 + k * (w - 12) / Math.max(1, docks - 1); b.box(dx, 2, 13.2, 7, 9, 0.4, 0x3a3a3a); b.box(dx, 0, 15, 8, 2, 4, 0x8a8478); }
-        for (let k = 0; k < Math.min(docks, 4); k++) { b.at(x0 + 6 + k * 8, y, P.z + 5, Math.PI); M.truck(b, [0xd8a040, 0x3a6ab0, 0xc0392b, 0xe8e4da][k], 0x9a9a92); }
+        if (!riverBoats) for (let k = 0; k < Math.min(docks, 4); k++) { b.at(x0 + 6 + k * 8, y, P.z + 5, Math.PI); M.truck(b, [0xd8a040, 0x3a6ab0, 0xc0392b, 0xe8e4da][k], 0x9a9a92); }
         if (L >= 4) { b.at(x1 - 4, y, z1 - 8, 0); for (const dz of [-14, 14]) { b.box(-12, 0, dz, 2, 50, 2, 0xc0392b); b.box(12, 0, dz, 2, 50, 2, 0xc0392b); } b.box(0, 50, 0, 30, 3, 34, 0xc0392b); b.box(0, 44, 0, 4, 5, 4, 0x2a2a2a); }
         if (L >= 5) { b.at(P.x - 4, y, z1 - 4, 0); b.box(0, 0, 0, P.w * 4 - 60, 22, 22, 0xd8d6cc); b.box(0, 22, 0, P.w * 4 - 58, 1, 24, 0x3a6ab0); for (let k = 0; k < 5; k++) b.box(-30 + k * 15, 2, -11.2, 8, 10, 0.4, 0x3a3a3a); }
         if (L >= 6) { b.at(x0 + 3, y, z0 + 3, 0); b.box(0, 0, 0, 8, 60, 8, 0xe8e4da); b.box(0, 60, 0, 14, 8, 14, 0x8fc4d8, 'g'); b.box(0, 68, 0, 15, 1, 15, 0x1d2433); b.box(0, 69, 0, 1, 10, 1, 0xc0c0c0, 'c'); b.box(0, 79, 0, 2, 2, 2, 0xff3a3a, 'e'); for (let k = 0; k < 6; k++) b.box(0, 62, 7.2, 12, 3, 0.2, 0x6ab0ff, 'e'); }

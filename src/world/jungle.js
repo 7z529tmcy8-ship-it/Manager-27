@@ -77,13 +77,15 @@ export function createJungleLife(mats, scene, world) {
     const zEnd = coastZ(riverX(100)) - 6, stretches = []; let z0 = -182, wasRoad = false;
     for (let z = -182; z < zEnd; z += 1) { const road = !!roadAt(riverX(z), z) || !!roadAt(riverX(z) + 3, z) || !!roadAt(riverX(z) - 3, z); if (road && !wasRoad) { if (z - 6 > z0) stretches.push([z0, z - 8]); } if (!road && wasRoad) z0 = z + 8; wasRoad = road; }
     if (zEnd > z0 + 20) stretches.push([z0, zEnd]);
+    for (const S of stretches) S[1] = Math.min(S[1], 30);   // nicht ins Hafengebiet (Frachter, Anleger)
+    for (let i = stretches.length - 1; i >= 0; i--) if (stretches[i][1] - stretches[i][0] < 25) stretches.splice(i, 1);
     stretches.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
     const cargo = [[0xc8a860, 0x6a8a3a], [0x8a5a3a, 0xc8a860], [0x3a7a5a, 0xe8d8b0]];
     stretches.slice(0, 3).forEach((S, k) => {
       for (let j = 0; j < 2; j++) {
         const v = new VB(); v.at(0, 0, 0, 0, 1); longBoat(v, [0x2f7a8a, 0xc05a3a, 0xe8b040, 0x3a6ab0][(k + j) % 4], cargo[(k + j) % 3]);
         const g = v.build(mats); g.scale.setScalar(1.25); group.add(g);
-        const side = j ? -0.52 / 0.4 : -0.75 / 0.4, L = S[1] - S[0];   // beide Langboote auf der Westseite – die Ostseite gehört den Frachtern
+        const side = j ? 0.2 / 0.4 : -0.15 / 0.4, L = S[1] - S[0];   // Flussmitte: die Ufer bleiben frei für Anleger
         ticks.push((dt, t) => {
           const per = L / 3 * 2, u = ((t / 3 + k * 37 + j * L / 3) % per) / per, fwd = u < 0.5, e = fwd ? u * 2 : 2 - u * 2;
           const z = S[0] + L * e, x = riverX(z) + side * riverHalf(z) * 0.4;
