@@ -48,7 +48,7 @@ export function cityPlot(b, P, o, plotPts, strain = 'beldia') {
       if (L >= 4) {   // Glasdächer
         const gw = fw - 1.2, gd = fd - 1.2;
         for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(cx + px * gw / 2, y, cz + pz * gd / 2, 0.15, 2.6, 0.15, 0xe8e8e8, 'c');
-        b.boxM(cx, y + 2.6, cz, gw, 0.08, gd, 0xd8eef2, 'g');
+        b.boxM(cx, y + 2.6, cz, gw, 0.08, gd, 0xd8eef2, 'g'); if (L >= 6) b.boxM(cx, y + 2.4, cz, gw - 1, 0.1, 0.15, 0xff4fd8, 'e');
       }
     }
     house(b, x0 + 5, y, z0 + 3.4, 7, 5, 2, 0xd68b80);

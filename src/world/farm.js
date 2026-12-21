@@ -70,21 +70,15 @@ function versandBig(b, p, Y, top, L, acc) {
   if (L >= 13) {                                               // Frachtflieger-Vertrag: Container, Funkmast, Windsack
     const cx = p.x - 10.5, cz = p.z + 6;
     [[0, 0, 0xd8382a], [0, 1, 0x2f7fa8], [2.6, 0, 0x3a9a5a], [2.6, 1, acc], [5.2, 0, 0xe8b040]].forEach(([dz, l, c]) => { b.boxM(cx, Y + l * 2.5, cz - 2.6 + dz, 2.3, 2.4, 2.4, c); b.boxM(cx + 1.16, Y + l * 2.5 + 0.3, cz - 2.6 + dz, 0.04, 1.8, 2.0, M.darker(c)); });
-    b.boxM(cx + 1.8, Y, cz - 4.6, 0.25, 13, 0.25, 0xd8d8d8, 'c'); for (let k = 1; k < 5; k++) b.boxM(cx + 1.8, Y + k * 2.8, cz - 4.6, 1.2, 0.1, 0.1, 0xd8d8d8, 'c');
-    b.boxM(cx + 1.8, Y + 13, cz - 4.6, 0.35, 0.35, 0.35, 0xff3a2a, 'e'); b.boxM(cx + 2.6, Y + 11.5, cz - 4.6, 1.4, 0.5, 0.5, 0xf08a20, 'm', { yaw: 0.3 });
   }
-  if (L >= 14) {                                               // Zweiter Turm mit Drohnen-Plattform
+  if (L >= 14) {                                               // Flache Versandhalle mit Drohnen-Landeplatz auf dem Dach
     const tx = p.x + 9, tz = p.z + 7.2;
-    b.boxM(tx, Y, tz, 4.6, 15, 4.6, 0xe8e4dc); for (let k = 0; k < 5; k++) b.boxM(tx, Y + 1.5 + k * 2.7, tz - 2.32, 3.8, 1.2, 0.08, 0x3a4a5a, 'w');
-    b.boxM(tx, Y + 15, tz, 6.4, 0.3, 6.4, 0x2a2f3a); b.boxM(tx, Y + 15.32, tz, 4.2, 0.04, 0.4, 0xffffff); b.boxM(tx, Y + 15.32, tz, 0.4, 0.04, 4.2, 0xffffff);
-    for (const [dx, dz] of [[-2.9, -2.9], [2.9, -2.9], [-2.9, 2.9], [2.9, 2.9]]) b.boxM(tx + dx, Y + 15.3, tz + dz, 0.4, 0.3, 0.4, 0x3ccf7a, 'e');
-    b.boxM((rx + 6 + tx - 2.3) / 2, Y + 8, (rz + tz) / 2, tx - 2.3 - rx - 6, 1.2, 1.4, 0x9aa0aa);
+    b.boxM(tx, Y, tz, 6.4, 6, 5.6, 0xe8e4dc); for (let k = 0; k < 3; k++) b.boxM(tx - 2 + k * 2, Y + 3.6, tz - 2.82, 1.4, 1.2, 0.08, 0x3a4a5a, 'w'); b.boxM(tx, Y, tz - 2.84, 3, 3, 0.08, 0x5a5f68, 'c');
+    b.boxM(tx, Y + 6, tz, 6.8, 0.3, 6, 0x2a2f3a); b.boxM(tx, Y + 6.32, tz, 4.2, 0.04, 0.4, 0xffffff); b.boxM(tx, Y + 6.32, tz, 0.4, 0.04, 4.2, 0xffffff);
+    b.boxM((rx + 6 + tx - 3.2) / 2, Y + 4.4, (rz + tz) / 2, tx - 3.2 - rx - 6, 1.2, 1.4, 0x9aa0aa);
   }
-  if (L >= 15) {                                               // Fracht-Hub: Leuchtturm mit Lichtring auf dem Regallager
-    const bx = rx - 4.5, bz = rz, by = Y + rh + 0.35;
-    b.boxM(bx, by, bz, 1.8, 6, 1.8, 0xe8e4dc); for (let k = 0; k < 3; k++) b.boxM(bx, by + 1 + k * 1.8, bz, 1.9, 0.5, 1.9, acc);
-    b.boxM(bx, by + 6, bz, 2.6, 0.3, 2.6, 0x2a2f3a); b.boxM(bx, by + 6.3, bz, 1.4, 1.6, 1.4, 0xfff0b0, 'e'); b.boxM(bx, by + 7.9, bz, 2, 0.6, 2, 0x2a2f3a);
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; b.boxM(rx + Math.cos(a) * 5.6, Y + rh + 0.4, rz + Math.sin(a) * 1.9, 0.5, 0.25, 0.5, acc, 'e'); }
+  if (L >= 15) {                                               // Fracht-Hub: überdachte Ladezone vor dem Regallager
+    b.boxM(rx, Y + 4.6, rz + 5, 12, 0.3, 4, 0x5a5f68, 'c'); for (const dx of [-5.6, 0, 5.6]) b.boxM(rx + dx, Y, rz + 6.8, 0.3, 4.6, 0.3, 0x8a8e92, 'c');
   }
 }
 /** Hauptstraße vom Tor nach Westen bis zu den Feldern */
@@ -471,7 +465,7 @@ export function createFarm(mats, root) {
     } else {
       b.boxM(r.x, Yr + h, r.z, W + 0.2, 0.12, D + 0.2, 0xbfe4ee, 'g');
       for (let x = x0 + 1.5; x < x1; x += 3) b.boxM(x, Yr + h - 0.05, r.z, 0.12, 0.1, D, 0x2a2f3a, 'c');
-      for (let z = z0 + 3; z < z1 - 1; z += 5) b.boxM(r.x, Yr + h - 0.35, z, W - 2, 0.06, 0.12, 0xfff2dc, 'e');
+      for (let z = z0 + 2; z < z1 - 1; z += 2.5) b.boxM(r.x, Yr + h - 0.45, z, W - 1.5, 0.12, 0.22, 0xff4fd8, 'e');
       b.boxM(x1 + 0.6, Yr + 1, r.z - 2, 1, 1.6, 1.6, 0x5a5a5a, 'c'); b.boxM(x1 + 0.6, Yr + 1, r.z + 2, 1, 1.6, 1.6, 0x5a5a5a, 'c');
       b.boxM(x1 + 1.15, Yr + 1.8, r.z - 2, 0.1, 1.1, 1.1, 0x2a2a2a); b.boxM(x1 + 1.15, Yr + 1.8, r.z + 2, 0.1, 1.1, 1.1, 0x2a2a2a);
     }
@@ -486,12 +480,14 @@ export function createFarm(mats, root) {
     // Hydro-Becken: Rinnen entlang der Pflanzreihen mit leuchtendem Wasser
     if (L >= 5) for (let z = r.z - r.d / 2 + 1.2; z < r.z + r.d / 2 - 0.6; z += 1.7) {
       const zf = (z - (r.z - r.d / 2)) / r.d, lift = L >= 8 ? 1.3 + Math.min(2, Math.floor(zf * 3)) * 0.9 : L >= 6 ? Math.min(2, Math.floor(zf * 3)) * 0.75 : 0;
-      b.boxM(r.x, Yr + lift, z, r.w - 0.6, 0.32, 1.1, 0x3a3f48, 'c'); b.boxM(r.x, Yr + lift + 0.24, z, r.w - 0.9, 0.06, 0.85, 0x4a8aa0, 'g');
+      b.boxM(r.x, Yr + lift, z, r.w - 0.6, 0.32, 1.1, 0x3a3f48, 'c'); b.boxM(r.x, Yr + lift + 0.24, z, r.w - 0.9, 0.06, 0.85, 0x3fd8e8, 'e');
+      for (let x = r.x - r.w / 2 + 1.6; x < r.x + r.w / 2 - 1; x += 2.6) b.boxM(x, Yr + lift + 0.3, z + 0.3, 0.12, 0.12, 0.12, 0xe8ffff, 'e');
     }
     // Lichtgerüst: Stützen, Längsträger, Lampenleisten quer – kein Dach
     for (let x = x0; x <= x1 + 0.01; x += W / Math.max(2, Math.round(W / 5))) for (const z of [z0, z1]) b.boxM(x, Yr, z, 0.22, H, 0.22, ST, 'c');
     for (const z of [z0, z1]) b.boxM(r.x, Yr + H, z, W, 0.22, 0.22, ST, 'c');
-    for (let z = z0 + 2.4; z < z1 - 0.8; z += 4.8) { b.boxM(r.x, Yr + H, z, W, 0.12, 0.12, ST, 'c'); b.boxM(r.x, Yr + H - 0.16, z, W - 1, 0.05, 0.1, 0xfff2dc, 'e'); }
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { b.boxM(x, Yr + H + 0.2, z, 0.6, 0.4, 0.6, 0x2a2a2a); b.boxM(x, Yr + H + 0.15, z, 0.4, 0.1, 0.4, 0xfff0b0, 'e'); }
+    for (let z = z0 + 1.6; z < z1 - 0.8; z += 2.4) { b.boxM(r.x, Yr + H, z, W, 0.12, 0.12, ST, 'c'); b.boxM(r.x, Yr + H - 0.2, z, W - 1, 0.08, 0.14, L >= 5 ? 0xff4fd8 : 0xb469ff, 'e'); }
     
     // Stufe 7 Biodom: gläserne Kuppel aus Ringen über dem Gerüst
     if (L >= 7) {
@@ -501,14 +497,14 @@ export function createFarm(mats, root) {
         b.boxM(r.x - w / 2, y, r.z, 0.06, 0.85, d, 0xbfe8f2, 'g'); b.boxM(r.x + w / 2, y, r.z, 0.06, 0.85, d, 0xbfe8f2, 'g');
         b.boxM(r.x, y + 0.85, r.z - d / 2, w, 0.1, 0.12, 0xe8e8e8, 'c'); b.boxM(r.x, y + 0.85, r.z + d / 2, w, 0.1, 0.12, 0xe8e8e8, 'c');
       }
-      b.boxM(r.x, Yr + H + 5.5, r.z, W * 0.3, 0.12, D * 0.3, 0xbfe8f2, 'g');
+      b.boxM(r.x, Yr + H + 5.5, r.z, W * 0.3, 0.12, D * 0.3, 0xbfe8f2, 'g'); b.boxM(r.x, Yr + H + 5.6, r.z, 0.6, 0.6, 0.6, 0x7affc8, 'e');
     }
     // Stufe 8 Schwebegarten: drei Plattformen auf Säulen, Wasserfälle an den Kanten
     if (L >= 8) for (let t = 0; t < 3; t++) {
       const za = r.z - r.d / 2 + r.d * t / 3, zc = za + r.d / 6, ly = Yr + 1.3 + t * 0.9;
       b.boxM(r.x, ly - 0.3, zc, r.w + 0.4, 0.3, r.d / 3 - 0.3, 0xf2efe6); b.boxM(r.x, ly - 0.35, za + 0.15, r.w + 0.5, 0.12, 0.12, 0xe8b84a, 'c');
       for (const x of [r.x - r.w / 2 + 0.5, r.x + r.w / 2 - 0.5]) b.boxM(x, Yr, zc, 0.35, ly - 0.3 - Yr, 0.35, 0xd8dce0, 'c');
-      for (let x = r.x - r.w / 2 + 2; x < r.x + r.w / 2 - 1; x += 4) b.boxM(x, Yr, za + 0.2, 0.5, ly - 0.3 - Yr, 0.08, 0x8ac8e0, 'g');
+      for (let x = r.x - r.w / 2 + 2; x < r.x + r.w / 2 - 1; x += 4) b.boxM(x, Yr, za + 0.2, 0.5, ly - 0.3 - Yr, 0.08, 0x8ae8ff, 'e');
     }
   }
   /** (alt) Gewächshaus-Stufen 4–6 als Hallen – nicht mehr verwendet */
@@ -985,6 +981,7 @@ export function createFarm(mats, root) {
         if (L >= 4) for (let k = 0; k < nf; k++) {   // Glasdächer über allen Feldern
           const cx = x0 + 3 + fw / 2 + (k % cols) * fw, cz = z0 + 8 + fd / 2 + Math.floor(k / cols) * fd, gw = fw - 1.2, gd = fd - 1.2;
           for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.boxM(cx + px * gw / 2, y, cz + pz * gd / 2, 0.15, 2.6, 0.15, 0xe8e8e8, 'c');
+          if (L >= 6) b.boxM(cx, y + 2.4, cz, gw - 1, 0.1, 0.15, 0xff4fd8, 'e');
           b.boxM(cx, y + 2.6, cz, gw, 0.08, gd, 0xd8eef2, 'g'); b.boxM(cx, y + 0.1, cz - gd / 2, gw, 2.5, 0.06, 0xd8eef2, 'g'); b.boxM(cx, y + 0.1, cz + gd / 2, gw, 2.5, 0.06, 0xd8eef2, 'g');
         }
         if (L >= 5) { b.at(x1 - 5, y, z1 - 4, 0); b.box(0, 0, 0, 30, 14, 22, 0xe8e4da); b.box(0, 14, 0, 31, 1, 23, 0x3a6ab0); for (let k = -1; k <= 1; k++) b.box(k * 9, 15, 0, 4, 3, 4, 0x9a9a92, 'c'); }

@@ -34,12 +34,12 @@ export function buildMilestones(b, s, SP, Y, rects = [], sh = () => {}) {
   if (L >= 8) for (let z = -17; z <= -11; z += 2) { b.boxM(-48, top + 0.2, z, 11, 0.2, 2.1, 0x8a8a84, 'c', { tilt: -0.4 }); b.boxM(-48, top + 0.6, z + 0.75, 10.6, 0.7, 0.1, GLASS, 'g'); }
   if (L >= 11) {
     const tx = -57.5, tz = -6;
-    b.boxM(tx, Y, tz, 7, 15, 7, 0xc8ccd0); for (let k = 1; k < 15; k += 1.5) b.boxM(tx, Y + k, tz, 7.1, 0.12, 7.1, STEEL, 'c');
-    b.boxM(tx, Y + 15, tz, 7.4, 0.4, 7.4, DARK); b.boxM(tx + 3.56, Y + 10, tz, 0.1, 2, 5, 0x3a6ab0);
+    b.boxM(tx, Y, tz, 7, 6.5, 7, 0xc8ccd0); for (let k = 1.5; k < 6.5; k += 1.5) b.boxM(tx, Y + k, tz, 7.1, 0.12, 7.1, STEEL, 'c');
+    b.boxM(tx, Y + 6.5, tz, 7.4, 0.4, 7.4, DARK); b.boxM(tx + 3.56, Y + 4.4, tz, 0.1, 1.2, 5, 0x3a6ab0);
     for (let k = 0; k < 3; k++) b.boxM(tx + 3.56, Y + 0.2, tz - 2 + k * 2, 0.1, 2.6, 1.4, DARK);
   }
   if (L >= 13) {
-    b.boxM(-52.5, Y + 8, -6, 4, 1.6, 1.8, STEEL, 'c'); b.boxM(-52.5, Y + 8.6, -6, 3.8, 0.8, 1.9, GLASS, 'g');
+    b.boxM(-52.5, Y + 4.6, -6, 4, 1.6, 1.8, STEEL, 'c'); b.boxM(-52.5, Y + 5.2, -6, 3.8, 0.8, 1.9, GLASS, 'g');
   }
   sh('bewaesserung');
   // ---------- Bewässerung (Turm bei -60/-50) ----------
@@ -149,7 +149,6 @@ export function buildMilestones20(b, s, SP, Y, sh = () => {}) {
   sh();
   // Sicherung: Radarturm (17), Leuchtfeuer an den Ecken (20)
   { const S = u.sicherung;
-    if (S >= 17) { const x = FARM.x1 - 6, z = FARM.z0 + 6; b.boxM(x, Y, z, 1.2, 14, 1.2, 0xd8d6cc); b.boxM(x, Y + 14, z, 2.4, 1, 2.4, DARK); b.boxM(x, Y + 15, z, 4, 1.8, 0.3, 0xe8e8e8, 'c', { tilt: 0.3 }); b.boxM(x, Y + 13.5, z, 0.4, 0.4, 0.4, 0xff3a3a, 'e'); }
   }
   // Tiefbrunnen: Glas-Wasserturm (17), Quell-Tempel mit Goldkuppel (20)
   { const B = u.brunnen ?? 0, x = -127, z = -75;
