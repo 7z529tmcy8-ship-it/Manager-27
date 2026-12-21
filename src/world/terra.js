@@ -155,6 +155,7 @@ function base(px, pz) {
     if (dv < 80) ih = Math.max(ih, 34 * Math.max(0, 1 - dv / 78) ** 1.4 - (dv < 9 ? 6 : 0));
     h = Math.max(dc > 0 ? h : 0.5, ih);
   }
+  { const dw = Math.hypot(px - 400, (pz + 492) * 1.15); if (dw < 80) h += 44 * Math.pow(1 - dw / 80, 1.5) * (1 + 0.08 * fbm(px / 12, pz / 12, 2)); }   // Gipfel des Winterresorts
   for (const R of data().riv) {
     if (px < R.bb[0] - 60 || px > R.bb[2] + 60 || pz < R.bb[1] - 60 || pz > R.bb[3] + 60) continue;
     const I = lineInfo(R, px, pz); if (I.d > R.w / 2 + 22) continue;

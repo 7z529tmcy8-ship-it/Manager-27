@@ -17,7 +17,7 @@ export function strip(K, x0, z0, x1, z1, c, lift = 0.06) {
 export function track(K, pts, w, c) {
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 1.6)), yaw = Math.atan2(bx - ax, bz - az);
-    for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (isWater(x, z)) continue; K.box(x, K.ground(x, z), z, w, 0.07, 2.0, c, 'm', { yaw }); }
+    for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (isWater(x, z)) continue; K.box(x, K.ground(x, z) - 0.5, z, w, 0.57, 2.0, c, 'm', { yaw }); }
   }
 }
 /** Achteck (zwei gedrehte Quadrate), r = Umkreis-Näherung */
