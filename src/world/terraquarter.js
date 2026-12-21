@@ -149,6 +149,9 @@ export function buildQuarter({ chunkOf, smallOf, mark, tileTop }, blocks, plaza,
     { const [qx, qz] = G(cx + 13, cz + 12); for (let k = 0; k < 8; k++) b.boxM(qx + Math.cos(k * 0.785) * 3.2, y + 0.8, qz + Math.sin(k * 0.785) * 3.2, 0.22, 3.0, 0.22, 0xf2f2ee); b.boxM(qx, y, qz, 8, 0.8, 8, STONE); b.boxM(qx, y + 0.8, qz, 7.4, 0.06, 7.4, 0x8a5a3a); b.boxM(qx, y + 3.8, qz, 8.2, 0.3, 8.2, 0x2f7a5a); b.boxM(qx, y + 4.1, qz, 5.4, 0.8, 5.4, 0x2f7a5a); b.boxM(qx, y + 4.9, qz, 2.2, 0.8, 2.2, 0x2f7a5a); }
     // Lorbeerbäume in Reihen mit Bänken, Marktstände auf der Westseite, Café-Tische an der Ostseite
     for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) { const tz = c0 + 22 + k * 7, tx = cx + sx * ((e - a) / 2 - 5); const [qx, qz] = G(tx, tz); laurel(b, qx, y, qz, 1); bench(b, qx - sx * 2.2, y, qz, Math.PI / 2); }
+    // Ring aus Lorbeerbäumen mit Bänken um den Brunnen, Rasenbeete an den Ecken
+    for (let k = 0; k < 8; k++) { const ang = k * Math.PI / 4 + Math.PI / 8, [qx, qz] = G(cx + Math.cos(ang) * 10, cz + 4 + Math.sin(ang) * 10); if (Math.hypot(Math.cos(ang) * 10 - 13, Math.sin(ang) * 10 - 8) < 6) continue; laurel(b, qx, y, qz, 0.85); bench(b, qx - Math.cos(ang) * 2, y, qz - Math.sin(ang) * 2, ang); }
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const [qx, qz] = G(cx + sx * ((e - a) / 2 - 3.5), cz + sz * ((f - c0) / 2 - 3.5) + (sz < 0 ? 18 : 0)); b.boxM(qx, y + 0.14, qz, 5, 0.3, 5, STONE); b.boxM(qx, y + 0.44, qz, 4.4, 0.06, 4.4, 0x5a8a3c); b.boxM(qx, y + 0.44, qz, 1.2, 0.5, 1.2, 0xd83a5a); }
     for (let k = 0; k < 6; k++) { const [qx, qz] = G(a + 12, c0 + 24 + k * 4); stall(b, qx, y, qz, hash(k, 4)); }
     for (let k = 0; k < 4; k++) { const [qx, qz] = G(e - 10, c0 + 26 + k * 5); cafeTable(b, qx, y, qz, pick(AWN, hash(k, 6))); }
     for (let k = 0; k < 5; k++) { const [qx, qz] = G(cx - 8 + k * 4, f - 4); cafeTable(b, qx, y, qz, pick(AWN, hash(k, 8))); }
