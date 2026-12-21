@@ -14,6 +14,7 @@ const R = (seed, k) => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.54
 
 /** Lehmhaus: w/d in Voxeln, floors 1–3, Front = +z */
 export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
+  if (TREE_THEME === 'thai') return thaiHouse(b, w, d, floors, color, seed, o);
   if (TREE_THEME === 'lagune' || TREE_THEME === 'russland' || TREE_THEME === 'tropen' || TREE_THEME === 'atoll' || TREE_THEME === 'dschungel') return styledHouse(b, w, d, floors, color, seed, o);
   const H = floors * 12, dk = darker(color, 0.86);
   b.box(0, 0, 0, w + 1, 2, d + 1, dk);
@@ -69,6 +70,58 @@ function gable(b, w, d, H, a, col, ov = 2, snow = 0) {
 function gableEnds(b, w, d, H, rise, col) {
   const n = Math.max(2, Math.round(rise / 1.5));
   for (let i = 0; i < n; i++) { const dd = d * (1 - (i + 0.5) / n); b.box(w / 2 - 0.5, H + i * rise / n, 0, 1, rise / n + 0.05, dd, col); b.box(-w / 2 + 0.5, H + i * rise / n, 0, 1, rise / n + 0.05, dd, col); }
+}
+/** Thailändisches Holzhaus (Koh Sawan): Pfahlsockel, helle Wände mit dunklem Tropenholz-Rahmen,
+ *  steiles Giebeldach mit umlaufendem Vordach (zweistufig), Veranda vorn. Höchstens zwei Geschosse. */
+export const THAI_ROOFS = [0x9c4635, 0xa85438, 0x3f6a4a, 0x8a3e30, 0x4a5f78];
+function thaiHouse(b, w, d, floors, color, seed, o) {
+  floors = Math.min(2, floors);
+  const E = 5, H = E + floors * 11, wood = 0x4e3624, teak = 0x94704b, roofCol = o.roof ?? THAI_ROOFS[Math.floor(R(seed, 6) * THAI_ROOFS.length)];
+  const wall = o.wall ?? (R(seed, 11) < 0.6 ? [0x94704b, 0x86603e, 0xa07a50][Math.floor(R(seed, 12) * 3)] : color);
+  // Pfähle (gut sichtbar), Holzboden, Treppe zur Tür
+  b.box(0, 0, 0, w + 1, 0.5, d + 1, 0x8f8470);
+  for (let x = -w / 2; x <= w / 2 + 0.1; x += Math.max(4, w / 4)) for (let z = -d / 2; z <= d / 2 + 0.1; z += Math.max(4, d / 3)) b.box(x, 0.5, z, 1, E - 0.5, 1, wood);
+  b.box(0, E, 0, w + 1, 0.6, d + 1, teak);
+  b.box(0, E + 0.6, 0, w, H - E - 0.6, d, wall);
+  // Bretterfugen (Holzwände) bzw. Rahmen (helle Wände)
+  if (wall !== color) for (let x = -w / 2 + 2; x < w / 2; x += 2.5) { b.box(x, E + 0.6, d / 2 + 0.06, 0.25, H - E - 0.6, 0.15, darker(wall, 0.8)); b.box(x, E + 0.6, -d / 2 - 0.06, 0.25, H - E - 0.6, 0.15, darker(wall, 0.8)); }
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) b.box(x, E, z, 1, H - E, 1, wood);
+  for (let f = 1; f < floors; f++) b.box(0, E + f * 11 - 0.5, 0, w + 0.4, 0.8, d + 0.4, wood);
+  b.box(0, H - 0.8, 0, w + 0.4, 0.8, d + 0.4, wood);
+  // Tür mit Treppe, Fenster mit Holzläden
+  const dx = (R(seed, 2) - 0.5) * Math.max(0, w - 10);
+  b.box(dx, E + 0.6, d / 2 + 0.2, 4, 7.5, 0.4, wood);
+  for (let k = 0; k < 3; k++) b.box(dx, E - 1.6 * (k + 1), d / 2 + 1.4 + k * 1.3 + (w >= 14 && !o.noPorch ? 4 : 0), 3.6, 0.5, 1.3, teak);
+  for (let f = 0; f < floors; f++) {
+    const y = E + f * 11 + 3.2;
+    for (let x = -w / 2 + 4; x <= w / 2 - 4; x += 6.5) {
+      if (f === 0 && Math.abs(x - dx) < 4.5) continue;
+      b.box(x, y, d / 2 + 0.2, 2.4, 3.4, 0.3, winCol(seed, x + f * 7), 'w');
+      b.box(x - 1.9, y, d / 2 + 0.3, 1.2, 3.4, 0.3, wood); b.box(x + 1.9, y, d / 2 + 0.3, 1.2, 3.4, 0.3, wood);
+    }
+    for (let z = -d / 2 + 4; z <= d / 2 - 4; z += 7) { if (R(seed, z + 50 + f) < 0.35) continue; b.box(w / 2 + 0.2, y, z, 0.3, 3.4, 2.2, winCol(seed, z + f), 'w'); b.box(-w / 2 - 0.2, y, z, 0.3, 3.4, 2.2, winCol(seed, z - f + 9), 'w'); }
+  }
+  // Veranda auf Pfählen mit Geländer und eigenem Vordach
+  if (w >= 14 && !o.noPorch) {
+    b.box(0, E, d / 2 + 3, w - 2, 0.5, 5, teak);
+    for (const x of [-w / 2 + 1.5, w / 2 - 1.5]) { b.box(x, 0.5, d / 2 + 5, 0.8, E + 8, 0.8, wood); }
+    b.box(0, E + 1.8, d / 2 + 5.3, w - 3, 0.35, 0.3, wood);
+    b.box(0, E + 8.2, d / 2 + 3.2, w + 1, 0.6, 6.4, roofCol, 'm', { tilt: -0.36 });
+  }
+  // Dach: umlaufendes, ausgestelltes Vordach + sehr steiles Giebeldach, Giebelzierden an den Firstenden
+  for (const s of [1, -1]) {
+    b.box(0, H - 0.8, s * (d / 2 + 1.8), w + 6, 0.6, 4, darker(roofCol, 0.88), 'm', { tilt: s * 0.36 });
+    b.box(s * (w / 2 + 1.6), H - 0.8, 0, 3.6, 0.6, d + 2, darker(roofCol, 0.88));
+  }
+  const g = gable(b, w - 1, d - 1, H + 0.4, 0.9, roofCol, 2.2);
+  gableEnds(b, w - 1, d - 1, H + 0.4, g.rise, o.gable ?? (wall === color ? teak : darker(wall, 0.9)));
+  b.box(0, H + 0.4 + g.rise - 0.3, 0, w + 3, 0.8, 1.1, darker(roofCol, 0.65));
+  for (const sx of [-1, 1]) {
+    const x = sx * (w + 3) / 2, gc = o.gold ? 0xc8a040 : wood, gm = o.gold ? 'c' : 'm';
+    b.box(x, H + 0.4 + g.rise, 0, 0.7, 2.4, 0.7, gc, gm, { tilt: -sx * 0.5 });                              // Giebelspitze (hochgebogen)
+    b.box(x, H - 0.2, d / 2 + 2.4, 0.5, 1.2, 0.5, gc, gm); b.box(x, H - 0.2, -d / 2 - 2.4, 0.5, 1.2, 0.5, gc, gm);   // Traufenden
+  }
+  if (o.awning) b.box(0, E + 6, d / 2 + 2, w - 2, 0.5, 4, o.awning, 'm', { tilt: -0.2 });
 }
 /** Häuser der späteren Welten: Florida-Holzhaus, russisches Blockhaus, Tropen-Kolonialhaus */
 function styledHouse(b, w, d, floors, color, seed, o) {

@@ -6,7 +6,7 @@ import { VB, VOX } from './voxel.js';
 import * as M from './models.js';
 import { buildCity } from './city.js';
 import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel } from './map.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const BED = -1.4;          // Grund unter Wasser
@@ -40,7 +40,7 @@ export function buildWorld(mats, scene) {
       if (W[k]) {
         let col = W[k] === 1 ? C.ocean : W[k] === 2 ? C.shallow : C.river;
         // Meer in Stufen: vom hellen Flachwasser über zwei Zwischentöne ins tiefe Blau
-        if (W[k] !== 3) { const dep = THEME === 'atoll' ? islandDist(x, z) : z - coastZ(x), u = Math.min(1, Math.max(0, (dep - 4) / 46)), step = Math.min(3, Math.floor(u * 4 + rnd(i, j) * 0.35)); col = waterStep(step); }
+        if (W[k] !== 3) { const dep = THEME === 'atoll' || THEME === 'thai' ? islandDist(x, z) : z - coastZ(x), u = Math.min(1, Math.max(0, (dep - 4) / 46)), step = Math.min(3, Math.floor(u * 4 + rnd(i, j) * 0.35)); col = waterStep(step); }
         // Gischt-Saum an der Küste
         if (W[k] === 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !W[(j + b) * N + i + a] && i + a >= 0 && i + a < N && j + b >= 0 && j + b < N)) col = 0x6cc8c8;
         if (W[k] === 1 && z - coastZ(x) > 40) continue;   // Tiefsee: eine große Fläche (unten)
@@ -52,11 +52,11 @@ export function buildWorld(mats, scene) {
       const shade = ((i + j) & 1) ? 0.955 : 1, s = TILE / 2;
       // Oberseite + nur die Seiten, die über die Nachbarkachel hinausragen
       land.quad([[x - s, h, z + s], [x + s, h, z + s], [x + s, h, z - s], [x - s, h, z - s]], [0, 1, 0], base, 'm', shade);
-      const side = shade * 0.86;
-      let n = hAt(i + 1, j); if (n < h) land.quad([[x + s, n, z + s], [x + s, n, z - s], [x + s, h, z - s], [x + s, h, z + s]], [1, 0, 0], base, 'm', side);
-      n = hAt(i - 1, j); if (n < h) land.quad([[x - s, n, z - s], [x - s, n, z + s], [x - s, h, z + s], [x - s, h, z - s]], [-1, 0, 0], base, 'm', side);
-      n = hAt(i, j + 1); if (n < h) land.quad([[x - s, n, z + s], [x + s, n, z + s], [x + s, h, z + s], [x - s, h, z + s]], [0, 0, 1], base, 'm', side);
-      n = hAt(i, j - 1); if (n < h) land.quad([[x + s, n, z - s], [x - s, n, z - s], [x - s, h, z - s], [x + s, h, z - s]], [0, 0, -1], base, 'm', side);
+      const side = shade * 0.86, sb = sideColor(x, z, h, base);
+      let n = hAt(i + 1, j); if (n < h) land.quad([[x + s, n, z + s], [x + s, n, z - s], [x + s, h, z - s], [x + s, h, z + s]], [1, 0, 0], sb, 'm', side);
+      n = hAt(i - 1, j); if (n < h) land.quad([[x - s, n, z - s], [x - s, n, z + s], [x - s, h, z + s], [x - s, h, z - s]], [-1, 0, 0], sb, 'm', side);
+      n = hAt(i, j + 1); if (n < h) land.quad([[x - s, n, z + s], [x + s, n, z + s], [x + s, h, z + s], [x - s, h, z + s]], [0, 0, 1], sb, 'm', side);
+      n = hAt(i, j - 1); if (n < h) land.quad([[x + s, n, z - s], [x - s, n, z - s], [x - s, h, z - s], [x + s, h, z - s]], [0, 0, -1], sb, 'm', side);
     }
     const lg = land.build({ m: landMat }, { shadow: false, receive: true });
     lg.children.forEach((m) => { m.receiveShadow = true; m.userData.noFar = true; });
@@ -65,7 +65,7 @@ export function buildWorld(mats, scene) {
   }
 
   // Tiefsee bis zum Horizont
-  { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: 0x187a9c, roughness: 0.25, metalness: 0.05 }));
+  { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: THEME === 'thai' ? 0x1f7d79 : 0x187a9c, roughness: 0.25, metalness: 0.05 }));
     deep.rotation.x = -Math.PI / 2; deep.position.set(0, SEA - 0.14, 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
   // Hinterland jenseits des Kartenrands (flach, im Dunst)
   for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + 110) / 2, 2000, HALF + 110], [HALF + 1000, (-HALF + 110) / 2, 2000, HALF + 110]]) {
@@ -84,7 +84,7 @@ export function buildWorld(mats, scene) {
   for (const p of PLAZAS) mark(p.x, p.z, Math.max(p.w, p.d) / 2);
 
   // Brücken
-  const bridgeWater = (x, z) => (THEME === 'atoll' ? !!waterAt(x, z) : waterAt(x, z) === 'fluss');
+  const bridgeWater = (x, z) => (THEME === 'atoll' || THEME === 'thai' ? !!waterAt(x, z) : waterAt(x, z) === 'fluss');
   for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
     const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
     for (let s = 0; s < len; s += 1) {
@@ -110,6 +110,40 @@ export function buildWorld(mats, scene) {
         for (const sx of [2.7, -2.7]) b.box(sx, 2.6 + sag * sag * 4.6, 0, 0.12, 0.12, 1.05, 0xd8c8a0);
         if (Math.round(s) % 2 === 0) for (const sx of [2.7, -2.7]) b.box(sx, 1.35, 0, 0.08, 1.25 + sag * sag * 4.6, 0.08, 0xc8b890);
       }
+    }
+  }
+
+  // ---------- Koh Sawan: Bach über die Reisterrassen mit Wasserfällen, Wasserfall am großen Kalkfelsen ----------
+  if (THEME === 'thai') {
+    const WC = 0x5cc6c0, FOAM = 0xe8f4f0;
+    let prev = null;
+    for (let z = THAI.terrace[1] + 2; z < -60; z += 1) {
+      const x = z < -126 ? 192 : 201;
+      if (waterAt(x, z)) break;
+      const y = tileTop(x, z), b = smallOf(x, z);
+      if (prev && prev.x !== x) b.boxM((x + prev.x) / 2, y + 0.05, z, Math.abs(x - prev.x) + 1.6, 0.12, 1.6, WC);   // kleiner Knick
+      if (roadAt(x, z)) { b.boxM(x, y + 0.1, z, 2.6, 0.2, 1.2, 0x8a6440); }                                          // Holzsteg über den Bach
+      else { b.boxM(x, y + 0.04, z, 1.6, 0.1, 1.05, WC); b.boxM(x - 1, y, z, 0.35, 0.25, 1.05, 0x8f8470); b.boxM(x + 1, y, z, 0.35, 0.25, 1.05, 0x8f8470); }
+      if (prev && prev.y - y > 1) {                                                                                     // Wasserfall über die Stufe
+        b.boxM(x, y, z - 0.45, 1.7, prev.y - y + 0.1, 0.3, WC);
+        b.boxM(x, y + 0.05, z + 0.4, 3.2, 0.25, 1.4, FOAM); b.boxM(x - 0.8, y + 0.2, z + 0.2, 0.6, 0.4, 0.6, FOAM); b.boxM(x + 0.7, y + 0.15, z + 0.5, 0.5, 0.35, 0.5, FOAM);
+      }
+      mark(x, z, 1.2);
+      prev = { x, y };
+    }
+    // Terrassenkanten: niedrige Natursteinmauer mit Buschreihe oben an jeder Stufe
+    for (const sz of THAI.steps) for (let x = THAI.terrace[0] + 4; x < THAI.terrace[2]; x += 2) {
+      const z = sz - 1, y = tileTop(x, z);
+      if (waterAt(x, z) || roadAt(x, z) || Math.abs(x - THAI.spineX) < 9 || Math.abs(x - 192) < 2.5 || tileTop(x, sz + 1) > y - 2) continue;
+      const b = chunkOf(x, z); b.boxM(x, y, z + 0.6, 2.02, 0.45, 0.7, (Math.floor(x / 2) & 1) ? 0x9a9488 : 0x8e887c);
+      if (rnd(x, sz) < 0.45) b.boxM(x + (rnd(sz, x) - 0.5), y, z - 0.4, 1.4, 0.7 + rnd(x, 3) * 0.5, 1.2, rnd(x, 9) < 0.5 ? 0x4f7f3a : 0x5f8f42);
+    }
+    // Wasserfall an der Südseite des großen Kalkfelsens im Norden
+    for (const [kx, kz, r] of [THAI.karst[10], THAI.karst[0]]) {
+      let z = kz + r * 0.4; while (karstDist(kx, z) < 0) z += 0.5;
+      const top = tileTop(kx, z - 1.5), b = chunkOf(kx, z);
+      b.boxM(kx, SEA - 0.2, z + 0.1, 2.4, top - SEA + 0.2, 0.6, WC);
+      b.boxM(kx, SEA - 0.05, z + 1.6, 6, 0.3, 3.2, FOAM); b.boxM(kx - 2, SEA, z + 2.4, 1.2, 0.4, 1.2, FOAM);
     }
   }
 
@@ -277,7 +311,7 @@ export function buildWorld(mats, scene) {
     for (let x = g.x - g.w / 2 + 3; x < g.x + g.w / 2; x += 6) for (let z = g.z - g.d / 2 + 3; z < g.z + g.d / 2; z += 6) {
       const jx = x + (rnd(x, z) - 0.5) * 1.5, jz = z + (rnd(z, x) - 0.5) * 1.5;
       if (!free(jx, jz, 1)) continue;
-      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste' || THEME === 'atoll') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else if (THEME === 'lagune') M.cypress(b, 26 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else if (THEME === 'russland') { if (rnd(jx, jz) > 0.4) M.spruce(b, 22 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.birch(b, 22, rnd(jx, z) * 99); } else if (THEME === 'tropen' || THEME === 'dschungel') M.jungleTree(b, 28 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
+      const b = chunkOf(jx, jz); b.at(jx, tileTop(jx, jz), jz, rnd(x, z) * 6); if (THEME === 'wueste' || THEME === 'atoll' || THEME === 'thai') M.palm(b, 18 + Math.floor(rnd(jz, x) * 10), Math.floor(rnd(jx, z) * 999)); else if (THEME === 'lagune') M.cypress(b, 26 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else if (THEME === 'russland') { if (rnd(jx, jz) > 0.4) M.spruce(b, 22 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.birch(b, 22, rnd(jx, z) * 99); } else if (THEME === 'tropen' || THEME === 'dschungel') M.jungleTree(b, 28 + Math.floor(rnd(jz, x) * 10), rnd(jx, z) * 99); else M.oliveTree(b, rnd(jx, jz), 0.9 + rnd(z, jz) * 0.25); trees++;
     }
   }
   if (!MEX) for (const g of GREEN_FIELDS) {
@@ -287,7 +321,7 @@ export function buildWorld(mats, scene) {
     b.boxM(g.x, y, g.z - g.d / 2, g.w, 0.3, 0.4, 0x6a5a34); b.boxM(g.x, y, g.z + g.d / 2, g.w, 0.3, 0.4, 0x6a5a34);
   }
   // Flussufer: Steine, Schilf und kleine Sandbänke
-  if (THEME !== 'atoll') for (let z = -184; z < HALF - 10; z += 2.5) {
+  if (THEME !== 'atoll' && THEME !== 'thai') for (let z = -184; z < HALF - 10; z += 2.5) {
     if (coastZ(riverX(z)) - z < 6) break;
     for (const s of [-1, 1]) {
       const x = riverX(z) + s * (riverHalf(z) + 0.8 + rnd(z, s) * 1.6); if (waterAt(x, z) || roadAt(x, z) || !free(x, z, 0.4)) continue;
@@ -311,6 +345,17 @@ export function buildWorld(mats, scene) {
       if ((di > -16 && r < 0.42) || r < 0.06) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 14), Math.floor(r * 999)); trees++; }
       else if (r < 0.2 + Math.max(0, fbm(jx / 30, jz / 30)) * 0.25) { b.at(jx, y, jz, rot); if (r < 0.14) M.bush(b, r * 77); else M.fern(b, r * 9); }
       else if (r > 0.97) { b.at(jx, y, jz, rot); M.jungleTree(b, 24 + Math.floor(rnd(jz, 3) * 8), r * 99); trees++; }
+      continue;
+    }
+    if (THEME === 'thai') {
+      if (inPort(jx, jz, 4)) continue;
+      const kd = karstDist(jx, jz);
+      if (kd < -1.2) { if (r < 0.6) { b.at(jx, y, jz, rot); if (r < 0.2) { M.jungleTree(b, 14 + Math.floor(rnd(jz, 3) * 10), r * 99); trees++; } else M.bush(b, r * 77); } continue; }   // Bewuchs oben auf den Kalkfelsen
+      if (kd < 3) { if (r < 0.25) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } continue; }
+      const di = islandDist(jx, jz), forest = Math.max(0, fbm(jx / 34, jz / 34));
+      if (di > -14 && r < 0.34) { b.at(jx, y, jz, rot); M.palm(b, 16 + Math.floor(rnd(jx, 1) * 16), Math.floor(r * 999)); trees++; }
+      else if (r < 0.06 + forest * 0.4) { b.at(jx, y, jz, rot); if (rnd(jz, 7) < 0.3) M.banana(b, r * 55); else M.jungleTree(b, 20 + Math.floor(rnd(jz, 3) * 14), r * 99); trees++; }
+      else if (r < 0.22 + forest * 0.2) { b.at(jx, y, jz, rot); if (r < 0.15) M.bush(b, r * 77); else M.fern(b, r * 9); }
       continue;
     }
     if (THEME === 'lagune') {
@@ -380,7 +425,7 @@ export function buildWorld(mats, scene) {
   function ground(x, z) {
     // Wasser nach derselben 2-m-Kachel wie das Gelände – sonst landet man an Küstenkanten auf dem Meeresgrund
     const i = ti(x), j = ti(z), wt = i < 0 || j < 0 || i >= N || j >= N ? 1 : W[j * N + i], w = wt || waterAt(x, z);
-    if ((wt === 3 || waterAt(x, z) === 'fluss' || (THEME === 'atoll' && w)) && roadAt(x, z)) return 1.35;
+    if ((wt === 3 || waterAt(x, z) === 'fluss' || ((THEME === 'atoll' || THEME === 'thai') && w)) && roadAt(x, z)) return 1.35;
     if (w) return SEA;
     return tileTop(x, z);
   }

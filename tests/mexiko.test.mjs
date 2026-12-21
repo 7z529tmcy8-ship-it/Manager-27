@@ -16,7 +16,7 @@ test('Welt 8 San Delgado: Weiterziehen aus dem Dschungel, eigene Gegner, keine R
   for (const r of [E.buyResidenz(n), E.buildClub(n), E.buildMarina(n)]) { assert.equal(r.ok, false); assert.match(r.why, /San Delgado/); }
   assert.ok(E.buildFleet(n).ok, 'Schmuggel-Bucht gibt es');
   for (const k of D.LAND_ORDER) assert.equal(E.buyLand(n, k).ok, true, `Häuserblock ${k} kaufbar`);
-  assert.equal(E.advanceWorld(n).ok, false, 'letzte Welt');
+  n.cash = 0; assert.equal(E.advanceWorld(n).ok, false, 'Welt 9 kostet 3 Mrd');
 });
 
 test('Welt 8: Spielstand bleibt kompatibel', () => {

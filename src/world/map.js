@@ -4,7 +4,7 @@
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
 export function setTheme(t) {
-  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko'].includes(t) ? t : 'gruen';
+  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'thai'].includes(t) ? t : 'gruen';
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
   // San Delgado: Felder liegen als Dachgärten auf Häusern verschiedener Höhe; Residenz- und Clubfläche werden Stadt
   if (THEME === 'mexiko') {
@@ -18,6 +18,7 @@ export function setTheme(t) {
   }
   // Welt 6: Hängebrücke vom Hafenort hinaus zur Hafeninsel
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
+  if (THEME === 'thai') setupThai();
   // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
   if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1);
     // Der Amazonas ist breiter: Flächen am Westufer enden 3 m vor dem Wasser statt im Fluss
@@ -34,6 +35,9 @@ export function setTheme(t) {
   { for (let i = ROADS.length - 1; i >= 0; i--) if (ROADS[i].vz) ROADS.splice(i, 1); for (let i = FLATS.length - 1; i >= 0; i--) if (FLATS[i].vz) FLATS.splice(i, 1); delete PADS.vz; delete VZSITE.bridge;
     if (THEME === 'mexiko') {   // nordwestlich an der Autobahn, Ausfahrt nach Süden, Lkw fahren auf der Autobahn nach Westen raus
       Object.assign(VZSITE, { x0: -250, x1: -198, z0: -256, z1: -222, y: 10.5, gate: 'S', path: [[-224, -232], [-224, -218], [-224, -209], [-300, -209]] });
+    } else if (THEME === 'thai') {   // Hafeninsel, nördlicher Teil: Lkw fahren über die Brücke ins Dorf
+      Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', path: [[226, 76], [196, 76], [186, 64], [182, 56], [160, 58], [130, 64], [100, 70]] });
+      ROADS.push({ t: 'dirt', vz: true, p: [[182, 56], [188, 70], [196, 76]] });
     } else if (THEME === 'atoll') {   // Palmeninsel am Ostrand, Kaimauer rundum, Brücke zur Straße
       Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', bridge: [[188.6, 76, 197, 76]], path: [[226, 76], [196, 76], [188, 76], [182.6, 57]] });   // Brücke mündet in die Hängebrücke zum Hafen
     } else {   // Ostrand am Ende der Straße: Zufahrt im Westen, Fernstraße nach Osten aus der Karte hinaus
@@ -69,6 +73,9 @@ const PALETTES = {
   mexiko: { grass: 0x9a9a5a, redGrass: 0xb77b4c, olive: 0x84934a, field: [0x5a8a3a, 0x62923e, 0x6a9a42, 0x5a823a, 0x72a046], redSoil: 0x6a4428, plaza: 0xd8bc8a,
     sand: [0xead6a4, 0xe6d09c], coastSand: 0xd8bc8a, dirt: [0x48494b, 0x4c4d4f], mud: 0x48494b, ocean: 0x218fa7, shallow: 0x43b9bd, river: 0x3a9aa0,
     adobe: [0xd8bc8a, 0xe7dfca, 0xe3bd63, 0x58a99e, 0xd68b80, 0x6595b6, 0xc46b45, 0xb65c3e] },
+  thai: { grass: 0x5f9044, redGrass: 0x79a64c, olive: 0x477b3d, field: [0x79a64c, 0x86b252, 0x6f9c46, 0x8cb85a, 0x74a24a], redSoil: 0x7a5534, plaza: 0xd8c8a4,
+    sand: [0xe4d2ab, 0xe0cda4], coastSand: 0xd2bf94, dirt: [0xb08a5e, 0xa8825a], mud: 0x9a7a52, ocean: 0x258d89, shallow: 0x48bdb0, river: 0x48bdb0,
+    adobe: [0xeee4cc, 0xe8dcc0, 0xd8c8a4, 0xf2ead6, 0xe4d6b8, 0xf6f0e0] },
   tropen: { grass: 0x4ab83a, redGrass: 0x5aa83a, olive: 0x2a8a3a, field: [0x3faa2e, 0x47b033, 0x4fb836, 0x57bc3a, 0x5fc23e], redSoil: 0x7a4a2a, plaza: 0xe8d8b8,
     sand: [0xf6ecc8, 0xf8f0d0], coastSand: 0xe8d8a8, dirt: [0xa86a3c, 0xa06236], mud: 0x7a5234, ocean: 0x10a0c0, shallow: 0x40e0d0, river: 0x30b0b0,
     adobe: [0xf4e4c4, 0xe8a868, 0x88c8b8, 0xf0d070, 0xe89090, 0xd8e8f0] },
@@ -81,8 +88,8 @@ export function themeColorMap(t) {
   return m;
 }
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
-export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec };
-export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a };
+export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec, thai: 0xa6dcef };
+export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a, thai: 0x258d89 };
 export const TILE = 2;            // Meter pro Bodenkachel
 export const N = 280;             // Kacheln je Seite → 560 m
 export const HALF = (N * TILE) / 2;
@@ -195,6 +202,7 @@ function islandsList() {
 }
 /** Abstand zur nächsten Insel-Kante (negativ = an Land) */
 export function islandDist(x, z) {
+  if (THEME === 'thai') return thaiDist(x, z);
   let d = 1e9;
   for (const [x0, z0, x1, z1, m] of islandsList()) {
     const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); if (ex > 80 || ez > 80) continue;
@@ -209,6 +217,7 @@ export function islandDist(x, z) {
   return v;
 }
 export function waterAt(x, z) {
+  if (THEME === 'thai') { const d = thaiDist(x, z); return d < 0 ? null : d > 26 ? 'meer' : 'flach'; }
   if (THEME === 'atoll') {
     const d = islandDist(x, z); if (d < 0) return null;
     return Math.hypot(x - ATOLL.x, z - ATOLL.z) > ATOLL.r + 10 ? 'meer' : d > 34 ? 'meer' : 'flach';
@@ -230,6 +239,7 @@ function natCityH(x, z) {
   return Math.max(1, h);
 }
 export function heightAt(x, z) {
+  if (THEME === 'thai') return thaiHeight(x, z);
   if (THEME === 'atoll') {
     const d = islandDist(x, z);
     let h = lerp(0.6, 1.6 + 1.2 * Math.max(0, fbm(x / 40, z / 40, 2)), smooth(0, 12, -d));
@@ -356,6 +366,7 @@ export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, 
 
 const DESERT = { sand: [0xe2c48a, 0xdcbb7e], dune: 0xe8cc94, rock: 0xb8724a, rock2: 0xa86440, dry: 0xc9a46a, oasis: [0x6aa040, 0x7aac46], yard: 0xcfae78 };
 export function groundColor(x, z, h) {
+  if (THEME === 'thai') return thaiColor(x, z, h);
   if (THEME === 'wueste') return desertColor(x, z, h);
   if (THEME === 'mexiko') return mexColor(x, z, h);
   if (THEME === 'atoll') {
@@ -435,4 +446,119 @@ function desertColor(x, z, h) {
   if (h > 8 && n < 0.15) return n < -0.1 ? DESERT.rock2 : DESERT.rock;                     // rote Felsen in den Bergen
   if (n > 0.3) return DESERT.dry;
   return h > 3.5 ? DESERT.dune : DESERT.sand[(Math.floor(x / 2) + Math.floor(z / 2)) & 1];
+}
+
+
+// ---------- Welt 9 Koh Sawan (Thailand): sechs Inseln im Jademeer, hohe Kalkfelsen am Rand ----------
+/** Inseln als Rechtecke [x0, z0, x1, z1, Rand] – die Dorfinsel folgt im Süden der alten Hafenküste */
+export const THAI = {
+  main: [[-155, -56, -30, 28, 7], [-209, -30, -155, 28, 7], [-118, 28, -50, 74, 7], [-30, 2, 14, 38, 5], [-30, -56, 10, 2, 5], [-66, -112, -30, -56, 7],
+    [-150, -112, -30, -56, 7], [-146, -148, -96, -96, 7], [-268, -66, -180, -34, 7], [-262, -66, -150, 28, 7], [-186, 28, -118, 90, 7], [-250, 28, -186, 98, 6], [-190, 60, 12, 100, 6], [-118, 2, 14, 100, 7]],
+  terrace: [58, -250, 262, -80, 6],
+  harbor: [178, 40, 266, 244, 6],
+  temple: [-262, -252, -186, -186, 6],
+  luxury: [-100, 150, 60, 240, 6],
+  lagoon: { x: 26, z: 206, r: 21 },
+  channels: [[10, -70, 40, 112], [34, -84, 160, -54], [148, 28, 182, 250]],
+  steps: [-126, -176, -226], spineX: 62,
+  // Kalkfelsen [x, z, Radius, Höhe] – große am Kartenrand, kleine an der Lagune der Luxusinsel
+  karst: [[-266, -140, 20, 40], [-232, -108, 9, 22], [-270, 182, 22, 44], [-212, 222, 14, 30], [-150, 260, 18, 36], [-116, 226, 8, 17], [104, 184, 13, 30], [134, 256, 18, 40],
+    [-4, -252, 15, 34], [26, -188, 9, 22], [-62, -206, 15, 34], [-112, -214, 9, 20], [274, -26, 11, 26], [270, -150, 8, 20], [-282, 92, 10, 22], [78, 198, 4.5, 10], [70, 226, 3.5, 8], [-122, 172, 5, 11]],
+};
+export const PADS_THAI = { jade: { x0: -95, z0: 152, x1: -5, z1: 200, y: 3 }, tempel: { x0: -255, z0: -246, x1: -196, z1: -193, y: 3 } };
+export const terraceLevel = (z) => (z > -126 ? 2.5 : z > -176 ? 6 : z > -226 ? 9.5 : 13);
+const rectD = (x, z, [x0, z0, x1, z1, m]) => { const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); return (ex || ez ? Math.hypot(ex, ez) : -Math.min(x - x0, x1 - x, z - z0, z1 - z)) - m; };
+/** Abstand zum nächsten Kalkfelsen (negativ = im Felsen) */
+export function karstDist(x, z) {
+  let d = 1e9;
+  for (const [kx, kz, r] of THAI.karst) { const q = Math.hypot(x - kx, z - kz); if (q > r * 1.6 + 4) continue; d = Math.min(d, q - r * (1 + 0.28 * fbm(x / 8 + kx, z / 8 + kz, 2))); }
+  return d;
+}
+function thaiDist(x, z) {
+  let d = 1e9;
+  for (const r of [...THAI.main, THAI.terrace, THAI.harbor, THAI.temple, THAI.luxury]) { if (x < r[0] - 70 || x > r[2] + 70 || z < r[1] - 70 || z > r[3] + 70) continue; d = Math.min(d, rectD(x, z, r)); }
+  d = Math.min(d, Math.max(34 - x, x - 150, -58 - z, z - coastZ(x) + 2) - 5);          // Dorfinsel mit Hafenbucht
+  // Natürliche Küste: großes und feines Rauschen, nie ins Innere der Bauflächen; an den schmalen Kanälen ruhiger
+  const att = THAI.channels.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1) ? 0.3 : 1;
+  d += Math.min(4.5, (fbm(x / 42, z / 42, 3) * 22 + fbm(x / 12, z / 12, 2) * 5) * att);
+  const L = THAI.lagoon, lq = Math.hypot(x - L.x, z - L.z);                              // Lagune der Luxusinsel mit Durchfahrt nach Süden
+  if (lq < L.r + fbm(x / 7, z / 7) * 2 || (Math.abs(x - L.x) < 4.5 && z > L.z)) d = Math.max(d, 2 + Math.max(0, L.r - lq) * 0.2);
+  return Math.min(d, karstDist(x, z));
+}
+function thaiHeight(x, z) {
+  const kd = karstDist(x, z);
+  if (kd < 0) { let top = 0; for (const [kx, kz, r, h] of THAI.karst) if (Math.hypot(x - kx, z - kz) < r * 1.6) { const q = Math.hypot(x - kx, z - kz) / r; top = Math.max(top, h * (1 - 0.22 * q * q) + fbm(x / 9, z / 9, 2) * 2.2); } return Math.round(top * 2) / 2; }
+  const d = thaiDist(x, z);
+  let base = 1.8 + 1.4 * Math.max(0, fbm(x / 40, z / 40, 2));
+  const T = THAI.terrace;
+  if (x > T[0] - 10 && z < T[3] + 10 && z > T[1] - 12) {                               // Terrasseninsel: vier Stufen, an der Hauptstraße Rampen
+    const step = terraceLevel(z); let ramp = 2.5; for (const b of THAI.steps) ramp += 3.5 * smooth(b + 10, b - 10, z);
+    base = lerp(ramp, step, smooth(6, 9, Math.abs(x - THAI.spineX)));
+  }
+  if (rectD(x, z, THAI.temple) < 10) base = 3 + 2 * Math.exp(-((x + 225) ** 2 + (z + 220) ** 2) / 300);
+  if (rectD(x, z, THAI.luxury) < 10) base = 2.5;
+  if (rectD(x, z, THAI.harbor) < 10) base = 2;
+  let h = lerp(0.6, base, smooth(0, 9, -d));
+  for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) { const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); const w = 1 - smooth(0, fe, Math.hypot(ex, ez)); if (w > 0) h = lerp(h, fh, w); }
+  if (inPort(x, z, 0.01)) return PORT.y;
+  if (kd < 3) h = Math.max(h, 1.5 + (3 - kd) * 0.6);                                      // Felsfuß
+  return Number.isFinite(h) ? Math.max(0.5, Math.round(h * 2) / 2) : 0.5;
+}
+const TH_C = { lime: [0xa9a99a, 0x9d9d8e], green: 0x477b3d, mid: 0x5a8c40, light: 0x79a64c, wall: 0x9a9488 };
+function thaiColor(x, z, h) {
+  if (inPort(x, z)) return portColor(x, z);
+  const ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1, kd = karstDist(x, z);
+  if (kd < 0) { const n = fbm(x / 7, z / 7, 2) + (rnd(Math.floor(x / 2), Math.floor(z / 2)) - 0.5) * 0.25; return n > -0.15 ? (n > 0.2 ? TH_C.green : TH_C.mid) : TH_C.lime[ck]; }
+  if (kd < 2.5) return TH_C.lime[ck];
+  if (roadAt(x, z)) return roadAt(x, z) === 'dirt' ? C.dirt[ck] : C.mud;
+  const d = thaiDist(x, z);
+  if (d > -4) return C.sand[ck];
+  if (d > -6.5) return C.coastSand;
+  for (const p of PLAZAS) if (inRect(x, z, p)) return C.plaza;
+  for (const r of FIELD_RECTS) if (inRect(x, z, r)) return C.redSoil;
+  if (inFarm(x, z)) return fbm(x / 9, z / 9) > 0.1 ? 0x8aa65a : 0xc8b890;
+  for (const g of GREEN_FIELDS) if (inRect(x, z, g)) return (Math.floor((z - g.z) / 2) & 1) ? C.field[0] : C.field[1];   // Reisfelder in Reihen
+  for (const g of OLIVE_GROVES) if (inRect(x, z, g)) return TH_C.mid;
+  const n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;
+  return n > 0.25 ? TH_C.green : n < -0.25 ? TH_C.light : C.grass;
+}
+/** Farbe der Kachel-Seitenwände: Kalkfelsen grau, Terrassen mit Steinmauer */
+export function sideColor(x, z, h, base) {
+  if (THEME !== 'thai') return base;
+  if (karstDist(x, z) < 1) return TH_C.lime[(Math.floor(h) + Math.floor(x / 2)) & 1];
+  if (x > THAI.terrace[0] - 4 && z < THAI.terrace[3] + 4 && h > 2.5) return TH_C.wall;
+  return base;
+}
+let thaiDone = false;
+function setupThai() {
+  if (thaiDone) return; thaiDone = true;
+  // Außengrundstücke ziehen auf die Terrasseninsel: drei Stufen mit Querstraßen, gemeinsame Hauptstraße bei x = 62
+  const L1 = -84, L2 = -131, L3 = -181;
+  const NEW = { hafen: [83, -100, L1], westhang: [145, -100, L1], feigenhof: [183, -100, L1], kueste: [231, -100, L1],
+    weinberg: [98, -154, L2], tal: [162, -154, L2], palmen: [222, -154, L2], ost: [92, -201, L3], nord: [136, -201, L3], steinfeld: [173, -204, L3] };
+  for (const [id, [x, z, road]] of Object.entries(NEW)) {
+    const p = PLOTS[id]; if (!p) continue;
+    const old = [p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2];
+    const fi = FLATS.findIndex((q) => q[0] === old[0] && q[1] === old[1] && q[2] === old[2] && q[3] === old[3]); if (fi >= 0) FLATS.splice(fi, 1);
+    p.x = x; p.z = z; p.y = terraceLevel(z);
+    p.road = [[x, road], [x, z + p.d / 2]];
+    PADS[`plot_${id}`] = { x0: x - p.w / 2, z0: z - p.d / 2, x1: x + p.w / 2, z1: z + p.d / 2, y: p.y };
+    FLATS.push([x - p.w / 2, z - p.d / 2, x + p.w / 2, z + p.d / 2, p.y, 2.5]);
+  }
+  // Straßen: Dorf → Terrasseninsel (Hauptstraße), drei Querstraßen, Brücken zum Tempel und zur Luxusinsel
+  ROADS[2].p = [[52, -38], [58, -56], [62, -84], [62, L2], [62, L3], [62, -236]];
+  ROADS[4].p = [[62, L1], [110, L1], [160, L1], [210, L1], [256, L1]];
+  ROADS.push({ t: 'dirt', p: [[62, L2], [120, L2], [180, L2], [244, L2]] }, { t: 'dirt', p: [[62, L3], [120, L3], [186, L3]] });
+  ROADS.push({ t: 'mud', p: [[-118, -116], [-136, -140], [-160, -166], [-196, -200], [-214, -212]] });   // Holzbrücke zur Tempelinsel
+  ROADS.push({ t: 'mud', p: [[-40, 98], [-40, 130], [-42, 162], [-50, 176]] });                          // Brücke zur Luxusinsel
+  if (!ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
+  // Reisfelder auf der obersten Terrasse und im Westen, Bananen- und Palmenhaine
+  GREEN_FIELDS.length = 0;
+  GREEN_FIELDS.push({ x: 104, z: -240, w: 52, d: 16 }, { x: 164, z: -240, w: 48, d: 16 }, { x: 226, z: -238, w: 40, d: 18 }, { x: 228, z: -200, w: 44, d: 36 },
+    { x: -236, z: 2, w: 40, d: 40 });
+  OLIVE_GROVES.length = 0;
+  OLIVE_GROVES.push({ x: -224, z: 62, w: 40, d: 30 }, { x: 222, z: 130, w: 40, d: 50 }, { x: 128, z: -34, w: 34, d: 30 });
+  PADS.jade = PADS_THAI.jade; PADS.tempel = PADS_THAI.tempel;
+  FLATS.push([PADS.jade.x0, PADS.jade.z0, PADS.jade.x1, PADS.jade.z1, PADS.jade.y, 8], [PADS.tempel.x0, PADS.tempel.z0, PADS.tempel.x1, PADS.tempel.z1, PADS.tempel.y, 6]);
+  PLACES.oliven.x = 160; PLACES.oliven.z = -160; PLACES.driss.x = -122; PLACES.driss.z = -122;
 }

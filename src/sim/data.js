@@ -472,6 +472,7 @@ export const WORLDS = [
   { id: 'atoll', name: 'Karibik-Atoll', theme: 'atoll', cap: 20, cost: 3.5e8, town: 'Coral Cay', text: 'Inseln in einer türkisen Lagune, verbunden durch Hängebrücken, Fähren und Wasserflugzeuge. Gebäude bis Stufe 20.' },
   { id: 'dschungel', name: 'Amazonas-Dschungel', theme: 'dschungel', cap: 20, cost: 6e8, town: 'Puerto Selva', text: 'Dichter Regenwald an einem riesigen braunen Fluss, Wasserfall vom Tafelberg, Papageien und Affen in den Baumkronen, schwüle Regenschauer.' },
   { id: 'mexiko', name: 'Mexiko – San Delgado', theme: 'mexiko', cap: 25, cost: 1.2e9, town: 'San Delgado', text: 'Eine bunte Küstenstadt am Hang: enge Gassen, Flachdächer, Strandpromenade und Villen am Berg. Dein Anbau wandert auf die Dächer – kaufe Nachbarhäuser und ganze Blocks.' },
+  { id: 'thai', name: 'Thailand – Koh Sawan', theme: 'thai', cap: 30, cost: 3e9, town: 'Koh Sawan', text: 'Sechs Inseln im jadegrünen Meer zwischen hohen Kalkfelsen: Hauptinsel, Dorf, Reisterrassen, Hafen, Tempel und eine Luxusinsel für den Jade Palace. Gebäude bis Stufe 30.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 // Ortsnamen je Welt (Texte, Sprungziele, Kunden-Städte). Alles erfunden bzw. nur grobe Regionen.
@@ -483,6 +484,7 @@ export const LOCAL = {
   tropen:    { village: 'Isla Verde', port: 'Hafen Isla Verde', grove: 'Bananenhaine', region: 'Insel', bank: 'Banco Isleño', press: 'der Hauptstadt', cities: ['Puerto Sol', 'Bahía Azul', 'San Lucas', 'Playa Roja', 'Cayo Largo', 'Vista Mar', 'El Faro', 'Monte Verde'] },
   atoll:     { village: 'Coral Cay', port: 'Frachthafen Coral Cay', grove: 'Kokospalmen', region: 'Atoll', bank: 'Caribbean Reef Bank', press: 'Nassau', cities: ['Nassau', 'Kingston', 'Bridgetown', 'Havanna', 'Santo Domingo', 'Port of Spain', 'San Juan', 'Willemstad'] },
   dschungel: { village: 'Puerto Selva', port: 'Flusshafen Puerto Selva', grove: 'Regenwald', region: 'Amazonas', bank: 'Banco del Río', press: 'Manaus', cities: ['Manaus', 'Iquitos', 'Belém', 'Leticia', 'Santarém', 'Pucallpa', 'Porto Velho', 'Tabatinga'] },
+  thai:      { village: 'Ban Sawan', port: 'Hafen Koh Sawan', grove: 'Reisterrassen', region: 'Inseln', bank: 'Siam Island Bank', press: 'Bangkok', cities: ['Bangkok', 'Phuket', 'Krabi', 'Chiang Mai', 'Pattaya', 'Hua Hin', 'Surat Thani', 'Ko Samui'] },
   mexiko:    { village: 'San Delgado', port: 'Hafen San Delgado', grove: 'Agavenfelder', region: 'Küste', bank: 'Banco del Pacífico', press: 'Guadalajara', cities: ['Guadalajara', 'Monterrey', 'Puebla', 'Oaxaca', 'Mazatlán', 'Acapulco', 'Mérida', 'Tijuana'] },
 };
 export const localOf = (s) => LOCAL[worldOf(s).id] ?? LOCAL.gruen;
@@ -493,10 +495,13 @@ export const RIVALS = [
   { family: 'die Göttings', leader: 'Viktor Götting', first: 'Viktor', place: 'Hof Götting', acc: 'den Hof Götting', men: 'Leute der Göttings' },
   { family: 'Familie Ayri', leader: 'Samir Ayri', first: 'Samir', place: 'Anwesen Ayri', acc: 'das Anwesen Ayri', men: 'Männer der Familie Ayri' },
   { family: 'die Varelas', leader: 'Ramón Varela', first: 'Ramón', place: 'Villa Varela', acc: 'die Villa Varela', men: 'Leute der Varelas' },
+  { family: 'Familie Kittisak', leader: 'Anan Kittisak', first: 'Anan', place: 'Anwesen Kittisak', acc: 'das Anwesen Kittisak', men: 'Leute der Kittisaks' },
 ];
 /** Welt 8 (Index 7): Stadtwelt San Delgado – keine Residenz, kein Club, keine Marina */
 export const MEX_WORLD = 7;
-export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world >= 7 ? 3 : 2];
+/** Welt 9 (Index 8): Thailand – Koh Sawan, sechs Inseln, Jade Palace statt Residenz */
+export const THAI_WORLD = 8;
+export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world >= 8 ? 4 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
 export const worldFor = (len, lvl) => (lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));
