@@ -106,7 +106,12 @@ export function buildVZDynamic(L, mats, brand = 0xc0392b) {
   const groundY = (x, z) => (S.bridge && x < S.x0 && x > 182 ? 1.35 : x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1 ? S.y : heightAt(x, z));
   // Drohnen ab Stufe 7
   const drones = [];
-  if (L >= 7) for (let k = 0; k < 4; k++) { const v = new VB(); v.at(0, 0, 0, 0, 1); v.box(0, 0, 0, 0.8, 0.25, 0.8, 0x2a2a2a); for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) v.box(dx, 0.2, dz, 0.5, 0.04, 0.5, 0x9a9a9a); v.box(0, -0.45, 0, 0.5, 0.4, 0.5, 0xc8a070); v.box(0, 0.25, 0, 0.12, 0.12, 0.12, 0xff3a2a, 'e'); const g = v.build(mats); group.add(g); drones.push(g); }
+  // Drohnen ab Stufe 7: starten mit Paket vom Turm, fliegen aus der Karte zu den Kunden, kommen leer zurück und landen
+  if (L >= 7) for (let k = 0; k < 4; k++) {
+    const v = new VB(); v.at(0, 0, 0, 0, 1); v.box(0, 0, 0, 0.8, 0.25, 0.8, 0x2a2a2a); for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) v.box(dx, 0.2, dz, 0.5, 0.04, 0.5, 0x9a9a9a); v.box(0, 0.25, 0, 0.12, 0.12, 0.12, 0xff3a2a, 'e');
+    const p = new VB(); p.at(0, 0, 0, 0, 1); p.box(0, -0.45, 0, 0.5, 0.4, 0.5, 0xc8a070);
+    const g = new THREE.Group(), pkg = p.build(mats); g.add(v.build(mats)); g.add(pkg); group.add(g); drones.push({ g, pkg, k });
+  }
   const tower = { x: S.x0 + 2.5, z: S.z1 - 4 };
   const CYCLE = 2 * (total / 9) + 22;   // hin, Pause draußen, zurück, Pause an der Rampe
   function tick(time) {
@@ -121,7 +126,22 @@ export function buildVZDynamic(L, mats, brand = 0xc0392b) {
       T.g.visible = !hide; T.g.position.set(x, groundY(x, z) + 0.02, z); T.g.rotation.y = back ? yaw + Math.PI : yaw;
       if (!off && d >= total - 0.01) T.g.rotation.y = yaw + Math.PI;   // Atoll: am Brückenende wenden
     }
-    drones.forEach((g, k) => { const a = time * (0.4 + k * 0.07) + k * 1.57, r = 9 + k * 3; g.position.set(tower.x + Math.sin(a) * r, S.y + 18 + k * 2 + Math.sin(time * 1.3 + k) * 1.2, tower.z + Math.cos(a) * r); g.rotation.y = a + Math.PI / 2; });
+    // Drohnen: Turm → steigen → hinaus zu den Kunden (aus der Karte) → Pause → leer zurück → landen → neues Paket
+    const pad = S.y + 20.55, cruise = pad + 14, len = Math.hypot(tower.x, tower.z) || 1, ox = tower.x / len, oz = tower.z / len, FAR = 170, V = 16;
+    const tClimb = 3, tFly = FAR / V, C = 4 + tClimb + tFly + 6 + tFly + tClimb;
+    for (const D of drones) {
+      const c = ((time + D.k * C / 4) % C), spread = (D.k - 1.5) * 0.35, dx = ox * Math.cos(spread) - oz * Math.sin(spread), dz = ox * Math.sin(spread) + oz * Math.cos(spread);
+      const slot = [(D.k % 2 - 0.5) * 2.4, (Math.floor(D.k / 2) - 0.5) * 2.4];
+      let x = tower.x + slot[0], z = tower.z + slot[1], y = pad, out = true, u;
+      if (c < 4) { /* steht auf dem Turm, wird beladen */ }
+      else if ((u = c - 4) < tClimb) y = pad + (cruise - pad) * u / tClimb;
+      else if ((u = c - 4 - tClimb) < tFly) { x += dx * V * u; z += dz * V * u; y = cruise; }
+      else if ((u = c - 4 - tClimb - tFly) < 6) { x += dx * FAR; z += dz * FAR; y = cruise; out = false; }
+      else if ((u = c - 10 - tClimb - tFly) < tFly) { x += dx * (FAR - V * u); z += dz * (FAR - V * u); y = cruise; out = false; }
+      else { u = c - 10 - tClimb - 2 * tFly; y = cruise - (cruise - pad) * Math.min(1, u / tClimb); out = false; }
+      D.g.position.set(x, y + Math.sin(time * 6 + D.k) * 0.05, z); D.g.rotation.y = Math.atan2(dx, dz);
+      D.pkg.visible = out; D.g.visible = Math.abs(x) < 290 && Math.abs(z) < 290;
+    }
   }
   void THEME;
   return { group, tick };
