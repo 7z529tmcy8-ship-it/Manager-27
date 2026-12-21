@@ -1010,6 +1010,11 @@ export function createUI(api) {
   // ---------- Menü, Start, Pleite ----------
   function modalHTML(html) { $('modal-card').innerHTML = html; $('modal').classList.remove('hidden'); }
   function hideModal() { $('modal').classList.add('hidden'); }
+  /** Echte Spielzeit lesbar: „2 Std 15 Min“, „12 Min“, „3 Tage 4 Std“ */
+  function playTime(sec = 0) {
+    const m = Math.floor(sec / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    return d ? `${d} ${d === 1 ? 'Tag' : 'Tage'} ${h % 24} Std` : h ? `${h} Std ${m % 60} Min` : `${m} Min`;
+  }
   function showMenu() {
     const s = api.s;
     api.pauseFor('menu', true);
@@ -1019,6 +1024,10 @@ export function createUI(api) {
         <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
         <div class="toggle"><span>Ton</span><button class="sw ${api.opts.sound ? 'on' : ''}" id="m-so" aria-label="Ton"></button></div>
         <div class="toggle"><span>Tag und Nacht</span><button class="sw ${api.opts.night !== false ? 'on' : ''}" id="m-nt" aria-label="Tag und Nacht"></button></div>
+        <div class="card" style="background:var(--card2);text-align:left"><b>Spielzeit</b>
+          <div class="row" style="justify-content:space-between;margin-top:4px"><span class="muted">In dieser Welt</span><b>${playTime(s.playSec)}</b></div>
+          <div class="row" style="justify-content:space-between"><span class="muted">Insgesamt (alle Welten)</span><b>${playTime((s.playPrev ?? 0) + (s.playSec ?? 0))}</b></div>
+          <div class="row" style="justify-content:space-between"><span class="muted">Spieltage in dieser Welt</span><b>${s.day}</b></div></div>
         <button class="btn ghost wide" id="m-photo">Fotomodus</button>
         <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>

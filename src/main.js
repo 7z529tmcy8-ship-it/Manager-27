@@ -411,6 +411,7 @@ function shootPhoto() {
 let shopT = 0, acc = 0, uiT = 0, plantT = 0, saveDay = s.day, last = performance.now();
 function step(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!document.hidden) s.playSec = (s.playSec ?? 0) + dt;   // echte Spielzeit (nur solange das Spiel sichtbar ist)
   const sp = api.speed;
   if (!s.bankrupt && sp > 0) {
     acc += dt * sp;

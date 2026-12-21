@@ -96,7 +96,8 @@ export function advanceWorld(s) {
   const worth = netWorth(s), n = newGame();
   n.world = w; n.map = W.theme; n.cash = Math.max(n.cash, Math.round(worth * 0.1));
   n.company = s.company; n.player = s.player;   // eigene Sorten bleiben in der alten Welt – die neue fängt bei null an
-  n.archive = [...(s.archive ?? []), { world: s.world ?? 0, worth, day: s.day }];
+  n.archive = [...(s.archive ?? []), { world: s.world ?? 0, worth, day: s.day, playSec: Math.round(s.playSec ?? 0) }];
+  n.playPrev = (s.playPrev ?? 0) + (s.playSec ?? 0);   // Spielzeit der früheren Welten
   return { ok: true, next: n, start: n.cash };
 }
 export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')) + plotSum(s, 'lager', (L, p) => L.cap * (1 + (p.bonus.lager ?? 0))));
