@@ -83,7 +83,7 @@ export function createJungleLife(mats, scene, world) {
       for (let j = 0; j < 2; j++) {
         const v = new VB(); v.at(0, 0, 0, 0, 1); longBoat(v, [0x2f7a8a, 0xc05a3a, 0xe8b040, 0x3a6ab0][(k + j) % 4], cargo[(k + j) % 3]);
         const g = v.build(mats); g.scale.setScalar(1.25); group.add(g);
-        const side = j ? 1 : -1, L = S[1] - S[0];
+        const side = j ? -0.52 / 0.4 : -0.75 / 0.4, L = S[1] - S[0];   // beide Langboote auf der Westseite – die Ostseite gehört den Frachtern
         ticks.push((dt, t) => {
           const per = L / 3 * 2, u = ((t / 3 + k * 37 + j * L / 3) % per) / per, fwd = u < 0.5, e = fwd ? u * 2 : 2 - u * 2;
           const z = S[0] + L * e, x = riverX(z) + side * riverHalf(z) * 0.4;

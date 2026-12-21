@@ -192,11 +192,16 @@ export function createLife(mats, scene, world) {
   // ---------- Fahrzeuge ----------
   /** Wie follow, aber vor einer offenen Klappbrücke (Amazonas) warten: wer schon drauf ist, fährt runter */
   function bridgeFollow(v, dt) {
-    if (!(BRIDGE.open > 0.03 && BRIDGE.mid)) return follow(v, dt);
-    const [mx, mz] = BRIDGE.mid, P = v.g.position, d0 = Math.hypot(P.x - mx, P.z - mz);
+    if (!((BRIDGE.open > 0.03 || BRIDGE.warn) && BRIDGE.mid)) return follow(v, dt);
+    const [mx, mz] = BRIDGE.mid, P = v.g.position, d0 = Math.hypot(P.x - mx, P.z - mz), half = BRIDGE.len / 2;
     const keep = { seg: v.seg, t: v.t, dir: v.dir, pause: v.pause, x: P.x, y: P.y, z: P.z, ry: v.g.rotation.y };
+    if (d0 < half + 1) {   // steht schon auf der Brücke: schnell zum näheren Ufer runter, nicht weiter zur Mitte
+      v.pause = 0; let moved = follow(v, dt * 3);
+      if (Math.hypot(P.x - mx, P.z - mz) < d0) { Object.assign(v, { seg: keep.seg, t: keep.t, pause: 0 }); v.dir = -keep.dir; P.set(keep.x, keep.y, keep.z); moved = follow(v, dt * 3); }
+      return moved;
+    }
     const moved = follow(v, dt), d1 = Math.hypot(P.x - mx, P.z - mz);
-    if (d1 < d0 && d1 < BRIDGE.len / 2 + 6 && d0 > BRIDGE.len / 2) {   // würde auf die offene Brücke fahren: zurück und warten
+    if (d1 < d0 && d1 < half + 6) {   // würde auf die gesperrte Brücke gehen: zurück und warten
       Object.assign(v, { seg: keep.seg, t: keep.t, dir: keep.dir, pause: keep.pause }); P.set(keep.x, keep.y, keep.z); v.g.rotation.y = keep.ry; return false;
     }
     return moved;

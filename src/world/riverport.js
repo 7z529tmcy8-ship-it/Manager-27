@@ -7,11 +7,11 @@ import { riverX, riverHalf, waterAt, heightAt, coastZ, ROADS } from './map.js';
 import * as M from './models.js';
 
 /** Hafengelände am Ostufer (flach), Liegeplätze im Fluss */
-export const RIVERPORT = { x0: 44, x1: 76, z0: 44, z1: 94, y: 1.5, berth: { x: 32.5, z: 64 }, berth2: { x: 24, z: 64 } };
+export const RIVERPORT = { x0: 44, x1: 76, z0: 44, z1: 94, y: 1.5, berth: { x: 32.5, z: 64 }, berth2: { x: 24.5, z: 64 } };
 const Y = RIVERPORT.y, SEA = 0.15, WOOD = 0x7a5a3a, DARKW = 0x5a3e24, STEEL = 0x8a8e92;
 
 /** Zustand der Klappbrücke für den Verkehr (0 = zu, 1 = ganz offen) */
-export const BRIDGE = { open: 0, mid: null, len: 0 };
+export const BRIDGE = { open: 0, mid: null, len: 0, warn: false };   // warn = Schiff kommt, Brücke gleich gesperrt
 /** Lage der Küstenstraßen-Brücke über den Fluss (Anfang/Ende der Wasserstrecke) */
 export function bascule() {
   const r = ROADS[6]; if (!r) return null;
@@ -137,11 +137,13 @@ export function buildRiverDynamic(L, mats) {
     return { ...bp, g, len, delay: k * 0.4 };
   });
   // Fahrweg flussabwärts: Flussmitte bis zur Mündung, dann aufs Meer hinaus
-  const path = (bx, bz) => { const p = [[bx, bz]]; for (let z = bz + 8; z <= 118; z += 6) p.push([riverX(z) + (bx - riverX(bz)) * Math.max(0, 1 - (z - bz) / 40), z]); for (let z = 124; z <= 320; z += 14) p.push([riverX(118) + (z - 118) * 0.25, z]); return p; };
-  berths.forEach((b) => { b.path = path(b.x, b.z); b.cum = [0]; for (let i = 1; i < b.path.length; i++) b.cum.push(b.cum[i - 1] + Math.hypot(b.path[i][0] - b.path[i - 1][0], b.path[i][1] - b.path[i - 1][1])); });
+  // Eigene Fahrspur je Schiff (Anteil der halben Flussbreite, Ost = +): Frachter auf der Ostseite, Langboote fahren im Westen
+  const LANE = [0.45, -0.2];
+  const path = (bx, bz, lane) => { const p = [[bx, bz]]; for (let z = bz + 8; z <= 118; z += 6) { const k = Math.min(1, (z - bz) / 24); p.push([bx + (riverX(z) + lane * riverHalf(z) - bx) * k, z]); } const off = lane * riverHalf(118); for (let z = 124; z <= 320; z += 14) p.push([riverX(118) + off + (z - 118) * 0.25, z]); return p; };
+  berths.forEach((b, k) => { b.path = path(b.x, b.z, LANE[k]); b.cum = [0]; for (let i = 1; i < b.path.length; i++) b.cum.push(b.cum[i - 1] + Math.hypot(b.path[i][0] - b.path[i - 1][0], b.path[i][1] - b.path[i - 1][1])); });
   const at = (b, d) => { const P = b.path, C = b.cum; d = Math.max(0, Math.min(C.at(-1), d)); let i = 1; while (i < C.length - 1 && C[i] < d) i++; const t = (d - C[i - 1]) / (C[i] - C[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, Math.atan2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])]; };
   function tick(time, hf, sailing) {
-    let open = 0;
+    let open = 0, warn = false;
     for (const b of berths) {
       const h = hf - b.delay, total = b.cum.at(-1);
       let d = null;
@@ -152,9 +154,9 @@ export function buildRiverDynamic(L, mats) {
       if (d == null) continue;
       const [x, z, yaw] = at(b, d), back = h < 6.5;
       b.g.position.set(x, SEA + 0.1 + Math.sin(time * 1.3 + b.x) * 0.05, z); b.g.rotation.set(0, back ? yaw + Math.PI : yaw, Math.sin(time * 0.9) * 0.01);
-      if (B) { const dz = Math.abs(z - B.mid[1]); open = Math.max(open, 1 - Math.min(1, Math.max(0, (dz - b.len * 0.6) / 30))); }
+      if (B) { const dz = Math.abs(z - B.mid[1]); open = Math.max(open, 1 - Math.min(1, Math.max(0, (dz - b.len * 0.6) / 30))); if (dz < b.len * 0.6 + 75) warn = true; }
     }
-    const ang = -open * 1.25; BRIDGE.open = open; if (B) { BRIDGE.mid = B.mid; BRIDGE.len = B.len; }
+    const ang = -open * 1.25; BRIDGE.open = open; BRIDGE.warn = warn; if (B) { BRIDGE.mid = B.mid; BRIDGE.len = B.len; }
     leaves.forEach((p) => { p.rotation.x = ang; });
   }
   return { group, tick };
