@@ -7,7 +7,7 @@ import * as E from '../src/sim/economy.js';
 test('Welt 9 Daten: Koh Sawan, Stufe 30, 3 Mrd, eigene Ortsnamen und Gegner', () => {
   const W = D.WORLDS[D.THAI_WORLD];
   assert.equal(W.theme, 'thai'); assert.equal(W.cap, 30); assert.equal(W.cost, 3e9); assert.equal(W.town, 'Koh Sawan');
-  assert.equal(D.WORLDS.length, 9);
+  assert.equal(D.WORLDS.length, 10);
   const s = E.newGame(); s.world = D.THAI_WORLD;
   assert.equal(D.localOf(s).village, 'Ban Sawan');
   assert.equal(D.rivalOf(s).family, 'Familie Kittisak');
@@ -34,11 +34,12 @@ test('Koh Sawan: Grundstücke, Felder und Bauflächen liegen an Land, Straßenen
   }
 });
 
-test('Weiterziehen von San Delgado nach Koh Sawan, danach ist Schluss', () => {
+test('Weiterziehen von San Delgado nach Koh Sawan, danach Terra Grande als letzte Welt', () => {
   const s = Object.assign(E.newGame(1), { world: D.MEX_WORLD }); s.cash = 4e9;
   const a = E.advanceWorld(s); assert.equal(a.ok, true);
   assert.equal(a.next.world, D.THAI_WORLD); assert.equal(a.next.map, 'thai');
-  a.next.cash = 1e13; assert.equal(E.advanceWorld(a.next).ok, false, 'letzte Welt');
+  a.next.cash = 2e10; const b = E.advanceWorld(a.next); assert.equal(b.ok, true); assert.equal(b.next.world, D.TERRA_WORLD); assert.equal(b.next.map, 'terra');
+  b.next.cash = 1e14; assert.equal(E.advanceWorld(b.next).ok, false, 'letzte Welt');
 });
 
 test('Stufen 26–30 nur auf Koh Sawan, mit eigener Optik-Beschreibung', () => {

@@ -169,14 +169,14 @@ export const RAIL_LOOP = [[40, 20], [-150, 20], [-300, 20], [-420, -60], [-412, 
 /** Straßen: Autobahn (hw), Hauptstraße (main), Nebenstraße (side), Feldweg (dirt) */
 export const ROADS_T = [
   { t: 'hw', name: 'Autobahn West–Ost', p: [[-560, 72], [-440, 66], [-330, 48], [-150, 40], [40, 38], [150, 38], [200, 40], [360, 40], [400, 40], [560, 34]] },
-  { t: 'hw', name: 'Autobahn Nord', p: [[150, 38], [165, -20], [165, -200], [180, -290], [215, -350], [260, -405]] },
-  { t: 'main', name: 'Farmzufahrt Ost', p: [[165, -115], [140, -115]] },
-  { t: 'main', name: 'Farmzufahrt Süd', p: [[-60, -15], [-60, 40]] },
+  { t: 'hw', name: 'Autobahn Nord', p: [[232, 40], [228, -60], [222, -200], [204, -275], [208, -340], [260, -405]] },
+  { t: 'main', name: 'Farmzufahrt Ost', p: [[225, -115], [140, -115], [48, -130]] },
+  { t: 'main', name: 'Farmzufahrt Süd', p: [[-60, -100], [-60, 40]] },
   { t: 'main', name: 'Wüstenstraße', p: [[-330, 48], [-365, -40], [-378, -200], [-362, -300], [-330, -395]] },
   { t: 'main', name: 'Safari-Zufahrt', p: [[-342, 20], [-435, 20]] },
   { t: 'main', name: 'Solarzufahrt', p: [[-368, -265], [-425, -265]] },
   { t: 'main', name: 'Freizeitpark-Zufahrt', p: [[-330, 48], [-330, 72]] },
-  { t: 'main', name: 'Staudammstraße', p: [[180, -290], [150, -368], [62, -388]] },
+  { t: 'main', name: 'Staudammstraße', p: [[205, -290], [175, -300], [150, -368], [62, -388]] },
   { t: 'main', name: 'Regenwaldstraße', p: [[360, 40], [330, -20], [298, -100], [296, -160], [306, -160]] },
   { t: 'main', name: 'Industriestraße', railBridge: true, p: [[300, 40], [300, 106], [305, 106], [305, 236], [205, 236], [205, 106], [300, 106]] },
   { t: 'main', name: 'Hafenkai', p: [[205, 236], [205, 300]] },
@@ -223,7 +223,7 @@ export function planCheck() {
   for (const [k, r] of top) if (k !== 'industrie' && lineInRect(rail, r, 3)) conflicts.push(`Bahn durch Fläche ${k}`);
   // Straßen durch fremde Flächen (Zufahrten enden am Rand: Toleranz 1 m)
   for (const rd of ROADS_T) for (const [k, r] of top) {
-    if ((k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg'].includes(rd.name))) continue;
+    if ((k === 'farm' && rd.name.startsWith('Farmzufahrt')) || (k === 'industrie' && rd.name.startsWith('Industrie')) || (k === 'industrie' && rd.name === 'Hafenkai') || (k === 'stadt' && ['Stadt-Hauptstraße', 'Küstenstraße', 'Farmzufahrt Süd', 'Tempelweg'].includes(rd.name))) continue;
     if (lineInRect(rd.p, [r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1], 0)) conflicts.push(`${rd.name} durch Fläche ${k}`);
   }
   // Flüsse durch Flächen

@@ -2,12 +2,14 @@
 // Olivenhaine, Vegetation und die kaufbaren Immobilien (anklickbar).
 
 import * as THREE from '../../vendor/three.module.min.js';
-import { VB, VOX } from './voxel.js';
+import { VB, VOX, setShift } from './voxel.js';
 import * as M from './models.js';
 import { buildCity } from './city.js';
-import { TILE, N, HALF, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
+import { TILE, N, HALF, CX, CZ, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
   GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI } from './map.js';
 import { buildKarstGroup } from './karst.js';
+import { terraWaterY, terraDepth, terraRegion, terraSite, terraDeckY, terraIslandD } from './terra.js';
+import { buildTerraInfra, terraVegetation } from './terrainfra.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const rectD2 = (x, z, [x0, z0, x1, z1]) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -15,23 +17,23 @@ const inRegion2 = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > 
 const BED = -1.4;          // Grund unter Wasser
 
 export function buildWorld(mats, scene) {
-  const t0 = performance.now();
+  const t0 = performance.now(), TERRA = THEME === 'terra';
   // ---------- Kachel-Raster ----------
   const H = new Float32Array(N * N), W = new Uint8Array(N * N), occ = new Uint8Array(N * N);
-  const wx = (i) => -HALF + i * TILE + TILE / 2, ti = (x) => Math.floor((x + HALF) / TILE);
+  const wx = (i) => CX - HALF + i * TILE + TILE / 2, wz = (j) => CZ - HALF + j * TILE + TILE / 2, ti = (x) => Math.floor((x - CX + HALF) / TILE), tj = (z) => Math.floor((z - CZ + HALF) / TILE);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = wx(i), z = wx(j), w = waterAt(x, z);
+    const x = wx(i), z = wz(j), w = waterAt(x, z);
     const k = j * N + i;
     W[k] = w === 'meer' ? 1 : w === 'flach' ? 2 : w === 'fluss' ? 3 : 0;
-    H[k] = W[k] ? BED : heightAt(x, z);
+    H[k] = W[k] ? (TERRA ? terraWaterY(x, z) - 1.55 : BED) : heightAt(x, z);
     if (roadAt(x, z) || inFarm(x, z, 2) || inParcel(x, z, 2) || inPad(x, z, 2) || nearPlotRoad(x, z, 3)) occ[k] = 1;
   }
   const hAt = (i, j) => (i < 0 || j < 0 || i >= N || j >= N ? BED : H[j * N + i]);
-  const tileTop = (x, z) => { const i = ti(x), j = ti(z); return i < 0 || j < 0 || i >= N || j >= N ? BED : H[j * N + i]; };
+  const tileTop = (x, z) => { const i = ti(x), j = tj(z); return i < 0 || j < 0 || i >= N || j >= N ? BED : H[j * N + i]; };
 
   const root = new THREE.Group();
   // ---------- Gelände in Stücken (für Sichtbarkeits-Prüfung) ----------
-  const CH = 30;
+  const CH = TERRA ? 40 : 30;
   const landMat = mats.m;
   const waterMat = makeWaterMaterial();
   const WS = [0, 1, 2, 3].map((q) => { const a = new THREE.Color(C.shallow), c = new THREE.Color(C.ocean); return a.lerp(c, [0, 0.38, 0.7, 1][q]).getHex(); });
@@ -39,16 +41,21 @@ export function buildWorld(mats, scene) {
   for (let cj = 0; cj < N; cj += CH) for (let ci = 0; ci < N; ci += CH) {
     const land = new VB(), water = new VB();
     for (let j = cj; j < Math.min(N, cj + CH); j++) for (let i = ci; i < Math.min(N, ci + CH); i++) {
-      const k = j * N + i, x = wx(i), z = wx(j), h = H[k];
+      const k = j * N + i, x = wx(i), z = wz(j), h = H[k];
       if (W[k]) {
         let col = W[k] === 1 ? C.ocean : W[k] === 2 ? C.shallow : C.river;
         // Meer in Stufen: vom hellen Flachwasser über zwei Zwischentöne ins tiefe Blau
-        if (W[k] !== 3) { const dep = THEME === 'atoll' || THEME === 'thai' ? islandDist(x, z) : z - coastZ(x), u = Math.min(1, Math.max(0, (dep - 4) / 46)), step = Math.min(3, Math.floor(u * 4 + rnd(i, j) * 0.35)); col = waterStep(step); }
+        if (W[k] !== 3) { const dep = TERRA ? terraDepth(x, z) : THEME === 'atoll' || THEME === 'thai' ? islandDist(x, z) : z - coastZ(x), u = Math.min(1, Math.max(0, (dep - 4) / 46)), step = Math.min(3, Math.floor(u * 4 + rnd(i, j) * 0.35)); col = waterStep(step); }
         // Gischt-Saum an der Küste
         if (W[k] === 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !W[(j + b) * N + i + a] && i + a >= 0 && i + a < N && j + b >= 0 && j + b < N)) col = THEME === 'thai' ? 0x9fd2c0 : 0x6cc8c8;
-        if (W[k] === 1 && z - coastZ(x) > 40) continue;   // Tiefsee: eine große Fläche (unten)
-        const s = TILE / 2;
-        water.quad([[x - s, SEA, z + s], [x + s, SEA, z + s], [x + s, SEA, z - s], [x - s, SEA, z - s]], [0, 1, 0], col);
+        if (W[k] === 1 && (TERRA ? terraDepth(x, z) > 40 : z - coastZ(x) > 40)) continue;   // Tiefsee: eine große Fläche (unten)
+        const s = TILE / 2, wy = TERRA ? H[k] + 1.55 : SEA;
+        water.quad([[x - s, wy, z + s], [x + s, wy, z + s], [x + s, wy, z - s], [x - s, wy, z - s]], [0, 1, 0], col);
+        if (TERRA && wy > 0.5) for (const [a, b2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {   // Stromschnellen: Wasserkante zur tieferen Nachbarkachel
+          const ii = i + a, jj = j + b2; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const kk = jj * N + ii; if (!W[kk]) continue; const ny = H[kk] + 1.55; if (ny >= wy - 0.01) continue;
+          const ex = x + a * s, ez = z + b2 * s, px = b2 * s, pz = a * s;
+          water.quad([[ex - px, ny, ez - pz], [ex + px, ny, ez + pz], [ex + px, wy, ez + pz], [ex - px, wy, ez - pz]], [a, 0, b2], 0xd8eef0);
+        }
         continue;
       }
       const base = groundColor(x, z, h);
@@ -68,27 +75,28 @@ export function buildWorld(mats, scene) {
   }
 
   // Tiefsee bis zum Horizont
-  { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: THEME === 'thai' ? 0x468f82 : 0x187a9c, roughness: 0.25, metalness: 0.05 }));
-    deep.rotation.x = -Math.PI / 2; deep.position.set(0, SEA - 0.14, 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
+  { const deep = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: THEME === 'thai' ? 0x468f82 : TERRA ? 0x22849e : 0x187a9c, roughness: 0.25, metalness: 0.05 }));
+    deep.rotation.x = -Math.PI / 2; deep.position.set(CX, SEA - 0.14, TERRA ? CZ + 2000 + 300 : 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
   // Hinterland jenseits des Kartenrands (flach, im Dunst)
-  for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + 110) / 2, 2000, HALF + 110], [HALF + 1000, (-HALF + 110) / 2, 2000, HALF + 110]]) {
+  const FZ = TERRA ? 300 : 110;   // Hinterland reicht bis kurz vor die Küste
+  for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + FZ) / 2, 2000, HALF + FZ], [HALF + 1000, (-HALF + FZ) / 2, 2000, HALF + FZ]]) {
     const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: THEME_FAR[THEME] ?? 0x7da84a, roughness: 1 }));
-    far.rotation.x = -Math.PI / 2; far.position.set(x, 1.4, z); root.add(far);
+    far.rotation.x = -Math.PI / 2; far.position.set(x + CX, TERRA && z < -HALF ? 6 : 1.4, z + CZ); root.add(far);
   }
 
   // ---------- Statische Objekte, nach Stücken gesammelt ----------
   const chunks = new Map();
   const smallChunks = new Map();
-  const CK = THEME === 'mexiko' ? 100 : 60;   // Stadt: größere Stücke, weniger Zeichenaufrufe
-  const smallOf = (x, z) => { const key = `${Math.floor((x + HALF) / CK)}:${Math.floor((z + HALF) / CK)}`; let b = smallChunks.get(key); if (!b) smallChunks.set(key, (b = new VB())); return b; };
-  const chunkOf = (x, z) => { const key = `${Math.floor((x + HALF) / CK)}:${Math.floor((z + HALF) / CK)}`; let b = chunks.get(key); if (!b) chunks.set(key, (b = new VB())); return b; };
-  const mark = (x, z, r) => { for (let j = ti(z - r); j <= ti(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) if (i >= 0 && j >= 0 && i < N && j < N) occ[j * N + i] = 1; };
-  const free = (x, z, r) => { for (let j = ti(z - r); j <= ti(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) { if (i < 0 || j < 0 || i >= N || j >= N) return false; const k = j * N + i; if (occ[k] || W[k]) return false; } return true; };
+  const CK = THEME === 'mexiko' || TERRA ? 100 : 60;   // Stadt: größere Stücke, weniger Zeichenaufrufe
+  const smallOf = (x, z) => { const key = `${Math.floor((x - CX + HALF) / CK)}:${Math.floor((z - CZ + HALF) / CK)}`; let b = smallChunks.get(key); if (!b) smallChunks.set(key, (b = new VB())); return b; };
+  const chunkOf = (x, z) => { const key = `${Math.floor((x - CX + HALF) / CK)}:${Math.floor((z - CZ + HALF) / CK)}`; let b = chunks.get(key); if (!b) chunks.set(key, (b = new VB())); return b; };
+  const mark = (x, z, r) => { for (let j = tj(z - r); j <= tj(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) if (i >= 0 && j >= 0 && i < N && j < N) occ[j * N + i] = 1; };
+  const free = (x, z, r) => { for (let j = tj(z - r); j <= tj(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) { if (i < 0 || j < 0 || i >= N || j >= N) return false; const k = j * N + i; if (occ[k] || W[k]) return false; } return true; };
   for (const p of PLAZAS) mark(p.x, p.z, Math.max(p.w, p.d) / 2);
 
   // Brücken
   const bridgeWater = (x, z) => (THEME === 'atoll' || THEME === 'thai' ? !!waterAt(x, z) : waterAt(x, z) === 'fluss');
-  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
+  if (!TERRA) for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
     const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
     for (let s = 0; s < len; s += 1) {
       const x = ax + (bx - ax) * s / len, z = az + (bz - az) * s / len;
@@ -205,9 +213,13 @@ export function buildWorld(mats, scene) {
   }
 
   // Kaufbare Immobilien zuerst (feste Plätze)
+  // Terra Grande: die Immobilien stehen in der Hauptstadt (Plan-Koordinaten + Versatz)
+  const PROP_T = { dorfhaus: [72, 360], marktstand: [52, 352], werkstatt_dorf: [2, 432], olivenhain: [-160, 312], fischerboot: [112, 520], cafe: [152, 485], gaestehaus: [-68, 490] };
   function propGroup(id, x, z, draw, signDx = 4, signDz = 4) {
-    const b = new VB(); const y = tileTop(x, z);
-    draw(b, y);
+    const T = TERRA && PROP_T[id]; if (T) { setShift(T[0] - x, T[1] - z); }
+    const b = new VB(); const y = tileTop(T ? T[0] : x, T ? T[1] : z);
+    draw(b, y); setShift(0, 0);
+    if (T) { x = T[0]; z = T[1]; }
     const g = b.build(mats); g.userData.pick = { kind: 'property', id };
     g.traverse((o) => { o.userData.pick = g.userData.pick; });
     root.add(g); pickables.push(g);
@@ -246,8 +258,9 @@ export function buildWorld(mats, scene) {
 
   const MEX = THEME === 'mexiko';
   let city = null;
-  if (!MEX) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }
+  if (!MEX && !TERRA) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }
 
+  if (!TERRA) {   // Dorf, Hafen und Nachbargut gibt es in Terra Grande nicht
   // Souk: Marktstände um den Platz
   const awn = [0xc0392b, 0x2f5fa8, 0xe8c04a, 0x3a8a5a, 0xd8584a, 0x8a4ab0];
   for (let i = 0; i < 9; i++) {
@@ -258,6 +271,7 @@ export function buildWorld(mats, scene) {
   // Brunnen auf dem Dorfplatz
   { const b = chunkOf(52, -22), y = tileTop(52, -22); b.at(52, y, -22, 0); b.box(0, 0, 0, 12, 3, 12, 0xbd9a62); b.box(0, 3, 0, 10, 0.4, 10, 0x3fb6bf, 'g'); b.box(0, 0, 0, 2, 8, 2, 0xd8c59a); b.box(0, 8, 0, 4, 1, 4, 0x2f5fa8); }
 
+  }
   // ---------- Dorfplätze: Bänke, Laternen, Pflanzkübel; Brunnen je Welt ----------
   const FOUNT = { gruen: [0x2f8a8a, 0xe8e0c8], wueste: [0xc89a5a, 0xd8b880], lagune: [0xf2f2f2, 0x3a8a8a], russland: [0x8a8a88, 0xd8e0e8], tropen: [0xe8d8b8, 0x2f9a8a], atoll: [0xf28c8c, 0x3fe0d0], dschungel: [0x6a5a40, 0x4a8a3a] }[THEME] ?? [0x2f8a8a, 0xe8e0c8];
   function bench(b, x, z, yaw) { b.at(x, tileTop(x, z), z, yaw, 1); b.box(0, 0.4, 0, 1.6, 0.12, 0.5, 0x8a6a44); b.box(0, 0.5, -0.22, 1.6, 0.5, 0.1, 0x8a6a44); for (const s of [-0.7, 0.7]) b.box(s, 0, 0, 0.12, 0.42, 0.45, 0x3a3a3a); b.at(0, 0, 0, 0); }
@@ -270,14 +284,16 @@ export function buildWorld(mats, scene) {
     if (pi) { const y = tileTop(P.x, P.z); b.boxM(P.x, y, P.z, 4.4, 0.8, 4.4, FOUNT[0]); b.boxM(P.x, y + 0.8, P.z, 3.8, 0.12, 3.8, 0x3fb6bf, 'g'); b.boxM(P.x, y, P.z, 0.6, 2.4, 0.6, FOUNT[1]); b.boxM(P.x, y + 2.4, P.z, 1.4, 0.3, 1.4, FOUNT[0]); }
     planterTree(b, P.x - P.w / 2 + 1.2, P.z); planterTree(b, P.x + P.w / 2 - 1.2, P.z);
   }
+  if (!TERRA) {
   // Brunnen auf dem großen Dorfplatz: Schmuckrand und Fliesenband in Weltfarben
   { const b = smallOf(52, -22), y = tileTop(52, -22); b.boxM(52, y, -22, 3.6, 0.35, 3.6, FOUNT[1]); for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b.boxM(52 + dx * 1.55, y + 0.75, -22 + dz * 1.55, dx ? 0.25 : 3, 0.25, dz ? 0.25 : 3, FOUNT[0]); b.boxM(52, y + 2.25, -22, 0.4, 0.5, 0.4, 0xd8f0ff, 'e'); }
   // Parkplatz neben dem Dorfplatz mit abgestellten Autos
   { const px = 46, pz = -10, y = tileTop(px, pz);
     if (free(px, pz, 5)) { const b = chunkOf(px, pz); b.boxM(px, y + 0.02, pz, 14, 0.05, 7, 0x4a4a4e); for (let k = 0; k < 5; k++) b.boxM(px - 6 + k * 3, y + 0.07, pz, 0.15, 0.02, 6, 0xf2f2ee);
       for (const [k, c] of [[0, 0xc0392b], [2, 0xe8e4da], [3, 0x2f5fa8]]) { b.at(px - 4.5 + k * 3, y, pz, 0); M.pickup(b, c); } b.at(0, 0, 0, 0); mark(px, pz, 7); } }
+  }
   // Straßenlaternen an den Dorf- und Hafenstraßen (nur in Ortsnähe, nicht auf Brücken)
-  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
+  if (!TERRA) for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
     const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
     for (let s = 6; s < len; s += 14) {
       const x = ax + (bx - ax) * s / len + nx * 3.4, z = az + (bz - az) * s / len + nz * 3.4;
@@ -288,7 +304,7 @@ export function buildWorld(mats, scene) {
   }
 
   // Gut El Mansouri (Rivale): große Mauer, Villa, Palmen
-  {
+  if (!TERRA) {
     const cx = -122, cz = -122, b = chunkOf(cx, cz), y = tileTop(cx, cz);
     b.at(cx, y, cz, 0);
     for (const [x, z, w, d] of [[0, -84, 180, 3], [0, 84, 180, 3], [-90, 0, 3, 168], [90, 0, 3, 168]]) b.box(x, 0, z, w, 9, d, 0xc8a878);
@@ -302,6 +318,7 @@ export function buildWorld(mats, scene) {
 
   // Hafen: Stege, Mole mit Leuchtfeuer, Boote, Fischhalle
   const harborBoats = [];
+  if (!TERRA) {
   for (const px of [86, 100, 114]) {
     const z0 = coastZ(px) - 3, b = chunkOf(px, z0 + 10);
     b.at(px, 0, z0, 0); M.pier(b, 92);
@@ -319,6 +336,7 @@ export function buildWorld(mats, scene) {
   // Kisten und Netze am Hafen
   for (let i = 0; i < 12; i++) { const x = 80 + rnd(i, 3) * 40, z = coastZ(x) - 4 - rnd(i, 7) * 5; if (!free(x, z, 0.5)) continue; const b = chunkOf(x, z); b.at(x, tileTop(x, z), z, rnd(i, 1)); b.box(0, 0, 0, 3, 3, 3, i % 3 ? M.K.plank : 0x3a7a8a); if (i % 2) b.box(0, 3, 0, 3, 3, 3, 0x6a8a9a); }
 
+  }
   // San Delgado: die ganze Stadt (nach Häfen, Dorfplatz und Immobilien, damit diese frei bleiben)
   if (MEX) city = buildCity({ chunkOf, smallOf, free, mark, tileTop, houses });
   // ---------- Vegetation ----------
@@ -338,7 +356,7 @@ export function buildWorld(mats, scene) {
     b.boxM(g.x, y, g.z - g.d / 2, g.w, 0.3, 0.4, 0x6a5a34); b.boxM(g.x, y, g.z + g.d / 2, g.w, 0.3, 0.4, 0x6a5a34);
   }
   // Flussufer: Steine, Schilf und kleine Sandbänke
-  if (THEME !== 'atoll' && THEME !== 'thai') for (let z = -184; z < HALF - 10; z += 2.5) {
+  if (THEME !== 'atoll' && THEME !== 'thai' && !TERRA) for (let z = -184; z < HALF - 10; z += 2.5) {
     if (coastZ(riverX(z)) - z < 6) break;
     for (const s of [-1, 1]) {
       const x = riverX(z) + s * (riverHalf(z) + 0.8 + rnd(z, s) * 1.6); if (waterAt(x, z) || roadAt(x, z) || !free(x, z, 0.4)) continue;
@@ -348,7 +366,9 @@ export function buildWorld(mats, scene) {
       else if (q > 0.93) b.boxM(x - s * 0.6, SEA - 0.05, z, 2.4, 0.3, 1.6, C.coastSand);
     }
   }
-  if (!MEX) for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
+  if (TERRA) trees += terraVegetation({ chunkOf, smallOf, free, tileTop, houses });
+  if (TERRA) buildTerraInfra({ chunkOf, smallOf, mark, tileTop, pickables });
+  if (!MEX && !TERRA) for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
     const jx = x + (rnd(x, z) - 0.5) * 4, jz = z + (rnd(z, x) - 0.5) * 4;
     if (!free(jx, jz, 1.2)) continue;
     if (GREEN_FIELDS.some((g) => inRect(jx, jz, g, 1)) || OLIVE_GROVES.some((g) => inRect(jx, jz, g, 1)) || PLAZAS.some((p) => inRect(jx, jz, p, 2))) continue;
@@ -436,7 +456,7 @@ export function buildWorld(mats, scene) {
     else if (dc < 60 && r > 0.965) { b.at(jx, y, jz, rot); M.palm(b, 20, Math.floor(r * 500)); trees++; }
   }
   // Palmen rund um Dorf und Hafen
-  if (!MEX) for (const [cx, cz, n] of [[46, -26, 10], [100, 76, 8]]) for (let i = 0; i < n; i++) {
+  if (!MEX && !TERRA) for (const [cx, cz, n] of [[46, -26, 10], [100, 76, 8]]) for (let i = 0; i < n; i++) {
     const a = i / n * 6.28 + 0.3, x = cx + Math.cos(a) * (cx === -40 ? 6 : 30 + rnd(i, cx) * 8), z = cz + Math.sin(a) * (cx === -40 ? 10 : 26);
     if (!free(x, z, 1) || houses.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + 1.5)) continue;
     const b = chunkOf(x, z); b.at(x, tileTop(x, z), z, i); if (THEME === 'russland') M.birch(b, 22, i * 7 + cx); else M.palm(b, 22 + (i % 3) * 3, i * 7 + cx); trees++;
@@ -453,7 +473,8 @@ export function buildWorld(mats, scene) {
   /** Bodenhöhe für Figuren und Fahrzeuge (Brücken und Wasser beachtet) */
   function ground(x, z) {
     // Wasser nach derselben 2-m-Kachel wie das Gelände – sonst landet man an Küstenkanten auf dem Meeresgrund
-    const i = ti(x), j = ti(z), wt = i < 0 || j < 0 || i >= N || j >= N ? 1 : W[j * N + i], w = wt || waterAt(x, z);
+    const i = ti(x), j = tj(z), wt = i < 0 || j < 0 || i >= N || j >= N ? 1 : W[j * N + i], w = wt || waterAt(x, z);
+    if (TERRA && w) { const dk = roadAt(x, z) ? terraDeckY(x, z) : null; return dk ?? terraWaterY(x, z); }
     if ((wt === 3 || waterAt(x, z) === 'fluss' || ((THEME === 'atoll' || THEME === 'thai') && w)) && roadAt(x, z)) return 1.35;
     if (w) return SEA;
     return tileTop(x, z);

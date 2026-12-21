@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -86,6 +86,8 @@ export function gate(s, len, lvl) {
   return { ok: false, locked: true, why: `Erst in ${worldLabel(worldFor(len, lvl))}.` };
 }
 /** In San Delgado (Welt 8) gibt es keine Residenz, keinen Club und keine Marina */
+/** Terra Grande: Marina und Schmuggel-Bucht kommen erst mit dem Yachthafen der Luxusinsel (Phase 3) */
+export const notInTerra = (s, what) => ((s.world ?? 0) === TERRA_WORLD ? { ok: false, why: `${what} kommt in Terra Grande später an die Küste (Luxusinsel und Frachthafen).` } : null);
 export const notInCity = (s, what) => ((s.world ?? 0) === MEX_WORLD ? { ok: false, why: `${what} gibt es in San Delgado nicht.` } : null);
 export function needWorld(s, w) { return (s.world ?? 0) >= w ? null : { ok: false, locked: true, why: `Erst in ${worldLabel(w)}.` }; }
 /** In die nächste Welt ziehen: kostet viel Geld, neue Farm mit 10 % vom Vermögen als Startgeld */
@@ -203,7 +205,7 @@ export function buildClub(s) {
 export function buildMarina(s) {
   const m = (s.marina ??= { level: 0 }), next = MARINA_LEVELS[m.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
-  { const g = notInCity(s, 'Die Marina') ?? needWorld(s, 2) ?? gate(s, MARINA_LEVELS.length, m.level + 1); if (g) return g; }
+  { const g = notInCity(s, 'Die Marina') ?? notInTerra(s, 'Die Marina') ?? needWorld(s, 2) ?? gate(s, MARINA_LEVELS.length, m.level + 1); if (g) return g; }
   if (!s.res?.owned) return { ok: false, why: 'Erst die Residenz am Meer kaufen.' };
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); m.level++;
@@ -213,7 +215,7 @@ export function buildMarina(s) {
 export function buildFleet(s) {
   const f = (s.fleet ??= { level: 0, trips: 0, caught: 0 }), next = FLEET_LEVELS[f.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
-  { const g = gate(s, FLEET_LEVELS.length, f.level + 1); if (g) return g; }
+  { const g = notInTerra(s, 'Die Schmuggel-Bucht') ?? gate(s, FLEET_LEVELS.length, f.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau'); f.level++;
   note(s, `Schmuggel-Bucht: ${next.name}.`, 'good');

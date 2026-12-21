@@ -1,4 +1,4 @@
-// node tools/weltcheck.cjs <weltIndex 0-8>  – baut alles aus und prüft: Gebäude im Wasser, schwebend, Überschneidungen, Straßen durch Häuser, Fahrzeuge an Land. Braucht Server auf localhost:4180.
+// node wcheck.cjs <weltIndex> <map>  – baut alles aus und prüft Gebäude auf Wasser, Schweben, Überschneidungen
 const { execSync } = require('child_process');
 const { chromium } = require(execSync('npm root -g').toString().trim() + '/playwright');
 const W = +process.argv[2], MAP = process.argv[3], SHOT = process.argv[4];
@@ -8,8 +8,8 @@ const W = +process.argv[2], MAP = process.argv[3], SHOT = process.argv[4];
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:4180/', { waitUntil: 'load' }); await p.waitForTimeout(2500);
   await p.click('#i-new'); await p.waitForTimeout(400); await p.click('.sugg button'); await p.click('#c-next'); await p.waitForTimeout(300); await p.click('#c-ok'); await p.waitForTimeout(800);
-  await p.evaluate(([W, MAP]) => { const r = window.__rif, s = r.s; s.world = W; s.map = MAP || ['gruen','wueste','lagune','russland','tropen','atoll','dschungel','mexiko','thai'][W]; r.api.save(); }, [W, MAP]);
-  await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(2500); if (await p.$('#i-cont')) { await p.click('#i-cont'); await p.waitForTimeout(500); }
+  await p.evaluate(([W, MAP]) => { const r = window.__rif, s = r.s; s.world = W; s.map = MAP || ['gruen','wueste','lagune','russland','tropen','atoll','dschungel','mexiko','thai','terra'][W]; r.api.save(); }, [W, MAP]);
+  await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(W === 9 ? 13000 : 2500); if (await p.$('#i-cont')) { await p.click('#i-cont'); await p.waitForTimeout(500); }
   const out = await p.evaluate(async () => {
     const r = window.__rif, s = r.s, E = r.E, D = await import('/src/sim/data.js'), SH = await import('/src/sim/shop.js'), LAB = await import('/src/sim/lab.js'), M = await import('/src/world/map.js');
     r.setSpeed(0); s.cash = 1e14; s.reputation = 100;

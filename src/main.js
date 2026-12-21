@@ -1,12 +1,13 @@
 // Rif Empire – Einstieg: Szene, Licht, Kamera, Eingabe, Spieltakt, Speichern.
 
+import { createTerraTraffic } from './world/terratraffic.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { makeMaterials } from './world/voxel.js';
 import { buildWorld } from './world/world.js';
 import { createFarm } from './world/farm.js';
 import { createLife } from './world/life.js';
 import { createFarLod, setFarView, LAYER_NEAR } from './world/farlod.js';
-import { PLACES, HALF, setTheme, THEME, THEME_SKY, themeColorMap, VZSITE } from './world/map.js';
+import { PLACES, HALF, CX, CZ, setTheme, THEME, THEME_SKY, themeColorMap, VZSITE } from './world/map.js';
 import { setTreeTheme } from './world/models.js';
 import { setColorMap } from './world/voxel.js';
 import { createAtollTraffic } from './world/atoll.js';
@@ -80,13 +81,14 @@ const mats = makeMaterials();
   mats.c.envMap = env; mats.g.envMap = env; mats.c.envMapIntensity = 1.1;
 }
 
-const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
+const camera = new THREE.PerspectiveCamera(30, 1, 1, THEME === 'terra' ? 3400 : 2000);
 
 // ---------- Welt ----------
-if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0, dschungel: 0x3a6a2a, mexiko: 0xc89a62 }[THEME]); scene.background.copy(DAY.sky); }
+if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0, dschungel: 0x3a6a2a, mexiko: 0xc89a62, terra: 0x8a9a6a, thai: 0x8baa54 }[THEME]); scene.background.copy(DAY.sky); }
 const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : null;
+const terraTraffic = THEME === 'terra' ? createTerraTraffic(mats, scene) : null;
 const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
 const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);
@@ -94,7 +96,7 @@ const lab3d = createLab3d(mats);
 let labView = false, labBox = { sheet: 0, top: 98, side: 0 };   // Maße von Menü und Leisten (alle 0,25 s gemessen, nicht jedes Bild)
 const life = createLife(mats, scene, world);
 // Fernansicht nur in der Stadt (viele Einzelteile): Welt und Farm je Material zusammengefasst
-const farLod = THEME === 'mexiko' || THEME === 'thai' ? createFarLod(scene, world.root) : null;
+const farLod = THEME === 'mexiko' || THEME === 'thai' || THEME === 'terra' ? createFarLod(scene, world.root) : null;
 let farOn = false, farKey = 2;
 setFarView(camera, false);
 
@@ -178,6 +180,7 @@ function updateCamera(dt) {
   if (photo.on) camera.position.y = Math.max(camera.position.y, world.ground(camera.position.x, camera.position.z) + 1.2);
   camera.lookAt(cam.x, y + (photo.on ? photo.lift : 0), cam.z);
   scene.fog.near = 120 + cam.dist * 1.2; scene.fog.far = 360 + cam.dist * 2.2;
+  if (THEME === 'terra') { scene.fog.near = 160 + cam.dist * 1.4; scene.fog.far = 480 + cam.dist * 2.4; }
   if (THEME === 'dschungel') { scene.fog.near *= 0.75; scene.fog.far *= 0.85; }
   // Schatten folgt dem Blickpunkt
   const span = Math.min(150, 40 + cam.dist * 0.7);
@@ -190,9 +193,9 @@ function panBy(dx, dy) {
   const f = cam.dist / Math.max(300, innerHeight) * 1.25;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   cam.tx += (-dx * cy - dy * sy) * f; cam.tz += (dx * sy - dy * cy) * f;
-  cam.tx = Math.max(-HALF + 10, Math.min(HALF - 10, cam.tx)); cam.tz = Math.max(-HALF + 10, Math.min(HALF - 10, cam.tz));
+  cam.tx = Math.max(CX - HALF + 10, Math.min(CX + HALF - 10, cam.tx)); cam.tz = Math.max(CZ - HALF + 10, Math.min(CZ + HALF - 10, cam.tz));
 }
-const zoomBy = (f) => { cam.tdist = Math.max(photo.on ? 6 : 28, Math.min(650, cam.tdist * f)); };
+const zoomBy = (f) => { cam.tdist = Math.max(photo.on ? 6 : 28, Math.min(THEME === 'terra' ? 1100 : 650, cam.tdist * f)); };
 
 // ---------- Eingabe ----------
 const ptrs = new Map();
@@ -460,6 +463,7 @@ function step(now) {
   // Im Labor ist die Welt nicht zu sehen: Leben, Pflanzen und Stadt nicht unsichtbar mitrechnen
   if (!labView) life.update(dt, s, sp, cam);
   if (!labView) atollTraffic?.update(dt, now / 1000);
+  if (!labView && speed > 0) terraTraffic?.update(dt);
   plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
   farm.setLod(cam.dist > 160);

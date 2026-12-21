@@ -1,0 +1,159 @@
+// Welt 10 Terra Grande: Verkehrswege aus dem Masterplan – Gleise, Bahnhöfe, Brücken über Flüsse und Gleise,
+// Bahnübergänge mit Schranken, Leitplanken der Autobahn – und die Vegetation je Landschaft.
+import * as M from './models.js';
+import { terraLines, terraWater, terraWaterY, terraDeckY, terraRailAt, terraRoadAt, terraRegion, terraSite, terraIslandD, shoreDistP, TERRA_OFF, RAIL_W } from './terra.js';
+import { inFarm, inParcel, inPad, nearPlotRoad, roadAt, rnd, fbm } from './map.js';
+import { FARM10 } from './terraplan.js';
+
+const walk = (p, step, fn) => {   // entlang eines Linienzugs, fn(x, z, yaw, s, nx, nz)
+  let s0 = 0;
+  for (let k = 0; k < p.length - 1; k++) {
+    const [ax, az] = p[k], [bx, bz] = p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az), nx = (bz - az) / len, nz = -(bx - ax) / len;
+    for (let s = (step - (s0 % step)) % step; s < len; s += step) fn(ax + (bx - ax) * s / len, az + (bz - az) * s / len, yaw, s0 + s, nx, nz);
+    s0 += len;
+  }
+};
+const segX = (a, b, c, d) => {
+  const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null;
+  const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+  return t > 0 && t < 1 && u > 0 && u < 1 ? { x: a[0] + r[0] * t, z: a[1] + r[1] * t, yawA: Math.atan2(r[0], r[1]), yawB: Math.atan2(s[0], s[1]) } : null;
+};
+
+export function buildTerraInfra({ chunkOf, smallOf, mark, tileTop }) {
+  const L = terraLines();
+  const STEEL = 0x5a6470, CONC = 0xb8b4aa, RAILC = 0x6a6e74, SLEEP = 0x5a4634;
+  // ---------- Gleise ----------
+  walk(L.rail, 1.5, (x, z, yaw, s) => {
+    const w = terraWater(x, z), y = w ? terraDeckY(x, z) ?? terraWaterY(x, z) + 2 : tileTop(x, z);
+    const b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
+    if (w) {   // Stahlbrücke: Deck, Fachwerk-Träger, Pfeiler
+      b.box(0, -0.9, 0, 5.4, 0.9, 1.55, CONC);
+      for (const sx of [-2.9, 2.9]) { b.box(sx, 0, 0, 0.35, 0.35, 1.55, STEEL); b.box(sx, 2.6, 0, 0.35, 0.35, 1.55, STEEL); if (Math.round(s / 1.5) % 2 === 0) b.box(sx, 0.3, 0, 0.22, 2.4, 0.22, STEEL, 'm', { tilt: Math.round(s / 3) % 2 ? 0.7 : -0.7 }); }
+      if (Math.round(s / 1.5) % 8 === 0) b.box(0, -0.9 - (y - terraWaterY(x, z) + 1.5), 0, 2.4, y - terraWaterY(x, z) + 1.5, 2.4, CONC);
+    }
+    b.box(0, 0, 0, 2.7, 0.16, 0.36, SLEEP); b.box(0, 0, 0.75, 2.7, 0.16, 0.36, SLEEP);
+    for (const sx of [-0.72, 0.72]) b.box(sx, 0.16, 0.37, 0.12, 0.16, 1.52, RAILC, 'c');
+  });
+  mark(0, 0, 0);
+  // Oberleitungsmasten
+  walk(L.rail, 40, (x, z, yaw, s, nx, nz) => {
+    const mx = x + nx * 3.4, mz = z + nz * 3.4; if (terraWater(mx, mz) || terraRoadAt(mx, mz)) return;
+    const b = smallOf(mx, mz), y = tileTop(mx, mz); b.at(mx, y, mz, yaw, 1); b.box(0, 0, 0, 0.3, 6.4, 0.3, 0x7a7e82); b.box(1.6, 6.1, 0, 3.4, 0.2, 0.2, 0x7a7e82);
+  });
+  // ---------- Bahnhöfe ----------
+  for (const st of L.stations) {
+    let best = null; walk(L.rail, 2, (x, z, yaw, s, nx, nz) => { const d = Math.hypot(x - st.x, z - st.z); if (!best || d < best.d) best = { d, x, z, yaw, nx, nz }; });
+    const big = st.kind === 'gueter' ? 0 : st.id === 'stadt' ? 2 : 1, len = big === 2 ? 90 : 46;
+    for (const side of big === 2 ? [-1, 1] : [1]) {
+      const px = best.x + best.nx * 4.6 * side, pz = best.z + best.nz * 4.6 * side, y = tileTop(best.x, best.z);
+      const b = chunkOf(px, pz); b.at(px, y, pz, best.yaw, 1);
+      if (!big) { b.box(0, 0, 0, 3.6, 1.0, len, CONC); for (let q = -len / 2 + 6; q < len / 2; q += 10) { b.box(0, 1.0, q, 2.4, 2.4, 6, [0x3a7a8a, 0xd8a040, 0xc0392b, 0x8a8a88][Math.abs(Math.round(q)) % 4]); } continue; }
+      b.box(0, 0, 0, 3.6, 0.95, len, CONC); b.box(side * 1.6, 0.95, 0, 0.3, 0.02, len, 0xf2e04a);
+      for (let q = -len / 2 + 6; q < len / 2 - 4; q += 8) { b.box(side * 0.6, 0.95, q, 0.15, 3.2, 0.15, 0x3a3a3a); }
+      b.box(side * 0.6, 4.15, 0, 3.2, 0.18, len - 6, big === 2 ? 0xc0392b : 0x4a5a6a);
+      b.box(side * 0.2, 2.2, -len / 2 + 4, 0.1, 0.9, 2.2, 0x2f5fa8, 'e');   // Stationsschild
+      mark(px, pz, 4);
+    }
+    if (big === 2) {   // Empfangsgebäude am Bahnhofsvorplatz
+      const sg = [1, -1].find((q) => !terraRoadAt(best.x + best.nx * 14 * q, best.z + best.nz * 14 * q) && !terraRoadAt(best.x + best.nx * 20 * q, best.z + best.nz * 20 * q)) ?? 1;
+      const hx = best.x + best.nx * 14 * sg, hz = best.z + best.nz * 14 * sg, y = tileTop(hx, hz), b = chunkOf(hx, hz); b.at(hx, y, hz, best.yaw, 1);
+      b.box(0, 0, 0, 9, 7, 36, 0xe7dfca); b.box(0, 7, 0, 10, 0.6, 37, 0x8a4a30); b.box(0, 7.6, 0, 6, 3, 12, 0xe7dfca); b.box(0, 10.6, 0, 6.6, 0.5, 12.6, 0x8a4a30);
+      b.box(-4.6, 4.5, 0, 0.2, 1.4, 10, 0x2f5fa8); b.box(-4.6, 0, 0, 0.3, 3.4, 4, 0x6a4a30); b.box(-4.6, 8.4, 0, 0.3, 1.6, 1.6, 0xf2f2ee, 'e');
+      mark(hx, hz, 10);
+    }
+  }
+  // ---------- Straßen: Brückendecks über Wasser und Gleise, Leitplanken ----------
+  for (const r of L.roads) {
+    const hw = r.t === 'hw';
+    walk(r.p, 1, (x, z, yaw, s, nx, nz) => {
+      const over = terraWater(x, z) || (terraRailAt(x, z, 2.6) && L.ramps.some((q) => Math.hypot(q.x - x, q.z - z) < 14 && q.road === r.name));
+      if (!over) return;
+      const y = terraDeckY(x, z) ?? tileTop(x, z), b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
+      b.box(0, -0.9, 0, r.w + 1, 0.9, 1.02, CONC); b.box(0, -0.02, 0, r.w, 0.06, 1.02, 0x4c4d4f);
+      if (hw) b.box(0, 0.04, 0, 0.25, 0.02, 1.02, 0xe8e2d0);
+      for (const sx of [-(r.w / 2 + 0.25), r.w / 2 + 0.25]) { b.box(sx, 0, 0, 0.5, 0.7, 1.02, CONC); b.box(sx, 0.7, 0, 0.12, 0.5, 1.02, 0x9aa0a6, 'c'); }
+      if (Math.round(s) % 12 === 0) { const g = terraWater(x, z) ? terraWaterY(x, z) - 1.4 : Math.min(tileTop(x, z), y - 1); for (const sx of [-r.w / 3, r.w / 3]) b.box(sx, g - y, 0, 1.4, y - 0.9 - g, 1.4, CONC); }
+    });
+    if (hw) walk(r.p, 4, (x, z, yaw, s, nx, nz) => {   // Leitplanken + Mittelleitplanke
+      for (const off of [-(r.w / 2 + 0.6), 0.0, r.w / 2 + 0.6]) {
+        const px = x + nx * off, pz = z + nz * off; if (terraWater(px, pz) || (off && terraRoadAt(px, pz) && terraRoadAt(px, pz) !== 'hw') || terraRailAt(px, pz, 3)) continue;
+        const b = smallOf(px, pz), y = off === 0 ? tileTop(x, z) : tileTop(px, pz); b.at(px, y, pz, yaw, 1); b.box(0, 0, 0, 0.12, 0.55, 0.12, 0x8a8e92); b.box(0, 0.45, 0, off === 0 ? 0.5 : 0.08, 0.3, 4, off === 0 ? CONC : 0xb8bcc0, 'c');
+      }
+    });
+  }
+  // ---------- Bahnübergänge: Bohlen, Andreaskreuze, Schranken ----------
+  for (const r of L.roads) for (let i = 0; i < r.p.length - 1; i++) for (let k = 0; k < L.rail.length - 1; k++) {
+    const c = segX(r.p[i], r.p[i + 1], L.rail[k], L.rail[k + 1]); if (!c) continue;
+    if (L.ramps.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 8)) continue;   // dort führt eine Brücke drüber
+    const y = tileTop(c.x, c.z), b = chunkOf(c.x, c.z);
+    b.at(c.x, y, c.z, c.yawB, 1); b.box(0, 0.05, 0, r.w + 1, 0.28, 3.2, 0x6a5a48);
+    for (const sd of [-1, 1]) {
+      const ex = c.x + Math.sin(c.yawA) * sd * 6, ez = c.z + Math.cos(c.yawA) * sd * 6, px = ex + Math.cos(c.yawA) * (r.w / 2 + 1) * sd, pz = ez - Math.sin(c.yawA) * (r.w / 2 + 1) * sd;
+      b.at(px, tileTop(px, pz), pz, c.yawA, 1);
+      b.box(0, 0, 0, 0.18, 3.0, 0.18, 0xf2f2ee); b.box(0, 2.7, 0, 1.6, 0.22, 0.08, 0xc0392b, 'm', { tilt: 0, yaw: 0.6 }); b.box(0, 2.7, 0, 1.6, 0.22, 0.08, 0xf2f2ee, 'm', { yaw: -0.6 });
+      b.box(0.35, 2.0, 0, 0.3, 0.3, 0.2, 0xd83a2a, 'e');
+      b.box(-0.6 * sd, 0, 0, 0.5, 1.1, 0.5, 0xf2f2ee);   // Schrankenantrieb, Baum offen (senkrecht)
+      for (let q = 0; q < 5; q++) b.box(-0.6 * sd, 1.1 + q * 0.9, 0, 0.14, 0.9, 0.14, q % 2 ? 0xc0392b : 0xf2f2ee);
+    }
+    b.at(0, 0, 0, 0);
+  }
+  // Wegweiser-Steine an den Toren der Großprojekte (Grundstücke für Phase 3 sichtbar)
+  return L;
+}
+
+/** Vegetation je Landschaft. Großprojekt-Flächen und die Mega-Farm bleiben frei (spätere Phasen). */
+export function terraVegetation({ chunkOf, smallOf, free, tileTop, houses }) {
+  const O = TERRA_OFF, [fx0, fz0, fx1, fz1] = FARM10.r; let trees = 0;
+  for (let pz = -556; pz < 556; pz += 6) for (let px = -556; px < 556; px += 6) {
+    const jx = px + O.x + (rnd(px, pz) - 0.5) * 5, jz = pz + O.z + (rnd(pz, px) - 0.5) * 5;
+    const qx = jx - O.x, qz = jz - O.z;
+    const inF = qx > fx0 - 6 && qx < fx1 + 6 && qz > fz0 - 60 && qz < fz1 + 6;
+    if (!free(jx, jz, 1.2) || terraWater(jx, jz)) continue;
+    if (terraRoadAt(jx, jz) || terraRailAt(jx, jz, 5) || roadAt(jx, jz)) continue;
+    const site = terraSite(jx, jz, 3), y = tileTop(jx, jz), r = rnd(jx * 1.3, jz * 0.7), rot = rnd(jz, jx) * 6.28, b = chunkOf(jx, jz);
+    const sd = shoreDistP(qx, qz), isl = terraIslandD(jx, jz) < 0;
+    if (inF) { if (r < 0.04) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.bush(s, r * 77); } continue; }
+    if (site && site !== 'safari' && site !== 'staudamm' && site !== 'luxusinsel') { if (r < 0.03) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); } continue; }
+    if (isl) {
+      if (y > 9) { if (r < 0.06) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } continue; }
+      if (r < 0.32) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 14), Math.floor(r * 999)); trees++; }
+      else if (r < 0.42) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.fern(s, r * 9); }
+      continue;
+    }
+    if (sd < 22 && sd > 3) { if (r < 0.16) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 12), Math.floor(r * 999)); trees++; } continue; }
+    const reg = terraRegion(jx, jz), n = fbm(jx / 40 + 3, jz / 40, 2);
+    switch (reg) {
+      case 'russland':
+        if (y > 22) { if (r < 0.03) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } break; }
+        if (r < 0.26 + n * 0.3) { b.at(jx, y, jz, rot); if (r > 0.07) M.spruce(b, 22 + Math.floor(rnd(jz, jx) * 12), r * 99, y > 10); else M.birch(b, 22, r * 99); trees++; }
+        break;
+      case 'wueste':
+        if (r < 0.025) { b.at(jx, y, jz, rot); M.cactus(b, Math.floor(r * 9999)); }
+        else if (r < 0.05) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
+        else if (r < 0.075) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); }
+        break;
+      case 'safari':
+        if (r < 0.045) { b.at(jx, y, jz, rot); M.rainTree(b, 20 + Math.floor(rnd(jz, jx) * 8), r * 99); trees++; }
+        else if (r < 0.1) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); }
+        else if (r > 0.99) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
+        break;
+      case 'amazonas':
+        if (r < 0.42 + n * 0.2) { b.at(jx, y, jz, rot); if (r < 0.012) M.kapok(b, 54, r * 99); else M.jungleTree(b, 28 + Math.floor(rnd(jz, jx) * 12), r * 99); trees++; }
+        else if (r < 0.55) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); if (r < 0.5) M.fern(s, r * 9); else M.banana(s, r * 9); }
+        break;
+      case 'florida':
+        if (r < 0.3) { b.at(jx, y, jz, rot); if (y < 2) M.mangrove(b, r * 99); else M.cypress(b, 26, r * 99); trees++; }
+        break;
+      case 'mexiko':
+        if (site === null && r < 0.03) { b.at(jx, y, jz, rot); M.palm(b, 22, Math.floor(r * 500)); trees++; }
+        else if (r < 0.06) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.bush(s, r * 77); }
+        break;
+      default:   // Marokko-Hügel: Olivenbäume, Zypressen, Büsche
+        if (r < 0.05 + Math.max(0, n) * 0.15) { b.at(jx, y, jz, rot); M.oliveTree(b, r, 1 + rnd(jz, 3) * 0.2); trees++; }
+        else if (r < 0.075) { b.at(jx, y, jz, rot); M.cypress(b, 28, r * 99); trees++; }
+        else if (r < 0.14) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.bush(s, r * 77); }
+    }
+  }
+  void houses; void inFarm; void inParcel; void inPad; void nearPlotRoad;
+  return trees;
+}

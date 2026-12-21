@@ -4,7 +4,8 @@
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
 export function setTheme(t) {
-  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'thai'].includes(t) ? t : 'gruen';
+  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'thai', 'terra'].includes(t) ? t : 'gruen';
+  if (THEME === 'terra') { N = 560; HALF = 560; CX = TERRA_OFF.x; CZ = TERRA_OFF.z; } else { N = 280; HALF = 280; CX = 0; CZ = 0; }
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
   // San Delgado: Felder liegen als Dachgärten auf Häusern verschiedener Höhe; Residenz- und Clubfläche werden Stadt
   if (THEME === 'mexiko') {
@@ -19,6 +20,7 @@ export function setTheme(t) {
   // Welt 6: Hängebrücke vom Hafenort hinaus zur Hafeninsel
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
   if (THEME === 'thai') setupThai();
+  if (THEME === 'terra') setupTerra();
   // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
   if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1);
     // Der Amazonas ist breiter: Flächen am Westufer enden 3 m vor dem Wasser statt im Fluss
@@ -35,6 +37,9 @@ export function setTheme(t) {
   { for (let i = ROADS.length - 1; i >= 0; i--) if (ROADS[i].vz) ROADS.splice(i, 1); for (let i = FLATS.length - 1; i >= 0; i--) if (FLATS[i].vz) FLATS.splice(i, 1); delete PADS.vz; delete VZSITE.bridge;
     if (THEME === 'mexiko') {   // nordwestlich an der Autobahn, Ausfahrt nach Süden, Lkw fahren auf der Autobahn nach Westen raus
       Object.assign(VZSITE, { x0: -250, x1: -198, z0: -256, z1: -222, y: 10.5, gate: 'S', path: [[-224, -232], [-224, -218], [-224, -209], [-300, -209]] });
+    } else if (THEME === 'terra') {   // Industriegebiet Ost: Zufahrt von der Industriestraße, Lkw über die Autobahn nach Osten
+      const o = TERRA_OFF; Object.assign(VZSITE, { x0: 262, x1: 314, z0: 382, z1: 416, gate: 'W', path: [[288, 399], [262, 399], [257, 399], [257, 306], [352, 306], [352, 240], [460, 240], [612, 234]] });
+      VZSITE.y = terraHeight(288 , 399); void o;
     } else if (THEME === 'thai') {   // Hafeninsel, nördlicher Teil: Lkw fahren über die Brücke ins Dorf
       Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', path: [[226, 76], [196, 76], [186, 64], [182, 56], [160, 58], [130, 64], [100, 70]] });
       ROADS.push({ t: 'dirt', vz: true, p: [[182, 56], [188, 70], [196, 76]] });
@@ -46,7 +51,7 @@ export function setTheme(t) {
       ROADS.push({ t: 'dirt', vz: true, p: [[182, 56], [196, 59]] }, { t: 'dirt', vz: true, p: [[248, 59], [280, 59]] });
     }
     PADS.vz = { x0: VZSITE.x0, z0: VZSITE.z0, x1: VZSITE.x1, z1: VZSITE.z1, y: VZSITE.y };
-    if (THEME !== 'atoll') { const f = [VZSITE.x0, VZSITE.z0, VZSITE.x1, VZSITE.z1, VZSITE.y, THEME === 'mexiko' ? 5 : 8]; f.vz = true; FLATS.push(f); }
+    if (THEME !== 'atoll' && THEME !== 'terra') { const f = [VZSITE.x0, VZSITE.z0, VZSITE.x1, VZSITE.z1, VZSITE.y, THEME === 'mexiko' ? 5 : 8]; f.vz = true; FLATS.push(f); }
   }
 }
 /** Versandzentrum: Gelände je Karte (wird in setTheme gesetzt) */
@@ -73,6 +78,9 @@ const PALETTES = {
   mexiko: { grass: 0x9a9a5a, redGrass: 0xb77b4c, olive: 0x84934a, field: [0x5a8a3a, 0x62923e, 0x6a9a42, 0x5a823a, 0x72a046], redSoil: 0x6a4428, plaza: 0xd8bc8a,
     sand: [0xead6a4, 0xe6d09c], coastSand: 0xd8bc8a, dirt: [0x48494b, 0x4c4d4f], mud: 0x48494b, ocean: 0x218fa7, shallow: 0x43b9bd, river: 0x3a9aa0,
     adobe: [0xd8bc8a, 0xe7dfca, 0xe3bd63, 0x58a99e, 0xd68b80, 0x6595b6, 0xc46b45, 0xb65c3e] },
+  terra: { grass: 0x8fa858, redGrass: 0x9a8a5a, olive: 0x7a9a4a, field: [0x5f9a3a, 0x679f3e, 0x6fa642, 0x77ab46, 0x7fb24a], redSoil: 0x8a5a38, plaza: 0xcfc0a0,
+    sand: [0xecd9a8, 0xe6d2a0], coastSand: 0xcab98a, dirt: [0xa87a52, 0xa0744c], mud: 0x8a6a48, ocean: 0x2a8fa8, shallow: 0x58c0c4, river: 0x4fa0b0,
+    adobe: [0xd8bc8a, 0xe7dfca, 0xe3cfa0, 0xc8a878, 0xefe4cc, 0xd8c8a8] },
   thai: { grass: 0x8baa54, redGrass: 0x8baa54, olive: 0x638c42, field: [0x7fa64e, 0x86ac52, 0x79a04a, 0x8cb258, 0x74a04a], redSoil: 0x7a5534, plaza: 0xd8c8a4,
     sand: [0xe1d2af, 0xe1d2af], coastSand: 0xd2c29c, dirt: [0xb08d64, 0xb08d64], mud: 0xa58460, ocean: 0x468f82, shallow: 0x7bc6ae, river: 0x7bc6ae,
     adobe: [0xeee4cc, 0xe8dcc0, 0xd8c8a4, 0xf2ead6, 0xe4d6b8, 0xf6f0e0] },
@@ -88,11 +96,13 @@ export function themeColorMap(t) {
   return m;
 }
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
-export const THEME_SKY = { gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec, thai: 0xa6dcef };
-export const THEME_FAR = { gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a, thai: 0x468f82 };
+export const THEME_SKY = { terra: 0xa4d6ee, gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec, thai: 0xa6dcef };
+export const THEME_FAR = { terra: 0x8a9a6a, gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a, thai: 0x468f82 };
 export const TILE = 2;            // Meter pro Bodenkachel
-export const N = 280;             // Kacheln je Seite → 560 m
-export const HALF = (N * TILE) / 2;
+export let N = 280;               // Kacheln je Seite → 560 m (Terra Grande: 560 → 1.120 m)
+export let HALF = (N * TILE) / 2;
+/** Kartenmitte (Terra Grande liegt verschoben, damit die Farm an ihrer gewohnten Stelle bleibt) */
+export let CX = 0, CZ = 0;
 
 // ---------- Rauschen ----------
 function hash(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -114,6 +124,7 @@ export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
 import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN } from '../sim/data.js';
+import { TERRA_OFF, terraInit, terraHeight, terraWater, terraColor, terraRoadAt } from './terra.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };
@@ -179,6 +190,7 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - ax - dx * t, pz - az - dz * t);
 }
 export function roadAt(x, z) {
+  if (THEME === 'terra') { const t = terraRoadAt(x, z); if (t) return t === 'side' ? 'mud' : 'dirt'; }
   for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
     if (segDist(x, z, r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1]) < 2.4) return r.t;
   }
@@ -217,6 +229,7 @@ export function islandDist(x, z) {
   return v;
 }
 export function waterAt(x, z) {
+  if (THEME === 'terra') return terraWater(x, z);
   if (THEME === 'thai') { const d = thaiDist(x, z); return d < 0 ? null : d > 26 ? 'meer' : 'flach'; }
   if (THEME === 'atoll') {
     const d = islandDist(x, z); if (d < 0) return null;
@@ -239,6 +252,7 @@ function natCityH(x, z) {
   return Math.max(1, h);
 }
 export function heightAt(x, z) {
+  if (THEME === 'terra') return terraHeight(x, z);
   if (THEME === 'thai') return thaiHeight(x, z);
   if (THEME === 'atoll') {
     const d = islandDist(x, z);
@@ -366,6 +380,7 @@ export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, 
 
 const DESERT = { sand: [0xe2c48a, 0xdcbb7e], dune: 0xe8cc94, rock: 0xb8724a, rock2: 0xa86440, dry: 0xc9a46a, oasis: [0x6aa040, 0x7aac46], yard: 0xcfae78 };
 export function groundColor(x, z, h) {
+  if (THEME === 'terra') return terraColor(x, z, h, farmGround);
   if (THEME === 'thai') return thaiColor(x, z, h);
   if (THEME === 'wueste') return desertColor(x, z, h);
   if (THEME === 'mexiko') return mexColor(x, z, h);
@@ -617,4 +632,26 @@ function setupThai() {
   for (const [x, z, r] of [[64, -8, 6], [38, -30, 4], [86, 28, 7], [110, -110, 9], [92, 82, 7], [46, 108, 9]]) P.push([x - r, z - r, x + r, z + r]);
   for (const p of PLAZAS) P.push([p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2]);
   P.push([-190, 90, 12, 102], [96, 52, 150, 72], [-150, 80, -130, 98]);   // Küstenstraße im Süden, Straße zur Hafenbrücke, Marina-Zugang
+}
+
+// ---------- Welt 10 Terra Grande: Farm bleibt an ihrer Stelle, Umland aus dem Masterplan ----------
+/** Bodenfarbe der Farm (null = Landschaft) */
+function farmGround(x, z) {
+  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) if (segDist(x, z, r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1]) < 2.4) return r.t === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
+  for (const r of FIELD_RECTS) if (inRect(x, z, r)) return C.redSoil;
+  if (inFarm(x, z)) return (fbm(x / 9, z / 9) > 0.1 ? C.redGrass : 0x9a8a5a);
+  return null;
+}
+let terraDone = false;
+function setupTerra() {
+  if (terraDone) return; terraDone = true;
+  // Dorf, Hafenort und Nachbargüter gibt es hier nicht: deren Flächen fallen weg
+  for (const r of [[18, -56, 78, 4], [62, 50, 140, 98], [-146, -148, -96, -96], [92, -126, 128, -92]]) { const i = FLATS.findIndex((q) => q[0] === r[0] && q[1] === r[1] && q[2] === r[2] && q[3] === r[3]); if (i >= 0) FLATS.splice(i, 1); }
+  ROADS[4].p = [[34, -36], [30, -80], [26, -130]];   // Feldweg endet vor der Farm-Nordmauer
+  GREEN_FIELDS.length = 0; OLIVE_GROVES.length = 0; PLAZAS.length = 0;
+  delete PADS.bucht;
+  const o = TERRA_OFF, at = (k, x, z, name) => Object.assign(PLACES[k], { x: x + o.x, z: z + o.z, name });
+  at('taziri', 10, 150, 'Hauptstadt Terra Grande'); at('hafen', 255, 270, 'Frachthafen'); at('oliven', 62, -450, 'Bergsee & Staudamm');
+  at('driss', 343, -160, 'Regenwald am Amazonas'); at('strand', 0, 295, 'Strandpromenade');
+  terraInit(FLATS);
 }
