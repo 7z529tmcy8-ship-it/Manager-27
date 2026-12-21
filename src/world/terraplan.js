@@ -256,10 +256,12 @@ export function planCheck() {
 // ---------- Großprojekte (Phase 3): Fokus für die Kamera, eingeebnete Bauflächen, vegetationsfreie Zonen ----------
 export const GP_SITES = {
   luxusinsel: { focus: [30, 455] },
+  safari: { focus: [-490, 10] },
 };
 /** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
 export const GP_FLATS = [
   { k: 'palast', r: [-14, 420, 66, 504], y: 4 },
+  { k: 'wasserloch1', r: [-510, -4, -480, 12], y: 2 }, { k: 'wasserloch2', r: [-510, -131, -470, -109], y: 2 },
 ];
 /** In diesen Flächen wächst kein Zufallswald (die Anlagen pflanzen ihre eigenen Gärten) */
 export const GP_ZONES = [
@@ -267,4 +269,9 @@ export const GP_ZONES = [
   [-110, 430, -40, 515],     // Gästevillen am Weststrand
   [-110, 505, 120, 552],     // Golfplatz
   [120, 410, 200, 500],      // Yachthafen, Helipad, Autogalerie
+  [-540, 14, -460, 62],      // Safari: Lodge und Rundhütten
+  [-514, -8, -454, 14],      // Safari: Camp und erstes Wasserloch
+  [-514, -134, -460, -104],  // Safari: großes Wasserloch und Beobachtungshütte
+  [-528, 10, -512, 30],      // Safari: Restaurant-Pavillon
 ];
+export const inGPZone = (px, pz, pad = 0) => GP_ZONES.some(([a, b, c, d]) => px > a - pad && px < c + pad && pz > b - pad && pz < d + pad);

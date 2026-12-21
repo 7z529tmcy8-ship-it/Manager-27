@@ -5,12 +5,13 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import { heightAt } from './map.js';
 import { TERRA_OFF, terraWater, terraWaterY, terraRoadAt, terraRailAt } from './terra.js';
+import { inGPZone } from './terraplan.js';
 
 const O = TERRA_OFF, G = (x, z) => [x + O.x, z + O.z];
 const hash = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // ---------- Modelle (Meter) ----------
-function giraffe(b) {
+export function giraffe(b) {
   const C = 0xe0a848, S = 0x8a5a28;
   for (const [x, z] of [[-0.35, 0.7], [0.35, 0.7], [-0.35, -0.7], [0.35, -0.7]]) b.box(x, 0, z, 0.2, 2.3, 0.2, C);
   b.box(0, 2.2, 0, 0.9, 1.0, 2.0, C); b.box(0, 2.6, 1.2, 0.4, 2.6, 0.4, C, 'm', { tilt: -0.35 });
@@ -18,14 +19,14 @@ function giraffe(b) {
   for (let k = 0; k < 7; k++) b.box((hash(k) - 0.5) * 0.92, 2.4 + hash(k, 1) * 0.7, (hash(k, 2) - 0.5) * 1.8, 0.04 + (hash(k) > 0.5 ? 0.9 : 0), 0.22, 0.24, S);
   b.box(0, 2.6, -1.1, 0.08, 0.8, 0.08, S);
 }
-function zebra(b) {
+export function zebra(b) {
   const W = 0xf0f0ec, K = 0x1a1a1a;
   for (const [x, z] of [[-0.22, 0.5], [0.22, 0.5], [-0.22, -0.5], [0.22, -0.5]]) b.box(x, 0, z, 0.14, 0.85, 0.14, W);
   b.box(0, 0.8, 0, 0.6, 0.65, 1.4, W); for (let k = -3; k <= 3; k++) b.box(0, 0.8, k * 0.18, 0.62, 0.66, 0.06, K);
   b.box(0, 1.2, 0.8, 0.26, 0.6, 0.3, W, 'm', { tilt: -0.5 }); b.box(0, 1.5, 1.05, 0.24, 0.24, 0.5, W); b.box(0, 1.5, 1.32, 0.2, 0.18, 0.06, K);
   b.box(0, 1.45, 0.75, 0.06, 0.5, 0.4, K, 'm', { tilt: -0.5 });
 }
-function elephant(b) {
+export function elephant(b) {
   const C = 0x8a8884, D = 0x6e6c68;
   for (const [x, z] of [[-0.55, 0.85], [0.55, 0.85], [-0.55, -0.85], [0.55, -0.85]]) b.box(x, 0, z, 0.5, 1.3, 0.5, D);
   b.box(0, 1.2, 0, 1.6, 1.6, 2.6, C); b.box(0, 1.9, 1.55, 1.1, 1.1, 0.9, C);
@@ -74,7 +75,7 @@ export function createTerraLife(mats, scene) {
   const group = new THREE.Group(); group.name = 'terraleben'; scene.add(group);
   const ticks = [];
   const mesh = (draw) => { const b = new VB(); b.at(0, 0, 0, 0, 1); draw(b); const g = b.build(mats); g.name = 'tier'; g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } }); group.add(g); return g; };
-  const landOk = (x, z) => !terraWater(x, z) && !terraRoadAt(x, z) && !terraRailAt(x, z, 4);
+  const landOk = (x, z) => !terraWater(x, z) && !terraRoadAt(x, z) && !terraRailAt(x, z, 4) && !inGPZone(x - O.x, z - O.z, 3);
   const lineOk = (ax, az, bx, bz, ok) => { const L = Math.hypot(bx - ax, bz - az); for (let s = 0; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; if (!ok(x, z)) return false; } return true; };
 
   // ---------- Herdentiere: wandern ruhig zwischen Zielen in ihrer Landschaft ----------
