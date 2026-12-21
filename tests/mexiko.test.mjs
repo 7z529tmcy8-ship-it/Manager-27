@@ -99,3 +99,25 @@ test('Hacienda del Sol: 8 Stufen, 25 Bauteile, Farben, Prestige, nur in San Delg
   assert.equal(s.hacienda.parts.length, 25); assert.ok(D.prestige(s) > p0 + 300);
   assert.equal(E.setHacColor(s, 'fassade', 3).ok, true); assert.equal(s.hacienda.colors.fassade, 3); assert.equal(E.setHacColor(s, 'fassade', 99).ok, false);
 });
+
+test('Sammler-Exoten und Sammlergarten (Welt 7): nur per Rezept, mythisch, Sammlung und Prestige', async () => {
+  const LAB = await import('../src/sim/lab.js');
+  assert.deepEqual(['herz', 'galaxie', 'diamantkrone', 'phoenix'].map((m) => LAB.MUTATIONS[m].collector), [true, true, true, true]);
+  assert.equal(LAB.EXOTICS.length, 9);
+  const s = E.newGame(77); s.cash = 1e9; LAB.buildRoom(s); s.strains.push('khardala', 'skunk1');
+  for (let i = 0; i < 200; i++) { s.lab.mixReady = 0; s.custom = []; const r = LAB.mixStrains(s, ['beldia', 'khardala', 'it:leuchtmoos', 'it:phoenixfeder']); if (r.ok) assert.ok(!LAB.MUTATIONS[r.mutation]?.collector, 'nie zufällig'); }
+  assert.equal(LAB.buyRecipe(s, 'waldherz').ok, false, 'erst Welt 7');
+  s.world = D.CANOPY_WORLD; s.collection = {};
+  for (const id of ['waldherz', 'sternennacht', 'kronschliff', 'phoenixfeuer']) assert.equal(LAB.buyRecipe(s, id).ok, true);
+  for (const [id, m] of [['waldherz', 'herz'], ['sternennacht', 'galaxie'], ['kronschliff', 'diamantkrone'], ['phoenixfeuer', 'phoenix']]) {
+    s.custom = []; s.lab.mixReady = 0; const f = LAB.recipeFill(s, id); assert.ok(f.ids, id);
+    const r = LAB.mixStrains(s, f.ids); assert.equal(r.mutation, m); assert.equal(r.strain.rarity, 'mythisch'); assert.ok(r.strain.price >= 2.5);
+    assert.equal(s.collection[m].day, s.day, 'in die Sammlung');
+  }
+  // Sammlergarten: erst ab Stufe 2 im Baumhausimperium, dann Prestige je Fund
+  assert.equal(E.buildGarden(s).ok, false, 'erst Stufe 2');
+  s.canopy = { level: 2 }; const p0 = D.prestige(s);
+  assert.equal(E.buildGarden(s).ok, true); assert.equal(E.buildGarden(s).ok, false, 'nur einmal');
+  assert.equal(D.prestige(s) - p0, D.GARDEN.p + 4 * D.GARDEN.pEach);
+  const m8 = Object.assign(E.newGame(3), { world: D.MEX_WORLD, canopy: { level: 5 } }); m8.cash = 1e9; assert.equal(E.buildGarden(m8).ok, false, 'nur im Dschungel');
+});

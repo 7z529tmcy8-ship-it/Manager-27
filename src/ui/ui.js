@@ -2,7 +2,7 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD } from '../sim/data.js';
+import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN } from '../sim/data.js';
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('de-DE');
 const dh = (n) => `${fmt(n)} DH`;
 /** Kurzform für die Topbar: ab 10 Mio als Mio/Mrd, damit nichts überläuft */
-const short = (n) => { const a = Math.abs(n); return a >= 1e9 ? `${(n / 1e9).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mrd` : a >= 1e7 ? `${(n / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Mio` : fmt(n); };
+const short = (n) => { const a = Math.abs(n), f = (v, d) => v.toLocaleString('de-DE', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : d }); return a >= 1e12 ? `${f(n / 1e12, 2)} Bio` : a >= 1e9 ? `${f(n / 1e9, 2)} Mrd` : a >= 1e7 ? `${f(n / 1e6, 1)} Mio` : fmt(n); };
 const sign = (n) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
 const pct = (n) => `${Math.round(n)} %`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -198,6 +198,7 @@ export function createUI(api) {
     if (a === 'fleet') return g(FLEET_LEVELS.length, (s.fleet?.level ?? 0) + 1);
     if (a === 'port') return cur === PORT_WORLD || cur === RIVER_WORLD || cur === RAIL_WORLD ? null : need(PORT_WORLD);
     if (a === 'canopy') return need(CANOPY_WORLD);
+    if (a === 'garden') return need(CANOPY_WORLD);
     if (a === 'brand') return g(BRAND_LEVELS.length - 1, (s.brand?.level ?? 0) + 1);
     if (a === 'room') return g(LAB.ROOMS.length - 1, (s.lab?.level ?? 0) + 1);
     if (a === 'recipe') { const rc = LAB.RECIPES.find((x) => x.id === arg); return rc ? need(rc.world) : null; }
@@ -256,6 +257,7 @@ export function createUI(api) {
     else if (a === 'fleet') r = E.buildFleet(s);
     else if (a === 'port') r = E.buildPort(s);
     else if (a === 'canopy') r = E.buildCanopy(s);
+    else if (a === 'garden') r = E.buildGarden(s);
     else if (a === 'hacbuild') r = E.buildHacienda(s);
     else if (a === 'hacpart') r = E.buildHacPart(s, arg);
     else if (a === 'recipe') r = LAB.buyRecipe(s, arg);
@@ -286,7 +288,7 @@ export function createUI(api) {
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
     if (r?.ok && (a === 'hacbuild' || a === 'hacpart')) api.showBuild('hacienda');
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -864,7 +866,14 @@ export function createUI(api) {
       if (next) h += `<div class="cp-next"><small>Nächste Stufe</small><b>${L + 1}. ${next.name}</b><span>${next.text}</span><button class="btn wide" data-act="canopy" data-cost="${next.cost}">Ausbauen für ${dh(next.cost)}</button></div>`;
       else h += '<p class="small good">Amazonas-Krone – höchste Stufe erreicht.</p>';
       h += `<div class="sec">Alle Stufen</div><div class="list">${CANOPY_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· Prestige +${l.p}</span></div><div class="s">${l.text}</div></div>${i < L ? '<span class="small good">da</span>' : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>`;
+      // Sammlergarten: Ausstellung aller Exoten
+      const col = LAB.collectionOf(s), found = LAB.EXOTICS.filter((m) => col[m]).length, garden = !!s.canopy?.garden;
+      h += `<div class="sec">Sammlergarten · ${found} / ${LAB.EXOTICS.length} Exoten</div>`;
+      if (!garden) h += `<div class="cp-next"><small>Neu bauen</small><b>Sammlergarten</b><span>Eine Lichtung zwischen den Riesenbäumen mit ${LAB.EXOTICS.length} Sockeln – einer für jeden Exoten. Entdeckte Exoten stehen dort leuchtend und drehen sich, unentdeckte als dunkle Silhouette. Prestige +${GARDEN.p}, dazu +${GARDEN.pEach} je Fund.</span>${L >= GARDEN.need ? `<button class="btn wide" data-act="garden" data-cost="${GARDEN.cost}">Anlegen für ${dh(GARDEN.cost)}</button>` : `<span class="small muted">Ab Stufe ${GARDEN.need} (${CANOPY_LEVELS[GARDEN.need - 1].name})</span>`}</div>`;
+      h += `<div class="list">${LAB.EXOTICS.map((m) => { const M = LAB.MUTATIONS[m], c = col[m], rec = LAB.RECIPES.find((r) => r.mut === m), st = { id: 'exo_' + m, crop: 'hanf', h: 1.05, w: 1, tint: M.tint ?? [0.3, 0.55, 0.28], bud: M.bud ?? [0.8, 0.8, 0.8], frost: 0, mutation: m };
+        return `<div class="item"${garden && c ? ' data-exoview="1"' : ''}><div class="ic">${strainIcon(st, 30, !c)}</div><div class="grow"><div class="t">${c ? M.name : 'Unentdeckt'} <span class="small" style="color:${M.top ? '#ff4fd8' : '#f4b23a'}">${M.top ? 'Mythisch' : 'Legendär'}</span>${M.collector ? ' <span class="small muted">· Sammler</span>' : ''}</div><div class="s ell">${c ? `${esc(c.name ?? M.name)} · ${c.day != null ? `entdeckt an Tag ${c.day}` : 'früher entdeckt'}` : `Rezept „${rec?.name ?? '?'}“ im Labor${rec?.world ? ` · ab ${worldLabel(rec.world)}` : ''}`}</div></div>${c ? '<span class="small good">da</span>' : '<span class="small muted">?</span>'}</div>`; }).join('')}</div>`;
       body.innerHTML = h;
+      body.querySelectorAll('[data-exoview]').forEach((el) => el.addEventListener('click', () => api.showBuild('garden')));
     } else if (d.kind === 'port') {
       const P = s.port ?? { level: 0 }, LV = portLevels(s), L = LV[P.level - 1], est = E.portEstimate(s), river = (s.world ?? 0) === RIVER_WORLD, rail = (s.world ?? 0) === RAIL_WORLD;
       setHead(portName(s), rail ? 'zug' : 'boot');

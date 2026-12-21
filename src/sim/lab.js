@@ -142,8 +142,21 @@ export const MUTATIONS = {
   drache:    { name: 'Drachenfrucht', exotic: true, text: 'Pinke Blüten mit grünen Stacheln, wie eine Drachenfrucht.', bud: [1, 0.25, 0.6], tint: [0.3, 0.6, 0.28], fx: { yield: 1.18, price: 1.12 } },
   goldregen: { name: 'Goldregen', exotic: true, top: true, text: 'Blüten aus purem Gold mit Diamant-Spitzen – von jeder Pflanze tropft goldener Regen.', bud: [1, 0.78, 0.22], tint: [0.5, 0.48, 0.18], fx: { price: 1.6, yield: 1.05 }, minPrice: 2.4 },
   neonpuls:  { name: 'Neonpuls', exotic: true, text: 'Die Blüten leuchten und pulsieren im Takt.', bud: [0.2, 1, 0.9], tint: [0.12, 0.35, 0.4], fx: { price: 1.35, attn: 1.12 } },
+  // Sammler-Exoten (Welt 7, nur per Rezept, immer mythisch): eigene Optik, leuchten nachts, Platz im Sammlergarten
+  herz:      { name: 'Amazonas-Herz', exotic: true, top: true, collector: true, text: 'Türkis leuchtende Blätter, ein pulsierender Lichtkern und schwebende Funken.', bud: [0.3, 1, 0.92], tint: [0.1, 0.62, 0.6], fx: { price: 1.45, yield: 1.1 }, minPrice: 2.5 },
+  galaxie:   { name: 'Galaxieblüte', exotic: true, top: true, collector: true, text: 'Dunkelviolette Blätter voller kleiner Sterne, ein Lichtring kreist um die Blüte.', bud: [0.62, 0.38, 1], tint: [0.2, 0.08, 0.32], fx: { price: 1.5, attn: 0.85 }, minPrice: 2.6 },
+  diamantkrone: { name: 'Diamantkrone', exotic: true, top: true, collector: true, text: 'Durchsichtige Kristallblätter an einem silbernen Stamm, die in der Sonne funkeln.', bud: [0.92, 0.98, 1], tint: [0.72, 0.8, 0.86], fx: { price: 1.6, frost: 1 }, minPrice: 2.7 },
+  phoenix:   { name: 'Phönixblüte', exotic: true, top: true, collector: true, text: 'Orange-goldene Blätter, aus der Blüte steigen Glutfunken auf.', bud: [1, 0.55, 0.12], tint: [0.78, 0.36, 0.08], fx: { price: 1.55, growth: 0.85 }, minPrice: 2.8 },
 };
 export const isExotic = (st) => !!MUTATIONS[st?.mutation]?.exotic;
+/** Alle Exoten in fester Reihenfolge (Plätze im Sammlergarten) */
+export const EXOTICS = Object.keys(MUTATIONS).filter((k) => MUTATIONS[k].exotic);
+/** Entdeckte Exoten dieses Spielstands: { mutation: { day, name, id } } – auch aus älteren Spielständen (eigene Sorten) */
+export function collectionOf(s) {
+  const c = { ...(s.collection ?? {}) };
+  for (const st of s.custom ?? []) if (MUTATIONS[st.mutation]?.exotic && !c[st.mutation]) c[st.mutation] = { day: null, name: st.name, id: st.id };
+  return c;
+}
 const NAME_A = ['Atlas', 'Rif', 'Sahara', 'Nebel', 'Mond', 'Kasbah', 'Zeder', 'Saphir', 'Sturm', 'Wüsten', 'Taziri', 'Oasen', 'Kristall', 'Dünen', 'Medina', 'Mitternachts', 'Gewitter', 'Safran', 'Kobalt', 'Smaragd'];
 const NAME_B = ['Kush', 'Haze', 'Frost', 'Traum', 'Glut', 'Diesel', 'Blüte', 'Nebel', 'Sorbet', 'Fieber', 'Zauber', 'Krone', 'Funke', 'Wolke', 'Rausch', 'Juwel', 'Sturm', 'Glanz'];
 /** Wann der Kessel wieder bereit ist (absolute Spielstunde) und wie lange eine Abkühlung dauert */
@@ -191,6 +204,10 @@ export const ITEMS = {
   pitaya:    { name: 'Drachenfrucht', col: [1, 0.2, 0.55], fx: { yield: 1.03 }, pref: 'drache' },
   neonroehre:{ name: 'Neonröhre', col: [0.2, 1, 0.9], pref: 'neonpuls' },
   diamant:   { name: 'Diamantstaub', col: [0.92, 0.98, 1], fx: { price: 1.02 }, pref: 'goldregen' },
+  leuchtmoos:{ name: 'Leuchtmoos', col: [0.3, 1, 0.9], fx: { yield: 1.02 }, pref: 'herz' },
+  sternenstaub:{ name: 'Sternenstaub', col: [0.55, 0.38, 1], fx: { attn: 0.96 }, pref: 'galaxie' },
+  silbererz: { name: 'Silbererz', col: [0.85, 0.88, 0.92], fx: { price: 1.02 }, pref: 'diamantkrone' },
+  phoenixfeder:{ name: 'Phönixfeder', col: [1, 0.5, 0.1], fx: { growth: 0.97 }, pref: 'phoenix' },
 };
 // ---------- Rezeptbuch: gekaufte Rezepte garantieren eine Mutation oder eine Mindest-Seltenheit ----------
 // n = Anzahl verschiedener eigener Sorten, items = nötiges Zeug aus der Kiste, world = ab welcher Welt (Index)
@@ -209,6 +226,10 @@ export const RECIPES = [
   { id: 'drachenei', name: 'Drachenei', crop: 'hanf', n: 2, items: ['pitaya', 'chili'], mut: 'drache', cost: 3000000, world: 1 },
   { id: 'goldregen', name: 'Goldregen', crop: 'hanf', n: 3, items: ['diamant', 'goldflock'], mut: 'goldregen', min: 4, safe: true, cost: 40000000, world: 5 },
   { id: 'neonrausch', name: 'Neonrausch', crop: 'hanf', n: 2, items: ['neonroehre', 'knicklicht'], mut: 'neonpuls', cost: 3000000, world: 1 },
+  { id: 'waldherz', name: 'Herz des Waldes', crop: 'hanf', n: 3, items: ['leuchtmoos', 'kokos'], mut: 'herz', min: 4, safe: true, cost: 25e6, world: 6 },
+  { id: 'sternennacht', name: 'Sternennacht', crop: 'hanf', n: 3, items: ['sternenstaub', 'mondstaub'], mut: 'galaxie', min: 4, safe: true, cost: 35e6, world: 6 },
+  { id: 'kronschliff', name: 'Kronschliff', crop: 'hanf', n: 3, items: ['silbererz', 'diamant', 'quarz'], mut: 'diamantkrone', min: 4, safe: true, cost: 50e6, world: 6 },
+  { id: 'phoenixfeuer', name: 'Phönixfeuer', crop: 'hanf', n: 4, items: ['phoenixfeder', 'asche', 'goldflock'], mut: 'phoenix', min: 4, safe: true, cost: 75e6, world: 6 },
   { id: 'andensonne', name: 'Andensonne', crop: 'koka', n: 2, items: ['goldflock', 'sternfrucht'], mut: 'gold', cost: 1500000, world: 2 },
   { id: 'nebelgeist', name: 'Nebelgeist', crop: 'koka', n: 2, items: ['nebel', 'lavendel'], mut: 'geist', cost: 1500000, world: 2 },
   { id: 'kokakoenig', name: 'Koka-König', crop: 'koka', n: 3, items: ['safran', 'vanille'], min: 2, safe: true, cost: 3000000, world: 2 },
@@ -307,6 +328,7 @@ export function mixStrains(s, ids) {
     origin: `Mischkessel · ${[...new Set([...P.map((p) => p.name), ...its.map((x) => x.name)])].slice(0, 3).join(' + ')}${distinct > 3 ? ' …' : ''}`,
     text: mut ? `${MUTATIONS[mut].name}: ${MUTATIONS[mut].text}` : `Aus dem Mischkessel: ${[...new Set([...P.map((p) => p.name), ...its.map((x) => x.name)])].join(', ')}.` };
   s.custom = [...(s.custom ?? []), st]; setCustom(s.custom); s.strains.push(st.id); lab.made++;
+  if (MUTATIONS[mut]?.exotic) { s.collection ??= {}; s.collection[mut] ??= { day: s.day, name: st.name, id: st.id }; }   // Sammlung: erster Fund zählt
   note(s, `Mischkessel: ${name} (${({ gewoehnlich: 'Gewöhnlich', selten: 'Selten', episch: 'Episch', legendaer: 'Legendär', mythisch: 'Mythisch' })[rarity]})${mut ? ` – Mutation ${MUTATIONS[mut].name}!` : ''}`, 'good', 'betrieb');
   return { ok: true, strain: st, mutation: mut, recipe: rec?.name ?? null };
 }

@@ -148,5 +148,9 @@ export function strainIcon(st, size = 28, locked = false) {
   if (!locked && st.mutation === 'drache') v.push([0, H - 1, 0, '#5ad04a'], [2, H - 1, 2, '#5ad04a'], [0, H + 1, 2, '#8ae85a']);
   if (!locked && st.mutation === 'goldregen') v.push([0, H, 1, '#ffd24a'], [2, H, 1, '#ffc83a'], [1, H + 1, 1, '#ffe27a'], [1, H + 2, 1, '#ffffff'], [0, H - 3, 0, '#ffd24a'], [2, H - 5, 2, '#ffd24a']);
   if (!locked && st.mutation === 'neonpuls') v.push([1, H + 2, 1, '#3cffe0']);
+  if (!locked && st.mutation === 'herz') v.push([1, H + 1, 1, '#6affea'], [0, H, 1, '#3ae8d8'], [2, H, 1, '#3ae8d8'], [1, H + 3, 0, '#b0fff6']);
+  if (!locked && st.mutation === 'galaxie') v.push([-1, H - 1, 1, '#b48aff'], [3, H - 1, 1, '#b48aff'], [1, H - 1, -1, '#e8d8ff'], [1, H - 1, 3, '#e8d8ff'], [1, H + 1, 1, '#ffffff']);
+  if (!locked && st.mutation === 'diamantkrone') v.push([1, H + 2, 1, '#ffffff'], [0, H + 1, 1, '#e8f6ff'], [2, H + 1, 1, '#e8f6ff'], [1, H + 1, 0, '#d8ecff']);
+  if (!locked && st.mutation === 'phoenix') v.push([1, H + 2, 1, '#ffe87a'], [1, H + 4, 1, '#ffb040'], [0, H, 0, '#ff7a20'], [2, H, 2, '#ff7a20'], [0, H + 1, 2, '#ffa830']);
   const svg = render(v, size); cache.set(k, svg); return svg;
 }

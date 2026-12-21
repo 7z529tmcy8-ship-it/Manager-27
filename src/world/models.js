@@ -1,4 +1,5 @@
 // Voxel-Modelle (Einheit = 0,25 m). Jede Funktion zeichnet in einen VB, dessen Ursprung vorher mit b.at(...) gesetzt ist.
+import { NEW_EXO, exoShape } from './exotics.js';
 
 export const K = {
   door: 0x6a4a2e, doorBlue: 0x2f5fa8, doorGreen: 0x3a7a5a, win: 0x2e2a28, frame: 0x3a6ab0, white: 0xeee8dc,
@@ -392,6 +393,7 @@ export function plantModel(b, st, stage = 1, locked = false) {
         for (let i = 0; i < 7; i++) { const a = i * 0.9; b.box(Math.sin(a) * 0.3 * bw, (0.35 + (i % 4) * 0.12) * H, Math.cos(a) * 0.3 * bw, 0.05, 0.12, 0.05, 0xffd24a, 'e'); }
       }
       if (m === 'neonpuls') { b.box(0, 0.95 * H, 0, 0.46 * bw, 0.72 * H, 0.46 * bw, mul(st.bud, 1), 'e'); b.box(0, 1.6 * H, 0, 0.3 * bw, 0.26 * H, 0.3 * bw, mul(st.bud, 1.1), 'e'); }
+      if (NEW_EXO.includes(m)) exoShape(b, m, bw, H, null, m === 'diamantkrone' ? 'g' : 'm', 'e');
     }
   }
 }

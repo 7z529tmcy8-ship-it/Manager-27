@@ -21,7 +21,8 @@ export function setTheme(t) {
   // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
   if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1);
     // Flusshafen an der Flussbiegung (Ostufer): freier, ebener Platz
-    PADS.flusshafen = { x0: 44, z0: 44, x1: 76, z1: 94, y: 1.5 }; FLATS.push([44, 44, 76, 94, 1.5, 6]); }
+    PADS.flusshafen = { x0: 44, z0: 44, x1: 76, z1: 94, y: 1.5 }; FLATS.push([44, 44, 76, 94, 1.5, 6]);
+    PADS.sammler = { x0: GARDEN.x0, z0: GARDEN.z0, x1: GARDEN.x1, z1: GARDEN.z1, y: 2.5 }; FLATS.push([GARDEN.x0 - 0.5, GARDEN.z0, GARDEN.x1 + 0.5, GARDEN.z1 + 0.5, 2.5, 3]); }   // Lichtung für den Sammlergarten
 }
 // Frachthafen (nur Atoll): flache Insel in der Südost-Ecke außerhalb des Riffs, Kai im Süden
 export const PORT = { x0: 186, z0: 186, x1: 270, z1: 240, y: 2, berth: { x: 233, z: 250 }, berth2: { x: 172, z: 252 } };
@@ -82,7 +83,7 @@ export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 
 export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME === 'dschungel' ? 2.8 : 1);   // Dschungel: breiter Amazonas
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
-import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL } from '../sim/data.js';
+import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN } from '../sim/data.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };

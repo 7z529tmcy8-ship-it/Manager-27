@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -260,6 +260,19 @@ export function buildCanopy(s) {
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); c.level++;
   note(s, `Baumhausimperium: ${next.name} fertig.`, 'good', 'luxus');
+  return { ok: true };
+}
+/** Sammlergarten: Ausstellung der entdeckten Exoten auf der Lichtung im Baumhausimperium */
+export function buildGarden(s) {
+  const c = (s.canopy ??= { level: 0 });
+  if ((s.world ?? 0) !== CANOPY_WORLD) return { ok: false, why: 'Den Sammlergarten gibt es nur im Baumhausimperium (Welt 7).' };
+  if (c.garden) return { ok: false, why: 'Steht schon.' };
+  if (c.level < GARDEN.need) return { ok: false, why: `Erst ab Stufe ${GARDEN.need} (${CANOPY_LEVELS[GARDEN.need - 1].name}).` };
+  if (freeCash(s) < GARDEN.cost) return { ok: false, why: `Zu wenig freies Geld (${GARDEN.cost.toLocaleString('de-DE')} DH).` };
+  pay(s, GARDEN.cost, 'kaeufe'); c.garden = true;
+  // ältere Funde (eigene Exoten-Sorten) kommen gleich mit in die Ausstellung
+  s.collection ??= {}; for (const st of s.custom ?? []) if (st.mutation && st.rarity && /^(kristall|regenbogen|drache|goldregen|neonpuls|herz|galaxie|diamantkrone|phoenix)$/.test(st.mutation)) s.collection[st.mutation] ??= { day: null, name: st.name, id: st.id };
+  note(s, 'Sammlergarten eröffnet: deine Exoten stehen jetzt auf der Lichtung.', 'good', 'luxus');
   return { ok: true };
 }
 /** Erwartete Ladung beim nächsten Ablegen */

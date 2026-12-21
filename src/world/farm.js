@@ -11,6 +11,8 @@ import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
 import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
 import { buildRailStatic, buildRailDynamic } from './railyard.js';
+import { exoShape } from './exotics.js';
+import { buildGardenStatic, buildGardenDynamic } from './sammler.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
@@ -101,7 +103,7 @@ export function estateLayout(s) {
 
 export function createFarm(mats, root) {
   const group = new THREE.Group(); root.add(group);
-  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null, hacDyn = null;
+  let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null, hacDyn = null, gardenDyn = null;
   const pickables = [];
 
   // ---------- Pflanzen: Körper + Blüten + Härchen als Instanzen ----------
@@ -162,7 +164,17 @@ export function createFarm(mats, root) {
   const goldMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.7, envMap: mats.c.envMap ?? null, envMapIntensity: 1.3, emissive: 0x3a2600, emissiveIntensity: 0.4 });
   const diaMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const exo = (m, part) => xb((v) => exoShape(v, m, 1, 1, part));
+  const herzMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), phoenixMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const ringMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const sparkMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, toneMapped: false });
   const EXO = {
+    herz: mk(exo('herz'), herzMat, false),
+    galaxie: mk(exo('galaxie', 'body'), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0x1a0830, emissiveIntensity: 0.6 }), true),
+    galaxie_r: mk(exo('galaxie', 'glow'), ringMat, false),
+    diamantkrone: mk(exo('diamantkrone', 'body'), new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.8, roughness: 0.05, metalness: 0.5, envMap: mats.c.envMap ?? null, envMapIntensity: 1.5, emissive: 0x8ac8ff, emissiveIntensity: 0.3 }), false),
+    diamantkrone_s: mk(exo('diamantkrone', 'glow'), sparkMat, false),
+    phoenix: mk(exo('phoenix'), phoenixMat, false),
     kristall: mk(kristallGeo, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.78, roughness: 0.05, metalness: 0.2, emissive: 0x4ab8ff, emissiveIntensity: 0.55 }), false),
     regenbogen: mk(regenGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), true),
     drache: mk(dracheGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), false),
@@ -403,7 +415,8 @@ export function createFarm(mats, root) {
     if (any) flush();
     updateStock(s, dt);
     clubDyn?.tick(time);
-    neonMat.opacity = 0.25 + 0.45 * Math.sin(time * 3.2) ** 2;     // Neonpuls: alle leuchten im Takt
+    neonMat.opacity = 0.25 + 0.45 * Math.sin(time * 3.2) ** 2;
+    herzMat.color.setScalar(0.7 + 0.3 * Math.sin(time * 2.4) ** 2); phoenixMat.color.setScalar(0.85 + 0.15 * Math.sin(time * 9) * Math.sin(time * 5.3)); ringMat.opacity = 0.55 + 0.35 * Math.sin(time * 1.7) ** 2; sparkMat.opacity = 0.4 + 0.6 * Math.abs(Math.sin(time * 6.1));     // Neonpuls: alle leuchten im Takt
     sprDyn?.tick(time, s.hour);
     // Goldregen: goldene Tropfen fallen von den Blütenspitzen
     goldAcc += dt * 14;
@@ -411,6 +424,7 @@ export function createFarm(mats, root) {
     harvDyn?.tick(anims, ALL_RECTS, time, any ? null : PARK);
     fleetDyn?.tick(time, hf);
     canopyDyn?.tick(time, hf, s.day, dt);
+    gardenDyn?.tick(time, dt);
     if (canopyAnim) {   // Aufbau-Animation: wächst mit Überschwung aus dem Boden, Funken fliegen
       const A = canopyAnim; A.t += dt; const u = Math.min(1, A.t / 1.4), e = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2);
       A.g.scale.set(Math.max(0.01, e), Math.max(0.01, u < 0.6 ? u / 0.6 * e : e), Math.max(0.01, e));
@@ -534,11 +548,11 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.canopy?.level ?? 0, s.hacienda ?? null, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.canopy?.level ?? 0, s.canopy?.garden ? Object.keys(s.collection ?? {}).join() : 0, s.hacienda ?? null, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
-    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null; canopyDyn = null; canopyAnim = null; hacDyn = null;
+    clubDyn?.dispose(); clubDyn = null; sprDyn = null; harvDyn = null; fleetDyn = null; portDyn = null; canopyDyn = null; canopyAnim = null; hacDyn = null; gardenDyn = null;
     pickables.length = 0;
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
@@ -633,6 +647,7 @@ export function createFarm(mats, root) {
       });
       canopyPrev = L;
       canopyDyn = buildCanopyDynamic(L, mats, s.player); built.add(canopyDyn.group);
+      if (s.canopy?.garden) { const gb = new VB(); buildGardenStatic(gb); pickGroup(gb, { kind: 'canopy' }); gardenDyn = buildGardenDynamic(s, mats); built.add(gardenDyn.group); }
     }
     // Koka-Trockenplatz: Planen mit ausgebreiteten Blättern, Körbe, Schutzdach
     if (s.fields.some((f) => strainOf(f.strain).crop === 'koka')) {
