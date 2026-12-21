@@ -261,6 +261,7 @@ export const GP_SITES = {
   staudamm: { focus: [64, -398] },
   winterresort: { focus: [310, -455] },
   baumhaus: { focus: [348, -158] },
+  jade: { focus: [-208, 392] },
 };
 /** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
 export const GP_FLATS = [

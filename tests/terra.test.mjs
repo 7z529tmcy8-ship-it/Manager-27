@@ -61,3 +61,18 @@ test('Terra Grande Phase 2: Mega-Farm mit 100 Feldern, Stufen 31–35 nur hier',
   assert.equal(E.buyUpgrade(thai, 'lager').ok, false, 'Stufe 31 erst in Terra Grande');
   s.upgrades.lager = 30; assert.equal(E.buyUpgrade(s, 'lager').ok, true);
 });
+
+test('Terra Grande Großprojekte: Kauf nur in Welt 10, Stufen und Prestige', async () => {
+  const E = await import('../src/sim/economy.js');
+  const s = E.newGame(7);
+  s.world = 0; s.cash = 1e12; assert.equal(E.buildGP(s, 'luxusinsel').ok, false);
+  s.world = D.TERRA_WORLD; const p0 = D.prestige(s);
+  assert.equal(E.buildGP(s, 'luxusinsel').ok, true); assert.equal(s.gp.luxusinsel, 1); assert.ok(D.prestige(s) > p0);
+  for (const id of D.GP_ORDER) while ((s.gp[id] ?? 0) < D.GP[id].levels.length) assert.equal(E.buildGP(s, id).ok, true);
+  assert.equal(E.buildGP(s, 'safari').ok, false, 'höchste Stufe');
+  assert.equal(E.setGPColor(s, 'pool', 2).ok, true); assert.equal(s.gpCol.pool, 2);
+});
+test('Terra Grande Großprojekte: alle Stufen bauen Geometrie ohne Fehler', async () => {
+  const { buildGPStatic } = await import('../src/world/terragp.js');
+  for (const id of D.GP_ORDER) for (let L = 1; L <= D.GP[id].levels.length; L++) { const b = buildGPStatic(id, L, {}); assert.ok(b.tris() > 200, `${id} Stufe ${L}`); }
+});
