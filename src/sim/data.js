@@ -378,8 +378,8 @@ export const CANOPY_LEVELS = [
   { name: 'Canopy City', cost: 250e6, p: 60, text: 'Ein privates Baumkronendorf mit Personal, Besuchern, Laternen und vielen Brücken.' },
   { name: 'Amazonas-Krone', cost: 500e6, p: 90, text: 'Ein monumentaler Zentralbaum, gläserne Brücken, leuchtende Gärten und ein goldener Kronenpalast.' },
 ];
-/** Sammlergarten im Baumhausimperium: Ausstellung aller entdeckten Exoten (Lichtung zwischen den Riesenbäumen) */
-export const GARDEN = { cost: 30e6, need: 2, p: 15, pEach: 4, x0: -49, x1: -30, z0: -151.5, z1: -142.5 };
+/** Sammlergarten im Baumhausimperium: Ausstellung aller entdeckten Exoten auf einer Plattform in den Baumkronen */
+export const GARDEN = { cost: 30e6, need: 2, p: 15, pEach: 4, x0: -48.5, x1: -31, z0: -149.4, z1: -141.4, h: 14 };   // h = Deckhöhe über dem Baumhaus-Boden
 // ---------- Hacienda del Sol (nur Welt 8, San Delgado): Luxusresidenz auf dem Berg über der Stadt ----------
 export const HAC = { x0: -246, x1: -146, z0: -193, z1: -125, y: 15.5, gate: { x: -196, z: -125 } };
 export const HAC_LEVELS = [

@@ -22,7 +22,7 @@ export function setTheme(t) {
   if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1);
     // Flusshafen an der Flussbiegung (Ostufer): freier, ebener Platz
     PADS.flusshafen = { x0: 44, z0: 44, x1: 76, z1: 94, y: 1.5 }; FLATS.push([44, 44, 76, 94, 1.5, 6]);
-    PADS.sammler = { x0: GARDEN.x0, z0: GARDEN.z0, x1: GARDEN.x1, z1: GARDEN.z1, y: 2.5 }; FLATS.push([GARDEN.x0 - 0.5, GARDEN.z0, GARDEN.x1 + 0.5, GARDEN.z1 + 0.5, 2.5, 3]); }   // Lichtung für den Sammlergarten
+    PADS.sammler = { x0: GARDEN.x0, z0: GARDEN.z0, x1: GARDEN.x1, z1: GARDEN.z1, y: 2.5 }; }   // unter dem Sammlergarten (Plattform in den Baumkronen) keine Bäume
 }
 // Frachthafen (nur Atoll): flache Insel in der Südost-Ecke außerhalb des Riffs, Kai im Süden
 export const PORT = { x0: 186, z0: 186, x1: 270, z1: 240, y: 2, berth: { x: 233, z: 250 }, berth2: { x: 172, z: 252 } };

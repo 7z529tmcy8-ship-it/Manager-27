@@ -647,7 +647,7 @@ export function createFarm(mats, root) {
       });
       canopyPrev = L;
       canopyDyn = buildCanopyDynamic(L, mats, s.player); built.add(canopyDyn.group);
-      if (s.canopy?.garden) { const gb = new VB(); buildGardenStatic(gb); pickGroup(gb, { kind: 'canopy' }); gardenDyn = buildGardenDynamic(s, mats); built.add(gardenDyn.group); }
+      if (s.canopy?.garden) { const gb = new VB(); buildGardenStatic(gb, (x, z) => heightAt(x, z)); pickGroup(gb, { kind: 'canopy' }); gardenDyn = buildGardenDynamic(s, mats); built.add(gardenDyn.group); }
     }
     // Koka-Trockenplatz: Planen mit ausgebreiteten Blättern, Körbe, Schutzdach
     if (s.fields.some((f) => strainOf(f.strain).crop === 'koka')) {
