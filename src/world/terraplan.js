@@ -157,15 +157,15 @@ export const NATURE = [
 // ---------- Verkehr ----------
 /** Bahnhöfe an der Rundstrecke */
 export const STATIONS = [
-  { id: 'stadt', name: 'Hauptbahnhof Terra Grande', at: [40, 20], kind: 'personen', building: [10, 4, 70, 14] },
+  { id: 'stadt', name: 'Hauptbahnhof Terra Grande', at: [40, 8], kind: 'personen', building: [10, 4, 70, 14] },
   { id: 'gueter', name: 'Güterbahnhof', at: [280, 78], kind: 'gueter' },
-  { id: 'farm', name: 'Halt Mega-Farm', at: [-150, 20], kind: 'personen' },
+  { id: 'farm', name: 'Halt Mega-Farm', at: [-150, 8], kind: 'personen' },
   { id: 'canyon', name: 'Halt Canyon', at: [-414, -150], kind: 'personen' },
   { id: 'berg', name: 'Halt Bergsee', at: [20, -382], kind: 'personen' },
   { id: 'wald', name: 'Halt Regenwald', at: [298, -90], kind: 'personen' },
 ];
 /** Eisenbahn-Rundstrecke (geschlossen) */
-export const RAIL_LOOP = [[40, 20], [-150, 20], [-300, 20], [-420, -60], [-412, -250], [-345, -378], [-200, -382], [-60, -382], [40, -382], [160, -378], [180, -358], [270, -260], [298, -100], [325, 0], [352, 56], [352, 74], [215, 74], [200, 30], [150, 24], [40, 20]];
+export const RAIL_LOOP = [[40, 8], [-150, 8], [-300, 14], [-420, -60], [-412, -250], [-345, -378], [-200, -382], [-60, -382], [40, -382], [160, -378], [180, -358], [270, -260], [298, -100], [325, 0], [352, 56], [352, 74], [215, 74], [200, 30], [150, 22], [40, 8]];
 /** Straßen: Autobahn (hw), Hauptstraße (main), Nebenstraße (side), Feldweg (dirt) */
 export const ROADS_T = [
   { t: 'hw', name: 'Autobahn West–Ost', p: [[-560, 72], [-440, 66], [-330, 48], [-150, 40], [40, 38], [150, 38], [200, 40], [360, 40], [400, 40], [560, 34]] },
@@ -177,14 +177,14 @@ export const ROADS_T = [
   { t: 'main', name: 'Solarzufahrt', p: [[-368, -265], [-425, -265]] },
   { t: 'main', name: 'Freizeitpark-Zufahrt', p: [[-330, 48], [-330, 72]] },
   { t: 'main', name: 'Staudammstraße', p: [[205, -290], [175, -300], [150, -368], [62, -388]] },
-  { t: 'main', name: 'Regenwaldstraße', p: [[360, 40], [330, -20], [298, -100], [296, -160], [306, -160]] },
-  { t: 'main', name: 'Industriestraße', railBridge: true, p: [[300, 40], [300, 106], [305, 106], [305, 236], [205, 236], [205, 106], [300, 106]] },
+  { t: 'main', name: 'Regenwaldstraße', p: [[226, -140], [290, -150], [306, -160]] },
+  { t: 'main', name: 'Industriestraße', p: [[205, 106], [305, 106], [305, 236], [205, 236], [205, 106]] },
   { t: 'main', name: 'Hafenkai', p: [[205, 236], [205, 300]] },
   { t: 'main', name: 'Deltastraße', p: [[400, 40], [420, 150], [470, 270], [462, 328]] },
   { t: 'main', name: 'Stadt-Hauptstraße', p: [[-60, 40], [-40, 120], [10, 150], [100, 200], [170, 280]] },
-  { t: 'main', name: 'Küstenstraße', p: [[-250, 300], [-60, 296], [100, 292], [180, 290]] },
+  { t: 'main', name: 'Küstenstraße', p: [[-250, 300], [-60, 296], [100, 292], [180, 290], [205, 290]] },
   { t: 'side', name: 'Tempelweg', p: [[-250, 300], [-294, 300]] },
-  { t: 'side', name: 'Fußweg zum Bahnhalt', p: [[-195, -15], [-150, 12]] },
+  { t: 'side', name: 'Fußweg zum Bahnhalt', p: [[-195, -15], [-160, 0]] },
 ];
 /** Geplante Kreuzungsbauwerke (aus der automatischen Prüfung, siehe planCheck) */
 export const FERRIES = [

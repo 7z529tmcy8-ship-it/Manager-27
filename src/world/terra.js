@@ -52,13 +52,53 @@ function data() {
   D = { riv, roads, rail, flat, regions: REGIONS.map(prepPoly), islands: ISLANDS.map(prepPoly), lakes: LAKES.map(prepPoly), lakeIsl: LAKE_ISLANDS.map(prepPoly), cache: new Float32Array(560 * 560).fill(NaN), wcache: new Int8Array(560 * 560).fill(-1) };
   // Höhe der eingeebneten Flächen: natürliche Höhe in der Mitte
   for (const f of flat) { const [x0, z0, x1, z1] = f.r; f.y = Math.max(1.5, Math.round(Math.min(...[[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([a, b]) => natural(x0 + (x1 - x0) * a, z0 + (z1 - z0) * b))) * 2) / 2); }
-  // Brücken über Gleise: Rampen der Straßen (Autobahn und Industriestraße)
-  D.ramps = [];
-  for (const r of D.roads) if (r.t === 'hw' || r.name === 'Industriestraße') for (let i = 0; i < r.p.length - 1; i++) for (let k = 0; k < rail.p.length - 1; k++) {
-    const x = segX(r.p[i], r.p[i + 1], rail.p[k], rail.p[k + 1]); if (x) D.ramps.push({ road: r, x: x[0], z: x[1], y: Math.max(lineY(x[0], x[1]), 2) + 7.5, L: r.t === 'hw' ? 70 : 30 });
+  // Höhenprofile: Bahn zuerst (max. 3 % Steigung), dann Straßen mit Brückenrampen über die Gleise und Bahnübergängen
+  profile(rail, (x, z) => Math.max(1.2, lineY(x, z)), 14, 0.06, false);
+  for (let i = 0; i < rail.prof.length; i++) { const q = pointAt(rail, i * STEP); const w = waterPRaw(q.x, q.z); if (w) rail.prof[i] = Math.max(rail.prof[i], waterYP(q.x, q.z) + 2.5); }
+  raiseOnly(rail.prof, 0.06);
+  D.ramps = []; D.levelX = [];
+  for (const r of D.roads) {
+    const cross = [];
+    for (let i = 0, acc = 0; i < r.p.length - 1; acc += r.len[i], i++) for (let k = 0, acc2 = 0; k < rail.p.length - 1; acc2 += rail.len[k], k++) {
+      const x = segX(r.p[i], r.p[i + 1], rail.p[k], rail.p[k + 1]); if (!x) continue;
+      const sr = acc + Math.hypot(x[0] - r.p[i][0], x[1] - r.p[i][1]), sk = acc2 + Math.hypot(x[0] - rail.p[k][0], x[1] - rail.p[k][1]), ry = profY(rail, sk);
+      if (r.t === 'hw') { const c = { road: r, x: x[0], z: x[1], s: sr, rail: ry, y: ry + 7.2, L: 150, bridge: true }; cross.push(c); D.ramps.push(c); }
+      else { const c = { road: r, x: x[0], z: x[1], s: sr, rail: ry, bridge: false }; cross.push(c); D.levelX.push(c); }
+    }
+    // feste Punkte: Brückendeck über den Gleisen bzw. Gleishöhe am Bahnübergang
+    const fix = new Map();
+    // Einmündungen: Straßenende auf gleicher Höhe wie die Straße, in die sie mündet (die ist schon berechnet)
+    for (const [e, i0] of [[r.p[0], 0], [r.p[r.p.length - 1], Math.ceil(r.total / STEP)]]) for (const o of D.roads) {
+      if (o === r || !o.prof) continue; const I = lineInfo(o, e[0], e[1]); if (I.d > o.w / 2 + 2) continue;
+      const v = profY(o, I.t * o.total); for (let k = -1; k <= 1; k++) fix.set(i0 + k, v); r.join = (r.join ?? []).concat([o]); break;
+    }
+    for (const c of cross) { const i = Math.round(c.s / STEP); for (let k = i - (c.bridge ? 5 : 2); k <= i + (c.bridge ? 5 : 2); k++) fix.set(k, c.bridge ? -c.y : c.rail); }
+    profile(r, (x, z, sAt) => {
+      let t = Math.max(1, lineY(x, z));
+      for (const c of cross) { const dd = Math.abs(sAt - c.s); if (c.bridge) { if (dd < c.L) t = Math.max(t, lerp(c.y, t, smooth(c.L * 0.06, c.L, dd))); } else if (dd < 24) t = lerp(c.rail, t, smooth(4, 24, dd)); }
+      return t;
+    }, r.t === 'hw' ? 6 : 4, r.t === 'hw' ? 0.1 : r.t === 'main' ? 0.2 : 0.24, false, fix);
+    for (const c of cross) if (c.bridge) c.y = profY(r, c.s);
   }
   return D;
 }
+// ---------- Höhenprofile (gemeinsame Daten für Gelände, sichtbare Fahrbahn/Gleise und Fahrzeuge) ----------
+const STEP = 2;
+function pointAt(L, s) { let acc = 0; for (let i = 0; i < L.p.length - 1; i++) { if (s <= acc + L.len[i] || i === L.p.length - 2) { const t = Math.max(0, Math.min(1, (s - acc) / (L.len[i] || 1))), [ax, az] = L.p[i], [bx, bz] = L.p[i + 1]; return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(bx - ax, bz - az) }; } acc += L.len[i]; } return { x: L.p[0][0], z: L.p[0][1], yaw: 0 }; }
+function raiseOnly(y, g, fix) { for (let i = 1; i < y.length; i++) if (!fix?.has(i)) y[i] = Math.max(y[i], y[i - 1] - g); for (let i = y.length - 2; i >= 0; i--) if (!fix?.has(i)) y[i] = Math.max(y[i], y[i + 1] - g); }
+function clampBoth(y, g, fix) { for (let it = 0; it < 3; it++) { for (let i = 1; i < y.length; i++) if (!fix?.has(i)) y[i] = Math.max(y[i - 1] - g, Math.min(y[i - 1] + g, y[i])); for (let i = y.length - 2; i >= 0; i--) if (!fix?.has(i)) y[i] = Math.max(y[i + 1] - g, Math.min(y[i + 1] + g, y[i])); } }
+function profile(L, target, sigma, g, raise, fix) {
+  const n = Math.max(2, Math.ceil(L.total / STEP) + 1), t = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const s = Math.min(i * STEP, L.total), q = pointAt(L, s); t[i] = target(q.x, q.z, s); }
+  const R = Math.ceil((2 * sigma) / STEP), y = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let k = -R; k <= R; k++) { const j = Math.max(0, Math.min(n - 1, i + k)), wk = Math.exp(-((k * STEP) ** 2) / (2 * sigma * sigma)); a += t[j] * wk; w += wk; } y[i] = a / w; }
+  if (fix) for (const [i, v] of fix) if (i >= 0 && i < n) y[i] = v < 0 ? Math.max(y[i], -v) : v;   // negativ = Mindesthöhe (Brückendeck)
+  const hard = fix && new Map([...fix].filter(([i]) => i >= 0 && i < n));
+  if (raise) raiseOnly(y, g * STEP / 2, hard); else clampBoth(y, g * STEP / 2, hard);
+  L.prof = y;
+}
+/** Profilhöhe an Bogenlänge s */
+function profY(L, s) { const f = Math.max(0, Math.min(L.prof.length - 1, s / STEP)), i = Math.floor(f), j = Math.min(L.prof.length - 1, i + 1); return L.prof[i] + (L.prof[j] - L.prof[i]) * (f - i); }
 function segX(a, b, c, d) {
   const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null;
   const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
@@ -123,6 +163,7 @@ const lakeY = (L) => (L.id === 'bergsee' ? 14 : SEA_Y);
 /** Höhe einer Trasse (Straße, Bahn) an ihrer Mittellinie: über Flusstälern auf Brückenhöhe */
 function lineY(px, pz) {
   let h = Math.max(1, base(px, pz));
+  const e = Math.max(Math.abs(px), Math.abs(pz)) - 480; if (e > 0) h = lerp(h, 1.5, Math.min(1, e / 70));   // Kartenrand: auf Hinterland-Höhe
   for (const R of data().riv) { if (px < R.bb[0] - 40 || px > R.bb[2] + 40 || pz < R.bb[1] - 40 || pz > R.bb[3] + 40) continue; const I = lineInfo(R, px, pz); if (I.d < R.w / 2 + 24) h = Math.max(h, riverY(R, I.t) + 2.5 - Math.max(0, I.d - R.w / 2 - 8) * 0.15); }
   return h;
 }
@@ -135,27 +176,21 @@ function heightRaw(x, z) {
   let h = base(px, pz);
   // Bauflächen der Großprojekte
   for (const f of d.flat) { const [x0, z0, x1, z1] = f.r, e = Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(z0 - pz, 0, pz - z1)); if (e < 16) h = lerp(f.y, h, smooth(0, 16, e)); }
-  // Bahn und Straßen: quer eben (Höhe der Mittellinie), sanfter Übergang
-  const lines = [[d.rail, RAIL_W]];
-  for (const r of d.roads) lines.push([r, r.w]);
-  for (const [L, w] of lines) {
-    if (px < L.bb[0] - 30 || px > L.bb[2] + 30 || pz < L.bb[1] - 30 || pz > L.bb[3] + 30) continue;
-    const I = lineInfo(L, px, pz); if (I.d > w / 2 + 9) continue;
-    const hc = lineY(I.px, I.pz); h = lerp(hc, h, smooth(w / 2 + 0.5, w / 2 + 8, I.d));
-  }
-  // Rampen und Brücken über die Gleise
-  for (const R of d.ramps) {
-    const dd = Math.hypot(px - R.x, pz - R.z); if (dd > R.L + 10) continue;
-    const I = lineInfo(R.road, px, pz); if (I.d > R.road.w / 2 + 6) continue;
-    const along = Math.hypot(I.px - R.x, I.pz - R.z); if (along > R.L) continue;
-    if (lineInfo(d.rail, px, pz).d < RAIL_W / 2 + 2.5) continue;   // Lücke für die Gleise (Brückendeck darüber)
-    const top = lerp(R.y, lineY(I.px, I.pz), smooth(R.L * 0.15, R.L, along));
-    h = Math.max(h, lerp(top, h, smooth(R.road.w / 2, R.road.w / 2 + 6, I.d)));
-  }
   // Flächen der Farm (Spielkoordinaten)
   for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) { const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); const w = 1 - smooth(0, fe, Math.hypot(ex, ez)); if (w > 0) h = lerp(h, fh, w); }
   // Kartenrand: sanft in das Hinterland auslaufen (Norden auf Gebirgsfuß-Höhe)
-  const e = Math.max(Math.abs(px), Math.abs(pz)) - 515; if (e > 0 && shoreDistP(px, pz) > 0) h = lerp(h, pz < -500 ? 6 : 2, Math.min(1, e / 40));
+  const e = Math.max(Math.abs(px), Math.abs(pz)) - 515; if (e > 0 && shoreDistP(px, pz) > 0) h = lerp(h, pz < -500 ? 6 : 1.5, Math.min(1, e / 40));
+  // Bahn und Straßen nach ihrem Höhenprofil: unter der Fahrbahn knapp darunter (die Fahrbahn liegt als eigene Fläche darauf)
+  let top = null;
+  const lines = [...d.roads.map((r) => [r, r.w]), [d.rail, RAIL_W + 1.5]];
+  for (const [L, w] of lines) {
+    if (px < L.bb[0] - 30 || px > L.bb[2] + 30 || pz < L.bb[1] - 30 || pz > L.bb[3] + 30) continue;
+    const I = lineInfo(L, px, pz); if (I.d > w / 2 + 9) continue;
+    const py = profY(L, I.t * L.total);
+    if (I.d < w / 2 + 0.6) top = Math.floor(py * 2 + 0.02) / 2 - (L === d.rail ? 0.5 : 0);
+    else h = lerp(py - 0.3, h, smooth(w / 2 + 0.6, w / 2 + 8, I.d));
+  }
+  if (top != null) return Math.max(0.5, top);
   return Math.max(0.5, Math.round(h * 2) / 2);
 }
 const tIdx = (x, z) => { const i = Math.floor((x - OX + HALF) / 2), j = Math.floor((z - OZ + HALF) / 2); return i < 0 || j < 0 || i >= 560 || j >= 560 ? -1 : j * 560 + i; };
@@ -165,6 +200,8 @@ export function terraHeight(x, z) {
   return v;
 }
 const WT = ['meer', 'flach', 'fluss'];
+const waterPRaw = (px, pz) => waterRaw(px + OX, pz + OZ);
+const waterYP = (px, pz) => terraWaterY(px + OX, pz + OZ);
 function waterRaw(x, z) {
   const px = x - OX, pz = z - OZ, d = data();
   for (const I of d.lakeIsl) if (pip(I.poly, px, pz)) return null;
@@ -188,9 +225,12 @@ export function terraWaterY(x, z) {
 }
 /** Fahrbahnhöhe einer Brücke (über Wasser oder über den Gleisen), sonst null */
 export function terraDeckY(x, z) {
+  const q = terraLineAt(x, z); return q ? q.y : null;
+}
+/** Fahrbahn/Gleis an einem Punkt: Profilhöhe der nächsten Trasse (null = keine Trasse) */
+export function terraLineAt(x, z, pad = 0.6) {
   const px = x - OX, pz = z - OZ, d = data(); let best = null;
-  for (const R of d.ramps) { if (Math.hypot(px - R.x, pz - R.z) > R.L) continue; const I = lineInfo(R.road, px, pz); if (I.d > R.road.w / 2 + 1) continue; const along = Math.hypot(I.px - R.x, I.pz - R.z); const top = lerp(R.y, lineY(I.px, I.pz), smooth(R.L * 0.15, R.L, along)); best = Math.max(best ?? -1e9, Math.round(top * 2) / 2); }
-  if (terraWater(x, z)) best = Math.max(best ?? -1e9, Math.round((terraWaterY(x, z) + 2.5) * 2) / 2);
+  for (const L of [...d.roads, d.rail]) { if (px < L.bb[0] - 12 || px > L.bb[2] + 12 || pz < L.bb[1] - 12 || pz > L.bb[3] + 12) continue; const w = L === d.rail ? RAIL_W : L.w, I = lineInfo(L, px, pz); if (I.d > w / 2 + pad) continue; const y = profY(L, I.t * L.total); if (!best || y > best.y) best = { y, rail: L === d.rail, line: L }; }
   return best;
 }
 /** Meerestiefe für die Wasserfarbe */
@@ -205,7 +245,9 @@ export function terraRoadAt(x, z) {
 }
 export function terraRailAt(x, z, pad = 0) { const L = data().rail, px = x - OX, pz = z - OZ; if (px < L.bb[0] - 8 || px > L.bb[2] + 8 || pz < L.bb[1] - 8 || pz > L.bb[3] + 8) return false; return lineInfo(L, px, pz).d < RAIL_W / 2 + pad; }
 /** Linien in Spielkoordinaten (für Modelle) */
-export const terraLines = () => { const d = data(); return { roads: d.roads.map((r) => ({ t: r.t, w: r.w, name: r.name, p: r.p.map(([x, z]) => [x + OX, z + OZ]) })), rail: d.rail.p.map(([x, z]) => [x + OX, z + OZ]), ramps: d.ramps.map((r) => ({ x: r.x + OX, z: r.z + OZ, y: r.y, w: r.road.w, road: r.road.name })), stations: STATIONS.map((s) => ({ ...s, x: s.at[0] + OX, z: s.at[1] + OZ })) }; };
+export const terraLines = () => { const d = data(), yAt = (L) => (s) => profY(L, s);
+  return { roads: d.roads.map((r) => ({ t: r.t, w: r.w, name: r.name, total: r.total, yAt: yAt(r), p: r.p.map(([x, z]) => [x + OX, z + OZ]) })), rail: d.rail.p.map(([x, z]) => [x + OX, z + OZ]), railTotal: d.rail.total, railY: yAt(d.rail),
+    ramps: d.ramps.map((r) => ({ x: r.x + OX, z: r.z + OZ, y: r.y, rail: r.rail, w: r.road.w, road: r.road.name })), levelX: d.levelX.map((r) => ({ x: r.x + OX, z: r.z + OZ, y: r.rail, w: r.road.w, road: r.road.name })), stations: STATIONS.map((s) => ({ ...s, x: s.at[0] + OX, z: s.at[1] + OZ })) }; };
 
 // ---------- Bodenfarben ----------
 const TC = {

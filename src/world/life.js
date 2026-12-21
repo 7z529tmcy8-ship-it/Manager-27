@@ -209,25 +209,25 @@ export function createLife(mats, scene, world) {
     return moved;
   }
   function vehicle(draw, route, speed, lane = 1.1) {
-    const b = new VB(); draw(b); const g = b.build(mats); g.scale.setScalar(1); root.add(g);
+    const b = new VB(); draw(b); const g = b.build(mats); g.scale.setScalar(1); g.name = 'fz:dorf'; root.add(g);
     return { g, route, seg: 0, t: Math.random(), dir: 1, speed, lane, pause: 0 };
   }
   const vehicles = [
-    vehicle((b) => M.pickup(b, 0xe8e4da), [...ROADS[0].p, ...ROADS[1].p], 8),
+    vehicle((b) => M.pickup(b, 0xe8e4da), [...ROADS[0].p, ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1)], 8),
     vehicle((b) => M.truck(b, 0xd8a040), [...ROADS[6].p], 6.5),
     vehicle((b) => M.pickup(b, 0x3a6ab0), [...ROADS[2].p], 7),
     vehicle((b) => (THEME === 'mexiko' ? M.pickup(b, 0x58a99e) : M.donkeyCart(b)), [...ROADS[4].p].reverse(), THEME === 'mexiko' ? 7 : 1.6),
     vehicle((b) => M.pickup(b, 0xb8392b), [...ROADS[3].p].reverse(), 9),
-    vehicle((b) => M.truck(b, 0x3a7a8a, 0xe8e4da), [[100, 70], ...ROADS[1].p.slice().reverse(), ...ROADS[4].p.slice(0, 1)], 6),
+    vehicle((b) => M.truck(b, 0x3a7a8a, 0xe8e4da), [[100, 70], ...ROADS[1].p.slice().reverse(), ...ROADS[8].p.slice(0, 6).reverse()], 6),
   ];
   vehicles.forEach((v, i) => { v.seg = i % (v.route.length - 1); });
   // Polizei
-  const police = vehicle((b) => M.policeCar(b), [...ROADS[1].p.slice().reverse(), [38, -24], ...ROADS[0].p.slice().reverse()], 9);
+  const police = vehicle((b) => M.policeCar(b), [...ROADS[1].p.slice().reverse(), ...ROADS[8].p.slice(2, 6).reverse(), ...ROADS[0].p.slice().reverse().slice(1)], 9);
   police.g.visible = false;
   const lb = new VB(); lb.box(-1.2, 7, -0.5, 2, 0.8, 1.4, 0x3a6aff, 'e'); const lightBlue = lb.build(mats); police.g.add(lightBlue);
   const lr = new VB(); lr.box(1.2, 7, -0.5, 2, 0.8, 1.4, 0xff3030, 'e'); const lightRed = lr.build(mats); police.g.add(lightRed);
   // Traktor (Automatisierung)
-  const tractors = [0, 1, 2, 3, 4].map((k) => { const tb = new VB(); M.tractor(tb, [0xb83a2a, 0x3a7a3a, 0x2f5fa8, 0xd8a040, 0xb83a2a][k]); const g = tb.build(mats); g.visible = false; root.add(g); return { g, t: k * 0.37 }; });
+  const tractors = [0, 1, 2, 3, 4].map((k) => { const tb = new VB(); M.tractor(tb, [0xb83a2a, 0x3a7a3a, 0x2f5fa8, 0xd8a040, 0xb83a2a][k]); const g = tb.build(mats); g.name = 'traktor'; g.visible = false; root.add(g); return { g, t: k * 0.37 }; });
   const dogB = new VB(); dogB.box(0, 1.6, 0, 1.2, 1.4, 3.2, 0x5a3a22); dogB.box(0, 2.6, 1.8, 1, 1.2, 1.2, 0x5a3a22); dogB.box(0, 2.6, 2.6, 0.6, 0.5, 0.6, 0x2a1a10); dogB.box(0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18); dogB.box(-0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18);
   for (const [x, z] of [[-0.4, -1.2], [0.4, -1.2], [-0.4, 1.1], [0.4, 1.1]]) dogB.box(x, 0, z, 0.35, 1.7, 0.35, 0x4a2a18); dogB.box(0, 2.6, -1.9, 0.3, 0.3, 1.2, 0x5a3a22, 'm', { tilt: -0.6 });
   const dog = { g: dogB.build(mats), x: -46, z: -10, tx: -46, tz: -10, wait: 1 }; dog.g.visible = false; root.add(small(dog.g));
@@ -435,9 +435,9 @@ export function createLife(mats, scene, world) {
   const couriers = [];
   const vanGeo = (() => { const b = new VB(); M.pickup(b, 0xf2f2f2); b.box(0, 4.2, -4.5, 6.8, 3.2, 7.2, 0xf2f2f2); return b; })();
   const droneGeo = (() => { const b = new VB(); b.box(0, 0, 0, 3, 1, 3, 0x1d2433); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { b.box(x / 1.5, 0.4, z / 1.5, 0.6, 0.4, 0.6, 0x9a9a92, 'c'); b.box(x, 1, z, 3.4, 0.15, 0.5, 0x2a2a2a); } b.box(0, -1.4, 0, 1.8, 1.4, 1.8, 0xc8a070); b.box(0, 0.3, 1.6, 0.6, 0.3, 0.2, 0x3ccf7a, 'e'); return b; })();
-  const VAN_ROUTE = [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], [-30, -4], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
+  const VAN_ROUTE = [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], [-30, -4], ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
   const truckGeo = (() => { const b = new VB(); M.truck(b, 0xd8a040, 0x9a7a58); return b; })();
-  const TRUCK_ROUTE = [[-22, -40], [-22, -12], [-28, -5], ...ROADS[0].p.slice(1), [46, -26], [60, -14], [66, -4], [74, 18], [80, 40]];
+  const TRUCK_ROUTE = [...ROADS[9].p.slice(0, 3), ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
   const shopTruckGeo = (() => { const b = new VB(); M.truck(b, 0x3a7bff, 0xe8e8e8); return b; })();
   const pizzaGeo = (() => { const b = new VB(); M.pizzaScooter(b); return b; })();
   const planeGeo = (() => { const b = new VB(); M.cargoPlane(b, 0x2f5fa8); return b; })();
@@ -450,25 +450,25 @@ export function createLife(mats, scene, world) {
     }
     if (mode === 'flug') {
       if (couriers.some((c) => c.plane)) return;
-      const g = planeGeo.build(mats); root.add(g);
+      const g = planeGeo.build(mats); g.name = 'flugzeug'; root.add(g);
       couriers.push({ g, plane: true, t: 0, x: -186, v: 0 });
       return;
     }
     if (mode === 'shoplkw') {
       if (couriers.filter((c) => c.truck && c.shop).length >= max) return;
-      const g = shopTruckGeo.build(mats); root.add(g);
+      const g = shopTruckGeo.build(mats); g.name = 'fz:shoplkw'; root.add(g);
       couriers.push({ g, truck: true, shop: true, drone: false, route: VAN_ROUTE, seg: 0, t: 0, dir: 1, speed: 7.5, lane: 1.3, pause: 0 });
       return;
     }
     if (mode === 'lkw') {
       if (couriers.filter((c) => c.truck && !c.shop).length >= max) return;
-      const g = truckGeo.build(mats); root.add(g);
+      const g = truckGeo.build(mats); g.name = 'fz:lkw'; root.add(g);
       couriers.push({ g, truck: true, drone: false, route: TRUCK_ROUTE, seg: 0, t: 0, dir: 1, speed: 7, lane: 1.4, pause: 0 });
       return;
     }
     if (mode === 'pizza') {
       if (couriers.filter((c) => c.pizza).length >= 4) return;
-      const g = pizzaGeo.build(mats); root.add(g);
+      const g = pizzaGeo.build(mats); g.name = 'fz:pizza'; root.add(g);
       couriers.push({ g, pizza: true, drone: false, route: VAN_ROUTE, seg: 0, t: 0, dir: 1, speed: 11, lane: 0.8 + Math.random() * 0.5, pause: 0 });
       return;
     }
@@ -480,7 +480,7 @@ export function createLife(mats, scene, world) {
       couriers.push({ g, drone: true, t: 0, x: SPOTS.versand.x, z: SPOTS.versand.z, dx: Math.cos(a), dz: -Math.abs(Math.sin(a)) - 0.3 });
     } else {
       if (vans >= 2 + (lvl >= 5) + (lvl >= 10) + (lvl >= 14)) return;
-      const g = vanGeo.build(mats); root.add(g);
+      const g = vanGeo.build(mats); g.name = 'fz:van'; root.add(g);
       couriers.push({ g, drone: false, route: VAN_ROUTE, seg: 0, t: 0, dir: 1, speed: 8, lane: 1.1, pause: 0 });
     }
   }

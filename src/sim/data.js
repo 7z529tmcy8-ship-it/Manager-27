@@ -305,11 +305,11 @@ export const PLOTS = {
   kueste:    { name: 'Westwiese', x: -236, z: 20, w: 54, d: 16, y: 2.5, cost: 28000, bonus: { logi: 0.2 }, perk: 'Direkt am Hof: Logistikzentrum +20 %',
     road: [], text: 'Langer Streifen am Westrand, zwischen Westfeld und Palmengarten.' },
   ost:       { name: 'Nordterrasse', x: -48, z: -125, w: 36, d: 30, y: 6.5, cost: 36000, bonus: { lager: 0.3 }, perk: 'Kühl am Berg: Lager +30 %',
-    road: [[-72, -57], [-62, -72], [-60, -108]], text: 'Terrasse oberhalb der Bergterrasse.' },
+    road: [[-72, -57], [-70, -72], [-70, -110], [-67, -124]], text: 'Terrasse oberhalb der Bergterrasse.' },   // Zufahrt westlich an der Bergterrasse vorbei (nicht durch die Felder)
   tal:       { name: 'Flussgarten', x: -8, z: 56, w: 44, d: 36, y: 2, cost: 40000, bonus: { yield: 0.15 }, perk: 'Flusswasser: Außenfarm +15 % Ertrag',
     road: [[-43, 52], [-31, 52]], text: 'Fruchtbarer Garten südlich vom Flussufer.' },
   nord:      { name: 'Nordhang', x: -18, z: -125, w: 24, d: 30, y: 7, cost: 46000, bonus: { attn: -0.5 }, perk: 'Versteckt am Hang: Außenfarm fällt nur halb so auf',
-    road: [[-72, -57], [-62, -72], [-60, -108], [-31, -112]], text: 'Steiler Hang neben der Nordterrasse, kaum einsehbar.' },
+    road: [[29, -110], [10, -121], [-5, -123]], text: 'Steiler Hang neben der Nordterrasse, kaum einsehbar.' },   // Zufahrt vom Feldweg im Osten
   hafen:     { name: 'Strandweg', x: -101, z: 84, w: 34, d: 20, y: 2, cost: 52000, bonus: { price: 0.04, logi: 0.1 }, perk: 'Nah am Strand: +4 % Preis',
     road: [[-100, 99], [-100, 95]], text: 'Zwischen Südwiese, Residenz und Strandstraße.' },
   westhang:  { name: 'Südwiese Ost', x: -67, z: 84, w: 34, d: 20, y: 2, cost: 90000, bonus: { yield: 0.1, attn: -0.3 }, perk: '+10 % Ertrag, fällt weniger auf',

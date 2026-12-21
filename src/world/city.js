@@ -233,6 +233,11 @@ export function buildCity(ctx) {
   }
 
   // ---------- Autobahn: Leitplanken, Mittelstreifen, Tunnelportal, Brückenpfeiler ----------
+  // Tunnelberg setzt sich jenseits des Kartenrands fort (die Autobahn verschwindet im Berg statt in der Luft zu enden)
+  for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) {
+    const x = sx * (HALF + 4 + k * 8), top = highwayY(sx * (HALF - 4)) + 16 - k * 2.4, b = chunkOf(sx * (HALF - 1), CITY.hwZ);
+    for (let q = 0; q < 3; q++) b.boxM(x, 0, CITY.hwZ + (q - 1) * 24, 8.2, Math.max(2, top - Math.abs(q - 1) * 5 - rnd(k, q) * 3), 24.2 + (q === 1 ? 0 : 2), [0xa8684a, 0xb77b4c, 0x9a6042][(k + q) % 3]);
+  }
   for (let x = -HALF + 2; x < HALF - 2; x += 2) {
     const yh = highwayY(x), zc = CITY.hwZ, b = chunkOf(x, zc);
     const ground = tileTop(x, zc);
@@ -240,6 +245,14 @@ export function buildCity(ctx) {
       const prev = tileTop(x - 2, zc) <= highwayY(x - 2) + 12, next = tileTop(x + 2, zc) <= highwayY(x + 2) + 12;
       if (prev || next) { b.boxM(x, yh, zc - CITY.hwW / 2 - 0.8, 2.4, 7, 1.6, 0x99978c); b.boxM(x, yh, zc + CITY.hwW / 2 + 0.8, 2.4, 7, 1.6, 0x99978c); b.boxM(x, yh + 5.6, zc, 2.4, 1.8, CITY.hwW + 3, 0x99978c); b.boxM(x + (prev ? -1.25 : 1.25), yh, zc, 0.12, 5.6, CITY.hwW, 0x1a1a1c); }
       continue;
+    }
+    // Fahrbahn liegt glatt auf der Trassenhöhe: kleine Lücken füllen, über Tälern eine Brücke mit Pfeilern
+    if (ground < yh - 0.03) {
+      if (yh - ground > 1.5) {
+        b.boxM(x, yh - 1.0, zc, 2.02, 1.0, CITY.hwW + 1.2, 0x99978c); b.boxM(x, yh - 0.06, zc, 2.02, 0.08, CITY.hwW, 0x48494b);
+        if (((x / 2) | 0) % 5 === 0) for (const sz of [-1, 1]) b.boxM(x, ground - 0.5, zc + sz * (CITY.hwW / 2 - 2), 1.4, yh - 1.0 - ground + 0.5, 1.4, 0x8a8a84);
+        for (const sz of [-1, 1]) b.boxM(x, yh, zc + sz * (CITY.hwW / 2 + 0.35), 2.02, 0.75, 0.4, 0x99978c);
+      } else b.boxM(x, ground - 0.02, zc, 2.02, yh - ground + 0.04, CITY.hwW, 0x48494b);
     }
     for (const sz of [-1, 1]) { if (sz < 0 && atExit(x)) continue; b.boxM(x, yh + 0.45, zc + sz * (CITY.hwW / 2 - 0.3), 2.02, 0.28, 0.12, 0xc8ccd0, 'c'); if (((x / 2) | 0) % 2 === 0) b.boxM(x, yh, zc + sz * (CITY.hwW / 2 - 0.3), 0.12, 0.6, 0.12, 0x8a8e92, 'c'); }
     if (((x / 2) | 0) % 3 === 0) for (const sz of [-1, 1]) b.boxM(x, yh + 0.03, zc + sz * 3.4, 1.2, 0.03, 0.16, 0xf2f2ee);

@@ -113,7 +113,7 @@ export function buildTruckDynamic(L, mats, levels) {
   const at = (R, d) => { d = Math.max(0, Math.min(R.len, d)); let i = 1; while (i < R.C.length - 1 && R.C[i] < d) i++; const u = (d - R.C[i - 1]) / (R.C[i] - R.C[i - 1] || 1), a = R.P[i - 1], b = R.P[i]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[1] - a[1], -(b[0] - a[0]))]; };
   const place = (g, x, z, yaw) => { g.position.set(x, gy(x, z) + 0.02, z); g.rotation.y = yaw; };   // Modelle schauen nach −x; yaw = atan2(dz, −dx)
   // Zubringer: Farm-Tor → Dorf → Hafenbrücke → Hafeninsel → Rampe; Pendelverkehr
-  const FEED = path([[-26, -4], ...ROADS[0].p.slice(1), [46, -26], [56, -18], ...ROADS[1].p.slice(1), ...ROADS[3].p.slice(1), ...PORT_ROAD.p.slice(1), [TERM.gateX, TERM.dockZ + 6], [226, TERM.dockZ + 6]]);
+  const FEED = path([[-26, -4], ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1), ...ROADS[3].p.slice(1), ...PORT_ROAD.p.slice(1), [TERM.gateX, TERM.dockZ + 6], [226, TERM.dockZ + 6]]);
   const feeders = Array.from({ length: Math.min(4, 1 + Math.floor(L / 2)) }, (_, k) => { const g = lorryVB([0xc0392b, 0x2f6fc0, 0x3a8a5a, 0xe3b030][k]).build(mats); group.add(g); return { g, ph: k / 4 }; });
   // Sattelzüge: parken in den Stellplätzen; an Abfahrtstagen 18–20 Uhr nacheinander nach Osten hinaus, 5–7 Uhr zurück
   const n = Math.min(lv.ships, TERM.stalls.length);

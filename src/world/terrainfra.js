@@ -13,6 +13,7 @@ const walk = (p, step, fn) => {   // entlang eines Linienzugs, fn(x, z, yaw, s, 
     s0 += len;
   }
 };
+const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, u = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0; return Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u); };
 const segX = (a, b, c, d) => {
   const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null;
   const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
@@ -22,33 +23,32 @@ const segX = (a, b, c, d) => {
 export function buildTerraInfra({ chunkOf, smallOf, mark, tileTop }) {
   const L = terraLines();
   const STEEL = 0x5a6470, CONC = 0xb8b4aa, RAILC = 0x6a6e74, SLEEP = 0x5a4634;
-  // ---------- Gleise ----------
+  // ---------- Gleise: liegen exakt auf dem gemeinsamen Höhenprofil (dasselbe nutzt der Zug) ----------
+  const isBridge = (x, z, y) => !!terraWater(x, z) || tileTop(x, z) < y - 1.6;
   walk(L.rail, 1.5, (x, z, yaw, s) => {
-    const w = terraWater(x, z), y = w ? terraDeckY(x, z) ?? terraWaterY(x, z) + 2 : tileTop(x, z);
-    const b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
-    if (w) {   // Stahlbrücke: Deck, Fachwerk-Träger, Pfeiler
+    const y = L.railY(s), br = isBridge(x, z, y), b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
+    if (br) {   // Stahlbrücke: Deck, Fachwerk-Träger, Pfeiler bis zum Grund
       b.box(0, -0.9, 0, 5.4, 0.9, 1.55, CONC);
       for (const sx of [-2.9, 2.9]) { b.box(sx, 0, 0, 0.35, 0.35, 1.55, STEEL); b.box(sx, 2.6, 0, 0.35, 0.35, 1.55, STEEL); if (Math.round(s / 1.5) % 2 === 0) b.box(sx, 0.3, 0, 0.22, 2.4, 0.22, STEEL, 'm', { tilt: Math.round(s / 3) % 2 ? 0.7 : -0.7 }); }
-      if (Math.round(s / 1.5) % 8 === 0) b.box(0, -0.9 - (y - terraWaterY(x, z) + 1.5), 0, 2.4, y - terraWaterY(x, z) + 1.5, 2.4, CONC);
-    }
+      if (Math.round(s / 1.5) % 8 === 0) { const g = terraWater(x, z) ? terraWaterY(x, z) - 1.5 : tileTop(x, z); b.box(0, g - y, 0, 2.4, y - 0.9 - g, 2.4, CONC); }
+    } else b.box(0, -1.2, 0, 3.6, 1.2, 1.55, 0x8a8478);          // Schotterbett (füllt bis zum Gelände)
     b.box(0, 0, 0, 2.7, 0.16, 0.36, SLEEP); b.box(0, 0, 0.75, 2.7, 0.16, 0.36, SLEEP);
-    for (const sx of [-0.72, 0.72]) b.box(sx, 0.16, 0.37, 0.12, 0.16, 1.52, RAILC, 'c');
+    for (const sx of [-0.72, 0.72]) b.box(sx, 0.16, 0, 0.12, 0.16, 1.54, RAILC, 'c');
   });
-  mark(0, 0, 0);
   // Oberleitungsmasten
   walk(L.rail, 40, (x, z, yaw, s, nx, nz) => {
-    const mx = x + nx * 3.4, mz = z + nz * 3.4; if (terraWater(mx, mz) || terraRoadAt(mx, mz)) return;
-    const b = smallOf(mx, mz), y = tileTop(mx, mz); b.at(mx, y, mz, yaw, 1); b.box(0, 0, 0, 0.3, 6.4, 0.3, 0x7a7e82); b.box(1.6, 6.1, 0, 3.4, 0.2, 0.2, 0x7a7e82);
+    const mx = x + nx * 3.4, mz = z + nz * 3.4; if (terraWater(mx, mz) || terraRoadAt(mx, mz) || isBridge(x, z, L.railY(s))) return;
+    const b = smallOf(mx, mz), y = Math.min(tileTop(mx, mz), L.railY(s)); b.at(mx, y, mz, yaw, 1); b.box(0, 0, 0, 0.3, 6.4 + L.railY(s) - y, 0.3, 0x7a7e82); b.box(1.6, 6.1 + L.railY(s) - y, 0, 3.4, 0.2, 0.2, 0x7a7e82);
   });
   // ---------- Bahnhöfe ----------
   for (const st of L.stations) {
-    let best = null; walk(L.rail, 2, (x, z, yaw, s, nx, nz) => { const d = Math.hypot(x - st.x, z - st.z); if (!best || d < best.d) best = { d, x, z, yaw, nx, nz }; });
-    const big = st.kind === 'gueter' ? 0 : st.id === 'stadt' ? 2 : 1, len = big === 2 ? 90 : 46;
+    let best = null; walk(L.rail, 2, (x, z, yaw, s, nx, nz) => { const d = Math.hypot(x - st.x, z - st.z); if (!best || d < best.d) best = { d, x, z, yaw, nx, nz, s }; });
+    const big = st.kind === 'gueter' ? 0 : st.id === 'stadt' ? 2 : 1, len = big === 2 ? 90 : 46, ry = L.railY(best.s);
     for (const side of big === 2 ? [-1, 1] : [1]) {
-      const px = best.x + best.nx * 4.6 * side, pz = best.z + best.nz * 4.6 * side, y = tileTop(best.x, best.z);
+      const px = best.x + best.nx * 4.6 * side, pz = best.z + best.nz * 4.6 * side, y = ry - 0.1;
       const b = chunkOf(px, pz); b.at(px, y, pz, best.yaw, 1);
-      if (!big) { b.box(0, 0, 0, 3.6, 1.0, len, CONC); for (let q = -len / 2 + 6; q < len / 2; q += 10) { b.box(0, 1.0, q, 2.4, 2.4, 6, [0x3a7a8a, 0xd8a040, 0xc0392b, 0x8a8a88][Math.abs(Math.round(q)) % 4]); } continue; }
-      b.box(0, 0, 0, 3.6, 0.95, len, CONC); b.box(side * 1.6, 0.95, 0, 0.3, 0.02, len, 0xf2e04a);
+      if (!big) { b.box(0, -1.2, 0, 3.6, 2.2, len, CONC); for (let q = -len / 2 + 6; q < len / 2; q += 10) { b.box(0, 1.0, q, 2.4, 2.4, 6, [0x3a7a8a, 0xd8a040, 0xc0392b, 0x8a8a88][Math.abs(Math.round(q)) % 4]); } continue; }
+      b.box(0, -1.2, 0, 3.6, 2.15, len, CONC); b.box(side * 1.6, 0.95, 0, 0.3, 0.02, len, 0xf2e04a);
       for (let q = -len / 2 + 6; q < len / 2 - 4; q += 8) { b.box(side * 0.6, 0.95, q, 0.15, 3.2, 0.15, 0x3a3a3a); }
       b.box(side * 0.6, 4.15, 0, 3.2, 0.18, len - 6, big === 2 ? 0xc0392b : 0x4a5a6a);
       b.box(side * 0.2, 2.2, -len / 2 + 4, 0.1, 0.9, 2.2, 0x2f5fa8, 'e');   // Stationsschild
@@ -62,31 +62,47 @@ export function buildTerraInfra({ chunkOf, smallOf, mark, tileTop }) {
       mark(hx, hz, 10);
     }
   }
-  // ---------- Straßen: Brückendecks über Wasser und Gleise, Leitplanken ----------
+  // ---------- Straßen: durchgehende Fahrbahn auf dem Höhenprofil, Brücken mit Pfeilern, Leitplanken ----------
+  const ASP = 0x4c4d4f, GRAV = 0xa09888, LINE = 0xe8e2d0;
   for (const r of L.roads) {
-    const hw = r.t === 'hw';
-    walk(r.p, 1, (x, z, yaw, s, nx, nz) => {
-      const over = terraWater(x, z) || (terraRailAt(x, z, 2.6) && L.ramps.some((q) => Math.hypot(q.x - x, q.z - z) < 14 && q.road === r.name));
-      if (!over) return;
-      const y = terraDeckY(x, z) ?? tileTop(x, z), b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
-      b.box(0, -0.9, 0, r.w + 1, 0.9, 1.02, CONC); b.box(0, -0.02, 0, r.w, 0.06, 1.02, 0x4c4d4f);
-      if (hw) b.box(0, 0.04, 0, 0.25, 0.02, 1.02, 0xe8e2d0);
-      for (const sx of [-(r.w / 2 + 0.25), r.w / 2 + 0.25]) { b.box(sx, 0, 0, 0.5, 0.7, 1.02, CONC); b.box(sx, 0.7, 0, 0.12, 0.5, 1.02, 0x9aa0a6, 'c'); }
-      if (Math.round(s) % 12 === 0) { const g = terraWater(x, z) ? terraWaterY(x, z) - 1.4 : Math.min(tileTop(x, z), y - 1); for (const sx of [-r.w / 3, r.w / 3]) b.box(sx, g - y, 0, 1.4, y - 0.9 - g, 1.4, CONC); }
+    const hw = r.t === 'hw', col = r.t === 'side' ? GRAV : ASP;
+    const earlier = L.roads.slice(0, L.roads.indexOf(r));
+    walk(r.p, 2, (x, z, yaw, s) => {
+      if (earlier.some((o) => o.p.some((pt, i) => i < o.p.length - 1 && segD(x, z, pt, o.p[i + 1]) < o.w / 2 - 0.3))) return;   // Einmündung: die andere Fahrbahn liegt schon da
+      const y = r.yAt(s), br = isBridge(x, z, y), b = chunkOf(x, z); b.at(x, y, z, yaw, 1);
+      b.box(0, br ? -0.25 : -0.7, 0, r.w, br ? 0.29 : 0.74, 2.06, col);           // Fahrbahn (füllt bis zum Gelände)
+      if (hw) { if (Math.floor(s / 4) % 2 === 0) b.box(0, 0.04, 0, 0.22, 0.02, 2.06, LINE); for (const sx of [-(r.w / 2 - 0.5), r.w / 2 - 0.5]) b.box(sx, 0.04, 0, 0.16, 0.02, 2.06, LINE); }
+      if (!br) return;
+      b.box(0, -1.15, 0, r.w + 1, 0.9, 2.06, CONC);                                  // Brückenträger
+      for (const sx of [-(r.w / 2 + 0.25), r.w / 2 + 0.25]) { b.box(sx, 0, 0, 0.5, 0.7, 2.06, CONC); b.box(sx, 0.7, 0, 0.12, 0.5, 2.06, 0x9aa0a6, 'c'); }
+      if (Math.round(s) % 12 < 2) { const g = terraWater(x, z) ? terraWaterY(x, z) - 1.5 : tileTop(x, z); if (y - 1.15 - g > 0.3) for (const sx of [-r.w / 3, r.w / 3]) b.box(sx, g - y, 0, 1.4, y - 1.15 - g, 1.4, CONC); }
     });
-    if (hw) walk(r.p, 4, (x, z, yaw, s, nx, nz) => {   // Leitplanken + Mittelleitplanke
+    if (hw) walk(r.p, 4, (x, z, yaw, s, nx, nz) => {   // Leitplanken + Mittelleitplanke (nicht auf Brücken, dort Geländer)
+      const y = r.yAt(s); if (isBridge(x, z, y)) return;
       for (const off of [-(r.w / 2 + 0.6), 0.0, r.w / 2 + 0.6]) {
-        const px = x + nx * off, pz = z + nz * off; if (terraWater(px, pz) || (off && terraRoadAt(px, pz) && terraRoadAt(px, pz) !== 'hw') || terraRailAt(px, pz, 3)) continue;
-        const b = smallOf(px, pz), y = off === 0 ? tileTop(x, z) : tileTop(px, pz); b.at(px, y, pz, yaw, 1); b.box(0, 0, 0, 0.12, 0.55, 0.12, 0x8a8e92); b.box(0, 0.45, 0, off === 0 ? 0.5 : 0.08, 0.3, 4, off === 0 ? CONC : 0xb8bcc0, 'c');
+        const px = x + nx * off, pz = z + nz * off; if (off && (terraWater(px, pz) || (terraRoadAt(px, pz) && terraRoadAt(px, pz) !== 'hw') || terraRailAt(px, pz, 3))) continue;
+        const b = smallOf(px, pz); b.at(px, y, pz, yaw, 1); b.box(0, 0, 0, 0.12, 0.55, 0.12, 0x8a8e92); b.box(0, 0.45, 0, off === 0 ? 0.5 : 0.08, 0.3, 4, off === 0 ? CONC : 0xb8bcc0, 'c');
       }
     });
   }
+  // Wendeschleifen an Straßenenden im Gelände (nicht am Kartenrand)
+  for (const r of L.roads) for (const [e, q] of [[r.p[0], r.p[1]], [r.p[r.p.length - 1], r.p[r.p.length - 2]]]) {
+    const [x, z] = e; if (Math.abs(x - TERRA_OFF.x) > 540 || Math.abs(z - TERRA_OFF.z) > 540) continue;
+    if (L.roads.some((o) => o !== r && o.p.some((pt, i) => i < o.p.length - 1 && segD(x, z, pt, o.p[i + 1]) < o.w / 2 + 2))) continue;   // mündet in eine andere Straße
+    const y = r.yAt(e === r.p[0] ? 0 : r.total), b = chunkOf(x, z); b.at(x, y, z, Math.atan2(x - q[0], z - q[1]), 1);
+    b.box(0, -0.7, 0, r.w + 6, 0.74, r.w + 6, r.t === 'side' ? GRAV : ASP); b.box(0, -0.7, 0, r.w + 8, 0.7, r.w + 2, r.t === 'side' ? GRAV : ASP);
+  }
+  // Autobahn läuft über den Kartenrand hinaus ins Hinterland
+  for (const r of L.roads) if (r.t === 'hw') for (const [e, q] of [[r.p[0], r.p[1]], [r.p[r.p.length - 1], r.p[r.p.length - 2]]]) {
+    const [x, z] = e; if (Math.abs(x - TERRA_OFF.x) < 540 && Math.abs(z - TERRA_OFF.z) < 540) continue;
+    const dx = x - q[0], dz = z - q[1], l = Math.hypot(dx, dz), b = chunkOf(x, z); b.at(x + dx / l * 200, 1.4, z + dz / l * 200, Math.atan2(dx, dz), 1);
+    b.box(0, 0, 0, r.w, 0.1, 400, ASP); for (let k = -196; k < 200; k += 8) b.box(0, 0.1, k, 0.22, 0.02, 4, LINE);
+  }
   // ---------- Bahnübergänge: Bohlen, Andreaskreuze, Schranken ----------
-  for (const r of L.roads) for (let i = 0; i < r.p.length - 1; i++) for (let k = 0; k < L.rail.length - 1; k++) {
-    const c = segX(r.p[i], r.p[i + 1], L.rail[k], L.rail[k + 1]); if (!c) continue;
-    if (L.ramps.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < 8)) continue;   // dort führt eine Brücke drüber
-    const y = tileTop(c.x, c.z), b = chunkOf(c.x, c.z);
-    b.at(c.x, y, c.z, c.yawB, 1); b.box(0, 0.05, 0, r.w + 1, 0.28, 3.2, 0x6a5a48);
+  for (const c0 of L.levelX) for (const r of L.roads.filter((q) => q.name === c0.road)) for (let i = 0; i < r.p.length - 1; i++) for (let k = 0; k < L.rail.length - 1; k++) {
+    const c = segX(r.p[i], r.p[i + 1], L.rail[k], L.rail[k + 1]); if (!c || Math.hypot(c.x - c0.x, c.z - c0.z) > 2) continue;
+    const y = c0.y, b = chunkOf(c.x, c.z);
+    b.at(c.x, y, c.z, c.yawB, 1); b.box(0, 0.02, 0, r.w + 1, 0.3, 3.2, 0x6a5a48);
     for (const sd of [-1, 1]) {
       const ex = c.x + Math.sin(c.yawA) * sd * 6, ez = c.z + Math.cos(c.yawA) * sd * 6, px = ex + Math.cos(c.yawA) * (r.w / 2 + 1) * sd, pz = ez - Math.sin(c.yawA) * (r.w / 2 + 1) * sd;
       b.at(px, tileTop(px, pz), pz, c.yawA, 1);

@@ -31,11 +31,18 @@ test('Terra Grande: Meer im Süden, Bergsee oben im Gebirge, Flüsse fließen be
 
 test('Terra Grande: Brücken über alle Flüsse und Gleise, Bahn nie im Wasser ohne Brücke', () => {
   const L = terraLines();
-  assert.ok(L.ramps.length >= 4, 'Autobahnbrücken über die Gleise');
-  for (const r of L.ramps) assert.ok(terraDeckY(r.x, r.z) >= r.y - 1, `Brückendeck ${r.road}`);
+  assert.ok(L.ramps.length >= 3, 'Autobahnbrücken über die Gleise');
+  for (const r of L.ramps) { assert.ok(terraDeckY(r.x, r.z) >= r.rail + 6.5, `Durchfahrtshöhe unter ${r.road}`); }
   for (let k = 0; k < L.rail.length - 1; k++) {
     const [ax, az] = L.rail[k], [bx, bz] = L.rail[k + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
     for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (M.waterAt(x, z)) assert.ok(terraDeckY(x, z) != null, `Bahnbrücke bei ${Math.round(x)},${Math.round(z)}`); }
   }
-  assert.ok(terraRailAt(...G(40, 20)), 'Hauptbahnhof an der Strecke');
+  assert.ok(terraRailAt(...G(40, 8)), 'Hauptbahnhof an der Strecke');
+});
+
+test('Terra Grande: Höhenprofile ohne Stufen – Bahn max. 3 %, Autobahn max. 5 %, Zufahrten max. 10–12 %, Bahnübergänge eben', () => {
+  const L = terraLines();
+  for (let s = 0; s + 2 <= L.railTotal; s += 2) assert.ok(Math.abs(L.railY(s + 2) - L.railY(s)) <= 0.061, `Bahn-Steigung bei ${s} m`);
+  for (const r of L.roads) for (let s = 0; s + 2 <= r.total; s += 2) assert.ok(Math.abs(r.yAt(s + 2) - r.yAt(s)) <= (r.t === 'hw' ? 0.1 : r.t === 'main' ? 0.2 : 0.24) + 1e-6, `${r.name} bei ${s} m`);
+  for (const c of L.levelX) assert.ok(Math.abs(terraDeckY(c.x, c.z) - c.y) < 0.6, `Bahnübergang ${c.road} eben`);
 });

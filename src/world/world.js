@@ -6,7 +6,7 @@ import { VB, VOX, setShift } from './voxel.js';
 import * as M from './models.js';
 import { buildCity } from './city.js';
 import { TILE, N, HALF, CX, CZ, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, roadGrade, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI } from './map.js';
 import { buildKarstGroup } from './karst.js';
 import { terraWaterY, terraDepth, terraRegion, terraSite, terraDeckY, terraIslandD } from './terra.js';
 import { buildTerraInfra, terraVegetation } from './terrainfra.js';
@@ -94,26 +94,39 @@ export function buildWorld(mats, scene) {
   const free = (x, z, r) => { for (let j = tj(z - r); j <= tj(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) { if (i < 0 || j < 0 || i >= N || j >= N) return false; const k = j * N + i; if (occ[k] || W[k]) return false; } return true; };
   for (const p of PLAZAS) mark(p.x, p.z, Math.max(p.w, p.d) / 2);
 
-  // Brücken
+  // Brücken: Fahrbahn verbindet die beiden Ufer ohne Stufe (Höhe zwischen den Brückenköpfen), Fahrzeuge nutzen dieselbe Höhe
   const bridgeWater = (x, z) => (THEME === 'atoll' || THEME === 'thai' ? !!waterAt(x, z) : waterAt(x, z) === 'fluss');
-  if (!TERRA) for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
-    const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
-    for (let s = 0; s < len; s += 1) {
-      const x = ax + (bx - ax) * s / len, z = az + (bz - az) * s / len;
-      // Brückenkopf: gemauerter Sockel mit Laternen, wo Land in Brücke übergeht
-      if (!bridgeWater(x, z) && (bridgeWater(x + (bx - ax) / len, z + (bz - az) / len) || bridgeWater(x - (bx - ax) / len, z - (bz - az) / len))) {
-        const b = chunkOf(x, z), hy = Math.max(SEA, tileTop(x, z)); b.at(x, 0, z, yaw, 1);
-        b.box(0, SEA - 0.6, 0, 6.4, Math.max(0.2, 1.35 - SEA + 0.6), 1.6, THEME === 'russland' ? 0x8a8a88 : 0x9a8a70);
+  const deckAt = new Map(), dkey = (x, z) => `${Math.round(x)},${Math.round(z)}`;
+  const deckY = (x, z) => { let v = deckAt.get(dkey(x, z)); if (v != null) return v; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { v = deckAt.get(dkey(x + a, z + b)); if (v != null) return v; } return null; };
+  if (!TERRA) for (const r of ROADS) {
+    const pts = []; let acc = 0;
+    for (let k = 0; k < r.p.length - 1; k++) { const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
+      for (let s = 0; s < len; s += 1) pts.push({ x: ax + (bx - ax) * s / len, z: az + (bz - az) * s / len, yaw, s: acc + s, nx: (bz - az) / len, nz: -(bx - ax) / len }); acc += len; }
+    for (const q of pts) q.w = bridgeWater(q.x, q.z);
+    // Wasserstrecken finden und Deckhöhe zwischen den Ufern verteilen
+    for (let i = 0; i < pts.length; i++) {
+      if (!pts[i].w || (i > 0 && pts[i - 1].w)) continue;
+      let j = i; while (j + 1 < pts.length && pts[j + 1].w) j++;
+      const hA = i > 0 ? tileTop(pts[i - 1].x, pts[i - 1].z) : SEA + 1.2, hB = j + 1 < pts.length ? tileTop(pts[j + 1].x, pts[j + 1].z) : hA;
+      for (let k = i; k <= j; k++) { const u = (k - i + 1) / (j - i + 2); pts[k].deck = Math.max(SEA + 1.2, hA + (hB - hA) * u); }
+      if (i > 0) pts[i - 1].head = hA; if (j + 1 < pts.length) pts[j + 1].head = hB;
+    }
+    for (const q of pts) {
+      const { x, z, yaw } = q;
+      if (q.head != null) {   // Brückenkopf: gemauerter Sockel mit Laternen, wo Land in Brücke übergeht
+        const b = chunkOf(x, z), dy = q.head - 1.35; b.at(x, dy, z, yaw, 1);
+        b.box(0, SEA - 0.6 - dy, 0, 6.4, Math.max(0.2, q.head - SEA + 0.6), 1.6, THEME === 'russland' ? 0x8a8a88 : 0x9a8a70);
         for (const sx of [3.1, -3.1]) { b.box(sx, 1.35, 0, 0.7, 1.4, 0.7, 0x7a6a54); b.box(sx, 2.75, 0, 0.2, 1.6, 0.2, 0x2a2a2a); b.box(sx, 4.3, 0, 0.5, 0.45, 0.5, 0xffe2a0, 'e'); }
-        b.at(0, 0, 0, 0); void hy;
+        b.at(0, 0, 0, 0);
       }
-      if (!bridgeWater(x, z)) continue;
+      if (q.deck == null) continue;
       if (THEME === 'dschungel' && r === ROADS[6]) continue;   // Klappbrücke kommt beweglich vom Flusshafen
-      const b = chunkOf(x, z);
-      b.at(x, 0, z, yaw, 1);
+      for (let o = -3; o <= 3; o++) deckAt.set(dkey(x + q.nx * o, z + q.nz * o), q.deck);
+      const b = chunkOf(x, z), dy = q.deck - 1.35, s = q.s;
+      b.at(x, dy, z, yaw, 1);
       b.box(0, 1.0, 0, 5.2, 0.35, 1.05, C.bridge);
       b.box(2.5, 1.35, 0, 0.25, 0.9, 1.05, 0x6a4a30); b.box(-2.5, 1.35, 0, 0.25, 0.9, 1.05, 0x6a4a30);
-      if (Math.round(s) % 4 === 0) { b.box(2.4, -1.2, 0, 0.5, 2.2, 0.5, 0x5a4a34); b.box(-2.4, -1.2, 0, 0.5, 2.2, 0.5, 0x5a4a34); }
+      if (Math.round(s) % 4 === 0) { b.box(2.4, -1.2 - dy, 0, 0.5, 2.2 + dy, 0.5, 0x5a4a34); b.box(-2.4, -1.2 - dy, 0, 0.5, 2.2 + dy, 0.5, 0x5a4a34); }
       // Atoll: Hängebrücke – Holzpylone mit durchhängenden Seilen
       if (THEME === 'atoll') {
         const ph = Math.round(s) % 24, sag = Math.abs(ph - 12) / 12;
@@ -229,7 +242,7 @@ export function buildWorld(mats, scene) {
     const fg = flag.build(mats); root.add(fg);
     propertySpots[id] = { x, z, y, sign: sg, flag: fg };
   }
-  propGroup('dorfhaus', 64, -8, (b, y) => { b.at(64, y, -8, Math.PI); M.adobeHouse(b, 28, 22, 2, 0xd8c59a, 77); mark(64, -8, 5); houses.push({ x: 64, z: -8, r: 5 }); }, -5, -5);
+  propGroup('dorfhaus', 74, -14, (b, y) => { b.at(74, y, -14, Math.PI); M.adobeHouse(b, 28, 22, 2, 0xd8c59a, 77); mark(74, -14, 5); houses.push({ x: 74, z: -14, r: 5 }); }, -5, -5);
   propGroup('marktstand', 38, -30, (b, y) => { b.at(38, y, -30, 0); M.stall(b, 0x2f5fa8, 3); }, -3, 3);
   propGroup('werkstatt_dorf', 86, 28, (b, y) => {
     b.at(86, y, 28, -Math.PI / 2); M.adobeHouse(b, 32, 22, 1, 0xc2a06a, 12);
@@ -288,7 +301,7 @@ export function buildWorld(mats, scene) {
   // Brunnen auf dem großen Dorfplatz: Schmuckrand und Fliesenband in Weltfarben
   { const b = smallOf(52, -22), y = tileTop(52, -22); b.boxM(52, y, -22, 3.6, 0.35, 3.6, FOUNT[1]); for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b.boxM(52 + dx * 1.55, y + 0.75, -22 + dz * 1.55, dx ? 0.25 : 3, 0.25, dz ? 0.25 : 3, FOUNT[0]); b.boxM(52, y + 2.25, -22, 0.4, 0.5, 0.4, 0xd8f0ff, 'e'); }
   // Parkplatz neben dem Dorfplatz mit abgestellten Autos
-  { const px = 46, pz = -10, y = tileTop(px, pz);
+  { const px = 46, pz = -8, y = tileTop(px, pz);
     if (free(px, pz, 5)) { const b = chunkOf(px, pz); b.boxM(px, y + 0.02, pz, 14, 0.05, 7, 0x4a4a4e); for (let k = 0; k < 5; k++) b.boxM(px - 6 + k * 3, y + 0.07, pz, 0.15, 0.02, 6, 0xf2f2ee);
       for (const [k, c] of [[0, 0xc0392b], [2, 0xe8e4da], [3, 0x2f5fa8]]) { b.at(px - 4.5 + k * 3, y, pz, 0); M.pickup(b, c); } b.at(0, 0, 0, 0); mark(px, pz, 7); } }
   }
@@ -475,7 +488,8 @@ export function buildWorld(mats, scene) {
     // Wasser nach derselben 2-m-Kachel wie das Gelände – sonst landet man an Küstenkanten auf dem Meeresgrund
     const i = ti(x), j = tj(z), wt = i < 0 || j < 0 || i >= N || j >= N ? 1 : W[j * N + i], w = wt || waterAt(x, z);
     if (TERRA && w) { const dk = roadAt(x, z) ? terraDeckY(x, z) : null; return dk ?? terraWaterY(x, z); }
-    if ((wt === 3 || waterAt(x, z) === 'fluss' || ((THEME === 'atoll' || THEME === 'thai') && w)) && roadAt(x, z)) return 1.35;
+    if ((wt === 3 || waterAt(x, z) === 'fluss' || ((THEME === 'atoll' || THEME === 'thai') && w)) && roadAt(x, z)) return deckY(x, z) ?? roadGrade(x, z)?.y ?? 1.35;
+    if (!w) { const g = roadGrade(x, z); if (g && g.d < 3) return g.y; }   // Straße: glattes Höhenprofil (wie das Gelände darunter)
     if (w) return SEA;
     return tileTop(x, z);
   }

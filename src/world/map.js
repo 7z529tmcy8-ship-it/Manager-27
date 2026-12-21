@@ -21,6 +21,7 @@ export function setTheme(t) {
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
   if (THEME === 'thai') setupThai();
   if (THEME === 'terra') setupTerra();
+  RG.cache.clear();
   // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
   if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1);
     // Der Amazonas ist breiter: Flächen am Westufer enden 3 m vor dem Wasser statt im Fluss
@@ -182,6 +183,8 @@ export const ROADS = [
   { t: 'mud', p: [[-72, -56], [-84, -82], [-104, -104], [-118, -116]] },
   { t: 'mud', p: [[-182, 94], [-130, 97], [-70, 99], [-20, 101], [8, 100], [36, 96], [62, 88], [84, 76], [100, 70]] },
   { t: 'mud', p: [[-44, 36], [-42, 64], [-40, 98]] },
+  { t: 'dirt', p: [[34, -36], [30, -30], [38, -24], [35, -16], [40, -15], [52, -15], [56, -18]] },   // Ring um den Marktplatz (die Stände bleiben frei), verbindet alle Dorfstraßen
+  { t: 'dirt', p: [[-22, -30], [-22, -12], [-28, -5], [-30, -4]] },   // Zufahrt vom Fuhrpark zum Hoftor
 ];
 
 function segDist(px, pz, ax, az, bx, bz) {
@@ -251,7 +254,32 @@ function natCityH(x, z) {
   h = lerp(0.5, h, smooth(4, 48, coastZ(x) - z));
   return Math.max(1, h);
 }
+/** Höhe einer Straße an einem Punkt: gemitteltes Gelände entlang der Straße (gemeinsam für Gelände und Fahrzeuge) */
+const RG = { cache: new Map() };
+export function roadGrade(x, z) {
+  if (THEME === 'terra') return null;
+  let best = null;
+  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
+    const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1]; if (Math.min(ax, bx) - 6 > x || Math.max(ax, bx) + 6 < x || Math.min(az, bz) - 6 > z || Math.max(az, bz) + 6 < z) continue;
+    const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (l * l))), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+    if (d < 5 && (!best || d < best.d)) best = { d, px: ax + dx * t, pz: az + dz * t, ux: dx / l, uz: dz / l };
+  }
+  if (!best) return null;
+  const key = `${Math.round(best.px * 2)}:${Math.round(best.pz * 2)}`; let y = RG.cache.get(key);
+  if (y === undefined) {
+    let a = 0, w = 0;
+    for (const k of [-12, -8, -4, 0, 4, 8, 12]) { const sx = best.px + best.ux * k, sz = best.pz + best.uz * k; if (waterAt(sx, sz)) continue; const wk = 1 / (1 + Math.abs(k) / 6); a += rawHeightAt(sx, sz) * wk; w += wk; }
+    y = w ? a / w : null; RG.cache.set(key, y);
+  }
+  return y == null ? null : { d: best.d, y };
+}
 export function heightAt(x, z) {
+  const h = rawHeightAt(x, z); if (THEME === 'terra' || THEME === 'atoll' && inPort(x, z, 0.01)) return h;
+  if (THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < CITY.hwW / 2 + 1) return h;
+  const g = roadGrade(x, z); if (!g) return h;
+  return Math.max(0.5, Math.round(lerp(g.y, h, smooth(2.6, 5, g.d)) * 2) / 2);
+}
+function rawHeightAt(x, z) {
   if (THEME === 'terra') return terraHeight(x, z);
   if (THEME === 'thai') return thaiHeight(x, z);
   if (THEME === 'atoll') {
@@ -285,9 +313,12 @@ export function heightAt(x, z) {
     else if (Math.abs(z - CITY.hwZ) < CITY.hwW / 2 + 6) h = lerp(h, hwY(x), 1 - smooth(CITY.hwW / 2, CITY.hwW / 2 + 6, Math.abs(z - CITY.hwZ)));
     else if (isCity(x, z)) { const c = cityCell(x, z); if (!c.street) { const hc = natCityH(c.cx, c.cz); h = hc; } }
   }
+  // San Delgado: an beiden Kartenenden verschwindet die Autobahn in einem Tunnelberg
+  const hwEnd = THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < 40 && Math.abs(x) > HALF - 44;
+  if (THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < 36) { const m = smooth(HALF - 30, HALF - 20, Math.abs(x)) * (1 - smooth(24, 36, Math.abs(z - CITY.hwZ))); if (m > 0) h = Math.max(h, lerp(h, hwY(x) + 16, m)); }
   // Zum Kartenrand hin sanft auslaufen
   const edge = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 40);
-  if (edge > 0 && !(THEME === 'dschungel' && tepuiMask(x, z) > 0.5)) h = lerp(h, 1.5, Math.min(1, edge / 36));
+  if (edge > 0 && !hwEnd && !(THEME === 'dschungel' && tepuiMask(x, z) > 0.5)) h = lerp(h, 1.5, Math.min(1, edge / 36));
   const d = coastZ(x) - z;
   h = lerp(0.5, h, smooth(4, 48, d));
   const dr = Math.abs(x - riverX(z));
@@ -297,6 +328,8 @@ export function heightAt(x, z) {
     const w = 1 - smooth(0, fe, Math.hypot(ex, ez));
     if (w > 0) h = lerp(h, fh, w);
   }
+  // Autobahn-Fahrbahn knapp unter der Fahrbahnhöhe (die glatte Fahrbahn liegt darüber); Täler und Berge bleiben (Brücke/Tunnel)
+  if (THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < CITY.hwW / 2 && h > hwY(x) - 1.5 && h < hwY(x) + 12) return Math.floor(hwY(x) * 2) / 2;
   return Math.max(0.5, Math.round(h * 2) / 2);
 }
 

@@ -1,8 +1,7 @@
 // Welt 10 Terra Grande: Personenzug auf der Rundstrecke (hält an allen Bahnhöfen) und Verkehr auf den Autobahnen.
 import { VB } from './voxel.js';
 import * as M from './models.js';
-import { heightAt } from './map.js';
-import { terraLines, terraDeckY, terraWater } from './terra.js';
+import { terraLines, TERRA_OFF } from './terra.js';
 
 function track(p, closed) {
   const pts = closed ? p : p, cum = [0];
@@ -17,7 +16,6 @@ function track(p, closed) {
   const nearest = (x, z) => { let best = 0, bd = 1e9; for (let s = 0; s < total; s += 2) { const q = at(s), d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; best = s; } } return best; };
   return { at, total, nearest };
 }
-const groundY = (x, z) => terraDeckY(x, z) ?? heightAt(x, z);
 
 function loco(b, col) {
   b.box(0, 3, 0, 11.6, 13, 60, col); b.box(0, 16, 4, 10.8, 1, 50, 0x3a3e44);
@@ -37,21 +35,28 @@ export function createTerraTraffic(mats, root) {
   const stops = L.stations.filter((s) => s.kind !== 'gueter').map((s) => R.nearest(s.x, s.z)).sort((a, b) => a - b);
   // Zug: Lok + 4 Wagen
   const parts = [];
-  const mk = (draw, len) => { const b = new VB(); draw(b); const g = b.build(mats); root.add(g); parts.push({ g, len }); };
+  const mk = (draw, len) => { const b = new VB(); draw(b); const g = b.build(mats); g.name = 'zug'; root.add(g); parts.push({ g, len }); };
   mk((b) => loco(b, 0xc0392b), 15.5);
   for (let i = 0; i < 4; i++) mk((b) => coach(b, i % 2 ? 0xe7dfca : 0xd8d2c0), 18);
   const train = { s: stops[0] + 20, v: 0, wait: 0 };
   // Autobahn: Pkw und Lkw in beiden Richtungen
-  const hw = L.roads.filter((r) => r.t === 'hw').map((r) => ({ r, T: track(r.p, false) }));
+  // Autobahnen: am Kartenrand 260 m ins Hinterland verlängert (dort wenden die Fahrzeuge unsichtbar im Dunst)
+  const edge = ([x, z]) => Math.abs(x - TERRA_OFF.x) > 540 || Math.abs(z - TERRA_OFF.z) > 540;
+  const ext = (a, b) => { const dx = a[0] - b[0], dz = a[1] - b[1], l = Math.hypot(dx, dz); return [a[0] + dx / l * 260, a[1] + dz / l * 260]; };
+  const hw = L.roads.filter((r) => r.t === 'hw').map((r) => {
+    const pre = edge(r.p[0]) ? [ext(r.p[0], r.p[1])] : [], post = edge(r.p.at(-1)) ? [ext(r.p.at(-1), r.p.at(-2))] : [];
+    const T = track([...pre, ...r.p, ...post], false), s0 = pre.length ? 260 : 0;
+    return { r, T, y: (s) => (s < s0 || s > s0 + r.total ? 1.45 : r.yAt(s - s0)) };
+  });
   const cars = [];
   const COLS = [0xc0392b, 0xe8e4da, 0x2f5fa8, 0x1a1a1a, 0xd8a040, 0x3a7a5a, 0x8a8e92, 0xe3bd63];
   for (let i = 0; i < 16; i++) {
     const H = hw[i % hw.length], b = new VB();
     if (i % 4 === 3) M.truck(b, COLS[(i + 3) % 8], 0xe8e4da); else if (i % 5 === 1) M.sportsCar(b, COLS[i % 8]); else M.pickup(b, COLS[i % 8]);
-    const g = b.build(mats); root.add(g);
+    const g = b.build(mats); g.name = 'fz:autobahn'; root.add(g);
     cars.push({ g, H, s: (i * 137) % H.T.total, dir: i % 2 ? 1 : -1, v: i % 4 === 3 ? 18 : 24 + (i % 3) * 3 });
   }
-  function place(g, x, z, yaw, lift = 0) { g.position.set(x, groundY(x, z) + lift, z); g.rotation.y = yaw; }
+  function place(g, x, y, z, yaw, pitch = 0) { g.position.set(x, y, z); g.rotation.set(0, yaw, 0); g.rotateX(-pitch); }
   return {
     update(dt) {
       dt = Math.min(dt, 0.1);
@@ -66,9 +71,9 @@ export function createTerraTraffic(mats, root) {
       }
       let off = 0;
       for (const p of parts) {
-        const a = R.at(train.s - off), b2 = R.at(train.s - off - p.len), x = (a.x + b2.x) / 2, z = (a.z + b2.z) / 2;
-        const onW = terraWater(x, z);
-        place(p.g, x, z, Math.atan2(a.x - b2.x, a.z - b2.z), onW ? 0.32 : 0.32);
+        const sa = train.s - off, sb = sa - p.len, a = R.at(sa), b2 = R.at(sb), x = (a.x + b2.x) / 2, z = (a.z + b2.z) / 2;
+        const ya = L.railY(((sa % R.total) + R.total) % R.total), yb = L.railY(((sb % R.total) + R.total) % R.total);
+        place(p.g, x, (ya + yb) / 2 + 0.32, z, Math.atan2(a.x - b2.x, a.z - b2.z), Math.atan2(ya - yb, p.len));
         off += p.len + 0.8;
       }
       for (const c of cars) {
@@ -76,7 +81,8 @@ export function createTerraTraffic(mats, root) {
         if (c.s > c.H.T.total || c.s < 0) { c.dir *= -1; c.s = Math.max(0, Math.min(c.H.T.total, c.s)); }
         const q = c.H.T.at(c.s), yaw = q.yaw + (c.dir < 0 ? Math.PI : 0), lane = 2.6 + (c.v < 20 ? 0 : 0);
         const nx = Math.cos(yaw), nz = -Math.sin(yaw);   // rechte Spur
-        place(c.g, q.x - nx * lane, q.z - nz * lane, yaw);
+        const y0 = c.H.y(c.s), y1 = c.H.y(c.s + c.dir * 2);
+        place(c.g, q.x - nx * lane, y0 + 0.04, q.z - nz * lane, yaw, Math.atan2(y1 - y0, 2));
       }
     },
   };
