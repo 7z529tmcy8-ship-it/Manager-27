@@ -54,7 +54,7 @@ export function buildSprinklers(level, fields, mats) {
   if (rainN) {
     const cb = new VB();
     fields.slice(0, 10).forEach((r, i) => {
-      const y = r.y + 13.5 + (i % 3) * 0.6;
+      const y = r.y + 16 + (i % 3) * 0.6;
       for (const [dx, dy, dz, w, h] of [[0, 0, 0, 3.2, 1.2], [-1.8, -0.2, 0.6, 2.2, 1], [1.9, -0.1, -0.4, 2.4, 1.1], [0.4, 0.9, 0.2, 2.2, 1], [-0.9, 0.6, -0.8, 1.6, 0.9], [1.2, 0.7, 0.9, 1.5, 0.8], [-2.8, -0.3, -0.5, 1.2, 0.7], [2.9, -0.2, 0.7, 1.3, 0.7]])
         cb.boxM(r.x + dx, y + dy, r.z + dz, w, h, w * 0.85, dy > 0.5 ? 0xffffff : dy < 0 ? 0xdfe6ee : 0xf2f6fa);
       clouds.push({ r, y });

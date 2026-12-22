@@ -529,15 +529,30 @@ export function createFarm(mats, root) {
     for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { b.boxM(x, Yr + H + 0.2, z, 0.6, 0.4, 0.6, 0x2a2a2a); b.boxM(x, Yr + H + 0.15, z, 0.4, 0.1, 0.4, 0xfff0b0, 'e'); }
     for (let z = z0 + 1.6; z < z1 - 0.8; z += 2.4) { b.boxM(r.x, Yr + H, z, W, 0.12, 0.12, ST, 'c'); b.boxM(r.x, Yr + H - 0.2, z, W - 1, 0.08, 0.14, L >= 5 ? 0xff4fd8 : 0xb469ff, 'e'); }
     
-    // Stufe 7 Biodom: gläserne Kuppel aus Ringen über dem Gerüst
+    // Stufe 7 Biodom: Glas-Tonnengewölbe (Pariser Gewächshaus-Stil) – glatter Bogen aus schräg gestellten Glasplatten, Eisenbögen, Fächer-Giebel, Firstlaterne
     if (L >= 7) {
-      for (let k = 0; k < 6; k++) {
-        const t = k / 6, w = W * Math.cos(t * Math.PI / 2) + 0.6, d = D * Math.cos(t * Math.PI / 2) + 0.6, y = Yr + H + 0.4 + k * 0.85;
-        b.boxM(r.x, y, r.z - d / 2, w, 0.85, 0.06, 0xbfe8f2, 'g'); b.boxM(r.x, y, r.z + d / 2, w, 0.85, 0.06, 0xbfe8f2, 'g');
-        b.boxM(r.x - w / 2, y, r.z, 0.06, 0.85, d, 0xbfe8f2, 'g'); b.boxM(r.x + w / 2, y, r.z, 0.06, 0.85, d, 0xbfe8f2, 'g');
-        b.boxM(r.x, y + 0.85, r.z - d / 2, w, 0.1, 0.12, 0xe8e8e8, 'c'); b.boxM(r.x, y + 0.85, r.z + d / 2, w, 0.1, 0.12, 0xe8e8e8, 'c');
+      const Yb = Yr + H + 0.22, R = D / 2 + 0.1, Hh = Math.min(D * 0.42, 6.5), n = 10, IRON = THEME === 'paris' ? 0x2f4a3a : 0xe8e8e8, GL = 0xbfe8f2;
+      const pt = (a) => [r.z - Math.cos(a) * R, Yb + Math.sin(a) * Hh];
+      // Stück von (z0,y0) nach (z1,y1) als geneigte Platte; drehen um die Mitte der Unterkante
+      const seg = (x, w, za, ya, zb, yb, th, c, m) => { const dz = zb - za, dy = yb - ya, len = Math.hypot(dz, dy); b.boxM(x, (ya + yb) / 2, (za + zb) / 2, w, th, len + 0.04, c, m, { tilt: -Math.atan2(dy, dz) }); };
+      for (let k = 0; k < n; k++) {
+        const [za, ya] = pt(Math.PI * k / n), [zb, yb] = pt(Math.PI * (k + 1) / n);
+        seg(r.x, W + 0.3, za, ya, zb, yb, 0.06, GL, 'g');                                       // Glashaut
+        for (let x = x0; x <= x1 + 0.01; x += W / Math.max(2, Math.round(W / 3))) seg(x, 0.14, za, ya - 0.02, zb, yb - 0.02, 0.16, IRON, 'c');   // Eisenbögen
+        // Giebel vorn und hinten: senkrechte Glasstreifen bis unter den Bogen
+        const zm = (za + zb) / 2, hm = (ya + yb) / 2 - Yb;
+        for (const x of [x0 - 0.15, x1 + 0.15]) b.boxM(x, Yb, zm, 0.06, hm, zb - za + 0.02, GL, 'g');
       }
-      b.boxM(r.x, Yr + H + 5.5, r.z, W * 0.3, 0.12, D * 0.3, 0xbfe8f2, 'g'); b.boxM(r.x, Yr + H + 5.6, r.z, 0.6, 0.6, 0.6, 0x7affc8, 'e');
+      // Fächer-Sprossen in den Giebeln
+      for (const x of [x0 - 0.2, x1 + 0.2]) {
+        b.boxM(x, Yb, r.z, 0.12, 0.16, D + 0.2, IRON, 'c');
+        for (let k = 1; k < 6; k++) { const [ze, ye] = pt(Math.PI * k / 6); let za = r.z, ya = Yb, zb = ze, yb = ye; if (zb < za) [za, ya, zb, yb] = [zb, yb, za, ya]; seg(x, 0.1, za, ya, zb, yb, 0.1, IRON, 'c'); }
+      }
+      // Firstlaterne mit Lüftungsklappen und Licht
+      const top = Yb + Hh;
+      b.boxM(r.x, top - 0.1, r.z, W * 0.6, 0.7, 1.4, GL, 'g'); b.boxM(r.x, top + 0.6, r.z, W * 0.6 + 0.3, 0.14, 1.8, IRON, 'c');
+      for (let x = r.x - W * 0.3; x <= r.x + W * 0.3 + 0.01; x += W * 0.15) b.boxM(x, top - 0.1, r.z, 0.12, 0.72, 1.45, IRON, 'c');
+      b.boxM(r.x, top + 0.74, r.z, 0.5, 0.5, 0.5, 0x7affc8, 'e');
     }
     // Stufe 8 Schwebegarten: drei Plattformen auf Säulen, Wasserfälle an den Kanten
     if (L >= 8) for (let t = 0; t < 3; t++) {
