@@ -209,6 +209,7 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
   - Staudamm & Bergsee (5): Bogenmauer, Kraftwerk, Umspannwerk, Überlauf mit Wasserfall, Ausflugsschiff.
   - Winterresort (5): Chaletdorf, Kapelle, Grandhotel, Kabinenseilbahn, Sessellift, Pisten, Gipfelrestaurant, Eisbahn.
   - Baumhausimperium (5): Urwaldriesen, Plattformen, Hängebrücken, Flusssteg, Aufzug, Kronenpalast über dem Blätterdach.
+  - **Koh Sawan (Welt 9): Jade Palace** auf der Luxusinsel statt Residenz (6 Stufen, `gp_jadethai.js`, Projekt `jadepalast`): Prunktor, Palasthalle, Hofgalerien, goldene Chedis, Thronhalle, Bootshaus mit Barke, Wächterfiguren, vergoldete Dächer.
   - Jade Palace (5): Thai-Palasthalle, Hofgalerien, Lotusbecken, goldene Chedi, Thronhalle, Bootshaus mit Barke, Laternen.
 
 ---

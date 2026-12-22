@@ -76,3 +76,9 @@ test('Terra Grande Großprojekte: alle Stufen bauen Geometrie ohne Fehler', asyn
   const { buildGPStatic } = await import('../src/world/terragp.js');
   for (const id of D.GP_ORDER) for (let L = 1; L <= D.GP[id].levels.length; L++) { const b = buildGPStatic(id, L, {}); assert.ok(b.tris() > 200, `${id} Stufe ${L}`); }
 });
+test('Koh Sawan: Jade Palace nur in Welt 9, sechs Stufen', async () => {
+  const E = await import('../src/sim/economy.js'); const s = E.newGame(9); s.cash = 1e11;
+  s.world = D.TERRA_WORLD; assert.equal(E.buildGP(s, 'jadepalast').ok, false);
+  s.world = D.THAI_WORLD; for (let k = 0; k < 6; k++) assert.equal(E.buildGP(s, 'jadepalast').ok, true);
+  assert.equal(s.gp.jadepalast, 6); assert.equal(E.buildGP(s, 'jadepalast').ok, false);
+});

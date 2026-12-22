@@ -6,7 +6,8 @@ import * as M from './models.js';
 import { heightAt } from './map.js';
 import { TERRA_OFF, terraWaterY } from './terra.js';
 import { SITES, GP_SITES } from './terraplan.js';
-import { GP_COLORS } from '../sim/data.js';
+import { GP, GP_COLORS } from '../sim/data.js';
+import { buildJadeThai, jadeThaiDynamic } from './gp_jadethai.js';
 import { buildLuxus, luxusDynamic } from './gp_luxus.js';
 import { buildSafari, safariDynamic } from './gp_safari.js';
 import { buildPark, parkDynamic } from './gp_park.js';
@@ -17,10 +18,11 @@ import { buildJade, jadeDynamic } from './gp_jade.js';
 
 const O = TERRA_OFF;
 /** Mittelpunkt eines Projekts in Spielkoordinaten (für Kamera-Flug) */
-export function gpCenter(id) { const r = GP_SITES[id]?.focus ?? SITES[id]?.r; if (!r) return null; return r.length === 2 ? { x: r[0] + O.x, z: r[1] + O.z } : { x: (r[0] + r[2]) / 2 + O.x, z: (r[1] + r[3]) / 2 + O.z }; }
+export function gpCenter(id) { if (id === 'jadepalast') return { x: -50, z: 186 }; const r = GP_SITES[id]?.focus ?? SITES[id]?.r; if (!r) return null; return r.length === 2 ? { x: r[0] + O.x, z: r[1] + O.z } : { x: (r[0] + r[2]) / 2 + O.x, z: (r[1] + r[3]) / 2 + O.z }; }
 
 /** Werkzeug für Plankoordinaten: alle Quader in Metern, y relativ zur Geländehöhe oder absolut */
-export function planKit(b) {
+export function planKit(b, OFF = O) {
+  const O = OFF;
   const K = {
     b,
     G: (px, pz) => [px + O.x, pz + O.z],
@@ -36,15 +38,15 @@ export function planKit(b) {
   return K;
 }
 
-const BUILD = { luxusinsel: buildLuxus, safari: buildSafari, freizeitpark: buildPark, staudamm: buildDamm, winterresort: buildWinter, baumhaus: buildBaum, jade: buildJade };
-const DYN = { luxusinsel: luxusDynamic, safari: safariDynamic, freizeitpark: parkDynamic, staudamm: dammDynamic, winterresort: winterDynamic, baumhaus: baumDynamic, jade: jadeDynamic };
+const BUILD = { luxusinsel: buildLuxus, safari: buildSafari, freizeitpark: buildPark, staudamm: buildDamm, winterresort: buildWinter, baumhaus: buildBaum, jade: buildJade, jadepalast: buildJadeThai };
+const DYN = { luxusinsel: luxusDynamic, safari: safariDynamic, freizeitpark: parkDynamic, staudamm: dammDynamic, winterresort: winterDynamic, baumhaus: baumDynamic, jade: jadeDynamic, jadepalast: jadeThaiDynamic };
 
 /** Statische Geometrie eines Projekts in Stufe L (0 = nichts) */
 export function buildGPStatic(id, L, s) {
   const b = new VB();
   if (!L) return b;
   const col = { fassade: GP_COLORS.fassade[s?.gpCol?.fassade ?? 0][1], dach: GP_COLORS.dach[s?.gpCol?.dach ?? 0][1], pool: GP_COLORS.pool[s?.gpCol?.pool ?? 0][1] };
-  BUILD[id]?.(planKit(b), L, col);
+  BUILD[id]?.(planKit(b, GP[id]?.world != null ? { x: 0, z: 0 } : O), L, col);
   return b;
 }
 /** Bewegte Teile (Riesenrad, Gondeln, Tiere, Wasserfall …) */

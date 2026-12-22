@@ -792,10 +792,20 @@ export const GP = {
     { name: 'Jade Palace', cost: 8e9, p: 105, text: 'Thronhalle, Bootshaus mit Barke und Laternen über der Lagune.' },
   ] },
 };
+// Welt 9 (Koh Sawan): Jade Palace auf der Luxusinsel statt Residenz – gleiche Großprojekt-Mechanik
+GP.jadepalast = { world: THAI_WORLD, name: 'Jade Palace', short: 'Thai-Palast auf der Luxusinsel', text: 'Ein Königspalast auf der Luxusinsel von Koh Sawan: Palasthallen mit gestaffelten Dächern, Hofgalerien, goldene Chedis, Lotusbecken, tropische Gärten und ein Bootshaus an der Lagune.', levels: [
+  { name: 'Sala am Wasser', cost: 60e6, p: 10, text: 'Ein offener Pavillon auf Stelzen in der Lagune, Steg und Torbogen an der Brücke.' },
+  { name: 'Palasthalle', cost: 150e6, p: 16, text: 'Die große Halle mit zweistufigem Dach, roten und grünen Ziegeln und goldenen Giebelzierden.' },
+  { name: 'Hofgalerien', cost: 300e6, p: 24, text: 'Galerien umschließen den Palasthof, dazu Lotusbecken und ein Prunktor.' },
+  { name: 'Goldene Chedis', cost: 550e6, p: 34, text: 'Zwei goldene Chedis, Seitenpavillons und tropische Gärten mit Frangipani und Palmen.' },
+  { name: 'Thronhalle', cost: 900e6, p: 48, text: 'Eine zweite, höhere Thronhalle hinter dem Hof und ein Bootshaus mit königlicher Barke.' },
+  { name: 'Jade Palace', cost: 1.5e9, p: 70, text: 'Vergoldete Dächer, Wächterfiguren, Laternen über der Lagune – der Palast ist vollendet.' },
+] };
+export const GP_THAI = ['jadepalast'];
 export const GP_COLORS = {
   fassade: [['Sandstein', 0xe3cfa6], ['Weiß', 0xf2ece0], ['Rosé', 0xe8c4b4], ['Ocker', 0xdcb27a]],
   dach: [['Terrakotta', 0xb8553a], ['Schiefer', 0x4a5260], ['Kupfergrün', 0x5f9a86], ['Gold', 0xc9a040]],
   pool: [['Türkis', 0x43b9bd], ['Blau', 0x2f7fc8], ['Lagune', 0x7fd8e0]],
 };
 export const gpLevel = (s, id) => s?.gp?.[id] ?? 0;
-export const gpPrestige = (s) => GP_ORDER.reduce((a, id) => a + GP[id].levels.slice(0, gpLevel(s, id)).reduce((b, l) => b + l.p, 0), 0);
+export const gpPrestige = (s) => [...GP_ORDER, ...GP_THAI].reduce((a, id) => a + GP[id].levels.slice(0, gpLevel(s, id)).reduce((b, l) => b + l.p, 0), 0);

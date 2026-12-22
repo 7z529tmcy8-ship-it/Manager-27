@@ -12,17 +12,17 @@ const O = TERRA_OFF;
 const WHITE = 0xf1ead8, GOLD = 0xc9a24a, GOLD2 = 0xd8b45a, TEAK = 0x94704b, DARK = 0x4e3624, STONE = 0xb5ad96, RED = 0xa63a2c, GREENT = 0x3f6a4a, WATER_Y = 0.15, DECK = 2.6;
 const C = [-208, 392];   // Mitte der Insel (Plan)
 
-function walkway(K, x0, z0, x1, z1, y) {
+export function walkway(K, x0, z0, x1, z1, y) {
   const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 2), yaw = Math.atan2(x1 - x0, z1 - z0);
   for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; K.box(x, y, z, 2.6, 0.25, 2.2, TEAK, 'm', { yaw }); if (k % 2 === 0) for (const s of [-1, 1]) { K.box(x + Math.cos(yaw) * s * 1.2, -1, z - Math.sin(yaw) * s * 1.2, 0.3, y + 1, 0.3, DARK); K.box(x + Math.cos(yaw) * s * 1.25, y + 0.25, z - Math.sin(yaw) * s * 1.25, 0.15, 0.9, 0.15, RED); } }
 }
-function chedi(K, x, z, y, s) {
+export function chedi(K, x, z, y, s) {
   for (let k = 0; k < 3; k++) K.box(x, y + k * 0.8 * s, z, (9 - k * 2) * s, 0.8 * s, (9 - k * 2) * s, WHITE);
   const b0 = y + 2.4 * s; for (let k = 0; k < 7; k++) { const t = k / 7, r = (2.6 - 1.0 * t * t) * s; oct(K, x, b0 + k * 0.7 * s, z, r, 0.72 * s, GOLD); }
   oct(K, x, b0 + 4.9 * s, z, 1.2 * s, 0.6 * s, GOLD2); for (let k = 0; k < 8; k++) oct(K, x, b0 + 5.5 * s + k * 0.55 * s, z, (0.9 - k * 0.1) * s, 0.56 * s, k % 2 ? GOLD : GOLD2);
   K.box(x, b0 + 9.9 * s, z, 0.12 * s, 1.6 * s, 0.12 * s, GOLD2);
 }
-function lantern(K, x, z, y) { K.box(x, y, z, 0.15, 3, 0.15, DARK); K.box(x + 0.5, y + 2.8, z, 0.9, 0.12, 0.12, DARK); K.box(x + 0.9, y + 2.0, z, 0.6, 0.8, 0.6, 0xffc070, 'e'); }
+export function lantern(K, x, z, y) { K.box(x, y, z, 0.15, 3, 0.15, DARK); K.box(x + 0.5, y + 2.8, z, 0.9, 0.12, 0.12, DARK); K.box(x + 0.9, y + 2.0, z, 0.6, 0.8, 0.6, 0xffc070, 'e'); }
 
 export function buildJade(K, L) {
   const [cx, cz] = C, Y = heightAt(cx + O.x, cz + O.z);

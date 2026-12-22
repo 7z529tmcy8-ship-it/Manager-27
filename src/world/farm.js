@@ -19,7 +19,7 @@ import { riverDock, jungleFleet } from './plotriver.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
 import { buildGPStatic, buildGPDynamic } from './terragp.js';
-import { GP_ORDER } from '../sim/data.js';
+import { GP_ORDER, GP_THAI } from '../sim/data.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
 import { thaiBuilding, thaiPlot, thaiFarmPlot } from './thaibase.js';
 import { cityPlot } from './plotcity.js';
@@ -564,7 +564,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.shop ? s.vz?.level ?? 0 : -1, s.canopy?.level ?? 0, s.canopy?.garden ? Object.keys(s.collection ?? {}).join() : 0, s.hacienda ?? null, THEME === 'terra' ? [s.gp ?? {}, s.gpCol ?? {}] : 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
+    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.shop ? s.vz?.level ?? 0 : -1, s.canopy?.level ?? 0, s.canopy?.garden ? Object.keys(s.collection ?? {}).join() : 0, s.hacienda ?? null, THEME === 'terra' || THEME === 'thai' ? [s.gp ?? {}, s.gpCol ?? {}] : 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -641,7 +641,7 @@ export function createFarm(mats, root) {
       hacDyn = buildHaciendaDynamic(s.hacienda, mats); built.add(hacDyn.group);
     }
     // Großprojekte in Terra Grande (Welt 10)
-    if (THEME === 'terra') for (const id of GP_ORDER) {
+    if (THEME === 'terra' || THEME === 'thai') for (const id of THEME === 'thai' ? GP_THAI : GP_ORDER) {
       const L = s.gp?.[id] ?? 0; if (!L) continue;
       pickGroup(buildGPStatic(id, L, s), { kind: 'gp', id });
       const D = buildGPDynamic(id, L, mats); built.add(D.group); gpDyn.push(D);

@@ -260,7 +260,7 @@ export function setHacColor(s, key, i) { const h = hacOf(s); if (!HAC_COLORS[key
 // ---------- Großprojekte (Welt 10, Terra Grande) ----------
 export function buildGP(s, id) {
   const P = GP[id]; if (!P) return { ok: false };
-  if ((s.world ?? 0) !== TERRA_WORLD) return { ok: false, why: 'Großprojekte gibt es nur in Terra Grande (Welt 10).' };
+  if ((s.world ?? 0) !== (P.world ?? TERRA_WORLD)) return { ok: false, why: P.world === THAI_WORLD ? 'Den Jade Palace gibt es nur auf Koh Sawan (Welt 9).' : 'Großprojekte gibt es nur in Terra Grande (Welt 10).' };
   const g = (s.gp ??= {}), L = g[id] ?? 0, next = P.levels[L];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
