@@ -450,9 +450,12 @@ function step(now) {
       acc -= HOUR_SEC;
       const notes = simHour(s);
       // Nur kurze, nicht blockierende Hinweise für Ernstes – alles andere landet still im Nachrichten-Bereich
+      // Viele Ernten in einer Stunde (oder hohe Geschwindigkeit): nur ein Ernte-Schild und ein Ton
+      const anims = notes.filter((n) => n.kind === 'anim'), many = anims.length > 2 || (sp >= 4 && anims.length > 1);
+      if (many) { const r = farm.fieldCenter(anims[0].field); floatLabel(r.x, 5, r.z, `+${Math.round(anims.reduce((a, n) => a + n.kg, 0)).toLocaleString('de-DE')} kg · ${anims.length} Felder`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); }
       for (const n of notes) {
         if (n.kind === 'bad' || n.kind === 'warn') ui.toast(n.text, n.kind, undefined, 3000);
-        if (n.kind === 'anim') { farm.harvestFx(n.field, n.strain); const r = farm.fieldCenter(n.field); floatLabel(r.x, 5, r.z, `+${Math.round(n.kg)} kg ${strainOf(n.strain).name}`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); }
+        if (n.kind === 'anim') { farm.harvestFx(n.field, n.strain); if (!many) { const r = farm.fieldCenter(n.field); floatLabel(r.x, 5, r.z, `+${Math.round(n.kg)} kg ${strainOf(n.strain).name}`, 'harvest', 2.6); if (nearFarm()) harvestSound(soundVol()); } }
         if (n.kind === 'ship') { const L = s.shop?.capacity ?? 0; life.ship?.(n.ship, 1, L); if (L >= 12 && Math.random() < 0.3) life.ship?.('shoplkw', L >= 14 ? 3 : 2); if (L >= 13 && (s.shop.region ?? 0) >= 3 && Math.random() < 0.12) life.ship?.('flug'); }
         if (n.kind === 'labdone') { buildSound(); ui.toast(s.log.find((l) => l.text.startsWith('Neue Sorte synthetisiert'))?.text ?? 'Neue Sorte synthetisiert.', 'good', 'leaf', 4000); }
         if (n.kind === 'sale' && n.dh) { floatLabel(SPOTS.lager.x + 6, 6, SPOTS.lager.z, `+${Math.round(n.dh).toLocaleString('de-DE')} DH`, 'money', 0); if (nearFarm()) coinSound(soundVol()); if (s.upgrades.fuhrpark && Math.random() < 0.5) life.ship?.('lkw', Math.min(3, s.upgrades.fuhrpark)); if (s.upgrades.fuhrpark >= 4 && Math.random() < 0.4) life.ship?.('flug'); if (s.res?.parts.includes('helipad') && Math.random() < 0.3) life.ship?.('heli'); }

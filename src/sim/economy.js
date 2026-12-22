@@ -708,7 +708,7 @@ export function tickHour(s) {
   if (e.invest > 0 && s.cash > 0) { const inv = e.invest * h; pay(s, inv, 'ausbau'); s.fund += inv; }
 
   // Wachstum und Ernte
-  const grow = e.effBase / (CYCLE_DAYS * HOURS), rects = fieldRects(s);
+  const grow = e.effBase / (CYCLE_DAYS * HOURS), rects = fieldRects(s), harv = [], fx = []; let spoiled = 0;
   s.fields.forEach((f, i) => {
     const st = strainOf(f.strain);
     f.stage += grow * fieldGrow(s, f, rects[i]) / st.growth * (0.92 + 0.16 * ((i * 37) % 10) / 10);
@@ -719,11 +719,16 @@ export function tickHour(s) {
       const press = (UPGRADES.presse ? UPGRADES.presse.levels[s.upgrades.presse ?? 0].bonus : 0) + ((s.upgrades.presse ?? 0) ? ext(s, 'press') : 0) + hashPress(s);
       if (got > 0) s.invMult = (s.inventory * s.invMult + got * st.price * (1 + press) * (1 + (LAND[rects[i]?.parcel]?.price ?? 0))) / (s.inventory + got);
       s.inventory += got; s.today.harvestKg += got; s.stats.harvests++;
-      if (got < yieldKg - 0.5) out.push(note(s, `Lager voll: ${Math.round(yieldKg - got)} kg Ernte verdorben.`, 'bad'));
-      else out.push(note(s, `Feld ${i + 1} geerntet: ${Math.round(got)} kg ${st.name} ins Lager.`, 'harvest'));
-      out.push({ kind: 'anim', field: i, kg: got, strain: st.id });
+      if (got < yieldKg - 0.5) spoiled += yieldKg - got;
+      else harv.push([i, got, st.name]);
+      fx.push({ kind: 'anim', field: i, kg: got, strain: st.id });
     }
   });
+  // Ernten einer Stunde zu einer Meldung zusammenfassen (bei vielen Feldern und hoher Geschwindigkeit)
+  if (harv.length === 1) out.push(note(s, `Feld ${harv[0][0] + 1} geerntet: ${Math.round(harv[0][1])} kg ${harv[0][2]} ins Lager.`, 'harvest'));
+  else if (harv.length > 1) { const names = [...new Set(harv.map((h) => h[2]))]; out.push(note(s, `${harv.length} Felder geerntet: ${Math.round(harv.reduce((a, h) => a + h[1], 0)).toLocaleString('de-DE')} kg ins Lager (${names.slice(0, 3).join(', ')}${names.length > 3 ? ' …' : ''}).`, 'harvest')); }
+  if (spoiled > 0.5) out.push(note(s, `Lager voll: ${Math.round(spoiled).toLocaleString('de-DE')} kg Ernte verdorben.`, 'bad'));
+  out.push(...fx);
   // Nachtclub: Einnahmen nur nachts (20–4 Uhr, 9 Stunden)
   if (s.club?.owned && (s.hour >= 20 || s.hour <= 4)) gain(s, clubIncome(s) / 9, 'club');
   // Schmuggel-Boote: um 3 Uhr nachts geht die Ware raus
