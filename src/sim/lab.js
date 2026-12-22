@@ -130,12 +130,12 @@ export function labHour(s) {
 // ---------- Mischkessel: Sorten reinwerfen, mischen, überraschen lassen ----------
 export const MAX_CUSTOM = 40, MIX_MAX = 8;
 export const MUTATIONS = {
-  neon:   { name: 'Neonblüte', text: 'Hellgrüne, frische Blüten mit kräftigem Duft.', bud: [0.66, 0.84, 0.4], tint: [0.3, 0.6, 0.24], fx: { price: 1.15 } },
-  gold:   { name: 'Goldblüte', text: 'Bernsteinfarbene Blüten. Händler zahlen deutlich mehr.', bud: [0.86, 0.7, 0.4], tint: [0.44, 0.52, 0.22], fx: { price: 1.4 } },
+  neon:   { name: 'Neonblüte', text: 'Leuchtend grüne Buds, die nachts schimmern.', bud: [0.55, 1, 0.25], tint: [0.15, 0.85, 0.35], fx: { price: 1.15 } },
+  gold:   { name: 'Goldblüte', text: 'Goldene Buds. Händler zahlen deutlich mehr.', bud: [1, 0.8, 0.2], tint: [0.55, 0.5, 0.15], fx: { price: 1.4 } },
   riese:  { name: 'Riesenwuchs', text: 'Wächst riesig und bringt viel mehr Ertrag.', fx: { h: 1.45, w: 1.25, yield: 1.35, growth: 1.08 } },
-  frost:  { name: 'Frostkönig', text: 'Blaugrüne Blätter, die Blüten dicht mit hellem Harz überzogen.', bud: [0.86, 0.9, 0.82], tint: [0.28, 0.5, 0.42], fx: { frost: 1, care: -10 } },
-  geist:  { name: 'Geisterpflanze', text: 'Dunkles Laub, fast geruchlos – fällt kaum auf.', bud: [0.5, 0.52, 0.44], tint: [0.16, 0.26, 0.15], fx: { attn: 0.55 } },
-  feuer:  { name: 'Feuerblüte', text: 'Orangerote Blütenhaare, wächst im Eiltempo.', bud: [0.84, 0.5, 0.3], tint: [0.4, 0.46, 0.2], fx: { growth: 0.78 } },
+  frost:  { name: 'Frostkönig', text: 'Eisblaue Blätter, dick mit Kristallen besetzt.', bud: [0.9, 1, 1], tint: [0.45, 0.68, 0.8], fx: { frost: 1, care: -10 } },
+  geist:  { name: 'Geisterpflanze', text: 'Dunkel und fast geruchlos – fällt kaum auf.', bud: [0.4, 0.42, 0.45], tint: [0.1, 0.13, 0.12], fx: { attn: 0.55 } },
+  feuer:  { name: 'Feuerblüte', text: 'Glutrote Buds, wächst im Eiltempo.', bud: [1, 0.35, 0.12], tint: [0.45, 0.2, 0.1], fx: { growth: 0.78 } },
   // Exoten: eigenes Aussehen auf dem Feld, selten (etwa jede 15. Mischung mit passendem Zeug)
   kristall:  { name: 'Kristallblüte', exotic: true, text: 'Aus den Blüten wachsen durchsichtige, leuchtende Kristalle.', bud: [0.75, 0.92, 1], tint: [0.32, 0.55, 0.6], fx: { price: 1.3, frost: 0.6 } },
   regenbogen:{ name: 'Regenbogen', exotic: true, text: 'Jede Blütenetage in einer anderen Farbe – von Rot bis Violett.', bud: [1, 0.55, 0.3], tint: [0.36, 0.62, 0.3], fx: { price: 1.22, yield: 1.08 } },
@@ -304,7 +304,7 @@ export function mixStrains(s, ids) {
   // Exoten: mit passendem Zeug etwa jede 15. Mischung, sonst sehr selten (nicht bei Koka)
   if (!rec?.mut && P[0].crop !== 'koka') {
     const ex = its.map((x) => x.pref).filter((k) => MUTATIONS[k]?.exotic && !MUTATIONS[k].top);   // Goldregen nur per Rezept
-    if (ex.length && rand(s) < 0.025) mut = ex[Math.floor(rand(s) * ex.length)];   // Exoten nur noch selten und nur mit passendem Zeug
+    if (rand(s) < (ex.length ? 0.068 : 0.006)) mut = ex.length ? ex[Math.floor(rand(s) * ex.length)] : ['kristall', 'regenbogen', 'drache', 'neonpuls'][Math.floor(rand(s) * 4)];
   }
   if (mut) {
     const m = MUTATIONS[mut];
@@ -312,7 +312,7 @@ export function mixStrains(s, ids) {
     if (m.tint) st.tint = m.tint; if (m.bud) st.bud = m.bud;
     if (m.minPrice) st.price = Math.max(st.price, m.minPrice + rand(s) * 0.25);
   }
-  if (P[0].crop !== 'koka' && !MUTATIONS[mut]?.exotic) naturalize(s, st, P, mut);
+  if (P[0].crop !== 'koka') naturalize(s, st, P, mut);
   const score = (st.price * st.yield / st.growth) / (P.reduce((a, p) => a + p.price * p.yield / p.growth, 0) / n);
   const TIERS = ['gewoehnlich', 'selten', 'episch', 'legendaer', 'mythisch'];
   let tier = score > 1.4 ? 3 : score > 1.22 ? 2 : score > 1.08 ? 1 : 0;
@@ -349,7 +349,10 @@ export const BUD_SHAPES = ['dicht', 'lang', 'luftig', 'rund'];
 const nearest = (c, pal) => pal.reduce((a, p) => (Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]) ? p : a), pal[0]);
 function naturalize(s, st, P, mut) {
   const j = (c, a) => c.map((v) => clamp(v + (rand(s) - 0.5) * a, 0, 1));
-  st.tint = j(nearest(st.tint, NAT_LEAF), 0.06); st.bud = j(nearest(st.bud, NAT_BUD), 0.06);
+  // Mutationen und Exoten behalten ihre Effektfarben (Neon, Gold, Frost, Kristall …); nur gewöhnliche Mischungen werden natürlich eingefärbt
+  const M = MUTATIONS[mut];
+  if (!M?.tint) st.tint = j(nearest(st.tint, NAT_LEAF), 0.06);
+  if (!M?.bud) st.bud = j(nearest(st.bud, NAT_BUD), 0.06);
   if (st.late) st.late = j(nearest(st.late, [[0.56, 0.5, 0.22], [0.5, 0.3, 0.4], [0.62, 0.46, 0.2]]), 0.05);
   st.leaf2 = st.tint.map((v, i) => clamp(v * (0.82 + rand(s) * 0.1) + (i === 2 ? 0.02 : 0), 0, 1));
   const pf = P.map((p) => p.form).filter((x) => x != null);

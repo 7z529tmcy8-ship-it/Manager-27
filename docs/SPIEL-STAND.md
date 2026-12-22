@@ -139,7 +139,7 @@ Die Farm ist ein **zusammenhängendes Anwesen** mit Mauern, Toren, einer Hauptst
 - **6 Koka-Sorten** (ab Welt 3, nur Blätter bzw. Koka-Tee): Anden-Grün, Yungas-Rot, Nebelwald, Inka-Gold, Kondorblatt, Sonnentempel. Koka wächst als Busch mit Beeren. Dazu gibt es einen Trockenplatz im Hof.
 - Jede Sorte hat Werte: Wachstum, Ertrag, Preis, Auffälligkeit, Pflegebedarf, Höhe, Farbe (Blätter, Blüten, spätes Färben).
 - **Sortenbuch** (kompakte Liste): Filter Alle · Eigene (x/40) · Favoriten, Umschalter Hanf/Koka, Stern für Favoriten (`s.favs`). „Bearbeiten“: mehrere eigene Sorten löschen (mit Rückgängig, gibt Plätze frei; Sorten auf Feldern bleiben geschützt) und ungenutzte Basissorten ausblenden (`s.hidden`, Besitz bleibt).
-- **Neue Sorten aus dem Mischkessel** haben natürliche Optik (`nat`): Blatt- und Blütenfarben aus einer natürlichen Palette, zweiter Blattton (`leaf2`), Wuchsform (`form` 0 kompakt / 1 mittel / 2 schlank), Blütenform (`budShape` dicht / lang / luftig / rund). Ältere Sorten und entdeckte Exoten behalten ihr Aussehen.
+- **Neue Sorten aus dem Mischkessel** haben natürliche Optik (`nat`): Blatt- und Blütenfarben aus einer natürlichen Palette, zweiter Blattton (`leaf2`), Wuchsform (`form` 0 kompakt / 1 mittel / 2 schlank), Blütenform (`budShape` dicht / lang / luftig / rund). Mutationen und Exoten behalten ihre Effektfarben und Effekte (Neon, Gold, Frost-Glitzer, Kristalle, Partikel). Ältere Sorten und entdeckte Exoten behalten ihr Aussehen.
 
 ### Untergrund-Labor (unter dem Hof)
 Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 3D-Ansicht im Querschnitt.
@@ -148,7 +148,7 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
 - Man wirft mindestens 1 eigene Sorte plus weitere Sorten oder **„Zeug“** (37 Zutaten, z. B. Honig, Minze, Chili, Knicklicht, Mondstaub, Bergkristall, Diamantstaub) hinein und tippt auf „Mischen“. Danach kühlt der Kessel ab.
 - Ergebnis: neue eigene Sorte mit gemischten Werten. Manchmal ein **Fehlschlag**, manchmal eine **Mutation**.
 - **Mutationen**: Neonblüte, Goldblüte, Riesenwuchs, Frostkönig, Geisterpflanze, Feuerblüte.
-- **Exoten** (eigene Optik auf dem Feld; aus normalen Mischungen nur noch sehr selten mit passendem Zeug, sonst per Rezept):
+- **Exoten** (selten, eigene Optik auf dem Feld; neue Exoten wachsen auf dem natürlichen Pflanzenkörper, alle Effekte bleiben):
   - **Kristallblüte**: leuchtende Kristalle
   - **Regenbogen**: jede Etage eine Farbe
   - **Drachenfrucht**: pink mit Stacheln

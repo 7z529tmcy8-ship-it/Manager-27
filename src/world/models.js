@@ -433,25 +433,29 @@ export function plantModel(b, st, stage = 1, locked = false) {
     b.box(0, 1.0 * H, 0, 0.32 * bw, 0.55 * H, 0.32 * bw, bud(1)); b.box(0, 1.5 * H, 0, 0.2 * bw, 0.18 * H, 0.2 * bw, bud(0.96));
     for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) b.box(x * bw, 0.68 * H, z * bw, 0.2 * bw, 0.26 * H, 0.2 * bw, bud(0.92));
     if (k > 0.5 && !locked) for (const [x, y, z] of [[0.17, 1.25, 0.05], [-0.17, 1.12, -0.06], [0.05, 1.4, 0.17], [-0.06, 1.32, -0.17], [0.32, 0.82, 0.08], [0.1, 1.55, 0.02]]) b.box(x * bw, y * H, z * bw, 0.07, 0.07, 0.07, 0xff8a3a);
-    if (st.frost > 0.4 && !locked) for (let q = 0; q < Math.round(st.frost * 10); q++) { const a = q * 2.4; b.box(Math.sin(a) * 0.17 * bw, (1.05 + (q % 4) * 0.12) * H, Math.cos(a) * 0.17 * bw, 0.04, 0.04, 0.04, 0xffffff, 'e'); }
-    // Exoten aus dem Mischkessel
-    if (!locked && k > 0.3) {
-      const m = st.mutation;
-      if (m === 'kristall') { for (let i = 0; i < 9; i++) { const a = i * 2.39, rr = 0.16 + (i % 3) * 0.06, y = 0.85 + (i % 4) * 0.17; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.07 * bw, (0.34 + (i % 3) * 0.1) * H, 0.07 * bw, 0xbfeaff, 'g', { tilt: 0.5 + (i % 2) * 0.3, yaw: a }); } b.box(0, 1.55 * H, 0, 0.09 * bw, 0.42 * H, 0.09 * bw, 0xe0f6ff, 'e'); }
-      if (m === 'regenbogen') [0xff3b3b, 0xff8a2a, 0xffe03a, 0x46d46e, 0x3fc8f0, 0x4a6aff, 0xb469ff].forEach((c, i) => { const y = 0.72 + i * 0.13, w = 0.4 - i * 0.035; b.box(0, y * H, 0, w * bw, 0.13 * H, w * bw, c); b.box(w * 0.75 * bw, (y - 0.05) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); b.box(-w * 0.75 * bw, (y - 0.02) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); });
-      if (m === 'drache') for (let i = 0; i < 16; i++) { const a = i * 2.39, y = 0.85 + (i % 5) * 0.15, rr = 0.17 - (y - 0.85) * 0.12; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.05 * bw, 0.05 * H, 0.2 * bw, i % 2 ? 0x5ad04a : 0x8ae85a, 'm', { tilt: -0.5, yaw: a }); }
-      if (m === 'goldregen') {
-        b.box(0, 0.92 * H, 0, 0.44 * bw, 0.7 * H, 0.44 * bw, 0xf0b020); b.box(0, 1.2 * H, 0, 0.38 * bw, 0.42 * H, 0.38 * bw, 0xffc83a); b.box(0, 1.55 * H, 0, 0.28 * bw, 0.24 * H, 0.28 * bw, 0xffe060); b.box(0, 1.62 * H, 0, 0.18 * bw, 0.18 * H, 0.18 * bw, 0xfff2a8, 'e');
-        for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { b.box(x * bw, 0.62 * H, z * bw, 0.23 * bw, 0.3 * H, 0.23 * bw, 0xe0a018); b.box(x * bw, 0.86 * H, z * bw, 0.15 * bw, 0.08 * H, 0.15 * bw, 0xffe27a, 'e'); b.box(x * bw, 0.94 * H, z * bw, 0.05 * bw, 0.07 * H, 0.05 * bw, 0xffffff, 'e', { yaw: 0.785 }); }
-        b.box(0, 1.8 * H, 0, 0.08 * bw, 0.11 * H, 0.08 * bw, 0xf0faff, 'e', { yaw: 0.785 }); b.box(0, 1.9 * H, 0, 0.04 * bw, 0.05 * H, 0.04 * bw, 0xffffff, 'e');
-        for (let i = 0; i < 7; i++) { const a = i * 0.9; b.box(Math.sin(a) * 0.3 * bw, (0.35 + (i % 4) * 0.12) * H, Math.cos(a) * 0.3 * bw, 0.05, 0.12, 0.05, 0xffd24a, 'e'); }
-      }
-      if (m === 'neonpuls') { b.box(0, 0.95 * H, 0, 0.46 * bw, 0.72 * H, 0.46 * bw, mul(st.bud, 1), 'e'); b.box(0, 1.6 * H, 0, 0.3 * bw, 0.26 * H, 0.3 * bw, mul(st.bud, 1.1), 'e'); }
-      if (NEW_EXO.includes(m)) exoShape(b, m, bw, H, null, m === 'diamantkrone' ? 'g' : 'm', 'e');
-    }
+    plantEffects(b, st, k, bw, H, locked, mul);
   }
 }
 
+/** Effekte der Sorten: Frost-Glitzer und Exoten-Formen (Kristall, Regenbogen, Drache, Goldregen, Neonpuls, Sammler-Exoten) */
+function plantEffects(b, st, k, bw, H, locked, mul) {
+    if (st.frost > 0.4 && !locked) for (let q = 0; q < Math.round(st.frost * 10); q++) { const a = q * 2.4; b.box(Math.sin(a) * 0.17 * bw, (1.05 + (q % 4) * 0.12) * H, Math.cos(a) * 0.17 * bw, 0.04, 0.04, 0.04, 0xffffff, 'e'); }
+  // Exoten aus dem Mischkessel
+  if (!locked && k > 0.3) {
+    const m = st.mutation;
+    if (m === 'kristall') { for (let i = 0; i < 9; i++) { const a = i * 2.39, rr = 0.16 + (i % 3) * 0.06, y = 0.85 + (i % 4) * 0.17; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.07 * bw, (0.34 + (i % 3) * 0.1) * H, 0.07 * bw, 0xbfeaff, 'g', { tilt: 0.5 + (i % 2) * 0.3, yaw: a }); } b.box(0, 1.55 * H, 0, 0.09 * bw, 0.42 * H, 0.09 * bw, 0xe0f6ff, 'e'); }
+    if (m === 'regenbogen') [0xff3b3b, 0xff8a2a, 0xffe03a, 0x46d46e, 0x3fc8f0, 0x4a6aff, 0xb469ff].forEach((c, i) => { const y = 0.72 + i * 0.13, w = 0.4 - i * 0.035; b.box(0, y * H, 0, w * bw, 0.13 * H, w * bw, c); b.box(w * 0.75 * bw, (y - 0.05) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); b.box(-w * 0.75 * bw, (y - 0.02) * H, 0, w * 0.45 * bw, 0.12 * H, w * 0.45 * bw, c); });
+    if (m === 'drache') for (let i = 0; i < 16; i++) { const a = i * 2.39, y = 0.85 + (i % 5) * 0.15, rr = 0.17 - (y - 0.85) * 0.12; b.box(Math.sin(a) * rr * bw, y * H, Math.cos(a) * rr * bw, 0.05 * bw, 0.05 * H, 0.2 * bw, i % 2 ? 0x5ad04a : 0x8ae85a, 'm', { tilt: -0.5, yaw: a }); }
+    if (m === 'goldregen') {
+      b.box(0, 0.92 * H, 0, 0.44 * bw, 0.7 * H, 0.44 * bw, 0xf0b020); b.box(0, 1.2 * H, 0, 0.38 * bw, 0.42 * H, 0.38 * bw, 0xffc83a); b.box(0, 1.55 * H, 0, 0.28 * bw, 0.24 * H, 0.28 * bw, 0xffe060); b.box(0, 1.62 * H, 0, 0.18 * bw, 0.18 * H, 0.18 * bw, 0xfff2a8, 'e');
+      for (const [x, z] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { b.box(x * bw, 0.62 * H, z * bw, 0.23 * bw, 0.3 * H, 0.23 * bw, 0xe0a018); b.box(x * bw, 0.86 * H, z * bw, 0.15 * bw, 0.08 * H, 0.15 * bw, 0xffe27a, 'e'); b.box(x * bw, 0.94 * H, z * bw, 0.05 * bw, 0.07 * H, 0.05 * bw, 0xffffff, 'e', { yaw: 0.785 }); }
+      b.box(0, 1.8 * H, 0, 0.08 * bw, 0.11 * H, 0.08 * bw, 0xf0faff, 'e', { yaw: 0.785 }); b.box(0, 1.9 * H, 0, 0.04 * bw, 0.05 * H, 0.04 * bw, 0xffffff, 'e');
+      for (let i = 0; i < 7; i++) { const a = i * 0.9; b.box(Math.sin(a) * 0.3 * bw, (0.35 + (i % 4) * 0.12) * H, Math.cos(a) * 0.3 * bw, 0.05, 0.12, 0.05, 0xffd24a, 'e'); }
+    }
+    if (m === 'neonpuls') { b.box(0, 0.95 * H, 0, 0.46 * bw, 0.72 * H, 0.46 * bw, mul(st.bud, 1), 'e'); b.box(0, 1.6 * H, 0, 0.3 * bw, 0.26 * H, 0.3 * bw, mul(st.bud, 1.1), 'e'); }
+    if (NEW_EXO.includes(m)) exoShape(b, m, bw, H, null, m === 'diamantkrone' ? 'g' : 'm', 'e');
+  }
+}
 /** Natürliche Pflanze (neue Sorten aus dem Mischkessel): Wuchsform, Fächerblätter in zwei Grüntönen, Blütenform */
 function natPlant(b, st, stage, locked, g, mul) {
   const form = st.form ?? 1, H = g * st.h * (form === 0 ? 0.86 : form === 2 ? 1.16 : 1), W = (0.55 + g * 0.55) * st.w * (form === 0 ? 1.14 : form === 2 ? 0.8 : 1);
@@ -475,6 +479,7 @@ function natPlant(b, st, stage, locked, g, mul) {
   else if (sh === 'rund') { b.box(0, 0.95 * H, 0, 0.3 * bw, 0.36 * H, 0.3 * bw, bud(1)); b.box(0, 1.02 * H, 0, 0.38 * bw, 0.2 * H, 0.24 * bw, bud(0.94)); b.box(0, 1.02 * H, 0, 0.24 * bw, 0.2 * H, 0.38 * bw, bud(0.94)); b.box(0, 1.3 * H, 0, 0.16 * bw, 0.12 * H, 0.16 * bw, bud(0.97)); }
   else { b.box(0, 0.84 * H, 0, 0.28 * bw, 0.6 * H, 0.28 * bw, bud(1)); b.box(0, 1.42 * H, 0, 0.17 * bw, 0.14 * H, 0.17 * bw, bud(0.95)); for (const [x, z] of [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]) b.box(x * bw, 0.62 * H, z * bw, 0.16 * bw, 0.22 * H, 0.16 * bw, bud(0.9)); }
   if (k > 0.5 && !locked) for (const [x, y, z] of [[0.12, 1.18, 0.05], [-0.1, 1.04, -0.08], [0.04, 1.3, 0.12]]) b.box(x * bw, y * H, z * bw, 0.05, 0.05, 0.05, st.pistil ?? 0xd08a4a);
+  plantEffects(b, st, k, bw, H, locked, mul);
 }
 
 // ---------- Bäume der anderen Welten ----------

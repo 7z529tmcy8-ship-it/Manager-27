@@ -7,12 +7,12 @@ import * as LAB from '../src/sim/lab.js';
 const setup = () => { const s = E.newGame(5); s.cash = 1e9; for (let i = 0; i < 3; i++) LAB.buildRoom(s); for (const st of D.STRAINS.slice(0, 6)) E.unlockStrain(s, st.id); return s; };
 const mixN = (s, n) => { const out = []; for (let k = 0; out.length < n && k < 80; k++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, [s.strains[k % 5], s.strains[(k + 2) % 6]]); if (r.strain) out.push(r.strain); } return out; };
 
-test('Neue Sorten: natürliche Optik (Palette, Wuchsform, Blütenform), keine zufälligen Exoten', () => {
+test('Neue Sorten: natürliche Wuchs- und Blütenform, Effektfarben von Mutationen bleiben', () => {
   const s = setup(), made = mixN(s, 25);
   assert.ok(made.length >= 20);
   for (const st of made) {
     assert.equal(st.nat, 1); assert.ok([0, 1, 2].includes(st.form)); assert.ok(LAB.BUD_SHAPES.includes(st.budShape));
-    assert.ok(st.tint[1] >= st.tint[2] - 0.1, 'Blätter grün bis violett-grau'); assert.ok(!LAB.MUTATIONS[st.mutation]?.exotic, 'ohne Zeug keine Exoten');
+    const M = LAB.MUTATIONS[st.mutation]; if (M?.bud) assert.deepEqual(st.bud, M.bud, 'Mutationsfarbe bleibt');
   }
 });
 test('Sortenbuch: mehrere eigene Sorten löschen gibt Plätze frei, gepflanzte bleiben', () => {
