@@ -26,7 +26,8 @@ import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { fieldRects, LAND, PLOTS } from './sim/data.js';
-import { load, save, wipe, stash, loadSlot, setMaxWorld, maxWorld, slotKey, META } from './sim/save.js';
+import { load, save, wipe, stash, loadSlot, setMaxWorld, maxWorld, slotKey, META, setNoSave } from './sim/save.js';
+import { devWorld, devState, startDev, stopDev, checkPw } from './sim/devview.js';
 import { PROPERTIES, strainOf, worldOf, rivalOf, localOf, WORLDS } from './sim/data.js';
 
 const HOUR_SEC = 1.25;               // Echtzeit-Sekunden pro Spielstunde bei 1×
@@ -48,7 +49,8 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.42).normalize();
 // Tag und Nacht: tagsüber exakt das bisherige Licht, abends warm, nachts dunkelblau – Lampen und Neon leuchten dann
-setTheme(load()?.map ?? 'gruen'); setTreeTheme(THEME); setColorMap(themeColorMap(THEME));
+const DEVW = devWorld(); if (DEVW != null) setNoSave(true);
+setTheme(DEVW != null ? WORLDS[DEVW].theme : load()?.map ?? 'gruen'); setTreeTheme(THEME); setColorMap(themeColorMap(THEME));
 if (THEME === 'thai') sun.shadow.radius = 5;
 const WARM = THEME === 'thai';   // Koh Sawan: warmes Tageslicht, weichere Schatten
 const DAY = { sky: new THREE.Color(THEME_SKY[THEME] ?? 0x9fd4ec), hemi: new THREE.Color(WARM ? 0xf4ecd6 : 0xcfeefb), sun: new THREE.Color(WARM ? 0xffe4b8 : 0xfff0d0) };
@@ -105,7 +107,7 @@ let farOn = false, farKey = 2;
 setFarView(camera, false);
 
 // ---------- Spielstand ----------
-let s = load();
+let s = DEVW != null ? devState(DEVW) : load();
 const hadSave = !!s;
 if (!s) s = E.newGame();
 PLACES.driss.name = rivalOf(s).place;
@@ -118,6 +120,7 @@ let dirty = true;
 
 const api = {
   get s() { return s; },
+  dev: { on: DEVW != null, check: checkPw, start: startDev, stop: stopDev },
   get speed() { return pauses.size ? 0 : speed; },
   opts,
   setSpeed(v) { if (pauses.has('intro')) return; speed = v; if (v) lastSpeed = v; ui.updateTop(); },
@@ -509,7 +512,14 @@ ui.updateGoal();
 const startTip = () => ui.toast('Tippe auf Gebäude und Felder, um sie zu verwalten.', 'info', 'plantage', 4500);
 let pendingCreator = false; try { pendingCreator = !!sessionStorage.getItem('rif.creator'); sessionStorage.removeItem('rif.creator'); } catch { /* egal */ }
 let arrive = false; try { arrive = !!sessionStorage.getItem('rif.arrive'); sessionStorage.removeItem('rif.arrive'); } catch { /* egal */ }
-if (arrive) { pauses.delete('intro'); flyFarm(); ui.toast(`Willkommen in ${worldOf(s).town} – ${worldOf(s).name}. Neue Farm, neues Glück!`, 'good'); }
+if (DEVW != null) {   // Entwickler-Ansicht: gleich ins Spiel, angehalten, Hinweisleiste mit Beenden
+  pauses.delete('intro'); speed = 0; flyFarm(); ui.updateTop();
+  const bar = document.createElement('div'); bar.id = 'devbar';
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);z-index:40;background:#1a2230;border:1px solid #e8573a;color:#f2ece0;border-radius:12px;padding:6px 10px;font:600 11px system-ui;display:flex;gap:8px;align-items:center;white-space:nowrap;max-width:calc(100vw - 24px)';
+  bar.innerHTML = `<span>Entwickler · Welt ${DEVW + 1} · ohne Speichern</span><button style="background:#e8573a;color:#fff;border:0;border-radius:8px;padding:4px 10px;font:700 12px system-ui">Beenden</button>`;
+  bar.querySelector('button').onclick = () => stopDev(); document.body.appendChild(bar);
+}
+else if (arrive) { pauses.delete('intro'); flyFarm(); ui.toast(`Willkommen in ${worldOf(s).town} – ${worldOf(s).name}. Neue Farm, neues Glück!`, 'good'); }
 else if (pendingCreator) { pauses.delete('intro'); flyFarm(); ui.showCreator(true, () => { save(s); startTip(); ui.toast(`Willkommen in ${worldOf(s).town}, ${s.player?.name ?? ''}!`, 'good'); }); }
 else ui.showIntro(hadSave,
   (map) => { pauses.delete('intro'); if (hadSave || map !== THEME) api.newGame(map); else { s.map = map; ui.showCreator(true, () => { save(s); startTip(); }); } },

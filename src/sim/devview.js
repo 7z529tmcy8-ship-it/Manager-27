@@ -1,0 +1,47 @@
+// Entwickler-Ansicht: eine Welt vollständig ausgebaut ansehen (nur zum Prüfen der Grafik).
+// Läuft nur in diesem Browser-Tab (sessionStorage), speichert nichts und lässt den echten Spielstand unberührt.
+import * as E from './economy.js';
+import * as D from './data.js';
+import * as SH from './shop.js';
+import * as LAB from './lab.js';
+
+const KEY = 'rif.dev';
+// Kein echter Schutz (der Code ist öffentlich), nur damit Spieler nicht versehentlich hineinkommen.
+const HASH = 0x03dcfb41;
+export const hashPw = (t) => { let h = 0x811c9dc5; for (const c of String(t)) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
+export const checkPw = (t) => hashPw(t.trim()) === HASH;
+export function devWorld() { try { const v = sessionStorage.getItem(KEY); return v == null ? null : Math.max(0, Math.min(D.WORLDS.length - 1, +v)); } catch { return null; } }
+export function startDev(w) { try { sessionStorage.setItem(KEY, String(w)); } catch { /* egal */ } location.reload(); }
+export function stopDev() { try { sessionStorage.removeItem(KEY); } catch { /* egal */ } location.reload(); }
+
+/** Neuer Stand in Welt w, alles gekauft und auf höchster Stufe. Thema muss vorher gesetzt sein (setTheme). */
+export function devState(w) {
+  const s = E.newGame(4242);
+  s.world = w; s.map = D.WORLDS[w].theme; s.company = 'Entwickler-Ansicht'; s.player = { ...(s.player ?? {}), name: 'Test' };
+  s.cash = 1e15; s.reputation = 100; s.quality = 90;
+  const rep = (f, n = 60) => { for (let i = 0; i < n; i++) { let x; try { x = f(); } catch { break; } if (!x?.ok) break; } };
+  const tryf = (f) => { try { f(); } catch { /* fehlt in dieser Welt */ } };
+  for (const k of Object.keys(D.UPGRADES)) rep(() => E.buyUpgrade(s, k));
+  for (const k of D.LAND_ORDER) tryf(() => E.buyLand(s, k));
+  rep(() => E.buyField(s), 200);
+  for (const st of D.STRAINS) tryf(() => E.unlockStrain(s, st.id));
+  const ids = s.strains.slice(-8);
+  s.fields.forEach((f, i) => { f.strain = ids[i % ids.length]; f.stage = 0.7 + ((i * 37) % 25) / 100; rep(() => E.buildGreenhouse(s, i), 8); });
+  const types = ['farm', 'farm', 'lager', 'ranch', 'logistik', 'farm', 'ranch', 'lager', 'farm', 'logistik'];
+  D.PLOT_ORDER.forEach((id, i) => { tryf(() => { if (E.buyPlot(s, id).ok) rep(() => E.buildPlot(s, id, types[i]), 8); }); });
+  rep(() => E.hireWorker(s, true), 40); rep(() => E.hireGuard(s), 12);
+  tryf(() => { if (E.buyResidenz(s).ok) { for (let k = 0; k < 2; k++) for (const p of Object.keys(D.RES_PARTS)) E.buildResPart(s, p); for (const c of Object.keys(D.RES_CARS)) E.buyCar(s, c, 1); } });
+  rep(() => E.buildClub(s), 8); tryf(() => E.buildClubPool(s));
+  rep(() => E.buildMarina(s), 8); rep(() => E.buildFleet(s), 8); rep(() => E.buildPort(s), 12);
+  rep(() => E.buildCanopy(s), 12); tryf(() => E.buildGarden(s));
+  rep(() => E.buildHacienda(s), 12); for (let k = 0; k < 2; k++) for (const p of Object.keys(D.HAC_PARTS)) tryf(() => E.buildHacPart(s, p));
+  for (const id of Object.keys(D.GP)) rep(() => E.buildGP(s, id), 8);
+  rep(() => E.buyBrand(s), 8); tryf(() => E.setBrand(s, 'krone', 0));
+  for (const id of D.HASH_ORDER) tryf(() => E.buyHashLine(s, id));
+  rep(() => LAB.buildRoom(s), 6);
+  tryf(() => SH.openShop(s, {})); rep(() => SH.upgradePacking(s), 12); rep(() => E.buildVZ(s), 12);
+  for (const id of Object.keys(D.EXTRAS)) tryf(() => E.buyExtra(s, id));
+  s.inventory = 400; s.cash = 1e9; s.hour = 11; s.attention = 0; s.log = []; s.lagen = [];
+  s.flags = { ...(s.flags ?? {}), dev: true };
+  return s;
+}

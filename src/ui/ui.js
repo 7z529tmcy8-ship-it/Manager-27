@@ -1048,6 +1048,7 @@ export function createUI(api) {
         <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
         <button class="btn ghost wide" id="m-new">Neues Spiel</button>
+        <button class="btn ghost wide" id="m-dev">${api.dev?.on ? 'Entwickler-Ansicht beenden' : 'Entwickler-Ansicht'}</button>
         <button class="btn wide" id="m-close">Weiterspielen</button>
       </div><p class="small muted" style="margin:10px 0 0">Wird automatisch gespeichert. Alle Personen, Orte und Firmen sind frei erfunden.</p>`);
     $('m-sh').onclick = (e) => { api.opts.shadows = !api.opts.shadows; e.target.classList.toggle('on', api.opts.shadows); api.applyOpts(); };
@@ -1059,6 +1060,18 @@ export function createUI(api) {
     $('m-me').onclick = () => { hideModal(); api.pauseFor('menu', false); showCreator(false); };
     $('m-new').onclick = () => { if (confirm('Neues Spiel starten? Der aktuelle Spielstand geht verloren.')) { hideModal(); api.pauseFor('menu', false); api.newGame(); } };
     $('m-close').onclick = () => { hideModal(); api.pauseFor('menu', false); };
+    $('m-dev').onclick = () => (api.dev?.on ? api.dev.stop() : showDev());
+  }
+  /** Entwickler-Ansicht: Passwort, dann eine Welt voll ausgebaut ansehen (der echte Spielstand bleibt unberührt) */
+  function showDev() {
+    modalHTML(`<div class="title-big" style="font-size:22px">Entwickler-Ansicht</div>
+      <p class="muted" style="margin:6px 0 10px">Lädt eine Welt komplett ausgebaut, nur zum Ansehen. Es wird nichts gespeichert – nach „Beenden“ ist dein Spielstand genau wie vorher.</p>
+      <input id="dv-pw" type="password" placeholder="Passwort" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #3a4a60;background:#0f1622;color:#f2ece0;font-size:16px">
+      <p class="small warnc" id="dv-err" style="min-height:16px;margin:6px 0"></p>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px">${WORLDS.map((W, i) => `<button class="btn ghost" style="min-width:0;white-space:normal;font-size:13px;padding:8px 6px" data-dvw="${i}">${i + 1}. ${esc(W.name)}</button>`).join('')}</div>
+      <button class="btn wide" id="dv-x" style="margin-top:10px">Abbrechen</button>`);
+    document.querySelectorAll('[data-dvw]').forEach((b) => b.addEventListener('click', () => { const pw = $('dv-pw').value; if (!api.dev.check(pw)) { $('dv-err').textContent = 'Falsches Passwort.'; return; } api.dev.start(+b.dataset.dvw); }));
+    $('dv-x').onclick = () => { hideModal(); api.pauseFor('menu', false); };
   }
   function showHelp() {
     modalHTML(`<h3 class="ev-title">Steuerung &amp; Tipps</h3>

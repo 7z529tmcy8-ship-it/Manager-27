@@ -82,3 +82,10 @@ test('Koh Sawan: Jade Palace nur in Welt 9, sechs Stufen', async () => {
   s.world = D.THAI_WORLD; for (let k = 0; k < 6; k++) assert.equal(E.buildGP(s, 'jadepalast').ok, true);
   assert.equal(s.gp.jadepalast, 6); assert.equal(E.buildGP(s, 'jadepalast').ok, false);
 });
+test('Entwickler-Ansicht: Terra Grande komplett ausgebaut, Passwort geprüft', async () => {
+  const V = await import('../src/sim/devview.js');
+  assert.equal(V.checkPw('falsch'), false); assert.equal(V.checkPw('RifDev26'), true);
+  const s = V.devState(D.TERRA_WORLD);
+  assert.equal(s.world, D.TERRA_WORLD); assert.ok(s.fields.length >= 100);
+  for (const id of D.GP_ORDER) assert.equal(s.gp[id], D.GP[id].levels.length, id);
+});

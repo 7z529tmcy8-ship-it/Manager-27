@@ -33,14 +33,18 @@ export function load(storage = globalThis.localStorage, key = KEY) {
   } catch { return null; }
 }
 
+/** Entwickler-Ansicht: nichts speichern */
+let NOSAVE = false;
+export const setNoSave = (v) => { NOSAVE = !!v; };
 export function save(s, storage = globalThis.localStorage) {
+  if (NOSAVE) return true;
   try { storage?.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
 }
 /** Welten: höchste freigeschaltete Welt */
 export function maxWorld(storage = globalThis.localStorage) { try { return JSON.parse(storage?.getItem(META) ?? '{}').max ?? 0; } catch { return 0; } }
-export function setMaxWorld(w, storage = globalThis.localStorage) { try { storage?.setItem(META, JSON.stringify({ max: Math.max(w, maxWorld(storage)) })); } catch { /* egal */ } }
+export function setMaxWorld(w, storage = globalThis.localStorage) { if (NOSAVE) return; try { storage?.setItem(META, JSON.stringify({ max: Math.max(w, maxWorld(storage)) })); } catch { /* egal */ } }
 /** Aktuelle Welt ablegen und eine andere laden (null, wenn es dort noch keinen Stand gibt) */
-export function stash(s, storage = globalThis.localStorage) { try { storage?.setItem(slotKey(s.world ?? 0), JSON.stringify(s)); return true; } catch { return false; } }
+export function stash(s, storage = globalThis.localStorage) { if (NOSAVE) return true; try { storage?.setItem(slotKey(s.world ?? 0), JSON.stringify(s)); return true; } catch { return false; } }
 export const loadSlot = (w, storage = globalThis.localStorage) => load(storage, slotKey(w));
 
-export function wipe(storage = globalThis.localStorage) { try { storage?.removeItem(KEY); } catch { /* egal */ } }
+export function wipe(storage = globalThis.localStorage) { if (NOSAVE) return; try { storage?.removeItem(KEY); } catch { /* egal */ } }
