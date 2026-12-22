@@ -91,6 +91,11 @@ export function parisColor(x, z, h) {
   const et = etoileAt(x, z);
   if (et) { const d = Math.hypot(x - ETOILE.x, z - ETOILE.z); if (et === 'island') return d > ETOILE.island - 0.8 ? C.kerb : C.pave[ck]; if (et === 'walk') return d < ETOILE.r - ETOILE.walk + 0.35 ? C.kerb : C.walk[ck]; return C.asphalt[ck]; }
   if (Math.hypot(x - ETOILE.x, z - ETOILE.z) < 40 && !parisStreet(x, z)) return C.pave[ck];   // Platzecken am Sternplatz
+  if (!parisStreet(x, z)) {
+    const B = PARIS_LANDMARKS.butte.r, T = PARIS_LANDMARKS.tour.r;
+    if (inR(x, z, B)) return (Math.abs(x - 190) < 6.5 && z > -216) || (Math.abs(x - 190) < 20 && z > -258 && z < -212) ? C.pave[ck] : C.grass[ck];   // Butte: Rasen, Treppe, Vorplatz
+    if (inR(x, z, T)) { const cx = (T[0] + T[2]) / 2, cz = (T[1] + T[3]) / 2; return Math.abs(x - cx) < 17 && Math.abs(z - cz) < 17 ? C.pave[ck] : Math.abs(x - cx) < 2.5 || Math.abs(z - cz) < 2.5 || Math.abs(z - T[1] - 4) < 1.5 || Math.abs(z - T[3] + 4) < 1.5 ? C.gravel[ck] : C.grass[ck]; }
+  }
   if (h < 1.2 && h > 0.5) return C.low[ck];
   if (h < 0) return C.low[ck];
   const s = parisStreet(x, z);

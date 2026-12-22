@@ -7,6 +7,7 @@ import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_
 import { ALL_RECTS } from '../sim/data.js';
 import { footprint } from './parisroof.js';
 import { buildEtoile } from './parisetoile.js';
+import { buildBasilica, buildTower } from './parislandmarks.js';
 
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
@@ -229,7 +230,8 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
   }
   // ---------- Stadtkulisse: alle späteren Blocks als ruhige Häuserzeilen (wird Phase für Phase ersetzt) ----------
   n += cityBlocks({ chunkOf, mark, tileTop });
-  buildEtoile({ chunkOf, mark, houses: parisCityHouses(parisObstacles()) }); n++;   // Sternplatz mit Bogen
+  buildEtoile({ chunkOf, mark, houses: parisCityHouses(parisObstacles()) }); n++;
+  buildBasilica({ chunkOf, mark, tileTop }); buildTower({ chunkOf, mark }); n += 2;   // Wahrzeichen   // Sternplatz mit Bogen
   return n;
 }
 
