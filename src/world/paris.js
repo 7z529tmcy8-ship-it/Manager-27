@@ -94,6 +94,9 @@ export function parisColor(x, z, h) {
   if (!parisStreet(x, z)) {
     const B = PARIS_LANDMARKS.butte.r, T = PARIS_LANDMARKS.tour.r;
     if (inR(x, z, B)) return (Math.abs(x - 190) < 6.5 && z > -216) || (Math.abs(x - 190) < 20 && z > -258 && z < -212) ? C.pave[ck] : C.grass[ck];   // Butte: Rasen, Treppe, Vorplatz
+    const J = PARIS_LANDMARKS.jardin.r, Q = PARIS_LANDMARKS.square.r;
+    if (inR(x, z, J)) { const cx = (J[0] + J[2]) / 2, cz = (J[1] + J[3]) / 2; return x - J[0] < 4.5 || J[2] - x < 4.5 || z - J[1] < 4.5 || J[3] - z < 4.5 || Math.abs(x - cx) < 4 || Math.abs(z - cz) < 4 || Math.hypot(x - cx, z - cz) < 11 ? C.gravel[ck] : C.grass[ck]; }
+    if (inR(x, z, Q)) { const mx = 62, mz = 79; return x - Q[0] < 3.5 || Q[2] - x < 3.5 || z - Q[1] < 3.5 || Q[3] - z < 3.5 || Math.abs(z - mz) < 2.5 || Math.abs(x - (Q[0] + Q[2]) / 2) < 2.5 || Math.hypot(x - mx, z - mz) < 13 ? C.gravel[ck] : C.grass[ck]; }
     if (inR(x, z, T)) { const cx = (T[0] + T[2]) / 2, cz = (T[1] + T[3]) / 2; return Math.abs(x - cx) < 17 && Math.abs(z - cz) < 17 ? C.pave[ck] : Math.abs(x - cx) < 2.5 || Math.abs(z - cz) < 2.5 || Math.abs(z - T[1] - 4) < 1.5 || Math.abs(z - T[3] + 4) < 1.5 ? C.gravel[ck] : C.grass[ck]; }
   }
   if (h < 1.2 && h > 0.5) return C.low[ck];

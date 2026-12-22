@@ -17,7 +17,7 @@ export function dome(b, cx, y0, cz, R, H, col, nAz = 16, nLat = 6, m = 'm') {
   }
 }
 /** Runder Tambour (Zylinder aus senkrechten Platten) mit Fensterschlitzen */
-function drum(b, cx, y0, cz, R, H, col, nAz = 16, win = true) {
+export function drum(b, cx, y0, cz, R, H, col, nAz = 16, win = true) {
   for (let i = 0; i < nAz; i++) {
     const f = (i + 0.5) / nAz * Math.PI * 2, nx = Math.cos(f), nz = Math.sin(f), w = (2 * Math.PI * R) / nAz * 1.06, yaw = Math.atan2(-nx, -nz);
     b.boxM(cx + nx * R, y0, cz + nz * R, w, H, 0.4, col, 'm', { yaw });
@@ -26,7 +26,7 @@ function drum(b, cx, y0, cz, R, H, col, nAz = 16, win = true) {
   }
 }
 /** Rundbogen in der x-y-Ebene (alongX) oder z-y-Ebene: Segmente von −half bis half, Scheitel bei spring + rise */
-function arch(b, cx, cz, alongX, half, spring, rise, th, dep, col, m = 'm') {
+export function arch(b, cx, cz, alongX, half, spring, rise, th, dep, col, m = 'm') {
   for (let k = 0; k < 10; k++) {
     const a0 = Math.PI * k / 10, a1 = Math.PI * (k + 1) / 10, ua = -Math.cos(a0) * half, ub = -Math.cos(a1) * half, ya = spring + Math.sin(a0) * rise, yb = spring + Math.sin(a1) * rise, L = Math.hypot(ub - ua, yb - ya);
     if (alongX) b.boxM(cx + (ua + ub) / 2, (ya + yb) / 2, cz, dep, th, L + 0.05, col, m, { tilt: -Math.atan2(yb - ya, ub - ua), yaw: Math.PI / 2 });

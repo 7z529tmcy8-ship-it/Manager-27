@@ -101,3 +101,13 @@ test('Saint-Valéry: Versandzentrum heißt Markthalle, gleiche Werte', () => {
   assert.equal(L.length, D.VZ_LEVELS.length); assert.equal(L[0].name, 'Erster Pavillon'); assert.equal(L[3].cap, D.VZ_LEVELS[3].cap);
   assert.equal(D.vzLevels({ world: 0 })[0].name, D.VZ_LEVELS[0].name);
 });
+
+import { JARDIN, SQUARE } from '../src/world/parisparks.js';
+test('Saint-Valéry: Park und Square liegen in ihren Flächen, Pavillon und Karussell nicht auf Wegen der Immobilien', () => {
+  const inR = (p, r, m = 0) => p[0] > r[0] + m && p[0] < r[2] - m && p[1] > r[1] + m && p[1] < r[3] - m;
+  for (const p of Object.values(JARDIN)) assert.ok(inR(p, PARIS_LANDMARKS.jardin.r, 6));
+  assert.ok(inR(SQUARE.stand, PARIS_LANDMARKS.square.r, 8));
+  const o = PARIS_PROPS.olivenhain, m = PARIS_PROPS.marktstand;
+  assert.ok(Math.hypot(JARDIN.cafe[0] - o.x, JARDIN.cafe[1] - o.z) > 14, 'Café nicht im Olivenhain');
+  assert.ok(Math.hypot(SQUARE.stand[0] - m.x, SQUARE.stand[1] - m.z) > 14, 'Pavillon nicht am Marktstand');
+});
