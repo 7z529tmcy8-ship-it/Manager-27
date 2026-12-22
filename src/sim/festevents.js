@@ -13,7 +13,7 @@ const POOL = [
   ['Yungpalo', 'ug', 62], ['c4rl', 'ug', 54], ['234', 'ug', 42], ['Boondawg', 'ug', 40], ['Levin Liam', 'ug', 50], ['Yun Mufasa', 'ug', 38], ['kt', 'ug', 36], ['Kalim', 'ug', 58],
   ['Emran', 'ug', 30], ['Hoti', 'ug', 28], ['Baneg', 'ug', 26], ['Pepino', 'ug', 24], ['Kwam.E', 'ug', 34],
   // Berlin und Rest der Bubble
-  ['Kasimir1441', 'ug', 60], ['BHZ', 'ug', 56], ['Zackavelli', 'ug', 52], ['figgdasgeld', 'ug', 46],
+  ['Kasimir1441', 'ug', 60], ['BHZ', 'ug', 56], ['Zackavelli', 'ug', 52], ['figgdasgeld', 'ug', 46], ['Flavio', 'ug', 50], ['joje', 'ug', 44], ['Gola Gianni', 'ug', 56],
   // Weltstars
   ['Daft Punk', 'electro', 98], ['Stromae', 'pop', 95], ['Aya Nakamura', 'pop', 90], ['PNL', 'rap', 90], ['Justice', 'electro', 88], ['Peggy Gou', 'house', 86], ['Gesaffelstein', 'electro', 82], ['Kavinsky', 'electro', 78],
 ];
