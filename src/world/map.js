@@ -194,7 +194,7 @@ function segDist(px, pz, ax, az, bx, bz) {
 }
 export function roadAt(x, z) {
   if (THEME === 'terra') { const t = terraRoadAt(x, z); if (t) return t === 'side' ? 'mud' : 'dirt'; }
-  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
+  for (const r of ROADS) if (!r.off) for (let k = 0; k < r.p.length - 1; k++) {
     if (segDist(x, z, r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1]) < 2.4) return r.t;
   }
   return null;
@@ -670,7 +670,7 @@ function setupThai() {
 // ---------- Welt 10 Terra Grande: Farm bleibt an ihrer Stelle, Umland aus dem Masterplan ----------
 /** Bodenfarbe der Farm (null = Landschaft) */
 function farmGround(x, z) {
-  for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) if (segDist(x, z, r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1]) < 2.4) return r.t === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
+  for (const r of ROADS) if (!r.off) for (let k = 0; k < r.p.length - 1; k++) if (segDist(x, z, r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1]) < 2.4) return r.t === 'dirt' ? C.dirt[(Math.floor(x / 2) + Math.floor(z / 2)) & 1] : C.mud;
   for (const r of FIELD_RECTS) if (inRect(x, z, r)) return C.redSoil;
   if (inFarm(x, z)) return (fbm(x / 9, z / 9) > 0.1 ? C.redGrass : 0x9a8a5a);
   return null;
@@ -681,6 +681,9 @@ function setupTerra() {
   // Dorf, Hafenort und Nachbargüter gibt es hier nicht: deren Flächen fallen weg
   for (const r of [[18, -56, 78, 4], [62, 50, 140, 98], [-146, -148, -96, -96], [92, -126, 128, -92]]) { const i = FLATS.findIndex((q) => q[0] === r[0] && q[1] === r[1] && q[2] === r[2] && q[3] === r[3]); if (i >= 0) FLATS.splice(i, 1); }
   ROADS[4].p = [[34, -36], [30, -80], [26, -130]];   // Feldweg endet vor der Farm-Nordmauer
+  // Feldwege ohne Ziel (altes Dorf, Nachbargüter, Hafenort) entfallen; der Lehmweg beginnt an der Farmzufahrt Süd
+  ROADS[6].p = [[-8, 100.5], [8, 100], [36, 96], [62, 88], [84, 76], [100, 70]];
+  for (const i of [3, 4, 5]) ROADS[i].off = true;
   GREEN_FIELDS.length = 0; OLIVE_GROVES.length = 0; PLAZAS.length = 0;
   delete PADS.bucht;
   const o = TERRA_OFF, at = (k, x, z, name) => Object.assign(PLACES[k], { x: x + o.x, z: z + o.z, name });

@@ -24,7 +24,7 @@ test('Terra Grande: Meer im Süden, Bergsee oben im Gebirge, Flüsse fließen be
   assert.equal(M.waterAt(...G(320, 395)), 'meer');
   assert.equal(M.waterAt(...G(60, -455)), 'flach');
   assert.ok(terraWaterY(...G(60, -455)) > 10, 'Bergsee liegt hoch');
-  assert.equal(M.waterAt(...G(195, -60)), 'fluss');
+  assert.ok([...Array(25)].some((_, i) => M.waterAt(...G(180 + i * 2, -60)) === 'fluss'), 'Bergfluss (mäandert um x 195)');
   assert.ok(terraWaterY(...G(150, -375)) > terraWaterY(...G(195, 200)), 'Bergfluss fällt zur Küste');
   assert.ok(M.heightAt(...G(150, -520)) > 15, 'Gebirge im Norden');
 });

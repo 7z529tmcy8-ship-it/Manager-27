@@ -1,6 +1,7 @@
 // Welt 10 Terra Grande: Verkehrswege aus dem Masterplan – Gleise, Bahnhöfe, Brücken über Flüsse und Gleise,
 // Bahnübergänge mit Schranken, Leitplanken der Autobahn – und die Vegetation je Landschaft.
 import * as M from './models.js';
+import { VOX } from './voxel.js';
 import { terraLines, terraWater, terraWaterY, terraDeckY, terraRailAt, terraRoadAt, terraRegion, terraSite, terraIslandD, shoreDistP, TERRA_OFF, RAIL_W } from './terra.js';
 import { inFarm, inParcel, inPad, nearPlotRoad, roadAt, rnd, fbm } from './map.js';
 import { FARM10, GP_ZONES } from './terraplan.js';
@@ -144,36 +145,42 @@ export function terraVegetation({ chunkOf, smallOf, free, tileTop, houses }) {
     }
     if (sd < 22 && sd > 3) { if (r < 0.16) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 12), Math.floor(r * 999)); trees++; } continue; }
     const reg = terraRegion(jx, jz), n = fbm(jx / 40 + 3, jz / 40, 2);
+    // Waldgruppen: Dichte aus großem Rauschen (Haine, Lichtungen), Art-Mischung aus zweitem Rauschen, Größe je Baum
+    const grp = fbm(jx / 58 - 11, jz / 58 + 6, 2), mix = fbm(jx / 33 + 21, jz / 33 - 4, 2), dens = 0.45 + 1.1 * Math.max(0, Math.min(1, (grp + 0.2) / 0.45));
+    const sc = VOX * (0.82 + rnd(jx * 0.9, jz * 1.7) * 0.5), put = (fn, small = false) => { const t = small ? smallOf(jx, jz) : b; t.at(jx, y, jz, rot, sc); fn(t); trees += small ? 0 : 1; };
+    const rockGrp = (k) => { for (let q = 0; q < k; q++) { const ox = (rnd(jx, q) - 0.5) * 6, oz = (rnd(q, jz) - 0.5) * 6; b.at(jx + ox, tileTop(jx + ox, jz + oz) - 0.2, jz + oz, rnd(q, jx) * 6.28, VOX * (0.8 + rnd(jz, q) * 1.4)); M.rock(b, r * 99 + q); } };
     switch (reg) {
       case 'russland':
-        if (y > 22) { if (r < 0.03) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } break; }
-        if (r < 0.26 + n * 0.3) { b.at(jx, y, jz, rot); if (r > 0.07) M.spruce(b, 22 + Math.floor(rnd(jz, jx) * 12), r * 99, y > 10); else M.birch(b, 22, r * 99); trees++; }
+        if (y > 22) { if (r < 0.03) rockGrp(1 + Math.floor(r * 60)); break; }
+        if (r < (0.2 + n * 0.25) * dens) put((t) => (y < 11 && mix > 0.15 && r > 0.02 ? M.birch(t, 20 + Math.floor(r * 30), r * 99) : M.spruce(t, 18 + Math.floor(rnd(jz, jx) * 18), r * 99, y > 10)));
+        else if (r > 0.985) rockGrp(2);
         break;
       case 'wueste':
-        if (r < 0.025) { b.at(jx, y, jz, rot); M.cactus(b, Math.floor(r * 9999)); }
-        else if (r < 0.05) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
-        else if (r < 0.075) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); }
+        if (r < 0.02 * dens) put((t) => M.cactus(t, Math.floor(r * 9999)));
+        else if (r < 0.04) { if (grp > 0.2) rockGrp(2 + Math.floor(r * 50)); else { b.at(jx, y, jz, rot, sc); M.rock(b, r * 99); } }
+        else if (r < 0.04 + 0.05 * dens) put((t) => M.shrub(t, r * 77), true);
         break;
       case 'safari':
-        if (r < 0.045) { b.at(jx, y, jz, rot); M.rainTree(b, 20 + Math.floor(rnd(jz, jx) * 8), r * 99); trees++; }
-        else if (r < 0.1) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); }
-        else if (r > 0.99) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
+        if (r < 0.04 * dens) put((t) => M.rainTree(t, 16 + Math.floor(rnd(jz, jx) * 14), r * 99));
+        else if (r < 0.04 * dens + 0.05) put((t) => M.shrub(t, r * 77), true);
+        else if (r > 0.99) rockGrp(1 + Math.floor((r - 0.99) * 300));
         break;
       case 'amazonas':
-        if (r < 0.42 + n * 0.2) { b.at(jx, y, jz, rot); if (r < 0.012) M.kapok(b, 54, r * 99); else M.jungleTree(b, 28 + Math.floor(rnd(jz, jx) * 12), r * 99); trees++; }
-        else if (r < 0.55) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); if (r < 0.5) M.fern(s, r * 9); else M.banana(s, r * 9); }
+        if (grp < -0.36 && r > 0.05) { if (r < 0.2) put((t) => (r < 0.12 ? M.fern(t, r * 9) : M.broadLeaf(t, r * 9)), true); break; }   // Lichtung
+        if (r < (0.4 + n * 0.2) * Math.max(0.8, Math.min(1.2, dens))) put((t) => { if (r < 0.012) M.kapok(t, 50 + Math.floor(r * 400), r * 99); else if (mix > 0.18 && r < 0.12) M.tallTree(t, 38 + Math.floor(rnd(jz, jx) * 14), r * 99); else if (mix < -0.2 && r < 0.2) M.rainTree(t, 22 + Math.floor(r * 40), r * 99); else M.jungleTree(t, 26 + Math.floor(rnd(jz, jx) * 18), r * 99); });
+        else if (r < 0.56) put((t) => (r < 0.46 ? M.fern(t, r * 9) : r < 0.51 ? M.broadLeaf(t, r * 9) : M.banana(t, r * 9)), true);
         break;
       case 'florida':
-        if (r < 0.3) { b.at(jx, y, jz, rot); if (y < 2) M.mangrove(b, r * 99); else M.cypress(b, 26, r * 99); trees++; }
+        if (r < 0.3 * Math.min(1.2, dens)) put((t) => (y < 2 ? M.mangrove(t, r * 99) : M.cypress(t, 22 + Math.floor(r * 30), r * 99)));
         break;
       case 'mexiko':
-        if (site === null && r < 0.03) { b.at(jx, y, jz, rot); M.palm(b, 22, Math.floor(r * 500)); trees++; }
-        else if (r < 0.06) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.bush(s, r * 77); }
+        if (site === null && r < 0.03) put((t) => M.palm(t, 20 + Math.floor(r * 200), Math.floor(r * 500)));
+        else if (r < 0.06) put((t) => M.bush(t, r * 77), true);
         break;
-      default:   // Marokko-Hügel: Olivenbäume, Zypressen, Büsche
-        if (r < 0.05 + Math.max(0, n) * 0.15) { b.at(jx, y, jz, rot); M.oliveTree(b, r, 1 + rnd(jz, 3) * 0.2); trees++; }
-        else if (r < 0.075) { b.at(jx, y, jz, rot); M.cypress(b, 28, r * 99); trees++; }
-        else if (r < 0.14) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.bush(s, r * 77); }
+      default:   // Mittelmeer-Hügel: Olivenhaine, Zypressengruppen, Schirmkronen, Macchia
+        if (r < (0.04 + Math.max(0, n) * 0.12) * dens) put((t) => (mix > 0.22 ? M.cypress(t, 24 + Math.floor(r * 120), r * 99) : mix < -0.25 && r < 0.05 ? M.rainTree(t, 16 + Math.floor(r * 100), r * 99) : M.oliveTree(t, r, 1 + rnd(jz, 3) * 0.2)));
+        else if (r < 0.12 + 0.04 * dens) put((t) => M.bush(t, r * 77), true);
+        else if (r > 0.993) rockGrp(1 + Math.floor((r - 0.993) * 400));
     }
   }
   void houses; void inFarm; void inParcel; void inPad; void nearPlotRoad;

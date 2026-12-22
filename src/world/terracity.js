@@ -5,6 +5,7 @@
 // Maßstab: 1 Geschoss = 3,2 m, Gehweg 1,5 m, Auto 4,4 m, Figur 1,8 m. Modelle aus models.js in Voxel-Einheiten.
 import * as M from './models.js';
 import { buildQuarter, STYLES } from './terraquarter.js';
+import { buildTerraStadium } from './terrastadion.js';
 import { DISTRICTS, SITES, ROADS_T, PLAZAS_T } from './terraplan.js';
 import { TERRA_OFF, terraRoadAt, terraWater, terraRailAt, shoreDistP, T_ROADW } from './terra.js';
 
@@ -170,31 +171,8 @@ export function buildTerraCity({ chunkOf, smallOf, mark, tileTop }) {
     put(cx, cz, 0, (b) => { b.box(0, 0, 0, c - a, 0.12, d - b0, 0xd8c8a4); for (let x = -9; x <= 9; x += 6) for (const z of [-6, 6]) b.box(x, 0, z, 0.5, 4.5, 0.5, 0x7a5a3a); b.box(0, 4.5, 0, 22, 0.3, 15, 0xb5532d); b.box(0, 4.8, 0, 18, 0.6, 10, 0xa84a28); });
     for (let i = 0; i < 8; i++) put(cx - 8 + (i % 4) * 5.3, cz - 3.5 + Math.floor(i / 4) * 7, i % 2 ? 0 : Math.PI, (b) => stand(b, hash(i, 7)), true);
     mark(cx + O.x, cz + O.z, 14); n += 9; }
-  // ---------- Stadion: Fußballkomplex mit offenen Tribünen, Vorplatz und Parkplatz ----------
-  { const cx = 126, cz = 220, PW = 70, PD = 46, y0 = tileTop(cx + O.x, cz + O.z), B = chunkOf(cx + O.x, cz + O.z);
-    B.at(cx + O.x, y0, cz + O.z, 0, 1);
-    B.box(0, 0, 0, 104, 0.2, 80, 0xb8b4aa);                                        // Umlauf
-    for (let k = 0; k < 10; k++) B.box(-PW / 2 + PW / 20 + k * PW / 10, 0.2, 0, PW / 10, 0.06, PD, k % 2 ? 0x4f9a3a : 0x5aa844);   // Rasen in Streifen
-    for (const [x, z, w, d] of [[0, PD / 2 - 0.2, PW, 0.25], [0, -PD / 2 + 0.2, PW, 0.25], [PW / 2 - 0.2, 0, 0.25, PD], [-PW / 2 + 0.2, 0, 0.25, PD], [0, 0, 0.25, PD]]) B.box(x, 0.27, z, w, 0.02, d, 0xf2f2ee);
-    for (const s of [-1, 1]) { B.box(s * (PW / 2 - 0.6), 0.27, 0, 0.3, 2.4, 7, 0xf2f2ee); B.box(s * (PW / 2 - 8), 0.27, 0, 0.25, 0.02, 20, 0xf2f2ee); }
-    const tiers = 6, seat = [0xc0392b, 0xf2f2ee, 0x2f5fa8];
-    for (let k = 0; k < tiers; k++) {                                           // vier offene Tribünen
-      const gap = 4 + k * 2.2, h = 0.4 + k * 1.3, col = seat[k % 3];
-      B.box(0, 0, PD / 2 + gap, PW + 8 + k * 3, h + 0.7, 2.2, 0xb8b4aa); B.box(0, h + 0.7, PD / 2 + gap - 0.3, PW + 6 + k * 3, 0.3, 1.2, col);
-      B.box(0, 0, -PD / 2 - gap, PW + 8 + k * 3, h + 0.7, 2.2, 0xb8b4aa); B.box(0, h + 0.7, -PD / 2 - gap + 0.3, PW + 6 + k * 3, 0.3, 1.2, col);
-      B.box(PW / 2 + gap, 0, 0, 2.2, h + 0.7, PD + 4 + k * 3, 0xb8b4aa); B.box(PW / 2 + gap - 0.3, h + 0.7, 0, 1.2, 0.3, PD + 2 + k * 3, col);
-      B.box(-PW / 2 - gap, 0, 0, 2.2, h + 0.7, PD + 4 + k * 3, 0xb8b4aa); B.box(-PW / 2 - gap + 0.3, h + 0.7, 0, 1.2, 0.3, PD + 2 + k * 3, col);
-    }
-    B.box(0, 9.6, -PD / 2 - 14, PW + 10, 0.4, 14, 0xe8e8e8);                   // Teildach über der Haupttribüne
-    for (let x = -PW / 2; x <= PW / 2; x += 14) B.box(x, 0, -PD / 2 - 20.5, 0.6, 9.6, 0.6, 0x8a8e92);
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { B.box(sx * (PW / 2 + 18), 0, sz * (PD / 2 + 18), 1, 26, 1, 0x8a8e92); B.box(sx * (PW / 2 + 18), 26, sz * (PD / 2 + 18), 5, 2.4, 1, 0xfff0b0, 'e'); }
-    // Vorplatz im Norden mit Kassenhäuschen, Parkplatz im Süden
-    B.box(0, 0, -PD / 2 - 31, 90, 0.15, 14, 0xd8c8a4); for (const x of [-30, -10, 10, 30]) { B.box(x, 0.15, -PD / 2 - 34, 3, 2.6, 2.2, 0xc0392b); B.box(x, 2.75, -PD / 2 - 34, 3.6, 0.25, 2.8, 0xf2f2ee); }
-    B.box(0, 0, PD / 2 + 30, 100, 0.12, 18, 0x4a4b4d); for (let x = -46; x <= 46; x += 3.2) for (const z of [PD / 2 + 25, PD / 2 + 35]) B.box(x, 0.13, z, 0.12, 0.02, 5, 0xf2f2ee);
-    B.at(0, 0, 0, 0);
-    for (let i = 0; i < 34; i++) if (hash(i, 21) < 0.75) { const x = cx - 46 + 1.6 + (i % 29) * 3.2, z = cz + PD / 2 + (i < 29 ? 25 : 35); putV(x, z, i % 2 ? 0 : Math.PI, (b) => M.pickup(b, pick([0xc0392b, 0xe8e4da, 0x2f5fa8, 0x1a1a1a, 0xe3bd63, 0x3a8a5a], hash(i)))); }
-    mark(cx + O.x, cz + O.z, 55); n += 1;
-  }
+  // ---------- Stadion und Sportviertel (eigene Datei) ----------
+  n += buildTerraStadium({ chunkOf, smallOf, mark, tileTop });
   // ---------- Strandpromenade: Promenadenweg, Palmen, Kioske und Restaurants, Sonnenschirme ----------
   for (let px = sx0 + 6; px < sx1 - 4; px += 6) {
     let pz = 0; for (let z = 302; z > 270; z -= 1) if (terraRoadAt(px + O.x, z + O.z) === 'main') { pz = z; break; } if (!pz) continue;

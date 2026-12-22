@@ -220,6 +220,8 @@ export function createLife(mats, scene, world) {
     vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0xe86a9a) : M.pickup(b, 0xb8392b)), [...ROADS[3].p].reverse(), 9),
     vehicle((b) => M.truck(b, 0x3a7a8a, 0xe8e4da), [[100, 70], ...ROADS[1].p.slice().reverse(), ...ROADS[8].p.slice(0, 6).reverse()], 6),
   ];
+  // Fahrzeuge auf weggefallenen Feldwegen (Terra Grande) gibt es nicht
+  for (const [i, k] of [[4, 3], [3, 4]]) if (ROADS[k].off) { root.remove(vehicles[i].g); vehicles.splice(i, 1); }
   vehicles.forEach((v, i) => { v.seg = i % (v.route.length - 1); });
   // Polizei
   const police = vehicle((b) => M.policeCar(b), [...ROADS[1].p.slice().reverse(), ...ROADS[8].p.slice(2, 6).reverse(), ...ROADS[0].p.slice().reverse().slice(1)], 9);

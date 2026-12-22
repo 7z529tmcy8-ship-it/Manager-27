@@ -33,7 +33,7 @@ export function buildDamm(K, L) {
   const top = crestY(L);
   wall(K, L);
   // Zufahrt von der Staudammstraße auf die Krone
-  track(K, [[62, -388], [50, -390], [30, -392], [20, -396]], 6, 0x8a8a84);
+  track(K, [[56, -387], [30, -387], [22, -390], [20, -396]], 4.5, 0x8a8a84);   // am Kraftwerk vorbei, nicht über das Tosbecken
   // Wärterhaus (Stufe 1, später Kronenhaus)
   { const x = L >= 2 ? X1 + 8 : 88, z = axisZ(Math.min(X1, x)) + 2, y = Math.max(K.ground(x, z), L >= 2 ? top : 0);
     K.local(x, y, z, 0, (b) => { b.box(0, 0, 0, 6, 3.2, 5, 0xd8d0c0); b.box(0, 3.2, 0, 6.6, 0.3, 5.6, 0x8a8478); for (let k = 0; k < 3; k++) b.box(0, 3.5 + k * 0.45, 0, 6 - k * 1.8, 0.45, 5.2 - k * 1.4, ROOF); b.box(0, 0.3, 2.52, 1.0, 2.2, 0.05, 0x4a3a2a); b.box(2, 1.1, 2.52, 1.2, 1.1, 0.05, 0x2a3440, 'g'); });

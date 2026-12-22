@@ -127,7 +127,7 @@ export const SITES = {
   solar: { name: 'Solarfelder', r: [-540, -330, -425, -200], gate: [-425, -265] },
   safari: { name: 'Safari-Reservat mit Lodges', r: [-550, -190, -435, 55], gate: [-435, 20] },
   freizeitpark: { name: 'Freizeitpark (Riesenrad, Achterbahn)', r: [-385, 72, -268, 190], gate: [-330, 72] },
-  staudamm: { name: 'Staudamm, Kraftwerk & Bergsee', r: [-45, -515, 165, -388], gate: [62, -388] },
+  staudamm: { name: 'Staudamm, Kraftwerk & Bergsee', r: [-45, -515, 165, -388], gate: [56, -388] },
   winterresort: { name: 'Winterresort (Pisten, Seilbahn)', r: [280, -555, 470, -470] },
   winterdorf: { name: 'Winterdorf (Blockhäuser, Talstation)', r: [230, -462, 330, -405], gate: [260, -405] },
   baumhaus: { name: 'Baumhausimperium am Amazonas', r: [306, -212, 380, -112], gate: [306, -160], dock: [380, -165] },
@@ -178,7 +178,7 @@ export const ROADS_T = [
   { t: 'main', name: 'Safari-Zufahrt', p: [[-342, 20], [-435, 20]] },
   { t: 'main', name: 'Solarzufahrt', p: [[-368, -265], [-425, -265]] },
   { t: 'main', name: 'Freizeitpark-Zufahrt', p: [[-330, 48], [-330, 72]] },
-  { t: 'main', name: 'Staudammstraße', p: [[205, -290], [175, -300], [150, -368], [62, -388]] },
+  { t: 'main', name: 'Staudammstraße', p: [[205, -290], [175, -300], [152, -364], [138, -368], [56, -372], [56, -386]] },   // quert die Bahn rechtwinklig, endet vor dem Tosbecken
   { t: 'main', name: 'Regenwaldstraße', p: [[226, -140], [290, -150], [306, -160]] },
   { t: 'main', name: 'Industriestraße', p: [[205, 106], [305, 106], [305, 236], [205, 236], [205, 106]] },
   { t: 'main', name: 'Hafenkai', p: [[205, 236], [205, 300]] },
@@ -267,6 +267,7 @@ export const GP_SITES = {
 /** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
 export const GP_FLATS = [
   { k: 'palast', r: [-14, 420, 66, 504], y: 4 },
+  { k: 'stadion', r: [68, 166, 186, 286], y: 3.5, e: 5 },   // Stadion & Sportviertel: ebene Fläche, kurzer Übergang (Fluss im Osten)
   { k: 'wasserloch1', r: [-510, -4, -480, 12], y: 2 }, { k: 'wasserloch2', r: [-510, -131, -470, -109], y: 2 },
 ];
 /** In diesen Flächen wächst kein Zufallswald (die Anlagen pflanzen ihre eigenen Gärten) */

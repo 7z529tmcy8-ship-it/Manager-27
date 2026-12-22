@@ -12,6 +12,7 @@ import { terraWaterY, terraDepth, terraRegion, terraSite, terraDeckY, terraIslan
 import { buildTerraInfra, terraVegetation } from './terrainfra.js';
 import { buildTerraCity, TERRA_PROPS } from './terracity.js';
 import { buildThaiHarbor } from './thaiharbor.js';
+import { buildTerraBackdrop } from './terrabackdrop.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const rectD2 = (x, z, [x0, z0, x1, z1]) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -81,9 +82,11 @@ export function buildWorld(mats, scene) {
     deep.rotation.x = -Math.PI / 2; deep.position.set(CX, SEA - 0.14, TERRA ? CZ + 2000 + 300 : 1800 + HALF - 200); deep.receiveShadow = true; root.add(deep); }
   // Hinterland jenseits des Kartenrands (flach, im Dunst)
   const FZ = TERRA ? 300 : 110;   // Hinterland reicht bis kurz vor die Küste
-  for (const [x, z, w, d] of [[0, -HALF - 1000, 4000, 2000], [-HALF - 1000, (-HALF + FZ) / 2, 2000, HALF + FZ], [HALF + 1000, (-HALF + FZ) / 2, 2000, HALF + FZ]]) {
+  const FAR_OFF = TERRA ? 690 : 0;   // Terra: Hintergrundlandschaft (Berge, Wüste, Regenwald) füllt den Ring davor
+  if (TERRA) buildTerraBackdrop(root, { half: HALF, cx: CX, cz: CZ, coastZ: FZ, width: 700, edgeH: (px, pz) => { const x = px + CX, z = pz + CZ, h = heightAt(x, z), c = new THREE.Color(groundColor(x, z, h)); return { h, col: [c.r, c.g, c.b].map((v) => Math.pow(v, 1 / 2.2)) }; } });
+  for (const [x, z, w, d] of [[0, -HALF - 1000 - FAR_OFF, 4000, 2000], [-HALF - 1000 - FAR_OFF, (-HALF + FZ) / 2, 2000, HALF + FZ], [HALF + 1000 + FAR_OFF, (-HALF + FZ) / 2, 2000, HALF + FZ]]) {
     const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: THEME_FAR[THEME] ?? 0x7da84a, roughness: 1 }));
-    far.rotation.x = -Math.PI / 2; far.position.set(x + CX, TERRA && z < -HALF ? 6 : 1.4, z + CZ); root.add(far);
+    far.rotation.x = -Math.PI / 2; far.position.set(x + CX, TERRA ? -1 : 1.4, z + CZ); root.add(far);
   }
 
   // ---------- Statische Objekte, nach Stücken gesammelt ----------

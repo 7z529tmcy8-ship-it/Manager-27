@@ -22,15 +22,62 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- Geometrie ----------
 function pip(poly, x, z) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; }
 function segD(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, u = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0; return [Math.hypot(x - ax - dx * u, z - az - dz * u), u]; }
+// ---------- Flüsse natürlich: sanfte Mäander und wechselnde Breite, an Brücken und Querungen gerade ----------
+const MEANDER = {   // Amplitude (m), Wellenlänge (m), Bereich (Plan-z), in dem gemäandert werden darf
+  bergfluss: { a: 11, l: 130, ok: (z) => z > -285 && z < 25 },
+  amazonas: { a: 9, l: 170, ok: (z) => z < -240 || (z > -90 && z < 70) },
+};
+function crossS(p, others) {   // Lauflängen, an denen andere Linien den Fluss kreuzen
+  const out = []; let acc = 0;
+  for (let i = 0; i < p.length - 1; i++) {
+    const [ax, az] = p[i], [bx, bz] = p[i + 1], L = Math.hypot(bx - ax, bz - az);
+    for (const q of others) for (let k = 0; k < q.length - 1; k++) {
+      const [cx, cz] = q[k], [dx, dz] = q[k + 1], rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz, den = rx * sz - rz * sx; if (Math.abs(den) < 1e-9) continue;
+      const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den; if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push(acc + t * L);
+    }
+    acc += L;
+  }
+  return out;
+}
+function naturalRiver(r, others) {
+  r = { ...r, total0: r.p.slice(1).reduce((t, q, i) => t + Math.hypot(q[0] - r.p[i][0], q[1] - r.p[i][1]), 0) };
+  const y0 = { bergfluss: 9, amazonas: 3.5, delta1: 0.15, delta2: 0.15 }[r.id] ?? 0.15, M = MEANDER[r.id];
+  const cs = crossS(r.p, others), pts = [], wf = [];
+  let acc = 0;
+  for (let i = 0; i < r.p.length - 1; i++) {
+    const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], L = Math.hypot(bx - ax, bz - az), nx = (bz - az) / L, nz = -(bx - ax) / L, n = Math.max(1, Math.round(L / 12));
+    for (let k = 0; k < n; k++) {
+      const u = k / n, sAt = acc + u * L, x = ax + (bx - ax) * u, z = az + (bz - az) * u;
+      const ends = smooth(0, 60, sAt) * smooth(0, 60, r.total0 - sAt);
+      const env = ends * cs.reduce((m, c) => Math.min(m, smooth(28, 80, Math.abs(sAt - c))), 1) * (M && M.ok(z) ? 1 : 0);
+      // je freiem Abschnitt zwischen zwei Querungen ganze Bögen, Richtung wechselt von Abschnitt zu Abschnitt
+      const ks = [0, ...cs.slice().sort((p, q) => p - q), r.total0], j = Math.max(0, ks.findIndex((c) => c > sAt) - 1), c0 = ks[j], span = (ks[j + 1] ?? r.total0) - c0;
+      const nb = Math.max(1, Math.round(span / M?.l || 1)), ph = (sAt - c0) / span;
+      const off = M ? M.a * env * (j % 2 ? -1 : 1) * (Math.sin(Math.PI * nb * ph) + 0.18 * Math.sin(Math.PI * nb * 3 * ph)) : 0;
+      pts.push([x + nx * off, z + nz * off]);
+      wf.push(1 + (0.22 * Math.sin(sAt / 41 + 1.3) + 0.1 * Math.sin(sAt / 17)) * smooth(28, 80, cs.reduce((m, c) => Math.min(m, Math.abs(sAt - c)), 1e9)) * ends);
+    }
+    acc += L;
+  }
+  pts.push(r.p[r.p.length - 1]); wf.push(1);
+  return prep(pts, { id: r.id, w: r.w, y0, wf });
+}
+/** Halbe Flussbreite an der Stelle aus lineInfo */
+const halfW = (R, I) => (R.w / 2) * (R.wf ? R.wf[I.i] + (R.wf[Math.min(I.i + 1, R.wf.length - 1)] - R.wf[I.i]) * I.u : 1);
+
 /** Abstand zu einem Linienzug + Lage darauf (0..1 der Gesamtlänge) und nächster Punkt */
 function lineInfo(L, x, z) {
-  let best = 1e9, at = 0, acc = 0, px = 0, pz = 0;
+  let best = 1e9, at = 0, acc = 0, px = 0, pz = 0, bi = 0, bu = 0;
   for (let i = 0; i < L.p.length - 1; i++) {
-    const [ax, az] = L.p[i], [bx, bz] = L.p[i + 1], len = L.len[i], [d, u] = segD(x, z, ax, az, bx, bz);
-    if (d < best) { best = d; at = (acc + u * len) / L.total; px = ax + (bx - ax) * u; pz = az + (bz - az) * u; }
+    const [ax, az] = L.p[i], [bx, bz] = L.p[i + 1], len = L.len[i];
+    // schnelle Untergrenze über das Rechteck des Abschnitts (dichte Flussläufe bleiben so billig)
+    const ox = Math.max(Math.min(ax, bx) - x, 0, x - Math.max(ax, bx)), oz = Math.max(Math.min(az, bz) - z, 0, z - Math.max(az, bz));
+    if (ox >= best || oz >= best) { acc += len; continue; }
+    const [d, u] = segD(x, z, ax, az, bx, bz);
+    if (d < best) { best = d; at = (acc + u * len) / L.total; px = ax + (bx - ax) * u; pz = az + (bz - az) * u; bi = i; bu = u; }
     acc += len;
   }
-  return { d: best, t: at, px, pz };
+  return { d: best, t: at, px, pz, i: bi, u: bu };
 }
 const prep = (p, extra = {}) => { const len = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1])); const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]); return { p, len, total: len.reduce((a, b) => a + b, 0), bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], ...extra }; };
 function polyDist(P, x, z) {   // vorzeichenbehaftet: innen negativ
@@ -44,9 +91,9 @@ const prepPoly = (o) => { const xs = o.poly.map((q) => q[0]), zs = o.poly.map((q
 let D = null;
 function data() {
   if (D) return D;
-  const riv = RIVERS.map((r) => prep(r.p, { id: r.id, w: r.w, y0: { bergfluss: 9, amazonas: 3.5, delta1: 0.15, delta2: 0.15 }[r.id] ?? 0.15 }));
   const roads = ROADS_T.map((r) => prep(r.p, { t: r.t, name: r.name, w: T_ROADW[r.t] }));
   const rail = prep(RAIL_LOOP);
+  const riv = RIVERS.map((r) => naturalRiver(r, [...roads.map((q) => q.p), rail.p]));
   const flat = [];
   for (const k of ['flughafen', 'solar', 'freizeitpark', 'industrie', 'winterdorf', 'baumhaus', 'tempel', 'jade']) flat.push({ k, r: SITES[k].r });
   for (const f of GP_FLATS) flat.push({ ...f });
@@ -115,9 +162,11 @@ function islandD(px, pz) { let d = 99; for (const I of data().islands) d = Math.
 export function shoreDistP(px, pz) { return Math.max(coastD(px, pz), -islandD(px, pz)); }
 
 // ---------- Natürliche Höhe je Landschaft ----------
-function regionW(px, pz) {
+/** Gewichte der Landschaften. wide = breite, stark verwirbelte Übergänge (nur Farben und Bewuchs, Höhen bleiben wie geplant) */
+function regionW(px, pz, wide = false) {
   const w = {}; let sum = 0;
-  for (const R of data().regions) { const d = polyDist(R, px, pz) + fbm(px / 40 + 5, pz / 40 - 5, 2) * 18; const v = 1 - smooth(-34, 34, d); if (v > 0.001) { w[R.id] = v; sum += v; } }
+  let nz = null;   // Randrauschen nur einmal je Punkt und nur, wenn ein Rand in der Nähe ist
+  for (const R of data().regions) { const d0 = polyDist(R, px, pz); if (d0 > 140) continue; nz ??= fbm(px / 40 + 5, pz / 40 - 5, 2) * 18 + (wide ? fbm(px / 110 - 9, pz / 110 + 4, 2) * 46 : 0); const d = d0 + nz; const v = wide ? 1 - smooth(-44, 44, d) : 1 - smooth(-34, 34, d); if (v > 0.001) { w[R.id] = v; sum += v; } }
   if (sum < 0.001) { w.marokko = 1; sum = 1; }
   for (const k in w) w[k] /= sum;
   return w;
@@ -158,8 +207,8 @@ function base(px, pz) {
   { const dw = Math.hypot(px - 400, (pz + 492) * 1.15); if (dw < 80) h += 44 * Math.pow(1 - dw / 80, 1.5) * (1 + 0.08 * fbm(px / 12, pz / 12, 2)); }   // Gipfel des Winterresorts
   for (const R of data().riv) {
     if (px < R.bb[0] - 60 || px > R.bb[2] + 60 || pz < R.bb[1] - 60 || pz > R.bb[3] + 60) continue;
-    const I = lineInfo(R, px, pz); if (I.d > R.w / 2 + 22) continue;
-    h = lerp(riverY(R, I.t) + 0.5, h, smooth(R.w / 2 + 0.5, R.w / 2 + 20, I.d));
+    const I = lineInfo(R, px, pz); if (I.d > R.w / 2 + 26) continue;
+    const hw = halfW(R, I); h = lerp(riverY(R, I.t) + 0.5, h, smooth(hw + 0.5, hw + 20, I.d));
   }
   for (const L of data().lakes) { const d = polyDist(L, px, pz); if (d < 26) h = lerp(lakeY(L) + 0.5, h, smooth(0, 26, d)); }
   return h;
@@ -181,12 +230,12 @@ export function terraInit(flats) { FLATS = flats; D = null; }
 function heightRaw(x, z) {
   const px = x - OX, pz = z - OZ, d = data();
   let h = base(px, pz);
+  // Kartenrand (vor den Bauflächen, damit Flughafen & Co. am Rand eben bleiben): sanft in das Hinterland auslaufen (Norden auf Gebirgsfuß-Höhe)
+  const e = Math.max(Math.abs(px), Math.abs(pz)) - 515; if (e > 0 && shoreDistP(px, pz) > 0) h = lerp(h, pz < -500 ? lerp(3, 6, smooth(-200, -120, px)) : 1.5, Math.min(1, e / 40));
   // Bauflächen der Großprojekte
-  for (const f of d.flat) { const [x0, z0, x1, z1] = f.r, e = Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(z0 - pz, 0, pz - z1)); if (e < 16) h = lerp(f.y, h, smooth(0, 16, e)); }
+  for (const f of d.flat) { const [x0, z0, x1, z1] = f.r, e = Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(z0 - pz, 0, pz - z1)); const fe = f.e ?? 16; if (e < fe) h = lerp(f.y, h, smooth(0, fe, e)); }
   // Flächen der Farm (Spielkoordinaten)
   for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) { const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1); const w = 1 - smooth(0, fe, Math.hypot(ex, ez)); if (w > 0) h = lerp(h, fh, w); }
-  // Kartenrand: sanft in das Hinterland auslaufen (Norden auf Gebirgsfuß-Höhe)
-  const e = Math.max(Math.abs(px), Math.abs(pz)) - 515; if (e > 0 && shoreDistP(px, pz) > 0) h = lerp(h, pz < -500 ? 6 : 1.5, Math.min(1, e / 40));
   // Bahn und Straßen nach ihrem Höhenprofil: unter der Fahrbahn knapp darunter (die Fahrbahn liegt als eigene Fläche darauf)
   let top = null;
   const lines = [...d.roads.map((r) => [r, r.w]), [d.rail, RAIL_W + 1.5]];
@@ -213,7 +262,7 @@ function waterRaw(x, z) {
   const px = x - OX, pz = z - OZ, d = data();
   for (const I of d.lakeIsl) if (pip(I.poly, px, pz)) return null;
   for (const L of d.lakes) if (polyDist(L, px, pz) < 0) return 1;
-  for (const R of d.riv) { if (px < R.bb[0] - 20 || px > R.bb[2] + 20 || pz < R.bb[1] - 20 || pz > R.bb[3] + 20) continue; const I = lineInfo(R, px, pz); if (I.d < R.w / 2 + fbm(px / 9, pz / 9, 2) * 1.2) return coastD(px, pz) < 0 ? 1 : 2; }
+  for (const R of d.riv) { if (px < R.bb[0] - 20 || px > R.bb[2] + 20 || pz < R.bb[1] - 20 || pz > R.bb[3] + 20) continue; const I = lineInfo(R, px, pz); if (I.d < halfW(R, I) + fbm(px / 9, pz / 9, 2) * 1.2) return coastD(px, pz) < 0 ? 1 : 2; }
   const sd = shoreDistP(px, pz); if (sd >= 0) return null;
   return sd > -16 ? 1 : 0;
 }
@@ -227,7 +276,7 @@ export function terraWater(x, z) {
 export function terraWaterY(x, z) {
   const px = x - OX, pz = z - OZ, d = data();
   for (const L of d.lakes) if (polyDist(L, px, pz) < 2) return lakeY(L);
-  let best = 1e9, y = SEA_Y; for (const R of d.riv) { const I = lineInfo(R, px, pz); if (I.d < best && I.d < R.w / 2 + 3) { best = I.d; y = riverY(R, I.t); } }
+  let best = 1e9, y = SEA_Y; for (const R of d.riv) { const I = lineInfo(R, px, pz); if (I.d < best && I.d < halfW(R, I) + 3) { best = I.d; y = riverY(R, I.t); } }
   return Math.round(y * 2) / 2 + (y > 0.4 ? 0.15 : 0);
 }
 /** Fahrbahnhöhe einer Brücke (über Wasser oder über den Gleisen), sonst null */
@@ -264,6 +313,7 @@ const TC = {
   grass: [0x8fa858, 0x86a052], olive: 0x7a9a4a, red: 0xa8865a,
   jungle: [0x2f7a34, 0x377f38], jungle2: 0x3f8a3c, swamp: [0x6f9a56, 0x5f8a4c], mud: 0x8a7a58,
   coastGrass: [0xa8a868, 0xa0a062], beach: [0xecd9a8, 0xe6d2a0], wet: 0xcab98a,
+  lush: [0x5f9a44, 0x58923f], heath: 0x7a7a5a, reg: 0xc0a074, scrub: 0xa8a462, duneLight: 0xeacf96, duneDark: 0xd4b276, jungle3: 0x2a6a2e, dryGrass: 0xa6a660, lushGrass: 0x7aa04a,
   asphalt: [0x4a4b4d, 0x4e4f51], line: 0xe8e2d0, gravel: [0xa09888, 0x98907f], ballast: [0x8a8478, 0x827c70], plaza: 0xcfc0a0,
   volcano: [0x4a3f36, 0x554a40], lava: 0x2e2824,
 };
@@ -280,23 +330,44 @@ export function terraColor(x, z, h, farmColor) {
   const di = islandD(px, pz);
   if (di < 0) { const V = LANDMARKS[0]; if (Math.hypot(px - V.at[0], pz - V.at[1]) < 70 && h > 3) return h > 30 ? TC.lava : TC.volcano[ck]; }
   if (sd < 8) return TC.beach[ck];
-  for (const R of data().riv) { const I = lineInfo(R, px, pz); if (I.d < R.w / 2 + 2.5) return R.id === 'amazonas' || R.id.startsWith('delta') ? TC.mud : TC.wet; }
+  for (const R of data().riv) {
+    if (px < R.bb[0] - 30 || px > R.bb[2] + 30 || pz < R.bb[1] - 30 || pz > R.bb[3] + 30) continue;
+    const I = lineInfo(R, px, pz); if (I.d > R.w + 20) continue; const hw = halfW(R, I);
+    if (I.d < hw + 2.5) return R.id === 'amazonas' || R.id.startsWith('delta') ? TC.mud : TC.wet;
+    if (sd >= 16 && di >= 0 && I.d < hw + 7.5 + fbm(x / 9, z / 9, 2) * 6) return tint(R.id === 'amazonas' ? TC.jungle2 : TC.lush[ck], fbm(x / 14, z / 14, 2) * 0.12);   // Uferstreifen: üppiges Grün
+  }
   if (sd < 16) return TC.coastGrass[ck];
   if (di < 0) { const m = fbm(x / 20, z / 20, 2); return m > 0.2 ? TC.olive : TC.grass[ck]; }
-  const w = regionW(px, pz); let top = 'marokko', tw = -1; for (const k in w) { const v = w[k] + (rnd(Math.floor(x / 2) * 3, Math.floor(z / 2) * 7) - 0.5) * 0.35; if (v > tw) { tw = v; top = k; } }
+  // Landschaften: die zwei stärksten mischen (weiche Übergänge mit Streusel am Rand), Farbe leicht nach Großflecken variieren
+  const w = regionW(px, pz, true); let k1 = 'marokko', w1 = -1, k2 = null, w2 = -1;
+  for (const k in w) { const v = w[k]; if (v > w1) { k2 = k1; w2 = w1; k1 = k; w1 = v; } else if (v > w2) { k2 = k; w2 = v; } }
   const n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;
+  let c = regCol(k1, x, z, h, ck, n);
+  if (k2 && w2 > 0.05) { const f = 0.5 - 0.5 * smooth(0, 0.5, w1 - w2) + (rnd(Math.floor(x / 2) * 3, Math.floor(z / 2) * 7) - 0.5) * 0.3; if (f > 0) c = mixC(c, regCol(k2, x, z, h, ck, n), Math.min(0.5, f)); }
+  return tint(c, fbm(x / 70 + 11, z / 70 - 7, 2) * 0.16 + fbm(x / 13, z / 13, 1) * 0.05);
+}
+function regCol(top, x, z, h, ck, n) {
   switch (top) {
-    case 'russland': return h > 22 + n * 6 ? TC.snow[ck] : h > 14 + n * 5 ? TC.rock[ck] : n > 0.05 ? TC.taiga[ck] : TC.tundra;
-    case 'wueste': return h > 11.5 ? TC.mesaTop : h > 5.5 ? TC.mesa[ck] : TC.sand[ck];
+    case 'russland': return h > 22 + n * 6 ? TC.snow[ck] : h > 14 + n * 5 ? TC.rock[ck] : n > 0.05 ? TC.taiga[ck] : n < -0.3 ? TC.heath : TC.tundra;
+    case 'wueste': {
+      if (h > 11.5) return TC.mesaTop; if (h > 5.5) return TC.mesa[ck];
+      const g = fbm(x / 34 + 2, z / 34, 2), dune = Math.sin(x / 7 + z / 19 + fbm(x / 30, z / 30) * 4);
+      if (g > 0.33) return TC.reg;                                  // Kies- und Steinwüste
+      if (g < -0.36 && n > 0) return TC.scrub;                      // vereinzelte Buschflecken
+      return dune > 0.55 ? TC.duneLight : dune < -0.6 ? TC.duneDark : TC.sand[ck];
+    }
     case 'safari': return h > 5 ? TC.mesa[ck] : n > 0.25 ? TC.savGreen : n < -0.25 ? TC.dry : TC.savanna[ck];
-    case 'amazonas': return n > 0.2 ? TC.jungle2 : TC.jungle[ck];
+    case 'amazonas': return n > 0.2 ? TC.jungle2 : n < -0.3 ? TC.jungle3 : TC.jungle[ck];
     case 'florida': return n < -0.15 ? TC.mud : TC.swamp[ck];
     case 'mexiko': return n > 0.25 ? TC.olive : TC.coastGrass[ck];
-    default: return n > 0.28 ? TC.olive : n < -0.45 ? TC.red : TC.grass[ck];
+    default: return n > 0.28 ? TC.olive : n < -0.45 ? TC.red : n < -0.2 ? TC.dryGrass : n > 0.12 ? TC.lushGrass : TC.grass[ck];
   }
 }
+const mixC = (a, b, t) => { const f = (s) => [(a >> s) & 255, (b >> s) & 255]; let o = 0; for (const s of [16, 8, 0]) { const [p, q] = f(s); o |= Math.round(p + (q - p) * t) << s; } return o; };
+/** Helligkeit/Wärme leicht verschieben (v ≈ −0.1 … 0.1) */
+const tint = (c, v) => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, k = 1 + v; return (Math.min(255, Math.round(r * (k + v * 0.3))) << 16) | (Math.min(255, Math.round(g * k)) << 8) | Math.min(255, Math.round(b * (k - v * 0.4))); };
 /** Landschaft an einem Punkt (für Vegetation) */
-export function terraRegion(x, z) { const w = regionW(x - OX, z - OZ); let top = 'marokko', tw = -1; for (const k in w) if (w[k] > tw) { tw = w[k]; top = k; } return top; }
+export function terraRegion(x, z) { const w = regionW(x - OX, z - OZ, true); let top = 'marokko', tw = -1; for (const k in w) if (w[k] > tw) { tw = w[k]; top = k; } return top; }
 export const terraIslandD = (x, z) => islandD(x - OX, z - OZ);
 /** Liegt der Punkt in einer reservierten Großprojekt-Fläche (Plan)? */
 export function terraSite(x, z, pad = 0) { const px = x - OX, pz = z - OZ; for (const [k, s] of Object.entries(SITES)) { if (k === 'stadt') continue; const [x0, z0, x1, z1] = s.r; if (px > x0 - pad && px < x1 + pad && pz > z0 - pad && pz < z1 + pad) return k; } return null; }
