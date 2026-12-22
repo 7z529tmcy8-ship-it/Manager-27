@@ -18,7 +18,7 @@ import { buildVZStatic, buildVZDynamic } from './vz.js';
 import { riverDock, jungleFleet } from './plotriver.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
-import { buildGPStatic, buildGPDynamic } from './terragp.js';
+import { buildGPStatic, buildGPDynamic, buildGPWild } from './terragp.js';
 import { GP_ORDER, GP_THAI } from '../sim/data.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
 import { thaiBuilding, thaiPlot, thaiFarmPlot } from './thaibase.js';
@@ -660,7 +660,8 @@ export function createFarm(mats, root) {
     }
     // Großprojekte in Terra Grande (Welt 10)
     if (THEME === 'terra' || THEME === 'thai') for (const id of THEME === 'thai' ? GP_THAI : GP_ORDER) {
-      const L = s.gp?.[id] ?? 0; if (!L) continue;
+      const L = s.gp?.[id] ?? 0;
+      if (!L) { if (THEME === 'terra') built.add(buildGPWild(id).build(mats)); continue; }
       pickGroup(buildGPStatic(id, L, s), { kind: 'gp', id });
       const D = buildGPDynamic(id, L, mats); built.add(D.group); gpDyn.push(D);
     }

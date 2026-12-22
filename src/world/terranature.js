@@ -2,7 +2,9 @@
 // Felswände der Wasserfälle (das fallende Wasser selbst bewegt sich in terralife.js) und Felsformationen.
 // Plankoordinaten aus terraplan.js, Meter-Boxen (Einheit 1).
 import * as M from './models.js';
-import { TERRA_OFF, terraLakes, terraWater } from './terra.js';
+import { TERRA_OFF, terraLakes, terraWater, terraRoadAt, terraRailAt, terraRegion } from './terra.js';
+import { VOX } from './voxel.js';
+import { heightAt, fbm } from './map.js';
 import { WATERFALLS, ROCKS } from './terraplan.js';
 
 const O = TERRA_OFF;
@@ -105,5 +107,28 @@ export function buildTerraNature({ chunkOf, smallOf, mark, tileTop }) {
     const b = chunkOf(x, z); b.at(x, tileTop(x, z) - 0.3, z, hash(seed) * 6.28, 1); formation(b, kind, s, seed); b.at(0, 0, 0, 0);
     mark(x, z, 9 * s); n++;
   }
+  return n;
+}
+
+/** Platzhalter-Natur für noch nicht gebaute Projektflächen: Bewuchs der Landschaft in lockeren Gruppen, Felsen, Wiesenbüsche.
+ *  rects in Plankoordinaten, b = VB in Spielkoordinaten. Verschwindet, sobald das Projekt gebaut wird. */
+export function wildFill(b, rects, seed = 1) {
+  let n = 0;
+  for (const [x0, z0, x1, z1] of rects) for (let pz = z0 + 3; pz < z1 - 2; pz += 7) for (let px = x0 + 3; px < x1 - 2; px += 7) {
+    const x = px + O.x + (hash(px, pz + seed) - 0.5) * 6, z = pz + O.z + (hash(pz, px - seed) - 0.5) * 6;
+    if (terraWater(x, z) || terraRoadAt(x, z) || terraRailAt(x, z, 4) || terraWater(x + 3, z) || terraWater(x, z + 3)) continue;
+    const r = hash(x * 1.7, z * 0.9), grp = fbm(x / 45 + seed, z / 45, 2), dens = 0.35 + 1.2 * Math.max(0, Math.min(1, (grp + 0.15) / 0.4)), y = heightAt(x, z), rot = r * 6.28;
+    const sc = VOX * (0.8 + hash(z, x) * 0.5), put = (fn) => { b.at(x, y, z, rot, sc); fn(b); n++; };
+    switch (terraRegion(x, z)) {
+      case 'russland': if (r < 0.22 * dens) put((t) => M.spruce(t, 18 + Math.floor(r * 80), r * 99, y > 10)); else if (r > 0.97) put((t) => M.rock(t, r * 99)); break;
+      case 'wueste': if (r < 0.025 * dens) put((t) => M.cactus(t, Math.floor(r * 9999))); else if (r < 0.05) put((t) => M.rock(t, r * 99)); else if (r < 0.05 + 0.06 * dens) put((t) => M.shrub(t, r * 77)); break;
+      case 'safari': if (r < 0.05 * dens) put((t) => M.rainTree(t, 16 + Math.floor(r * 200), r * 99)); else if (r < 0.12) put((t) => M.shrub(t, r * 77)); else if (r > 0.985) put((t) => M.rock(t, r * 99)); break;
+      case 'amazonas': if (r < 0.34 * dens) put((t) => (r < 0.1 ? M.rainTree(t, 24, r * 99) : M.jungleTree(t, 26 + Math.floor(r * 50), r * 99))); else if (r < 0.5) put((t) => (r < 0.43 ? M.fern(t, r * 9) : M.banana(t, r * 9))); break;
+      case 'florida': if (r < 0.25 * dens) put((t) => (y < 2 ? M.mangrove(t, r * 99) : M.cypress(t, 24, r * 99))); break;
+      case 'mexiko': if (r < 0.05 * dens) put((t) => M.palm(t, 20 + Math.floor(r * 200), Math.floor(r * 500))); else if (r < 0.12) put((t) => M.bush(t, r * 77)); break;
+      default: if (r < 0.06 * dens) put((t) => (r < 0.02 ? M.cypress(t, 26, r * 99) : M.oliveTree(t, r, 1))); else if (r < 0.15) put((t) => M.bush(t, r * 77)); else if (r > 0.99) put((t) => M.rock(t, r * 99));
+    }
+  }
+  b.at(0, 0, 0, 0);
   return n;
 }

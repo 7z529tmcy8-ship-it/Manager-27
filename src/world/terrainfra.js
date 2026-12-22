@@ -136,7 +136,7 @@ export function terraVegetation({ chunkOf, smallOf, free, tileTop, houses }) {
     const sd = shoreDistP(qx, qz), isl = terraIslandD(jx, jz) < 0;
     if (inF) { if (r < 0.04) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.bush(s, r * 77); } continue; }
     if (GP_ZONES.some(([a, b0, c, d]) => qx > a && qx < c && qz > b0 && qz < d)) continue;   // Großprojekte pflanzen selbst
-    if (site && site !== 'safari' && site !== 'staudamm' && site !== 'luxusinsel') { if (r < 0.03) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); } continue; }
+    if (site && !['safari', 'staudamm', 'luxusinsel', 'solar', 'tempel', 'mangroven'].includes(site)) { if (r < 0.03) { const s = smallOf(jx, jz); s.at(jx, y, jz, rot); M.shrub(s, r * 77); } continue; }
     if (isl) {
       if (y > 9) { if (r < 0.06) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } continue; }
       if (r < 0.32) { b.at(jx, y, jz, rot); M.palm(b, 18 + Math.floor(rnd(jx, 1) * 14), Math.floor(r * 999)); trees++; }

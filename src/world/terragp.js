@@ -5,7 +5,8 @@ import { VB } from './voxel.js';
 import * as M from './models.js';
 import { heightAt } from './map.js';
 import { TERRA_OFF, terraWaterY } from './terra.js';
-import { SITES, GP_SITES } from './terraplan.js';
+import { SITES, GP_SITES, GP_ZONES } from './terraplan.js';
+import { wildFill } from './terranature.js';
 import { GP, GP_COLORS } from '../sim/data.js';
 import { buildJadeThai, jadeThaiDynamic } from './gp_jadethai.js';
 import { buildFlughafen, flughafenDynamic } from './gp_flughafen.js';
@@ -48,6 +49,17 @@ export function buildGPStatic(id, L, s) {
   if (!L) return b;
   const col = { fassade: GP_COLORS.fassade[s?.gpCol?.fassade ?? 0][1], dach: GP_COLORS.dach[s?.gpCol?.dach ?? 0][1], pool: GP_COLORS.pool[s?.gpCol?.pool ?? 0][1] };
   BUILD[id]?.(planKit(b, GP[id]?.world != null ? { x: 0, z: 0 } : O), L, col);
+  return b;
+}
+/** Noch nicht gebaut: die reservierte Fläche zeigt die Natur ihrer Landschaft statt einer kahlen Fläche */
+const WILD_SITES = { winterresort: ['winterresort', 'winterdorf'] };
+export function buildGPWild(id) {
+  const b = new VB(); if (GP[id]?.world != null) return b;
+  const sites = (WILD_SITES[id] ?? [id]).map((k) => SITES[k]?.r).filter(Boolean);
+  const own = (r) => sites.some((q) => r[0] < q[2] + 4 && r[2] > q[0] - 4 && r[1] < q[3] + 4 && r[3] > q[1] - 4);
+  // Luxusinsel, Safari und Staudamm: die Landschaft dort ist schon bewachsen, nur die Bauzonen fehlen
+  const rects = ['luxusinsel', 'safari', 'staudamm'].includes(id) ? GP_ZONES.filter(own) : [...sites, ...GP_ZONES.filter(own)];
+  wildFill(b, rects, id.length);
   return b;
 }
 /** Bewegte Teile (Riesenrad, Gondeln, Tiere, Wasserfall …) */

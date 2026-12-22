@@ -329,7 +329,6 @@ export function terraColor(x, z, h, farmColor) {
   if (rd === 'side') return TC.gravel[ck];
   if (terraRailAt(x, z)) return TC.ballast[ck];
   const fc = farmColor(x, z); if (fc != null) return fc;
-  for (const f of data().flat) { const [x0, z0, x1, z1] = f.r; if ((f.k === 'flughafen' || f.k === 'solar') && px > x0 && px < x1 && pz > z0 && pz < z1) return TC.sand[ck]; }
   const sd = shoreDistP(px, pz) + (rnd(Math.floor(x / 2), Math.floor(z / 2) * 5) - 0.5) * 4;
   const di = islandD(px, pz);
   if (di < 0) { const V = LANDMARKS[0]; if (Math.hypot(px - V.at[0], pz - V.at[1]) < 70 && h > 3) return h > 30 ? TC.lava : TC.volcano[ck]; }
