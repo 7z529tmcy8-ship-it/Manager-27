@@ -70,9 +70,9 @@ export function createPortalApp(api) {
       <section class="sa-card"><div class="sa-row"><b>Neueste Bewertungen</b></div>${P.reviews.slice(0, 3).map(reviewRow).join('') || '<p class="sa-muted">Bewertungen schreiben die Gäste deiner Ferienwohnungen.</p>'}</section>`;
   }
   function listHTML(s) {
-    const P = s.portal, L = owned(s).sort((a, b) => b[1].lv - a[1].lv);
+    const P = s.portal, L = owned(s).sort((a, b) => (b[1].mods?.length ?? 0) - (a[1].mods?.length ?? 0));
     if (!L.length) return '<section class="sa-card"><p class="sa-muted">Noch keine Häuser. Kaufe in der Stadt ein Haus – es wird hier automatisch inseriert.</p></section>';
-    return L.map(([B, o]) => { const st = IM.buildingStats(s, B, o), free = Math.max(0, Math.round((st.target - st.occ) * st.units)), monthly = st.units ? st.income / Math.max(1, st.units * st.occ) * 30 : 0;
+    return L.map(([B, o]) => { const st = IM.buildingStats(s, B, o), free = Math.max(0, Math.round((st.target - st.occ) * st.units)), monthly = st.rentMonth;
       return `<section class="sa-card pa-ad">${photo(B, o)}<div class="pa-ad-in"><div class="sa-row"><b>${esc(PO.titleOf(s, B))}</b>${P.top[B.id] ? '<span class="sa-pill st-done">TOP</span>' : ''}</div>
         <span class="sa-muted">${esc(B.street)} ${B.nr} · ${st.units} Wohnungen · ${P.ferien[B.id] ? 'Ferienwohnung' : IM.IMMO_USES[o.use].name}</span>
         <div class="pa-feat">${PO.features(o).map((f) => `<i>${f}</i>`).join('')}</div>
@@ -81,7 +81,7 @@ export function createPortalApp(api) {
   }
   function appRow(s, a) {
     const B = IM.immoById(a.b), c = a.score >= 70 ? 'st-done' : a.score >= 45 ? 'st-wait' : 'st-new';
-    return `<div class="sa-order"><div class="sa-thumb">${icon('personal', 26)}</div><div class="sa-grow"><b>${esc(a.name)}</b><span>${esc(a.job)} · verdient ${short(a.income)} DH/Monat · für ${esc(B?.street ?? '')} ${B?.nr ?? ''}</span></div>
+    return `<div class="sa-order"><div class="sa-thumb">${icon('personal', 26)}</div><div class="sa-grow"><b>${esc(a.name)}</b><span>${esc(a.job)} · verdient ${short(a.income)} DH/Monat · ${a.pent ? 'Penthouse' : 'Wohnung'} in ${esc(B?.street ?? '')} ${B?.nr ?? ''}${a.rent ? ` · Miete ${short(a.rent)} DH` : ''}</span>${a.ok === false ? '<span style="color:#c0392b;font-weight:600">Miete mehr als ein Drittel vom Einkommen – riskant</span>' : a.rent ? '<span style="color:#2e8b57;font-weight:600">Kann sich die Miete leisten</span>' : ''}</div>
       <div class="sa-right"><span class="sa-pill ${c}">Zuverlässig ${a.score}</span><div class="sa-chips"><button data-acc="${a.id}">Annehmen</button><button data-rej="${a.id}">Absagen</button></div></div></div>`;
   }
   function appsHTML(s) {
@@ -95,7 +95,7 @@ export function createPortalApp(api) {
   function ferienHTML(s) {
     const P = s.portal, L = owned(s).filter(([, o]) => o.use === 'wohnen');
     return `<section class="sa-card"><p class="sa-note">Ferienwohnungen bringen etwa 45 % mehr Einnahmen, nutzen das Haus aber stärker ab (Instandhaltung teurer). Die Gäste schreiben Bewertungen – gute Häuser bekommen mehr Sterne.</p>
-        ${L.map(([B, o]) => `<div class="sa-toggle"><div class="sa-row"><div><b>${esc(B.street)} ${B.nr}</b><span class="sa-muted">${IM.IMMO_LEVELS[o.lv].name} · Qualität ${IM.buildingStats(s, B, o).quality}</span></div><label class="sa-switch"><input type="checkbox" data-fer="${B.id}" ${P.ferien[B.id] ? 'checked' : ''}><i></i></label></div></div>`).join('') || '<p class="sa-muted">Nur reine Wohnhäuser können Ferienwohnungen werden.</p>'}</section>
+        ${L.map(([B, o]) => `<div class="sa-toggle"><div class="sa-row"><div><b>${esc(B.street)} ${B.nr}</b><span class="sa-muted">${IM.IMMO_LEVELS[IM.levelOf(o)].name} · Qualität ${IM.buildingStats(s, B, o).quality}</span></div><label class="sa-switch"><input type="checkbox" data-fer="${B.id}" ${P.ferien[B.id] ? 'checked' : ''}><i></i></label></div></div>`).join('') || '<p class="sa-muted">Nur reine Wohnhäuser können Ferienwohnungen werden.</p>'}</section>
       <section class="sa-card"><div class="sa-row"><b>Gästebewertungen</b><span>${stars(P.rating)} ${P.rating.toFixed(1).replace('.', ',')}</span></div>${P.reviews.slice(0, 12).map(reviewRow).join('') || '<p class="sa-muted">Noch keine Bewertungen.</p>'}</section>`;
   }
   function adHTML(s) {

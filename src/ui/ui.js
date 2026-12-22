@@ -57,7 +57,7 @@ export function createUI(api) {
     $('tb-cash').textContent = `${short(s.cash - s.debt)} DH`;
     const last = s.history.at(-1);
     const p = last ? last.profit : IM.isImmo(s) ? IM.immoEstimate(s).profit : e.profit;
-    const pe = $('tb-profit'); pe.textContent = `${p >= 0 ? "+" : "−"}${short(Math.abs(p))} DH/Tag`; pe.className = p >= 0 ? 'pos' : 'neg';
+    const pe = $('tb-profit'); pe.textContent = `${p >= 0 ? "+" : "−"}${short(Math.abs(p))} DH/${IM.isImmo(s) ? "Monat" : "Tag"}`; pe.className = p >= 0 ? 'pos' : 'neg';
     $('tb-daynum').textContent = `Tag ${s.day}`;
     $('tb-time').textContent = `${String(s.hour).padStart(2, '0')}:00`;
     document.querySelectorAll('.tb-speed button').forEach((b) => b.classList.toggle('on', +b.dataset.speed === api.speed));
@@ -241,6 +241,7 @@ export function createUI(api) {
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
     body.querySelectorAll('[data-flyxz]').forEach((b) => b.addEventListener('click', () => { const [x, z] = b.dataset.flyxz.split(',').map(Number); api.flyXZ?.(x, z); }));
+    body.querySelectorAll('[data-aptall]').forEach((b) => b.addEventListener('click', () => { sub.aptAll = b.dataset.aptall; renderImmoDetail(api.s, b.dataset.aptall); }));
     body.querySelector('[data-worlds]')?.addEventListener('click', () => api.select({ kind: 'worlds' }, false));
     body.querySelector('[data-brandopen]')?.addEventListener('click', () => api.select({ kind: 'brand' }, true));
     body.querySelector('[data-fleetopen]')?.addEventListener('click', () => api.select({ kind: 'fleet' }, true));
@@ -298,7 +299,7 @@ export function createUI(api) {
     else if (a === 'plant') { const [i, id] = arg.split(':'); r = E.plantStrain(s, i === 'all' ? 'all' : +i, id); }
     else if (a === 'ibuy') r = IM.buyBuilding(s, arg);
     else if (a === 'iblock') r = IM.buyBlock(s, +arg);
-    else if (a === 'ireno') r = IM.renovate(s, arg);
+    else if (a === 'imod') { const [id, k] = arg.split(':'); r = IM.buildMod(s, id, k); }
     else if (a === 'iuse') { const [id, u] = arg.split(':'); r = IM.setUse(s, id, u); }
     else if (a === 'isell') { if (!confirm('Haus wirklich verkaufen? Du bekommst 85 % des Werts.')) return; r = IM.sellBuilding(s, arg); }
     else if (a === 'ifly') { api.select({ kind: 'immo', id: arg }, true); return; }
@@ -835,17 +836,18 @@ export function createUI(api) {
   }
   const ikpi = (ic, label, key, wkey) => `<div class="kpi"><div class="top">${icon(ic, 16)}${label}</div><b data-iv="${key}"></b>${wkey ? `<div class="bar"><i data-iw="${wkey}"></i></div>` : ''}</div>`;
   const useIcon = { wohnen: 'house', gewerbe: 'stand', restaurant: 'cafe', hotel: 'hotel', club: 'star' };
+  const MOD_ICON = { fassade: 'house', balkone: 'immobilien', aufzug: 'gear', dach: 'leaf', penthouse: 'star', pool: 'drop', lobby: 'personal', hof: 'brunnen', licht: 'gem', solar: 'solar' };
   function houseRow(s, B, o) {
     const st = IM.buildingStats(s, B, o);
-    const sub = o ? `${IM.IMMO_LEVELS[o.lv].name} · ${IM.IMMO_USES[o.use].name}${o.work ? ' · Baustelle' : ` · ${pct(st.occ * 100)} vermietet · ${sign(st.profit)} DH/Tag`}` : `${B.units} Wohnungen · ${dh(B.price)}`;
-    return `<div class="item" data-act="ifly" data-arg="${B.id}"><div class="ic">${icon(o ? useIcon[o.use] : 'house', 26)}</div><div class="grow"><div class="t">${esc(B.street)} ${B.nr}</div><div class="s">${sub}</div></div>${o ? dots(o.lv, 5) : ''}</div>`;
+    const sub = o ? `${IM.IMMO_USES[o.use].name} · ${o.mods.length}/${IM.MOD_ORDER.length} Umbauten${o.work ? ' · Baustelle' : ` · ${pct(st.occ * 100)} vermietet · ${sign(st.profit)} DH/Monat`}` : `${B.units} Wohnungen · ${dh(B.price)} · Miete ca. ${short(st.rentMonth)} DH`;
+    return `<div class="item" data-act="ifly" data-arg="${B.id}"><div class="ic">${icon(o ? useIcon[o.use] : 'house', 26)}</div><div class="grow"><div class="t">${esc(B.street)} ${B.nr}</div><div class="s">${sub}</div></div>${o ? dots(IM.levelOf(o), 5) : ''}</div>`;
   }
   function renderWeltImmo(s) {
     setHead(s.company || 'A New Life', 'welt');
     body.innerHTML = `${worldCardHTML(s)}
-      <p class="muted" style="margin:0 0 10px">Die Plantage ist Geschichte. In Saint-Valéry baust du dir ein Immobilien-Imperium auf: Häuser kaufen, renovieren, vermieten – und ganze Blocks zu Luxusvierteln machen.</p>
+      <p class="muted" style="margin:0 0 10px">Die Plantage ist Geschichte. In Saint-Valéry baust du dir ein Immobilien-Imperium auf: Häuser kaufen, umbauen (bis zum Penthouse), vermieten – und ganze Blocks zu Luxusvierteln machen. Ein Spieltag ist ein Monat.</p>
       <div class="places">${[['Firmensitz', -15, -92], ['Boulevard', -40, 50], ['Sternplatz', 93, -34], ['Markthalle', 222, -163], ['Basilika', 190, -238], ['Turm', 245, 191], ['Park', -115, 191], ['Square', 49, 79]].map(([n, x, z]) => `<button data-flyxz="${x},${z}">${n}</button>`).join('')}</div>
-      <div class="kpis">${ikpi('house', 'Häuser', 'n')}${ikpi('personal', 'Wohnungen', 'units')}${ikpi('herz', 'Vermietet', 'occ', 'occW')}${ikpi('star', 'Wohnqualität', 'q', 'qW')}${ikpi('geld', 'Ergebnis/Tag', 'profit')}${ikpi('gear', 'Baustellen', 'work')}</div>
+      <div class="kpis">${ikpi('house', 'Häuser', 'n')}${ikpi('personal', 'Wohnungen', 'units')}${ikpi('herz', 'Vermietet', 'occ', 'occW')}${ikpi('star', 'Wohnqualität', 'q', 'qW')}${ikpi('geld', 'Ergebnis/Monat', 'profit')}${ikpi('gear', 'Baustellen', 'work')}</div>
       <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Neueste Nachrichten <button class="btn ghost small" data-open="news">Alle</button></div>
       <div class="feed card">${feedHTML(s, s.log.slice(0, 4))}</div>`;
   }
@@ -855,7 +857,7 @@ export function createUI(api) {
     let h = seg('immo12', [['besitz', 'Besitz'], ['markt', 'Kaufen'], ['regler', 'Regler']]);
     sub.immo12 ??= 'besitz';
     if (sub.immo12 === 'regler') {
-      h += `<div class="impact"><div><span>Mieteinnahmen/Tag</span><b data-iv="income"></b></div><div><span>Kosten/Tag</span><b data-iv="costs"></b></div><div class="full"><span>Ergebnis/Tag</span><b data-iv="profit"></b></div><div><span>Vermietet</span><b data-iv="occ"></b></div><div><span>Wohnqualität</span><b data-iv="q"></b></div></div>
+      h += `<div class="impact"><div><span>Mieteinnahmen/Monat</span><b data-iv="income"></b></div><div><span>Kosten/Monat</span><b data-iv="costs"></b></div><div class="full"><span>Ergebnis/Monat</span><b data-iv="profit"></b></div><div><span>Vermietet</span><b data-iv="occ"></b></div><div><span>Wohnqualität</span><b data-iv="q"></b></div></div>
         ${islider('rent', 'Miethöhe', I.rent, 60, 160, 'günstig, alle wollen rein', 'teuer, mehr Leerstand')}
         ${islider('care', 'Instandhaltung', I.care, 0, 100, 'sparen, Häuser verfallen', 'top gepflegt, teurer')}
         <p class="small muted">Beide Regler gelten für alle Häuser. Hohe Miete bringt mehr pro Wohnung, aber weniger Mieter. Instandhaltung kostet, hebt aber über die nächsten Tage die Wohnqualität – und gute Häuser sind voller.</p>`;
@@ -869,31 +871,37 @@ export function createUI(api) {
         ${blocks.length ? `<div class="sec">Blocks vervollständigen (10 % Rabatt)</div><div class="list">${blocks.map(([k, H]) => { const n = H.filter((B) => I.b[B.id]).length; return `<div class="item"><div class="ic">${icon('house', 26)}</div><div class="grow"><div class="t">Block an der ${esc(H[0].street)}</div><div class="s">${n} von ${H.length} Häusern gehören dir</div></div><button class="btn small" data-act="iblock" data-arg="${k}" data-cost="${IM.blockPrice(s, k)}">Rest ${short(IM.blockPrice(s, k))}</button></div>`; }).join('')}</div>` : ''}`;
     } else {
       h += `<div class="kpis">${ikpi('house', 'Häuser', 'n')}${ikpi('personal', 'Wohnungen', 'units')}${ikpi('herz', 'Vermietet', 'occ', 'occW')}${ikpi('star', 'Wohnqualität', 'q', 'qW')}</div>
-        <div class="impact"><div><span>Einnahmen/Tag</span><b data-iv="income"></b></div><div><span>Kosten/Tag</span><b data-iv="costs"></b></div><div class="full"><span>Wert aller Häuser</span><b data-iv="value"></b></div></div>
-        ${owned.length ? `<div class="list">${owned.sort((a, b) => b[1].lv - a[1].lv).map(([B, o]) => houseRow(s, B, o)).join('')}</div>` : '<p class="muted">Noch kein Haus. Unter „Kaufen“ oder direkt auf der Karte ein Haus antippen.</p>'}`;
+        <div class="impact"><div><span>Einnahmen/Monat</span><b data-iv="income"></b></div><div><span>Kosten/Monat</span><b data-iv="costs"></b></div><div class="full"><span>Wert aller Häuser</span><b data-iv="value"></b></div></div>
+        ${owned.length ? `<div class="list">${owned.sort((a, b) => b[1].mods.length - a[1].mods.length).map(([B, o]) => houseRow(s, B, o)).join('')}</div>` : '<p class="muted">Noch kein Haus. Unter „Kaufen“ oder direkt auf der Karte ein Haus antippen.</p>'}`;
     }
     body.innerHTML = h;
   }
   function renderImmoDetail(s, id) {
     const B = IM.immoById(id); if (!B) { body.innerHTML = ''; return; }
-    const o = IM.immoOf(s).b[id], st = IM.buildingStats(s, B, o), L = IM.IMMO_LEVELS, next = o ? L[o.lv + 1] : null;
+    const o = IM.immoOf(s).b[id], st = IM.buildingStats(s, B, o), L = IM.IMMO_LEVELS;
     setHead(`${B.street} ${B.nr}`, o ? useIcon[o.use] : 'house');
     const H = IM.blockHouses(B.block), mine = H.filter((x) => IM.immoOf(s).b[x.id]).length;
     let h = `<div class="split"><div class="stat"><span>${o ? 'Wert' : 'Kaufpreis'}</span><b>${dh(o ? IM.buildingValue(B, o) : B.price)}</b></div><div class="stat"><span>Wohnungen</span><b>${st.units}</b></div>
       <div class="stat"><span>Lage</span><b>${B.loc >= 1.5 ? 'Top' : B.loc >= 1.2 ? 'Gut' : 'Normal'}</b></div><div class="stat"><span>Etagen</span><b>${B.floors + 2}</b></div></div>`;
     if (!o) {
-      const preview = IM.buildingStats(s, B, { lv: 0, use: 'wohnen' });
-      h += `<p class="muted">${B.shop ? 'Haus mit Läden im Erdgeschoss.' : 'Wohnhaus.'} Ungefähre Miete nach dem Kauf: <b class="good">${sign(preview.profit)} DH/Tag</b> netto.</p>
+      const preview = IM.buildingStats(s, B, { lv: 0, mods: [], use: 'wohnen' });
+      h += `<p class="muted">${B.shop ? 'Haus mit Läden im Erdgeschoss.' : 'Wohnhaus.'} Miete pro Wohnung ca. <b>${dh(preview.rentMonth)}</b> im Monat. Nach dem Kauf ungefähr <b class="good">${sign(preview.profit)} DH</b> netto pro Monat – das Haus hat sich nach etwa ${Math.round(B.price / Math.max(1, preview.profit) / 12)} Jahren bezahlt gemacht.</p>
+        <p class="small muted">1 Spieltag = 1 Monat: Die Miete kommt jeden Tag.</p>
         <button class="btn wide" data-act="ibuy" data-arg="${id}" data-cost="${B.price}">Kaufen für ${dh(B.price)}</button>
         <p class="small muted">Block: ${mine} von ${H.length} Häusern gehören dir.${mine && mine < H.length ? '' : ''}</p>
         ${mine < H.length ? `<button class="btn ghost wide" data-act="iblock" data-arg="${B.block}" data-cost="${IM.blockPrice(s, B.block)}">Ganzen Block kaufen (${H.length - mine} Häuser): ${short(IM.blockPrice(s, B.block))} DH</button>` : ''}`;
     } else {
-      h += `<div class="impact"><div><span>Miete/Tag</span><b class="good">+${short(st.income)} DH</b></div><div><span>Kosten/Tag</span><b class="bad">−${short(st.costs)} DH</b></div><div><span>Vermietet</span><b>${pct(st.occ * 100)}</b></div><div><span>Wohnqualität</span><b>${st.quality}</b></div>${st.lux ? '<div class="full"><span>Luxusviertel</span><b class="good">+20 % Miete</b></div>' : ''}</div>`;
-      if (o.work) { const ph = IM.workPhase(o); h += `<div class="lage timed"><div class="top"><b>Baustelle: ${o.work.kind === 'lv' ? L[o.work.to].name : IM.IMMO_USES[o.work.to].name}</b><span>noch ${(o.work.h / 24).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tage</span></div><div class="bar"><i style="width:${Math.round(ph.p * 100)}%;background:var(--warn)"></i></div><div class="foot"><span>${ph.name} · ${Math.round(ph.p * 100)} %</span></div></div>`; }
-      h += `<div class="sec">Ausbau ${dots(o.lv, 5)}</div><p class="small muted" style="margin:0 0 6px">${L[o.lv].name}: ${L[o.lv].text}</p>`;
-      if (next) h += `<div class="cp-next"><small>Nächste Stufe</small><b>${o.lv + 1}. ${next.name}</b><span>${next.text} Miete ×${next.mult.toFixed(2).replace('.', ',')}, Bauzeit ${next.days} Tage (Gerüst, Arbeiten, Abbau). Während der Bauzeit keine Miete.</span><button class="btn wide" data-act="ireno" data-arg="${id}" data-cost="${IM.renoCost(B, o)}" ${o.work ? 'disabled' : ''}>Ausbauen für ${dh(IM.renoCost(B, o))}</button></div>`;
-      h += `<div class="sec">Nutzung</div><div class="list">${Object.entries(IM.IMMO_USES).map(([k, U]) => `<div class="item"><div class="ic">${icon(useIcon[k], 22)}</div><div class="grow"><div class="t">${U.name}${o.use === k ? ' <span class="small good">aktiv</span>' : ''}</div><div class="s">${U.text} Miete ×${U.mult.toFixed(2).replace('.', ',')}${U.min ? ` · ab Stufe ${U.min}` : ''}</div></div>${o.use === k ? '' : `<button class="btn small ${o.lv < U.min ? 'ghost' : ''}" data-act="iuse" data-arg="${id}:${k}" ${o.lv < U.min || o.work ? 'disabled' : ''}>${k === 'wohnen' ? 'Zurück' : dh(IM.useCost(B))}</button>`}</div>`).join('')}</div>
-        <p class="small muted">Block: ${mine} von ${H.length} Häusern gehören dir. Ganzer Block im Besitz und im Schnitt Stufe 3 → Luxusviertel (+20 % Miete, Garten im Innenhof).</p>
+      h += `<div class="impact"><div><span>Miete/Monat</span><b class="good">+${short(st.income)} DH</b></div><div><span>Kosten/Monat</span><b class="bad">−${short(st.costs)} DH</b></div><div><span>Vermietet</span><b>${pct(st.occ * 100)}</b></div><div><span>Wohnqualität</span><b>${st.quality}</b></div>${st.lux ? '<div class="full"><span>Luxusviertel</span><b class="good">+20 % Miete</b></div>' : ''}</div>`;
+      if (o.work) { const ph = IM.workPhase(o); h += `<div class="lage timed"><div class="top"><b>Baustelle: ${o.work.kind === 'mod' ? IM.IMMO_MODS[o.work.to].name : IM.IMMO_USES[o.work.to].name}</b><span>noch ${(o.work.h / 24).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tage</span></div><div class="bar"><i style="width:${Math.round(ph.p * 100)}%;background:var(--warn)"></i></div><div class="foot"><span>${ph.name} · ${Math.round(ph.p * 100)} %</span></div></div>`; }
+      const lvl = IM.levelOf(o), apts = IM.apartments(s, B, o), shown = sub.aptAll === id ? apts : apts.slice(0, 6);
+      h += `<div class="sec">Umbauten ${dots(lvl, 5)}</div><p class="small muted" style="margin:0 0 6px">${L[lvl].name} · ${o.mods.length} von ${IM.MOD_ORDER.length} fertig. Jeder Umbau ist am Haus zu sehen. Während der Bauzeit steht ein Gerüst und es gibt keine Miete.</p>
+        <div class="list">${IM.MOD_ORDER.map((k) => { const M = IM.IMMO_MODS[k], has = o.mods.includes(k), busy = o.work?.kind === 'mod' && o.work.to === k, why = IM.modBlock(B, o, k), c = IM.modCost(B, k);
+          const eff = M.units ? `+${M.units} Wohnungen, dreifache Miete` : M.save ? `−${Math.round(M.save * 100)} % Nebenkosten` : `+${Math.round(M.rent * 100)} % Miete`;
+          return `<div class="item"><div class="ic">${icon(MOD_ICON[k], 22)}</div><div class="grow"><div class="t">${M.name}${has ? ' <span class="small good">fertig</span>' : busy ? ' <span class="small warnc">im Bau</span>' : ''}</div><div class="s">${M.text} ${eff} · ${M.days} Tage${!has && why ? ` · <span class="warnc">${why}</span>` : ''}</div></div>${has || busy ? '' : `<button class="btn small ${why ? 'ghost' : ''}" data-act="imod" data-arg="${id}:${k}" data-cost="${c}" ${why || o.work ? 'disabled' : ''}>${short(c)}</button>`}</div>`; }).join('')}</div>
+        <div class="sec">Wohnungen</div><div class="list">${shown.map((a) => `<div class="item"><div class="ic">${icon(a.pent ? 'star' : 'house', 22)}</div><div class="grow"><div class="t">${a.name} · ${a.size} m²</div><div class="s">${a.tenant ? `Mieter: ${esc(a.tenant)}` : '<span class="warnc">frei</span>'}</div></div><b class="small">${short(a.rent)} DH/Monat</b></div>`).join('')}</div>
+        ${apts.length > 6 && sub.aptAll !== id ? `<button class="btn ghost wide" data-aptall="${id}">Alle ${apts.length} Wohnungen zeigen</button>` : ''}`;
+      h += `<div class="sec">Nutzung</div><div class="list">${Object.entries(IM.IMMO_USES).map(([k, U]) => `<div class="item"><div class="ic">${icon(useIcon[k], 22)}</div><div class="grow"><div class="t">${U.name}${o.use === k ? ' <span class="small good">aktiv</span>' : ''}</div><div class="s">${U.text} Miete ×${U.mult.toFixed(2).replace('.', ',')}${U.need.length ? ` · braucht ${U.need.map((n) => IM.IMMO_MODS[n].name).join(', ')}` : ''}</div></div>${o.use === k ? '' : `<button class="btn small ${U.need.some((n) => !o.mods.includes(n)) ? 'ghost' : ''}" data-act="iuse" data-arg="${id}:${k}" ${U.need.some((n) => !o.mods.includes(n)) || o.work ? 'disabled' : ''}>${k === 'wohnen' ? 'Zurück' : dh(IM.useCost(B))}</button>`}</div>`).join('')}</div>
+        <p class="small muted">Block: ${mine} von ${H.length} Häusern gehören dir. Ganzer Block im Besitz und im Schnitt 4 Umbauten pro Haus → Luxusviertel (+20 % Miete, Garten im Innenhof).</p>
         ${mine < H.length ? `<button class="btn ghost wide" data-act="iblock" data-arg="${B.block}" data-cost="${IM.blockPrice(s, B.block)}">Restlichen Block kaufen: ${short(IM.blockPrice(s, B.block))} DH</button>` : ''}
         <button class="btn ghost wide" style="margin-top:8px" data-act="isell" data-arg="${id}">Verkaufen für ${dh(IM.buildingValue(B, o) * IM.SELL)}</button>`;
     }
@@ -906,7 +914,7 @@ export function createUI(api) {
     if (sub.finImmo === 'kredit') { sub.finanzen = 'kredit'; renderFinanzen(s); body.innerHTML = h + body.innerHTML.replace(/^<div class="seg">[\s\S]*?<\/div>/, ''); return; }
     const last = s.history.at(-1);
     h += `<div class="split"><div class="stat"><span>Kontostand</span><b data-v="cash"></b></div><div class="stat"><span>Vermögen (netto)</span><b data-v="worth"></b></div></div>
-      <div class="impact"><div><span>Mieteinnahmen/Tag</span><b data-iv="income"></b></div><div><span>Kosten/Tag</span><b data-iv="costs"></b></div><div class="full"><span>Ergebnis/Tag</span><b data-iv="profit"></b></div><div class="full"><span>Wert aller Häuser</span><b data-iv="value"></b></div></div>
+      <div class="impact"><div><span>Mieteinnahmen/Monat</span><b data-iv="income"></b></div><div><span>Kosten/Monat</span><b data-iv="costs"></b></div><div class="full"><span>Ergebnis/Monat</span><b data-iv="profit"></b></div><div class="full"><span>Wert aller Häuser</span><b data-iv="value"></b></div></div>
       <div class="sec">Gewinn der letzten Tage</div><canvas class="chart" id="chart"></canvas>
       ${last ? `<p class="small muted">Gestern (Tag ${last.day}): ${sign(last.profit)} DH</p>` : ''}`;
     body.innerHTML = h; setTimeout(() => drawChart(s), 0);

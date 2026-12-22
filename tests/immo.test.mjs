@@ -24,19 +24,33 @@ test('Welt 12: kaufen, vermieten, Einnahmen laufen stündlich, keine Plantage', 
   assert.ok(E.netWorth(s) > s.cash, 'Haus zählt zum Vermögen');
 });
 
-test('Welt 12: Renovierung dauert, steigert Miete und Wert; Nutzung braucht Stufe', () => {
-  const s = start(), B = I.immoBuildings()[10]; I.buyBuilding(s, B.id);
-  const before = I.buildingStats(s, B).income;
-  assert.equal(I.setUse(s, B.id, 'hotel').ok, false, 'Hotel erst ab Stufe 3');
-  assert.equal(I.renovate(s, B.id).ok, true); assert.equal(I.buildingStats(s, B).income, 0, 'während der Bauzeit keine Miete');
+test('Welt 12: Umbauten dauern (Gerüst), steigern Miete und Wert; Nutzung und Penthouse brauchen Voraussetzungen', () => {
+  const s = start(), B = I.immoBuildings().find((b) => b.floors >= 4) ?? I.immoBuildings()[10]; I.buyBuilding(s, B.id);
+  const before = I.buildingStats(s, B).income, v0 = I.buildingValue(B, I.immoOf(s).b[B.id]);
+  assert.equal(I.setUse(s, B.id, 'hotel').ok, false, 'Hotel braucht Fassade, Aufzug, Lobby');
+  assert.equal(I.buildMod(s, B.id, 'penthouse').ok, false, 'Penthouse braucht Aufzug');
+  assert.equal(I.buildMod(s, B.id, 'fassade').ok, true); assert.equal(I.buildingStats(s, B).income, 0, 'während der Bauzeit keine Miete');
+  assert.equal(I.buildMod(s, B.id, 'balkone').ok, false, 'nur eine Baustelle pro Haus');
   const o = I.immoOf(s).b[B.id], seen = new Set();
-  for (let h = 0; h < 24 * I.IMMO_LEVELS[1].days; h++) { if (o.work) seen.add(I.workPhase(o).phase); simHour(s); }
+  for (let h = 0; h < 24 * I.IMMO_MODS.fassade.days; h++) { if (o.work) seen.add(I.workPhase(o).phase); simHour(s); }
   assert.deepEqual([...seen], ['aufbau', 'arbeit', 'abbau'], 'Gerüst auf, Arbeiten, Gerüst ab');
-  assert.ok(I.IMMO_LEVELS.slice(1).every((L) => L.days >= 3 && L.days <= 7), 'Bauzeit ein paar Tage');
-  assert.equal(I.immoOf(s).b[B.id].lv, 1); assert.ok(I.buildingStats(s, B).income > before);
-  for (let k = 0; k < 2; k++) { I.renovate(s, B.id); for (let h = 0; h < 24 * 7; h++) simHour(s); }
-  assert.equal(I.immoOf(s).b[B.id].lv, 3);
-  assert.equal(I.setUse(s, B.id, 'hotel').ok, true); for (let h = 0; h < 24 * I.USE_DAYS; h++) simHour(s); assert.equal(I.immoOf(s).b[B.id].use, 'hotel');
+  assert.ok(Object.values(I.IMMO_MODS).every((M) => M.days >= 2 && M.days <= 7), 'Bauzeit ein paar Tage');
+  assert.deepEqual(o.mods, ['fassade']); assert.ok(I.buildingStats(s, B).income > before); assert.ok(I.buildingValue(B, o) > v0);
+  for (const k of ['aufzug', 'lobby', 'penthouse']) { assert.equal(I.buildMod(s, B.id, k).ok, true, k); for (let h = 0; h < 24 * 7; h++) simHour(s); }
+  assert.ok(o.mods.includes('penthouse')); assert.equal(I.buildingStats(s, B).units, B.units + 2, 'zwei Penthouse-Wohnungen dazu');
+  const apts = I.apartments(s, B); assert.equal(apts.length, B.units + 2); assert.ok(apts.filter((a) => a.pent).every((a) => a.rent > apts[0].rent * 2), 'Penthouse teurer');
+  assert.ok(apts.some((a) => a.tenant), 'Mieter mit Namen');
+  assert.equal(I.setUse(s, B.id, 'hotel').ok, true); for (let h = 0; h < 24 * I.USE_DAYS; h++) simHour(s); assert.equal(o.use, 'hotel');
+});
+
+test('Welt 12: realistische Preise, festes Startgeld, alte Stände werden umgerechnet', () => {
+  const P = I.immoBuildings().map((b) => b.price); assert.ok(Math.min(...P) >= 5e6 && Math.max(...P) <= 1.2e8, 'Häuser kosten Millionen');
+  assert.ok(Math.min(...P) <= I.IMMO_START, 'mit dem Startgeld geht mindestens ein Haus');
+  const s = start(), B = I.immoBuildings()[40]; I.buyBuilding(s, B.id); const st = I.buildingStats(s, B);
+  assert.ok(st.rentMonth > 1e4 && st.rentMonth < 6e4, `Monatsmiete ${st.rentMonth}`);
+  const pay = B.price / Math.max(1, st.profit); assert.ok(pay > 100 && pay < 400, `Amortisation ${pay.toFixed(0)} Tage`);
+  const old = { immo: { b: { [B.id]: { lv: 4, use: 'wohnen', fill: 0.8 } }, rent: 100, care: 50, cond: 70, earned: 0, bought: 1 } };
+  const o = I.immoOf(old).b[B.id]; assert.ok(o.mods.includes('penthouse') && o.mods.includes('aufzug'), 'Stufe 4 → Penthouse');
 });
 
 test('Welt 12: Regler – zu hohe Miete senkt die Auslastung, Instandhaltung hebt die Qualität', () => {
@@ -52,7 +66,7 @@ test('Welt 12: ganzer Block günstiger, Luxusviertel bringt Bonus, Verkauf', () 
   const s = start(); s.cash = 1e12; const blk = I.immoBuildings()[0].block, H = I.blockHouses(blk);
   const full = H.reduce((a, b) => a + b.price, 0); assert.ok(I.blockPrice(s, blk) < full);
   assert.equal(I.buyBlock(s, blk).ok, true); assert.ok(H.every((b) => I.immoOf(s).b[b.id]));
-  for (const b of H) I.immoOf(s).b[b.id].lv = 3;
+  for (const b of H) I.immoOf(s).b[b.id].mods = ['fassade', 'balkone', 'aufzug', 'dach'];
   assert.equal(I.luxuryBlock(s, blk), true); assert.equal(I.buildingStats(s, H[0]).lux, true);
   const c = s.cash; assert.equal(I.sellBuilding(s, H[0].id).ok, true); assert.ok(s.cash > c);
 });

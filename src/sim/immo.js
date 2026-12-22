@@ -1,5 +1,5 @@
 // Welt 12 „A New Life“: Immobilien-Tycoon in Saint-Valéry. Einfach gehalten:
-// Häuser kaufen → renovieren (6 Stufen, sichtbar) → vermieten. Zwei Regler (Miethöhe, Instandhaltung) gelten für alle Häuser.
+// Häuser kaufen → Umbauten als Bausteine (Fassade, Balkone, Aufzug, Penthouse …, sichtbar) → vermieten. Zwei Regler (Miethöhe, Instandhaltung) gelten für alle Häuser.
 // Nutzung pro Haus: Wohnen, Büros & Läden, Restaurant, Hotel, Nachtclub. Ganzer Block im Besitz + Ausbau → Luxusviertel.
 // Keine Ereignisse, keine Bürokratie: Einnahmen und Kosten laufen stündlich, Bauarbeiten dauern ein paar Tage.
 import { parisCityHouses, parisBlocks, parisStreet, ETOILE, PARIS_LANDMARKS, RIVER } from '../world/paris.js';
@@ -11,31 +11,46 @@ import { portalMods, portalHour } from './portal.js';
 export const IMMO_WORLD = 11;
 export const isImmo = (s) => (s?.world ?? 0) === IMMO_WORLD;
 
-/** Ausbaustufen: Mietfaktor, Kosten (Anteil am Kaufpreis), Bauzeit in Tagen */
+/** Ausbaugrad 0–5 (nur zur Anzeige, ergibt sich aus der Zahl der Umbauten) */
 export const IMMO_LEVELS = [
-  { name: 'Altbau', mult: 0.8, text: 'So gekauft, wie es ist: graue Fassade, alte Fenster.' },
-  { name: 'Renoviert', mult: 1.0, cost: 0.15, days: 3, text: 'Fassade gereinigt, neue Fenster, Blumenkästen.' },
-  { name: 'Modernisiert', mult: 1.25, cost: 0.25, days: 4, text: 'Schmiedeeiserne Balkone auf allen Etagen, Aufzug, neue Bäder.' },
-  { name: 'Dachterrasse', mult: 1.5, cost: 0.4, days: 5, text: 'Begrünte Dachterrasse mit Pergola für alle Mieter.' },
-  { name: 'Penthouse', mult: 1.85, cost: 0.6, days: 6, text: 'Gläsernes Penthouse auf dem Dach – mehr Wohnfläche, beste Aussicht.' },
-  { name: 'Luxus', mult: 2.3, cost: 0.9, days: 7, text: 'Goldene Gesimse, Concierge, Fassadenbeleuchtung, Dachpool.' },
+  { name: 'Altbau', text: 'So gekauft, wie es ist.' }, { name: 'Renoviert', text: 'Erste Umbauten sind fertig.' }, { name: 'Modernisiert', text: 'Viele Umbauten, modern ausgestattet.' },
+  { name: 'Gehoben', text: 'Gehobene Ausstattung.' }, { name: 'Premium', text: 'Fast alles umgebaut.' }, { name: 'Luxus', text: 'Alle Umbauten fertig.' },
 ];
-/** Nutzungen: Mietfaktor, nötige Ausbaustufe */
-export const IMMO_USES = {
-  wohnen:     { name: 'Wohnungen', mult: 1, min: 0, text: 'Mietwohnungen für Familien und Paare.' },
-  gewerbe:    { name: 'Büros & Läden', mult: 1.15, min: 1, text: 'Läden im Erdgeschoss, Büros darüber.' },
-  restaurant: { name: 'Restaurant', mult: 1.5, min: 2, text: 'Restaurant mit Terrasse auf dem Gehweg.' },
-  hotel:      { name: 'Hotel', mult: 1.8, min: 3, text: 'Boutique-Hotel mit Vordach, Fahnen und Leuchtschild.' },
-  club:       { name: 'Nachtclub', mult: 2.1, min: 3, text: 'Club mit Neonfassade – voll ab dem Abend.' },
+/** Umbauten als Bausteine: Kosten (Anteil am Kaufpreis), Bauzeit in Tagen, Mietplus, Qualitätspunkte, Voraussetzungen */
+export const IMMO_MODS = {
+  fassade:   { name: 'Fassade & Fenster', cost: 0.10, days: 3, rent: 0.10, q: 10, text: 'Fassade gereinigt, neue Holzfenster, Blumenkästen.' },
+  balkone:   { name: 'Balkone', cost: 0.12, days: 4, rent: 0.08, q: 8, text: 'Schmiedeeiserne Balkone auf allen Etagen.' },
+  aufzug:    { name: 'Aufzug', cost: 0.10, days: 4, rent: 0.06, q: 6, text: 'Gläserner Aufzug im Hof – wichtig für die oberen Etagen.' },
+  dach:      { name: 'Dachterrasse', cost: 0.10, days: 4, rent: 0.08, q: 8, text: 'Begrünte Dachterrasse mit Pergola für alle Mieter.' },
+  penthouse: { name: 'Penthouse', cost: 0.30, days: 6, rent: 0, q: 5, units: 2, need: ['aufzug'], text: 'Aufstockung: gläsernes Geschoss mit zwei Penthouse-Wohnungen (dreifache Miete).' },
+  pool:      { name: 'Dachpool', cost: 0.12, days: 4, rent: 0.06, q: 5, need: ['dach'], text: 'Pool auf dem Dach.' },
+  lobby:     { name: 'Lobby & Concierge', cost: 0.08, days: 3, rent: 0.08, q: 6, text: 'Vordach, Messinglampen, Portier – zieht zuverlässige Mieter an.' },
+  hof:       { name: 'Innenhofgarten', cost: 0.06, days: 3, rent: 0.05, q: 8, text: 'Rasen, Bäume und Bänke im Hof.' },
+  licht:     { name: 'Fassadenlicht', cost: 0.04, days: 2, rent: 0.03, q: 3, text: 'Goldene Gesimse und warmes Licht an der Fassade.' },
+  solar:     { name: 'Solardach', cost: 0.06, days: 3, rent: 0, q: 2, save: 0.15, text: 'Paneele auf der Mansarde – 15 % weniger Nebenkosten.' },
 };
+export const MOD_ORDER = Object.keys(IMMO_MODS);
+const LV_MODS = [[], ['fassade'], ['fassade', 'balkone', 'aufzug'], ['fassade', 'balkone', 'aufzug', 'dach'], ['fassade', 'balkone', 'aufzug', 'dach', 'penthouse'], MOD_ORDER.filter((k) => k !== 'solar' && k !== 'hof')];
+export const hasMod = (o, k) => !!o?.mods?.includes(k);
+export const levelOf = (o) => Math.min(5, Math.round((o?.mods?.length ?? 0) / 2));
+/** Nutzungen: Mietfaktor, nötige Umbauten */
+export const IMMO_USES = {
+  wohnen:     { name: 'Wohnungen', mult: 1, need: [], text: 'Mietwohnungen für Familien und Paare.' },
+  gewerbe:    { name: 'Büros & Läden', mult: 1.15, need: ['fassade'], text: 'Läden im Erdgeschoss, Büros darüber.' },
+  restaurant: { name: 'Restaurant', mult: 1.5, need: ['fassade'], text: 'Restaurant mit Terrasse auf dem Gehweg.' },
+  hotel:      { name: 'Hotel', mult: 1.8, need: ['fassade', 'aufzug', 'lobby'], text: 'Boutique-Hotel mit Vordach, Fahnen und Leuchtschild.' },
+  club:       { name: 'Nachtclub', mult: 2.1, need: ['fassade', 'licht'], text: 'Club mit Neonfassade – voll ab dem Abend.' },
+};
+/** Startgeld in Welt 12 (Ersparnisse für das neue Leben) */
+export const IMMO_START = 4e7;
 /** Bauablauf: Gerüst aufbauen (erste 15 %), Bauarbeiten, Gerüst abbauen (letzte 20 %) – stage 0–9 für die Darstellung */
 export function workPhase(o) {
   const w = o?.work; if (!w) return null;
   const p = Math.max(0, Math.min(1, 1 - w.h / w.total));
   const phase = p < 0.15 ? 'aufbau' : p < 0.8 ? 'arbeit' : 'abbau';
-  return { p, phase, stage: Math.min(9, Math.floor(p * 10)), name: { aufbau: 'Gerüst wird aufgebaut', arbeit: w.kind === 'lv' ? 'Handwerker bei der Arbeit' : 'Umbau läuft', abbau: 'Gerüst wird abgebaut' }[phase] };
+  return { p, phase, stage: Math.min(9, Math.floor(p * 10)), name: { aufbau: 'Gerüst wird aufgebaut', arbeit: w.kind === 'mod' ? 'Handwerker bei der Arbeit' : 'Umbau läuft', abbau: 'Gerüst wird abgebaut' }[phase] };
 }
-export const USE_COST = 0.2, USE_DAYS = 3, UNIT_PRICE = 1.2e7, BLOCK_DISCOUNT = 0.1, SELL = 0.85;
+export const USE_COST = 0.2, USE_DAYS = 3, UNIT_PRICE = 4e6, BLOCK_DISCOUNT = 0.1, SELL = 0.85;
 
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 let memo = null;
@@ -66,33 +81,38 @@ export function blockHouses(blk) { return immoBuildings().filter((b) => b.block 
 
 export function immoOf(s) {
   s.immo ??= { b: {}, rent: 100, care: 50, cond: 70, earned: 0, bought: 0 };
+  if (!s.immo.v2) {   // ältere Stände: Stufen in Umbauten umrechnen
+    for (const o of Object.values(s.immo.b)) { o.mods ??= [...LV_MODS[Math.min(5, o.lv ?? 0)]]; if (o.work?.kind === 'lv') { const k = MOD_ORDER.find((m) => !o.mods.includes(m)); if (k) o.work = { ...o.work, kind: 'mod', to: k }; else o.work = null; } o.lv = levelOf(o); }
+    s.immo.v2 = true;
+  }
   return s.immo;
 }
 const own = (s, id) => immoOf(s).b[id] ?? null;
-export const buildingValue = (B, o) => Math.round(B.price * (1 + 0.3 * (o?.lv ?? 0)) * (o && o.use !== 'wohnen' ? 1.1 : 1));
+export const buildingValue = (B, o) => Math.round(B.price * (1 + 0.8 * (o?.mods ?? []).reduce((a, k) => a + (IMMO_MODS[k]?.cost ?? 0), 0)) * (o && o.use !== 'wohnen' ? 1.1 : 1));
 export const immoValue = (s) => (s.immo ? Object.entries(s.immo.b).reduce((a, [id, o]) => { const B = immoById(id); return a + (B ? buildingValue(B, o) : 0); }, 0) : 0);
 
 /** Ist der Block komplett im Besitz und im Schnitt mindestens Stufe 3? */
 export function luxuryBlock(s, blk) {
   const H = blockHouses(blk); if (!H.length) return false;
   const I = immoOf(s); if (!H.every((B) => I.b[B.id])) return false;
-  return H.reduce((a, B) => a + I.b[B.id].lv, 0) / H.length >= 3;
+  return H.reduce((a, B) => a + (I.b[B.id].mods?.length ?? 0), 0) / H.length >= 4;
 }
 
 /** Wohnqualität (0–100), Auslastung (0–1), Einnahmen und Kosten pro Tag eines Hauses */
 export function buildingStats(s, B, o = own(s, B.id)) {
-  const I = immoOf(s), rentF = I.rent / 100, lv = o?.lv ?? 0, use = IMMO_USES[o?.use ?? 'wohnen'];
-  const lux = o && luxuryBlock(s, B.block);
-  const quality = Math.max(0, Math.min(100, 35 + lv * 11 + (I.cond - 50) * 0.4 + (lux ? 8 : 0)));
+  const I = immoOf(s), rentF = I.rent / 100, mods = o?.mods ?? [], use = IMMO_USES[o?.use ?? 'wohnen'];
+  const lux = o && luxuryBlock(s, B.block), sum = (f) => mods.reduce((a, k) => a + (IMMO_MODS[k]?.[f] ?? 0), 0);
+  const quality = Math.max(0, Math.min(100, 30 + sum('q') + (I.cond - 50) * 0.4 + (lux ? 8 : 0)));
   const M = portalMods(s, B.id, o);
   // Ziel-Auslastung (wie viele Mieter das Haus bei dieser Miete und Qualität halten kann); die echte Belegung (fill) folgt langsam
   const target = M.ferien ? Math.max(0.2, Math.min(1, 0.5 + quality / 220 + M.occAdd)) : Math.max(0.15, Math.min(1, 0.95 - (rentF > 1 ? 1.3 * (rentF - 1) * (1 - M.tol) : -0.15 * (1 - rentF)) + (quality - 60) / 250 + M.occAdd));
   const occ = o ? Math.min(target, o.fill ?? target) : target;
-  const units = Math.round(B.units * (lv >= 4 ? 1.15 : 1));
-  const work = !!o?.work;
-  const income = work || !o ? 0 : units * B.price / B.units * 0.01 * IMMO_LEVELS[lv].mult * use.mult * rentF * occ * (lux ? 1.2 : 1) * M.inc * (1 - M.loss);
-  const costs = o ? buildingValue(B, o) * 0.0012 * (0.4 + 1.6 * I.care / 100) * M.cost : 0;
-  return { quality: Math.round(quality), occ, target, units, income, costs, profit: income - costs, lux, ferien: M.ferien };
+  const pent = mods.includes('penthouse') ? 2 : 0, units = B.units + pent;
+  const work = !!o?.work, rentUnit = B.price / B.units * 0.006;   // Monatsmiete einer normalen Wohnung (1 Spieltag = 1 Monat)
+  const rentMonth = rentUnit * (1 + sum('rent')) * use.mult * rentF * (lux ? 1.2 : 1);
+  const income = work || !o ? 0 : rentMonth * (B.units + pent * 3) * occ * M.inc * (1 - M.loss);
+  const costs = o ? buildingValue(B, o) * 0.0006 * (0.4 + 1.6 * I.care / 100) * M.cost * (mods.includes('solar') ? 0.85 : 1) : 0;
+  return { quality: Math.round(quality), occ, target, units, income, costs, profit: income - costs, lux, ferien: M.ferien, rentMonth };
 }
 
 /** Übersicht über den ganzen Besitz */
@@ -114,7 +134,7 @@ export function buyBuilding(s, id) {
   const B = immoById(id), I = immoOf(s); if (!B) return { ok: false, why: 'Unbekanntes Haus.' };
   if (I.b[id]) return { ok: false, why: 'Gehört dir schon.' };
   if (s.cash < B.price) return { ok: false, why: `Zu wenig Geld (${B.price.toLocaleString('de-DE')} DH).` };
-  pay(s, B.price, 'kaeufe'); I.b[id] = { lv: 0, use: 'wohnen', since: s.day, fill: 0.7 }; I.bought++;
+  pay(s, B.price, 'kaeufe'); I.b[id] = { lv: 0, mods: [], use: 'wohnen', since: s.day, fill: 0.7 }; I.bought++;
   note(s, `${B.street} ${B.nr} gekauft: ${B.units} Wohnungen.`, 'good', 'immobilien');
   return { ok: true };
 }
@@ -124,25 +144,44 @@ export function buyBlock(s, blk) {
   const I = immoOf(s), rest = blockHouses(blk).filter((B) => !I.b[B.id]);
   if (!rest.length) return { ok: false, why: 'Der Block gehört dir schon ganz.' };
   const price = blockPrice(s, blk); if (s.cash < price) return { ok: false, why: `Zu wenig Geld (${price.toLocaleString('de-DE')} DH).` };
-  pay(s, price, 'kaeufe'); for (const B of rest) I.b[B.id] = { lv: 0, use: 'wohnen', since: s.day, fill: 0.7 }; I.bought += rest.length;
+  pay(s, price, 'kaeufe'); for (const B of rest) I.b[B.id] = { lv: 0, mods: [], use: 'wohnen', since: s.day, fill: 0.7 }; I.bought += rest.length;
   note(s, `Ganzer Block gekauft: ${rest.length} Häuser für ${price.toLocaleString('de-DE')} DH.`, 'good', 'immobilien');
   return { ok: true, n: rest.length };
 }
-export function renoCost(B, o) { const L = IMMO_LEVELS[(o?.lv ?? 0) + 1]; return L ? Math.round(B.price * L.cost / 1e4) * 1e4 : null; }
-export function renovate(s, id) {
+export const modCost = (B, k) => Math.round(B.price * IMMO_MODS[k].cost / 1e4) * 1e4;
+/** Warum ein Umbau (noch) nicht geht, oder null */
+export function modBlock(B, o, k) {
+  const M = IMMO_MODS[k]; if (!M) return 'Unbekannter Umbau.';
+  if (hasMod(o, k)) return 'Schon fertig.';
+  const miss = (M.need ?? []).filter((n) => !hasMod(o, n)); if (miss.length) return `Braucht erst: ${miss.map((n) => IMMO_MODS[n].name).join(', ')}.`;
+  if (k === 'penthouse' && B.floors < 3) return 'Das Haus ist zu niedrig für ein Penthouse.';
+  return null;
+}
+export function buildMod(s, id, k) {
   const B = immoById(id), o = own(s, id); if (!B || !o) return { ok: false, why: 'Erst kaufen.' };
   if (o.work) return { ok: false, why: 'Hier wird schon gebaut.' };
-  const L = IMMO_LEVELS[o.lv + 1]; if (!L) return { ok: false, why: 'Schon auf der höchsten Stufe.' };
-  const c = renoCost(B, o); if (s.cash < c) return { ok: false, why: `Zu wenig Geld (${c.toLocaleString('de-DE')} DH).` };
-  pay(s, c, 'kaeufe'); o.work = { kind: 'lv', to: o.lv + 1, h: L.days * HOURS, total: L.days * HOURS };
+  const why = modBlock(B, o, k); if (why) return { ok: false, why };
+  const c = modCost(B, k); if (s.cash < c) return { ok: false, why: `Zu wenig Geld (${c.toLocaleString('de-DE')} DH).` };
+  pay(s, c, 'kaeufe'); const d = IMMO_MODS[k].days; o.work = { kind: 'mod', to: k, h: d * HOURS, total: d * HOURS };
   return { ok: true };
+}
+/** Wohnungen eines Hauses einzeln: Etage, Größe, Miete, Mieter */
+const TEN = ['Camille', 'Louis', 'Léa', 'Hugo', 'Chloé', 'Jules', 'Manon', 'Arthur', 'Inès', 'Lucas', 'Sarah', 'Nathan', 'Zoé', 'Adam', 'Jade', 'Yanis', 'Lina', 'Rayan', 'Emma', 'Théo'];
+const TSN = ['Martin', 'Bernard', 'Dubois', 'Moreau', 'Laurent', 'Simon', 'Michel', 'Lefèvre', 'Garnier', 'Roux', 'Fontaine', 'Chevalier', 'Morel', 'Girard', 'Benali', 'Haddad'];
+export function apartments(s, B, o = own(s, B.id)) {
+  const st = buildingStats(s, B, o), area = (B.r[2] - B.r[0]) * (B.r[3] - B.r[1]), per = Math.max(1, Math.round(B.units / B.floors)), list = [];
+  for (let k = 0; k < B.units; k++) { const fl = 1 + Math.floor(k / per); list.push({ name: `${Math.min(fl, B.floors)}. Etage ${String.fromCharCode(65 + (k % per))}`, size: Math.round(area * 0.78 / per), rent: Math.round(st.rentMonth * (0.88 + 0.06 * Math.min(fl, B.floors)) / 10) * 10, pent: false }); }
+  if (hasMod(o, 'penthouse')) for (let k = 0; k < 2; k++) list.push({ name: `Penthouse ${k ? 'Ost' : 'West'}`, size: Math.round(area * 0.3), rent: Math.round(st.rentMonth * 3 / 10) * 10, pent: true });
+  const occ = Math.round(st.occ * list.length);
+  list.forEach((a, i) => { a.tenant = i < occ && !o?.work ? `${TEN[Math.floor(hash(B.x + i, B.z) * TEN.length)]} ${TSN[Math.floor(hash(B.z + i, B.x) * TSN.length)]}` : null; });
+  return list;
 }
 export function useCost(B) { return Math.round(B.price * USE_COST / 1e4) * 1e4; }
 export function setUse(s, id, use) {
   const B = immoById(id), o = own(s, id), U = IMMO_USES[use]; if (!B || !o || !U) return { ok: false, why: 'Erst kaufen.' };
   if (o.work) return { ok: false, why: 'Hier wird schon gebaut.' };
   if (o.use === use) return { ok: false, why: 'Wird schon so genutzt.' };
-  if (o.lv < U.min) return { ok: false, why: `${U.name} braucht mindestens Stufe ${U.min} (${IMMO_LEVELS[U.min].name}).` };
+  const miss = U.need.filter((n) => !hasMod(o, n)); if (miss.length) return { ok: false, why: `${U.name} braucht erst: ${miss.map((n) => IMMO_MODS[n].name).join(', ')}.` };
   const c = use === 'wohnen' ? 0 : useCost(B); if (s.cash < c) return { ok: false, why: `Zu wenig Geld (${c.toLocaleString('de-DE')} DH).` };
   if (c) pay(s, c, 'kaeufe');
   o.work = { kind: 'use', to: use, h: USE_DAYS * HOURS, total: USE_DAYS * HOURS };
@@ -174,7 +213,7 @@ export function immoHour(s) {
     if (!o.work) continue;
     if (--o.work.h > 0) continue;
     const B = immoById(id), w = o.work; o.work = null;
-    if (w.kind === 'lv') { o.lv = w.to; out.push(note(s, `${B.street} ${B.nr}: ${IMMO_LEVELS[o.lv].name} fertig.`, 'good', 'immobilien')); }
+    if (w.kind === 'mod') { o.mods = [...(o.mods ?? []), w.to]; o.lv = levelOf(o); out.push(note(s, `${B.street} ${B.nr}: ${IMMO_MODS[w.to].name} fertig.`, 'good', 'immobilien')); }
     else { o.use = w.to; out.push(note(s, `${B.street} ${B.nr}: ${IMMO_USES[o.use].name} eröffnet.`, 'good', 'immobilien')); }
   }
   s.hour++;

@@ -1,8 +1,8 @@
 // Welt 12 „A New Life“: Darstellung des Immobilienbesitzes auf der Paris-Karte.
 //  - Eigenes Viertel (frühere Plantage): Dachfelder werden Dachpools, Dachgärten und Sportplätze, die Betriebsgebäude
 //    werden Wohn- und Geschäftshäuser mit Dachterrasse, das Stadtpalais bleibt dein Firmensitz.
-//  - Gekaufte Stadthäuser zeigen ihre Ausbaustufe: Blumenkästen, Balkone, Dachgarten mit Pergola, gläsernes Penthouse,
-//    goldene Gesimse mit Fassadenlicht und Dachpool. Während der Bauzeit: Gerüst mit grünem Netz und Bauarbeitern.
+//  - Gekaufte Stadthäuser zeigen jeden Umbau: neue Fenster, Balkone, gläserner Aufzug im Hof, Dachterrasse, Penthouse,
+//    Dachpool, Lobby mit Vordach, Innenhofgarten, Fassadenlicht, Solardach. Während der Bauzeit: Gerüst mit grünem Netz und Bauarbeitern.
 //  - Nutzung: Läden mit Schildern, Restaurant mit Markise und Terrasse, Hotel mit Vordach und Fahnen, Club mit Neon.
 //  - Luxusviertel (ganzer Block im Besitz): Innenhof wird Garten mit Brunnen.
 import { VB } from './voxel.js';
@@ -90,17 +90,31 @@ function scaffold(b, F, y0, top, ph, main, roofWork) {
   }
 }
 
-/** Ausbau eines gekauften Stadthauses (über das Grundhaus der Stadt gelegt) */
+const OPP = { n: 's', s: 'n', e: 'w', w: 'e' };
+const ROOF_MODS = ['dach', 'penthouse', 'pool', 'solar'];
+/** Ausbau eines gekauften Stadthauses (über das Grundhaus der Stadt gelegt): jeder fertige Umbau ist zu sehen */
 function upgradeHouse(b, B, o, y0, brand) {
   const [x0, z0, x1, z1] = B.r, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = y0 + EG + B.floors * OG, roof = top + MS + 0.13;
   // Während des Gerüstabbaus ist der neue Zustand schon zu sehen
   const ph = workPhase(o), done = ph?.phase === 'abbau';
-  const rw = w - 2 * INS - 0.8, rd = d - 2 * INS - 0.8, lv = done && o.work.kind === 'lv' ? o.work.to : o.lv, use = done && o.work.kind === 'use' ? o.work.to : o.use;
+  const mods = new Set([...(o.mods ?? []), ...(done && o.work.kind === 'mod' ? [o.work.to] : [])]), m = (k) => mods.has(k);
+  const rw = w - 2 * INS - 0.8, rd = d - 2 * INS - 0.8, use = done && o.work.kind === 'use' ? o.work.to : o.use;
+  const roofWork = o.work?.kind === 'mod' && ROOF_MODS.includes(o.work.to);
   for (const f of B.fronts) {
     const F = face(B.r, f);
-    if (lv >= 1) for (const t of F.bays) { F.box(b, t, 0.35, y0 + EG + 0.35, 1.3, 0.3, 0.5, 0x8a5a3a); F.box(b, t, 0.35, y0 + EG + 0.65, 1.2, 0.25, 0.4, hash(t, B.seed) > 0.5 ? 0xc0392b : 0xe84a8a); }
-    if (lv >= 2) for (let k = 0; k < B.floors; k++) { const yy = y0 + EG + k * OG + 0.4; F.box(b, 0, 0.5, yy, F.len - 0.8, 0.15, 1.0, P.trim); for (const ry of [0.1, 0.5, 0.88]) F.box(b, 0, 0.98, yy + 0.15 + ry, F.len - 0.8, 0.06, 0.06, IRON); for (const t of F.bays) F.box(b, t + F.step / 2, 0.98, yy + 0.15, 0.06, 0.95, 0.06, IRON); }
-    if (lv >= 5) { F.box(b, 0, 0.3, top - 0.45, F.len + 0.4, 0.2, 0.2, GOLD); F.box(b, 0, 0.2, y0 + EG - 0.35, F.len + 0.2, 0.12, 0.25, GOLD); for (const t of F.bays) F.box(b, t, 0.3, y0 + 0.1, 0.3, 0.2, 0.3, 0xfff0c0, 'e'); }
+    if (m('fassade')) for (const t of F.bays) {   // neue Fenster mit hellen Simsen, Blumenkästen im 1. Stock
+      for (let k = 0; k < B.floors; k++) F.box(b, t, 0.12, y0 + EG + k * OG + 0.75, 1.25, 0.1, 0.22, 0xf2efe6);
+      F.box(b, t, 0.35, y0 + EG + 0.35, 1.3, 0.3, 0.5, 0x8a5a3a); F.box(b, t, 0.35, y0 + EG + 0.65, 1.2, 0.25, 0.4, hash(t, B.seed) > 0.5 ? 0xb8322a : 0xe84a8a);
+    }
+    if (m('balkone')) for (let k = 0; k < B.floors; k++) { const yy = y0 + EG + k * OG + 0.4; F.box(b, 0, 0.5, yy, F.len - 0.8, 0.15, 1.0, P.trim); for (const ry of [0.1, 0.5, 0.88]) F.box(b, 0, 0.98, yy + 0.15 + ry, F.len - 0.8, 0.06, 0.06, IRON); for (const t of F.bays) F.box(b, t + F.step / 2, 0.98, yy + 0.15, 0.06, 0.95, 0.06, IRON); }
+    if (m('licht')) { F.box(b, 0, 0.3, top - 0.45, F.len + 0.4, 0.2, 0.2, GOLD); F.box(b, 0, 0.2, y0 + EG - 0.35, F.len + 0.2, 0.12, 0.25, GOLD); for (const t of F.bays) { F.box(b, t, 0.3, y0 + 0.1, 0.3, 0.2, 0.3, 0xfff0c0, 'e'); F.box(b, t, 0.14, y0 + EG + 0.1, 0.12, B.floors * OG - 0.4, 0.04, 0xffe2a0, 'e'); } }
+    if (m('lobby') && f === B.fronts[0]) {   // Lobby: Vordach, Messinglampen, Portier
+      const canopy = use === 'wohnen' || use === 'gewerbe';
+      if (canopy) { F.box(b, 0, 1.25, y0 + 3.15, 3.4, 0.18, 2.5, 0x1a1a1e); for (const sx of [-1.5, 1.5]) F.box(b, sx, 2.4, y0, 0.1, 3.15, 0.1, GOLD); F.box(b, 0, 0.12, y0 + 3.36, 2.4, 0.3, 0.05, GOLD, 'e'); }
+      for (const sx of [-1.9, 1.9]) { F.box(b, sx, 0.2, y0 + 2.2, 0.25, 0.45, 0.25, 0xfff0c0, 'e'); }
+      F.box(b, 0, 2.2, y0, 1.4, 0.04, 3.4, 0x8a2030);   // roter Teppich
+      const [dx, dz] = F.at(2.3, 1.4); person(b, dx, y0, dz, 0x1a1a1e);
+    }
     // Nutzung
     if (use === 'gewerbe') { F.box(b, 0, 0.12, y0 + 3.3, F.len - 1, 0.6, 0.15, 0x1f2f4a); for (const t of F.bays) F.box(b, t, 0.22, y0 + 3.45, F.step * 0.6, 0.3, 0.05, 0xe8c04a, 'e'); }
     if (use === 'restaurant' && f === B.fronts[0]) {
@@ -123,27 +137,50 @@ function upgradeHouse(b, B, o, y0, brand) {
     }
     // Baustelle in drei Abschnitten: Gerüst wächst Etage für Etage, Bauarbeiten mit Netz, Aufzug und Schuttrutsche,
     // dann wird das Gerüst von oben abgebaut und die neue Fassade kommt zum Vorschein
-    if (ph) scaffold(b, F, y0, top, ph, f === B.fronts[0], o.work.kind === 'lv' && o.work.to >= 3);
+    if (ph) scaffold(b, F, y0, top, ph, f === B.fronts[0], roofWork);
   }
-  if (ph?.phase === 'arbeit' && o.work.kind === 'lv' && o.work.to >= 3) {   // Dacharbeiten: kleiner Baukran auf dem Dach
+  // Hofseite: gläserner Aufzug und Innenhofgarten
+  const back = [OPP[B.fronts[0]], ...['n', 'e', 's', 'w']].find((f) => !B.fronts.includes(f));
+  if (back && m('aufzug')) {
+    const F = face(B.r, back), t = F.len / 2 - 2, h = roof + 1.2 - y0;
+    F.box(b, t, 0.85, y0, 1.7, h, 1.5, 0xbfe0ea, 'g');
+    for (const sx of [-0.85, 0.85]) for (const so of [0.1, 1.6]) F.box(b, t + sx, so, y0, 0.1, h, 0.1, IRON);
+    F.box(b, t, 0.85, y0 + h, 1.9, 0.25, 1.7, IRON); F.box(b, t, 0.85, y0 + EG + OG * (B.seed % B.floors), 1.3, 2.2, 1.1, 0xe8d8b0, 'e');
+  } else if (m('aufzug')) b.boxM(cx - rw * 0.4, roof, cz, 1.6, 2.4, 1.6, 0xbfe0ea, 'g');
+  if (back && m('hof')) {
+    const F = face(B.r, back), lw = Math.min(F.len - 2, 10);
+    F.box(b, 0, 2.6, y0 + 0.01, lw, 0.1, 4.2, 0x6f9a4a);
+    for (const t of [-lw / 3, lw / 3]) { const [px, pz] = F.at(t, 2.8); smallTree(b, px, y0, pz, 1.2); }
+    F.box(b, 0, 1.6, y0, 1.8, 0.45, 0.5, 0x6a4a30); const [px, pz] = F.at(0.4, 1.6); person(b, px, y0, pz, SHIRT[B.nr % SHIRT.length], true);
+    for (let k = 0; k < 3; k++) F.box(b, -lw / 2 + 1 + k * (lw - 2) / 2, 4.4, y0, 0.8, 0.5, 0.8, 0x9a8a70);
+  }
+  if (ph?.phase === 'arbeit' && roofWork) {   // Dacharbeiten: kleiner Baukran auf dem Dach
     const kx = cx + rw * 0.3, kz = cz;
     b.boxM(kx, roof, kz, 1.4, 0.4, 1.4, 0xd8b030); b.boxM(kx, roof + 0.4, kz, 0.5, 9, 0.5, 0xe8c040);
     b.boxM(kx - 4, roof + 9.4, kz, 11, 0.5, 0.5, 0xe8c040); b.boxM(kx + 2.2, roof + 8.4, kz, 1.4, 1, 1.2, 0x5a5a5a);
     b.boxM(kx - 7, roof + 4.4, kz, 0.06, 5, 0.06, 0x2a2a2a); b.boxM(kx - 7, roof + 3.6, kz, 1.2, 0.8, 1.2, 0xc8a070);
   }
   // Dach
-  if (lv >= 3) {
+  const pent = m('penthouse');
+  if (m('dach')) {
     for (const [xx, zz, ww, dd] of [[cx, cz - rd / 2 + 0.4, rw, 0.8], [cx, cz + rd / 2 - 0.4, rw, 0.8]]) planter(b, xx, roof, zz, ww, dd);
-    smallTree(b, cx - rw / 3, roof, cz, 0.9); if (lv < 4) { smallTree(b, cx + rw / 3, roof, cz, 0.9); for (const dx of [-1.5, 1.5]) for (const dz of [-1.2, 1.2]) b.boxM(cx + dx, roof, cz + dz, 0.15, 2.3, 0.15, 0x8a6440); for (let k = 0; k < 4; k++) b.boxM(cx, roof + 2.3, cz - 1.2 + k * 0.8, 3.4, 0.1, 0.12, 0x8a6440); }
+    smallTree(b, cx - rw / 3, roof, cz, 0.9);
+    if (!pent) { if (!m('solar')) smallTree(b, cx + rw / 3, roof, cz, 0.9); for (const dx of [-1.5, 1.5]) for (const dz of [-1.2, 1.2]) b.boxM(cx + dx, roof, cz + dz, 0.15, 2.3, 0.15, 0x8a6440); for (let k = 0; k < 4; k++) b.boxM(cx, roof + 2.3, cz - 1.2 + k * 0.8, 3.4, 0.1, 0.12, 0x8a6440); }
     b.boxM(cx, roof + 0.9, cz - rd / 2 + 0.05, rw, 0.06, 0.05, IRON);
   }
-  if (lv >= 4) {   // gläsernes Penthouse
-    const pw = Math.min(rw * 0.55, 10), pd = Math.min(rd * 0.6, 7), px = cx + rw * 0.18;
-    b.boxM(px, roof, cz, pw, 2.8, pd, 0xbfe0ea, 'g'); b.boxM(px, roof + 2.8, cz, pw + 0.6, 0.25, pd + 0.6, 0xe8e4da);
-    for (const s of [-1, 1]) for (const q of [-1, 1]) b.boxM(px + s * pw / 2, roof, cz + q * pd / 2, 0.15, 2.8, 0.15, IRON);
+  const pw = Math.min(rw * 0.55, 10), pd = Math.min(rd * 0.6, 7), ppx = cx + rw * 0.18;
+  if (pent) {   // Aufstockung: gläsernes Penthouse mit Terrasse und Geländer
+    b.boxM(ppx, roof, cz, pw, 2.8, pd, 0xbfe0ea, 'g'); b.boxM(ppx, roof + 2.8, cz, pw + 0.6, 0.25, pd + 0.6, 0xe8e4da);
+    for (const sx of [-1, 1]) for (const q of [-1, 1]) b.boxM(ppx + sx * pw / 2, roof, cz + q * pd / 2, 0.15, 2.8, 0.15, IRON);
+    b.boxM(ppx, roof, cz, pw - 1, 2.6, 0.12, 0xe8e4da);   // Trennwand der zwei Wohnungen
+    for (const q of [-1, 1]) { b.boxM(ppx, roof + 0.95, cz + q * (pd / 2 + 0.9), pw + 1.6, 0.06, 0.06, IRON); lounger(b, ppx - pw / 4, roof, cz + q * (pd / 2 + 0.6), true); }
   }
-  if (lv >= 5) { const pw = Math.min(rw * 0.3, 5); b.boxM(cx - rw * 0.25, roof, cz, pw, 0.4, Math.min(rd * 0.5, 4), 0xf2f2ee); b.boxM(cx - rw * 0.25, roof + 0.05, cz, pw - 0.4, 0.38, Math.min(rd * 0.5, 4) - 0.4, WATER, 'g'); }
-  if (use === 'hotel' || use === 'club') b.boxM(cx, roof + (lv >= 4 ? 3.1 : 0.1), cz + rd / 2 - 0.6, Math.min(rw - 1, 8), 1.2, 0.2, use === 'club' ? 0xff4fd8 : brand, 'e');
+  if (m('pool')) { const qw = Math.min(rw * 0.3, 5); b.boxM(cx - rw * 0.25, roof, cz, qw, 0.4, Math.min(rd * 0.5, 4), 0xf2f2ee); b.boxM(cx - rw * 0.25, roof + 0.05, cz, qw - 0.4, 0.38, Math.min(rd * 0.5, 4) - 0.4, WATER, 'g'); umbrella(b, cx - rw * 0.25 - qw / 2 - 0.8, roof, cz + 1, 0xf2f2ee); }
+  if (m('solar')) {   // Solarpaneele: auf dem Penthouse-Dach oder auf dem Hausdach
+    const sy = pent ? roof + 3.05 : roof, sx = pent ? ppx : cx + rw * 0.3, sw = pent ? pw - 0.6 : Math.min(rw * 0.3, 5), n = Math.max(1, Math.floor((pent ? pd : rd - 2.4) / 1.5));
+    for (let k = 0; k < n; k++) { const zz = cz - (n - 1) * 0.75 + k * 1.5; b.boxM(sx, sy, zz + 0.4, sw, 0.5, 0.1, 0x8a8a8a); b.boxM(sx, sy + 0.25, zz, sw, 0.06, 1.2, 0x1d2f5a, 'g', { tilt: -0.45 }); }
+  }
+  if (use === 'hotel' || use === 'club') b.boxM(cx, roof + (pent ? 3.1 : 0.1), cz + rd / 2 - 0.6, Math.min(rw - 1, 8), 1.2, 0.2, use === 'club' ? 0xff4fd8 : brand, 'e');
 }
 
 /** Baut alles für Welt 12. add(vb) fügt eine fertige Gruppe hinzu, heightAt für Häuser am Hang. */

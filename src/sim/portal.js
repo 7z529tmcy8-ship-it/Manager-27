@@ -6,14 +6,14 @@
 //  - Werbung über drei Kanäle, Vermieter-Bewertung (Sterne), eigene Webseite (rein optisch).
 import { HOURS } from './data.js';
 import { pay, note, rand } from './economy.js';
-import { immoOf, immoById, buildingStats } from './immo.js';
+import { immoOf, immoById, buildingStats, hasMod } from './immo.js';
 
 export const PORTAL_NAME = 'Logis';
-export const PORTAL_COST = 2e7;
+export const PORTAL_COST = 2e6;
 export const P_CHANNELS = {
-  premium: { name: 'Portal-Premium', text: 'Deine Inserate ganz oben in der Suche.', max: 4e5, reach: 1.0 },
-  social: { name: 'Social Media', text: 'Kurze Videos durch die Wohnungen.', max: 3e5, reach: 0.8 },
-  metro: { name: 'Plakate in der Metro', text: 'Große Plakate an den Bahnsteigen.', max: 5e5, reach: 1.2 },
+  premium: { name: 'Portal-Premium', text: 'Deine Inserate ganz oben in der Suche.', max: 2e4, reach: 1.0 },
+  social: { name: 'Social Media', text: 'Kurze Videos durch die Wohnungen.', max: 1.5e4, reach: 0.8 },
+  metro: { name: 'Plakate in der Metro', text: 'Große Plakate an den Bahnsteigen.', max: 2.5e4, reach: 1.2 },
 };
 export const TOP_FEE = 0.0004;   // Anteil am Kaufpreis pro Tag
 export const P_THEMES = {
@@ -24,7 +24,9 @@ export const P_THEMES = {
 };
 export const P_COLORS = ['#2f6aa8', '#a8323a', '#2f8a5a', '#d8a030', '#6a3aa8', '#1d2433', '#14b8a6', '#e8742a'];
 export const P_BLOCKS = { hero: 'Banner', listings: 'Wohnungen', ferien: 'Ferienwohnungen', reviews: 'Bewertungen', about: 'Über uns', contact: 'Kontakt' };
-const JOBS = [['Lehrerin', 3800], ['Ingenieur', 5200], ['Studentin', 1400], ['Krankenpfleger', 3100], ['Grafikdesignerin', 3500], ['Koch', 2700], ['Ärztin', 7800], ['Architekt', 5600], ['Rentner', 2400], ['Musikerin', 2100], ['Anwalt', 8200], ['Bäckerin', 2600], ['Programmierer', 6100], ['Fotografin', 2900], ['Busfahrer', 2800], ['Buchhändlerin', 2500]];
+// Netto-Monatseinkommen in DH (Saint-Valéry ist teuer)
+const JOBS = [['Lehrerin', 42000], ['Ingenieur', 62000], ['Studentin', 15000], ['Krankenpfleger', 34000], ['Grafikdesignerin', 39000], ['Koch', 30000], ['Ärztin', 95000], ['Architekt', 68000], ['Rentner', 26000], ['Musikerin', 24000], ['Anwalt', 110000], ['Bäckerin', 28000], ['Programmierer', 78000], ['Fotografin', 32000], ['Busfahrer', 31000], ['Buchhändlerin', 27000],
+  ['Unternehmerin', 240000], ['Chirurg', 180000], ['Bankdirektorin', 300000], ['Modedesigner', 150000], ['Filmproduzentin', 380000], ['Pilot', 120000]];
 const NAMES = ['Camille', 'Louis', 'Léa', 'Hugo', 'Chloé', 'Jules', 'Manon', 'Arthur', 'Inès', 'Lucas', 'Sarah', 'Nathan', 'Zoé', 'Adam', 'Jade', 'Yanis', 'Lina', 'Rayan', 'Emma', 'Théo'];
 const SURN = ['Martin', 'Bernard', 'Dubois', 'Moreau', 'Laurent', 'Simon', 'Michel', 'Lefèvre', 'Garnier', 'Roux', 'Fontaine', 'Chevalier', 'Morel', 'Girard', 'Benali', 'Haddad'];
 const REVIEW_TXT = { 5: ['Traumhafte Wohnung, alles perfekt!', 'Wunderschöner Blick über die Dächer.', 'Sehr freundlicher Empfang, gerne wieder.'], 4: ['Schöne Lage, kleine Macken.', 'Gemütlich und sauber.', 'Gute Wohnung, etwas laut am Abend.'], 3: ['Okay für den Preis.', 'Lage top, Bad etwas alt.'], 2: ['Treppenhaus müsste mal gemacht werden.', 'Leider nicht so sauber.'], 1: ['Heizung kaputt, sehr enttäuscht.'] };
@@ -67,16 +69,13 @@ export function toggleFerien(s, id) {
 export function setTitle(s, id, t) { portalOf(s).titles[id] = String(t).slice(0, 40); }
 export const titleOf = (s, B) => s.portal?.titles?.[B.id] || autoTitle(s, B);
 export function autoTitle(s, B) {
-  const o = immoOf(s).b[B.id], lv = o?.lv ?? 0;
-  const feat = lv >= 5 ? 'Luxuswohnung mit Dachpool' : lv >= 4 ? 'Penthouse mit Aussicht' : lv >= 3 ? 'Altbau mit Dachterrasse' : lv >= 2 ? 'Modernisierte Wohnung mit Balkon' : lv >= 1 ? 'Frisch renovierter Altbau' : 'Charmanter Altbau';
+  const o = immoOf(s).b[B.id], m = (k) => hasMod(o, k);
+  const feat = m('pool') ? 'Luxuswohnung mit Dachpool' : m('penthouse') ? 'Penthouse mit Aussicht' : m('dach') ? 'Altbau mit Dachterrasse' : m('balkone') ? 'Modernisierte Wohnung mit Balkon' : m('fassade') ? 'Frisch renovierter Altbau' : 'Charmanter Altbau';
   return `${feat}, ${B.street}`;
 }
-/** Ausstattung als Liste (aus der Ausbaustufe) */
-export function features(o) {
-  const lv = o?.lv ?? 0, f = ['Altbau', 'Parkett'];
-  if (lv >= 1) f.push('Neue Fenster'); if (lv >= 2) f.push('Balkon', 'Aufzug'); if (lv >= 3) f.push('Dachterrasse'); if (lv >= 4) f.push('Penthouse'); if (lv >= 5) f.push('Pool', 'Concierge');
-  return f;
-}
+/** Ausstattung als Liste (aus den fertigen Umbauten) */
+const FEAT = { fassade: 'Neue Fenster', balkone: 'Balkon', aufzug: 'Aufzug', dach: 'Dachterrasse', penthouse: 'Penthouse', pool: 'Pool', lobby: 'Concierge', hof: 'Gartenhof', licht: 'Beleuchtete Fassade', solar: 'Solarstrom' };
+export function features(o) { return ['Altbau', 'Parkett', ...(o?.mods ?? []).map((k) => FEAT[k]).filter(Boolean)]; }
 export function acceptApp(s, appId) {
   const P = portalOf(s), i = P.apps.findIndex((a) => a.id === appId); if (i < 0) return { ok: false, why: 'Bewerbung nicht mehr da.' };
   const a = P.apps[i], o = immoOf(s).b[a.b], B = immoById(a.b); P.apps.splice(i, 1);
@@ -103,12 +102,17 @@ export function portalHour(s) {
     if (free <= 0) continue;
     const chance = Math.min(0.9, 0.08 * free * (1 + 2.5 * mk) * (P.rating / 4) * (P.top[id] ? 1.6 : 1));
     if (P.apps.length < 40 && rand(s) < chance) {
-      const [job, inc] = JOBS[Math.floor(rand(s) * JOBS.length)], score = Math.round(25 + rand(s) * 73), rentMonth = st.income / Math.max(1, st.units * st.occ) * 30;   // Einkommen passend zur Miete (Spielwährung)
-      P.apps.unshift({ id: ++P.nid, b: id, name: `${NAMES[Math.floor(rand(s) * NAMES.length)]} ${SURN[Math.floor(rand(s) * SURN.length)]}`, job, income: Math.round(rentMonth * (1.4 + score / 45) * inc / 4000 / 100) * 100, score, day: s.day, hour: s.hour, left: 24 });
+      // Penthouse frei? Dann bewirbt sich manchmal jemand dafür (dreifache Miete)
+      const pent = hasMod(o, 'penthouse') && rand(s) < 0.25, rent = Math.round(st.rentMonth * (pent ? 3 : 1) / 10) * 10;
+      // Meist melden sich Leute, die sich die Wohnung leisten könnten (Miete höchstens 1/3 vom Einkommen), aber nicht immer
+      const fit = JOBS.filter(([, v]) => v >= rent * 3 && v <= rent * 8), pool = fit.length && rand(s) < 0.75 ? fit : JOBS;
+      const [job, base] = pool[Math.floor(rand(s) * pool.length)], income = Math.round(base * (0.85 + rand(s) * 0.35) / 100) * 100, ok = income >= rent * 3;
+      const score = Math.round(ok ? 40 + rand(s) * 58 : 15 + rand(s) * 30);
+      P.apps.unshift({ id: ++P.nid, b: id, name: `${NAMES[Math.floor(rand(s) * NAMES.length)]} ${SURN[Math.floor(rand(s) * SURN.length)]}`, job, income, rent, pent, ok, score, day: s.day, hour: s.hour, left: 24 });
       P.stats.inq++; P.stats.today.inq++;
     }
   }
-  for (const a of [...P.apps]) { a.left--; if (P.auto && a.score >= P.autoMin && a.left < 22) acceptApp(s, a.id); else if (a.left <= 0) rejectApp(s, a.id); }
+  for (const a of [...P.apps]) { a.left--; if (P.auto && a.ok !== false && a.score >= P.autoMin && a.left < 22) acceptApp(s, a.id); else if (a.left <= 0) rejectApp(s, a.id); }
   if (s.hour === 20) {   // Ferienwohnungen: Gäste bewerten, Bewertung des Vermieters folgt allen Bewertungen
     for (const id of Object.keys(P.ferien)) {
       const B = immoById(id), o = I.b[id]; if (!B || !o) { delete P.ferien[id]; continue; }

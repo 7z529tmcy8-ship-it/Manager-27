@@ -23,9 +23,15 @@ export function devState(w) {
   if (w === IM.IMMO_WORLD) {   // Welt 12: Besitz in allen Stufen und Nutzungen, ein Luxusviertel, ein paar Baustellen
     IM.startImmo(s); const B = IM.immoBuildings(), I = IM.immoOf(s);
     const blk = B.find((b) => b.street === 'Boulevard Saint-Valéry' && b.x > 20)?.block ?? B[0].block; IM.buyBlock(s, blk);
-    for (const b of IM.blockHouses(blk)) I.b[b.id].lv = 3 + (b.seed & 1) * 2;
+    const ALL = IM.MOD_ORDER, ok = (b, o, k) => !IM.modBlock(b, o, k);
+    for (const b of IM.blockHouses(blk)) { const o = I.b[b.id]; for (const k of ALL) if ((b.seed & 1 || !['pool', 'solar'].includes(k)) && ok(b, o, k)) o.mods.push(k); o.lv = IM.levelOf(o); }
     const uses = ['wohnen', 'gewerbe', 'restaurant', 'hotel', 'club'];
-    B.filter((b) => b.block !== blk && b.x > 0 && b.x < 200 && b.z > -130 && b.z < 110).slice(0, 40).forEach((b, i) => { IM.buyBuilding(s, b.id); const o = I.b[b.id]; o.lv = i % 6; o.use = o.lv >= 3 ? uses[i % 5] : o.lv >= 1 && i % 3 === 0 ? 'gewerbe' : 'wohnen'; if (i % 7 === 3) o.work = { kind: 'lv', to: Math.min(5, o.lv + 1), h: 30, total: 48 }; });
+    B.filter((b) => b.block !== blk && b.x > 0 && b.x < 200 && b.z > -130 && b.z < 110).slice(0, 40).forEach((b, i) => {
+      IM.buyBuilding(s, b.id); const o = I.b[b.id];
+      ALL.forEach((k, j) => { if (((i * 7 + j * 3) % 10) < (i % 6) * 2 && ok(b, o, k)) o.mods.push(k); }); o.lv = IM.levelOf(o);
+      const u = uses[i % 5]; o.use = IM.IMMO_USES[u].need.every((n) => o.mods.includes(n)) ? u : 'wohnen';
+      if (i % 7 === 3) { const k = ALL.find((x) => ok(b, o, x)); if (k) o.work = { kind: 'mod', to: k, h: 30, total: 48 }; }
+    });
     s.cash = 1e9; s.hour = 11; s.log = []; s.flags = { ...(s.flags ?? {}), dev: true };
     return s;
   }
