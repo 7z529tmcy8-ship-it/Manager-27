@@ -4,7 +4,7 @@
 //    Karussell und Café-Kiosk. Der Olivenhain (Immobilie) liegt in der Nordwest-Ecke.
 //  - Square Valmont (gegenüber dem Konzerthaus): Musikpavillon mit Kuppeldach und Musikern, Bänke im Kreis, Platanen,
 //    Trinkbrunnen, niedriger Zaun. Der Marktstand (Immobilie) steht im Westteil.
-import { PY, PARIS_LANDMARKS, PARIS_PROPS } from './paris.js';
+import { PY, PARIS_LANDMARKS, PARIS_PROPS, LAMP_POS } from './paris.js';
 import { dome, drum } from './parislandmarks.js';
 
 const IRON = 0x2a3a30, GREEN = 0x2f5a3e, STONE = 0xd8cdb6, WATER = 0x5ab0c8, HEDGE = 0x3f6a32;
@@ -15,7 +15,7 @@ function tree(b, x, z, s = 1) {
   b.boxM(x, PY, z, 0.5 * s, 4 * s, 0.5 * s, 0x8a7a62);
   for (const [dx, dy, dz, r] of [[0, 3.8, 0, 3.8], [-1, 4.8, 0.7, 2.8], [1, 5, -0.6, 3], [0.2, 6, 0.1, 2.4]]) b.boxM(x + dx * s, PY + dy * s, z + dz * s, r * s, 2 * s, r * s, dy > 5.5 ? 0x5f8f3e : 0x4f7f36);
 }
-function lamp(b, x, z) { b.boxM(x, PY, z, 0.45, 0.5, 0.45, IRON); b.boxM(x, PY, z, 0.15, 4.2, 0.15, IRON); b.boxM(x, PY + 4.1, z, 0.5, 0.7, 0.5, 0xffe2a8, 'e'); b.boxM(x, PY + 4.8, z, 0.7, 0.2, 0.7, IRON); }
+function lamp(b, x, z) { LAMP_POS.push([x, PY + 4.4, z]); b.boxM(x, PY, z, 0.45, 0.5, 0.45, IRON); b.boxM(x, PY, z, 0.15, 4.2, 0.15, IRON); b.boxM(x, PY + 4.1, z, 0.5, 0.7, 0.5, 0xffe2a8, 'e'); b.boxM(x, PY + 4.8, z, 0.7, 0.2, 0.7, IRON); }
 function bench(b, x, z, along) { b.boxM(x, PY + 0.45, z, along ? 1.8 : 0.5, 0.1, along ? 0.5 : 1.8, GREEN); b.boxM(x, PY, z, along ? 1.6 : 0.4, 0.45, along ? 0.4 : 1.6, 0x2a2a2a); }
 function chair(b, x, z) { b.boxM(x, PY, z, 0.45, 0.45, 0.45, 0x3f7a4a); b.boxM(x, PY + 0.45, z - 0.2, 0.45, 0.5, 0.06, 0x3f7a4a); }
 /** Zaun mit Toren: Rechteck, Tore (Mitte jeder Seite) bleiben offen */
@@ -62,7 +62,7 @@ export function buildJardin({ chunkOf, mark }) {
   // Karussell: runder Sockel, Säulen, gestreiftes Kuppeldach, Pferde
   { const [kx, kz] = JARDIN.carousel, k = chunkOf(kx, kz);
     drum(k, kx, PY, kz, 4.6, 0.6, 0xe8d8b0, 12, false); for (const yaw of [0, Math.PI / 8, Math.PI / 4, 3 * Math.PI / 8]) k.boxM(kx, PY + 0.55, kz, 4.6 * 1.36, 0.1, 4.6 * 1.36, 0xc8a070, 'm', { yaw });
-    for (let i = 0; i < 8; i++) { const f = i / 8 * Math.PI * 2, px = kx + Math.cos(f) * 4, pz = kz + Math.sin(f) * 4; k.boxM(px, PY + 0.6, pz, 0.2, 3, 0.2, 0xd8b04a); k.boxM(kx + Math.cos(f + 0.4) * 3, PY + 1.2, kz + Math.sin(f + 0.4) * 3, 0.5, 0.9, 1.3, [0xf2f2ee, 0x3a2a24, 0xd8b04a][i % 3], 'm', { yaw: f }); }
+    // Säulen und Pferde drehen sich (parislife.js)
     k.boxM(kx, PY + 0.6, kz, 1.4, 3, 1.4, 0xe8c04a);
     dome(k, kx, PY + 3.6, kz, 5, 2.4, 0xb8322a, 16, 3); dome(k, kx, PY + 5.2, kz, 2.2, 1.2, 0xf2f2ee, 12, 2); k.boxM(kx, PY + 6.3, kz, 0.3, 1.2, 0.3, 0xd8b04a);
     mark(kx, kz, 6); }
@@ -90,7 +90,7 @@ export function buildSquare({ chunkOf, mark }) {
   for (const yaw of [0, Math.PI / 4]) b.boxM(mx, top + 3.4, mz, (R + 0.4) * 1.41, 0.35, (R + 0.4) * 1.41, GREEN, 'm', { yaw });
   dome(b, mx, top + 3.75, mz, R + 0.4, 2.6, GREEN, 16, 4); b.boxM(mx, top + 6.3, mz, 0.4, 1.4, 0.4, 0xd8b04a); b.boxM(mx, top + 7.7, mz, 0.7, 0.4, 0.7, 0xd8b04a);
   b.boxM(mx, top + 3.2, mz, 1, 0.2, 1, 0xffe2a8, 'e');
-  for (const [dx, dz, c] of [[-1.6, -0.8, 0x1f2f4a], [0, -1.6, 0xa8323a], [1.6, -0.8, 0x1f2f4a], [0.8, 1, 0x2f5a3e]]) { b.boxM(mx + dx, top, mz + dz, 0.5, 0.9, 0.35, 0x2a2a2a); b.boxM(mx + dx, top + 0.9, mz + dz, 0.6, 0.8, 0.4, c); b.boxM(mx + dx, top + 1.7, mz + dz, 0.35, 0.35, 0.35, 0xd8a880); b.boxM(mx + dx + 0.35, top + 1.1, mz + dz, 0.15, 0.5, 0.15, 0xd8b04a); }
+  // Musiker spielen in parislife.js (bewegt)
   mark(mx, mz, R + 1);
   // Bänke im Kreis um den Pavillon, Laternen, Trinkbrunnen (grün, mit Kuppel)
   for (let k = 0; k < 10; k++) { const f = (k + 0.5) / 10 * Math.PI * 2; if (Math.abs(Math.sin(f) - 1) < 0.25) continue; const x = mx + Math.cos(f) * 11, z = mz + Math.sin(f) * 11; b.boxM(x, PY + 0.45, z, 1.8, 0.1, 0.5, GREEN, 'm', { yaw: Math.atan2(-Math.cos(f), -Math.sin(f)) + Math.PI / 2 }); b.boxM(x, PY, z, 1.6, 0.45, 0.4, 0x2a2a2a, 'm', { yaw: Math.atan2(-Math.cos(f), -Math.sin(f)) + Math.PI / 2 }); }

@@ -3,7 +3,7 @@
 // Gebäude: Erdgeschoss 4 m mit Läden oder Toreinfahrt, Obergeschosse 3,2 m, Gesims, Mansarde 2,8 m aus grauem Zink
 // mit Dachgauben, Schornsteine auf den Brandwänden, schmiedeeiserne Balkone im 2. und obersten Geschoss.
 import * as M from './models.js';
-import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet, parisCityHouses, parisBlocks, PARIS_PLOTS, PARIS_LANDMARKS, FOOTBRIDGE } from './paris.js';
+import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet, parisCityHouses, parisBlocks, PARIS_PLOTS, PARIS_LANDMARKS, FOOTBRIDGE, LAMP_POS } from './paris.js';
 import { buildStreetDetails, buildFootbridge } from './parisstreets.js';
 import { ALL_RECTS } from '../sim/data.js';
 import { footprint } from './parisroof.js';
@@ -111,6 +111,7 @@ export function planeTree(b, x, z, s = 1) {
   b.boxM(x, PY + 0.01, z, 1.6, 0.06, 1.6, 0x3a3a36);   // Baumgitter
 }
 export function lamp(b, x, z) {
+  LAMP_POS.push([x, PY + 4.6, z]);
   b.boxM(x, PY, z, 0.5, 0.5, 0.5, 0x2a3a30); b.boxM(x, PY, z, 0.16, 4.4, 0.16, 0x2a3a30);
   b.boxM(x, PY + 4.3, z, 0.5, 0.7, 0.5, 0xffe2a8, 'e'); b.boxM(x, PY + 5.0, z, 0.7, 0.2, 0.7, 0x2a3a30);
 }
@@ -151,7 +152,7 @@ function scaffold(b, x0, z, x1, y0, H, nz) {   // Baugerüst vor einer Fassade (
 
 /** Erstellt das Testviertel, die Quais und Brücken und die Stadtkulisse */
 export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved = [] }) {
-  let n = 0; RESERVED.length = 0; RESERVED.push(...reserved);
+  let n = 0; RESERVED.length = 0; RESERVED.push(...reserved); LAMP_POS.length = 0;
   const H = (x0, z0, x1, z1, fronts, floors, seed, o) => { const b = chunkOf((x0 + x1) / 2, (z0 + z1) / 2); hausmann(b, x0, z0, x1, z1, fronts, floors, seed, o); mark((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2); n++; };
   // Häuserzeile: teilt eine Strecke in einzelne Häuser verschiedener Breite und Höhe
   const row = (x0, z0, x1, z1, fronts, seed, o = {}) => {

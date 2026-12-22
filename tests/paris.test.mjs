@@ -91,6 +91,8 @@ test('Saint-Valéry: Fahrzeuge fahren nur auf Fahrbahnen, Fußgänger und Wachen
   walk(PARIS_ROUTES.van, onRoad, 'Lieferwagen'); walk(PARIS_ROUTES.truck, onRoad, 'Lkw');
   walk(M.VZSITE.path.slice(1), onRoadJ, 'Versand-Lkw');
   PARIS_ROUTES.walk.forEach((P, i) => walk(P, inStreet, `Gehweg ${i}`));
+  PARIS_ROUTES.city.forEach((P, i) => walk(P, inStreet, `Stadtgehweg ${i}`));
+  PARIS_ROUTES.park.forEach((P, i) => walk(P, (x, z) => [PARIS_LANDMARKS.jardin.r, PARIS_LANDMARKS.square.r].some((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]), `Parkweg ${i}`));
   walk([...PARIS_PATROL, PARIS_PATROL[0]], inStreet, 'Streife');
   // Sternplatz: Fahrspuren kreisen um die Insel mit dem Bogen
   assert.ok(PARIS_ROUTES.drive.some((P) => P.some(([x, z]) => Math.abs(Math.hypot(x - ETOILE.x, z - ETOILE.z) - 17) < 0.5)), 'Kreisverkehr wird befahren');

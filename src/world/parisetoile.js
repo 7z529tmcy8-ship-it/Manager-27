@@ -1,7 +1,7 @@
 // Bonuswelt Saint-Valéry: Place de l'Étoile – Kreisverkehr mit dem Arc de Saint-Valéry auf der Mittelinsel.
 // Der Bogen ist ein eigenes Design: vier Pfeiler, großer Rundbogen (Nord–Süd), kleine Querbögen (Ost–West),
 // Reliefs, Gesimse, Attika mit Rosetten, eine Flamme unter dem Bogen. Rundherum Laternen, Poller und Zebrastreifen.
-import { PY, ETOILE as E } from './paris.js';
+import { PY, ETOILE as E, LAMP_POS } from './paris.js';
 
 const STONE = 0xe6dcc4, STONE2 = 0xd8ccb0, TRIM = 0xf3ecdc, RELIEF = 0xcabd9e, IRON = 0x2a3a30;
 
@@ -56,7 +56,7 @@ export function buildEtoile({ chunkOf, mark, houses = [] }) {
     const a = (k + 0.5) / 16 * Math.PI * 2, d = Math.abs(((a / (Math.PI / 2)) % 1) - 0.5);   // Abstand zur nächsten Achse (0.5 = mittig dazwischen)
     if (d > 0.36) continue;
     const lx = x + Math.cos(a) * (E.r - 1.4), lz = z + Math.sin(a) * (E.r - 1.4);
-    b.boxM(lx, Y, lz, 0.45, 0.5, 0.45, IRON); b.boxM(lx, Y, lz, 0.16, 4.6, 0.16, IRON); b.boxM(lx, Y + 4.5, lz, 0.55, 0.75, 0.55, 0xffe2a8, 'e'); b.boxM(lx, Y + 5.25, lz, 0.75, 0.2, 0.75, IRON);
+    LAMP_POS.push([lx, Y + 4.8, lz]); b.boxM(lx, Y, lz, 0.45, 0.5, 0.45, IRON); b.boxM(lx, Y, lz, 0.16, 4.6, 0.16, IRON); b.boxM(lx, Y + 4.5, lz, 0.55, 0.75, 0.55, 0xffe2a8, 'e'); b.boxM(lx, Y + 5.25, lz, 0.75, 0.2, 0.75, IRON);
   }
   // Ecken zwischen den Armen: kleine Plätze mit Platanen und Bänken
   const busy = (px, pz) => houses.some((h) => px > h.r[0] - 2.5 && px < h.r[2] + 2.5 && pz > h.r[1] - 2.5 && pz < h.r[3] + 2.5);

@@ -12,6 +12,8 @@
 // Dachkonzert, Boulevard, Rue des Ateliers, Quai am Fluss. Der Rest der Stadt erscheint zunächst als ruhige Kulisse.
 
 export const PY = 2.0;                       // Straßenniveau
+/** Laternenköpfe [x, y, z] der Stadt (für den Lichtschein in der Nacht), wird beim Bau der Stadt gefüllt */
+export const LAMP_POS = [];
 export const RIVER = { z0: 115, z1: 145, low: 0.8, quayN: 110, quayS: 150 };
 export const BRIDGES = [-120, 20, 160].map((x) => ({ x, w: 14 }));
 /** Fußgängerbrücke mit Liebesschlössern (Treppen an beiden Quais) */
@@ -139,7 +141,8 @@ function viaEtoile(P, R) {
     const ein = [px - ux * off, pz - uz * off], eout = [px + ux * off, pz + uz * off];
     let a0 = Math.atan2(ein[1] - E.z, ein[0] - E.x), a1 = Math.atan2(eout[1] - E.z, eout[0] - E.x);
     while (a1 >= a0) a1 -= 2 * Math.PI;   // abnehmender Winkel = gegen den Uhrzeigersinn mit Norden (−z) oben
-    out.push(ein); for (let a = a0 - 0.2; a > a1 + 0.1; a -= 0.26) out.push([E.x + R * Math.cos(a), E.z + R * Math.sin(a)]); out.push(eout, P[i]);
+    const o0 = R > 22 ? 0 : 0.2, o1 = R > 22 ? 0 : 0.1;
+    out.push(ein); for (let a = a0 - o0; a > a1 + o1; a -= 0.26) out.push([E.x + R * Math.cos(a), E.z + R * Math.sin(a)]); if (R > 22) out.push([E.x + R * Math.cos(a1), E.z + R * Math.sin(a1)]); out.push(eout, P[i]);
   }
   return out.map(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]);
 }
@@ -164,6 +167,17 @@ export const PARIS_ROUTES = {
   truck: [[3, -57], [3, 47], [280, 47]],
 };
 PARIS_ROUTES.drive = PARIS_ROUTES.drive.map((P) => viaEtoile(P, 17));
+/** Gehwege der ganzen Stadt (Mitte des Gehwegs, beide Seiten jeder Straße); am Sternplatz um die Insel herum */
+PARIS_ROUTES.city = STREETS.filter((s) => s[4] !== 'quai').flatMap((s) => {
+  const [x0, z0, x1, z1, kind] = s, ns = x1 - x0 < z1 - z0, d = WALK[kind] / 2, lo = Math.max(ns ? z0 : x0, -278), hi = Math.min(ns ? z1 : x1, 278);
+  return [-1, 1].map((side) => { const c = ns ? (side < 0 ? x0 + d : x1 - d) : (side < 0 ? z0 + d : z1 - d); const P = ns ? [[c, lo + 1], [c, hi - 1]] : [[lo + 1, c], [hi - 1, c]]; return viaEtoile(side < 0 ? P : P.reverse(), 24.5); });
+});
+/** Spazierwege im Jardin und auf dem Square (nur Kieswege) */
+PARIS_ROUTES.park = [
+  [[-163, 191], [-122, 191], ...Array.from({ length: 9 }, (_, k) => { const a = Math.PI + k * Math.PI / 8; return [-115 + Math.cos(a) * 9.5, 191 + Math.sin(a) * 9.5]; }), [-108, 191], [-67, 191]],
+  [[-115, 164], [-115, 181], [-115, 201], [-115, 218]], [[-166, 163], [-64, 163], [-64, 219], [-166, 219], [-166, 163]],
+  [[12, 60.5], [86, 60.5], [86, 97.5], [12, 97.5], [12, 60.5]], [[49, 60], [49, 98]],
+];
 PARIS_ROUTES.bike = PARIS_ROUTES.bike.map((P) => viaEtoile(P, 20.5));
 
 /** Felder des Hofs: je vier Dachfelder (2 × 2) im Nordwest- und im Südwest-Block (Feld 22 × 15 m, Haus 25 × 19 m) */
