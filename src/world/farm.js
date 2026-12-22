@@ -15,6 +15,7 @@ import { buildTruckStatic, buildTruckDynamic } from './truckyard.js';
 import { exoShape } from './exotics.js';
 import { buildGardenStatic, buildGardenDynamic } from './sammler.js';
 import { buildVZStatic, buildVZDynamic } from './vz.js';
+import { buildHalleStatic } from './parishalle.js';
 import { riverDock, jungleFleet } from './plotriver.js';
 import { buildHaciendaStatic, buildHaciendaRoad, buildHaciendaDynamic } from './hacienda.js';
 import { buildCanopyStatic, buildCanopyDynamic } from './canopy.js';
@@ -689,7 +690,7 @@ export function createFarm(mats, root) {
     // Versandzentrum am Kartenrand (jede Welt, sobald der Shop existiert)
     if (s.shop) {
       const b = new VB(), L = s.vz?.level ?? 0, col = BRAND_COLORS[s.brand?.col ?? 0];
-      buildVZStatic(b, L, col);
+      if (THEME === 'paris') buildHalleStatic(b, L, col); else buildVZStatic(b, L, col);   // Saint-Valéry: Markthalle
       const g = pickGroup(b, { kind: 'vz' });
       const hit = new THREE.Mesh(new THREE.BoxGeometry(VZSITE.x1 - VZSITE.x0, 8, VZSITE.z1 - VZSITE.z0), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set((VZSITE.x0 + VZSITE.x1) / 2, VZSITE.y + 4, (VZSITE.z0 + VZSITE.z1) / 2); hit.userData.pick = { kind: 'vz' }; g.add(hit);

@@ -435,6 +435,19 @@ export const VZ_LEVELS = [
   { name: 'Drohnenturm', cost: 120e6, cap: 3200, trucks: 4, text: 'Ein Turm, von dem Paketdrohnen starten und kreisen.' },
   { name: 'Mega-Verteilzentrum', cost: 220e6, cap: 4500, trucks: 4, text: 'Ein Stahldach über dem ganzen Hof, Lichtmasten und eine riesige Leuchtwand mit deinem Logo.' },
 ];
+/** Saint-Valéry: das Versandzentrum ist eine Markthalle aus Gusseisen und Glas (gleiche Werte, eigene Namen) */
+export const HALLE_LEVELS = [
+  { name: 'Erster Pavillon', text: 'Ein Glaspavillon auf Backsteinsockel an der Ladestraße, der erste Sattelzug.' },
+  { name: 'Zweiter Pavillon', text: 'Ein zweiter Pavillon gegenüber, dazwischen die Ladestraße.' },
+  { name: 'Glasdach & Markt', text: 'Ein Glasdach über der Ladestraße und Marktstände am Eingang. Zwei Lkw im Umlauf.' },
+  { name: 'Große Halle', text: 'Die Osthälfte kommt dazu: vier Pavillons wie eine echte Pariser Markthalle.' },
+  { name: 'Banner & Laternen', text: 'Banner in deiner Markenfarbe an den Giebeln, Laternen am Platz. Drei Lkw.' },
+  { name: 'Kühlpavillon & Werkstatt', text: 'Ein Pavillon mit blauem Kühlglas und eine Werkstatt aus Backstein.' },
+  { name: 'Uhrturm', text: 'Ein Uhrturm aus Gusseisen, oben landen die Paketdrohnen.' },
+  { name: 'Prunktor', text: 'Ein Tor mit Steinpfeilern, Eisenbogen, Uhr und Leuchtschrift in deiner Farbe.' },
+];
+/** Stufen des Versandzentrums passend zur Welt */
+export const vzLevels = (s) => (s?.world === PARIS_WORLD ? VZ_LEVELS.map((l, i) => ({ ...l, ...HALLE_LEVELS[i] })) : VZ_LEVELS);
 /** Preis passend zur Welt: frühe Welten günstiger, späte teurer */
 export const VZ_FACTOR = [0.3, 0.45, 0.7, 1, 1.5, 2.2, 3, 4.2];
 export const vzCost = (s, i) => Math.round(VZ_LEVELS[i].cost * (VZ_FACTOR[s?.world ?? 0] ?? 1) / 1e5) * 1e5;

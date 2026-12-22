@@ -78,6 +78,7 @@ export function parisHeight(x, z, technik) {
   if (z > RIVER.z0 - 0.01 && z < RIVER.z1) return -1.4;
   if ((z >= RIVER.quayN && z <= RIVER.z0) || (z >= RIVER.z1 && z <= RIVER.quayS)) return RIVER.low;   // Uferpromenade unten
   if (technik && inR(x, z, [technik.x0, technik.z0, technik.x1, technik.z1])) return technik.y;
+  const H = PARIS_LANDMARKS.halle.r; if (x > H[0] - 2 && x < H[2] + 2 && z > H[1] - 2 && z < H[3] + 2) return PY;   // Markthalle eben
   const b = butte(x, z); return b > 0.5 ? PY + Math.round(b * 2) / 2 : PY;
 }
 const C = {
@@ -87,6 +88,9 @@ const C = {
 /** Bodenfarbe (Gehwege, Fahrbahnen, Boulevard-Mittelstreifen, Höfe, Parks) */
 export function parisColor(x, z, h) {
   const ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1;
+  const et = etoileAt(x, z);
+  if (et) { const d = Math.hypot(x - ETOILE.x, z - ETOILE.z); if (et === 'island') return d > ETOILE.island - 0.8 ? C.kerb : C.pave[ck]; if (et === 'walk') return d < ETOILE.r - ETOILE.walk + 0.35 ? C.kerb : C.walk[ck]; return C.asphalt[ck]; }
+  if (Math.hypot(x - ETOILE.x, z - ETOILE.z) < 40 && !parisStreet(x, z)) return C.pave[ck];   // Platzecken am Sternplatz
   if (h < 1.2 && h > 0.5) return C.low[ck];
   if (h < 0) return C.low[ck];
   const s = parisStreet(x, z);
@@ -105,8 +109,30 @@ export function parisColor(x, z, h) {
   return g > 0.86 ? C.grass[ck] : C.court[ck];
 }
 /** Für Figuren und Logik: liegt der Punkt auf einer Straße? */
-export const parisRoadAt = (x, z) => (parisStreet(x, z) ? 'paris' : parisBridgeAt(x, z) ? 'paris' : null);
+export const parisRoadAt = (x, z) => (parisStreet(x, z) || etoileAt(x, z) ? 'paris' : parisBridgeAt(x, z) ? 'paris' : null);
 
+/** Sternplatz: Kreisverkehr um eine Mittelinsel mit dem Bogen (Kreuzung Rue Valmont / Rue de la Ferme) */
+export const ETOILE = { x: 93, z: -34, r: 26, island: 11, walk: 3 };
+/** Teil des Sternplatzes: 'island', 'road', 'walk' oder null */
+export function etoileAt(x, z) {
+  const d = Math.hypot(x - ETOILE.x, z - ETOILE.z);
+  return d >= ETOILE.r ? null : d < ETOILE.island ? 'island' : d < ETOILE.r - ETOILE.walk || parisRoad(x, z) ? 'road' : 'walk';   // Einmündungen schneiden den Gehwegring
+}
+/** Fahrspur, die den Sternplatz quert, fährt gegen den Uhrzeigersinn (Norden oben) um die Insel */
+function viaEtoile(P, R) {
+  const out = [P[0]], E = ETOILE;
+  for (let i = 1; i < P.length; i++) {
+    const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((E.x - ax) * dx + (E.z - az) * dz) / (L2 || 1))), px = ax + dx * t, pz = az + dz * t;
+    if (Math.hypot(px - E.x, pz - E.z) > E.island + 1) { out.push(P[i]); continue; }
+    const L = Math.sqrt(L2), ux = dx / L, uz = dz / L, off = Math.sqrt(Math.max(0, (E.r + 2) ** 2 - (px - E.x) ** 2 - (pz - E.z) ** 2));
+    const ein = [px - ux * off, pz - uz * off], eout = [px + ux * off, pz + uz * off];
+    let a0 = Math.atan2(ein[1] - E.z, ein[0] - E.x), a1 = Math.atan2(eout[1] - E.z, eout[0] - E.x);
+    while (a1 >= a0) a1 -= 2 * Math.PI;   // abnehmender Winkel = gegen den Uhrzeigersinn mit Norden (−z) oben
+    out.push(ein); for (let a = a0 - 0.2; a > a1 + 0.1; a -= 0.26) out.push([E.x + R * Math.cos(a), E.z + R * Math.sin(a)]); out.push(eout, P[i]);
+  }
+  return out.map(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]);
+}
 /** Wege für Passanten und Fahrzeuge (Spielkoordinaten): Gehwege, Fahrspuren, Lieferweg vom Hof durch die Toreinfahrt */
 export const PARIS_ROUTES = {
   walk: [
@@ -127,6 +153,8 @@ export const PARIS_ROUTES = {
   van: [[-78, 31], [-78, 47], [-280, 47]],
   truck: [[3, -57], [3, 47], [280, 47]],
 };
+PARIS_ROUTES.drive = PARIS_ROUTES.drive.map((P) => viaEtoile(P, 17));
+PARIS_ROUTES.bike = PARIS_ROUTES.bike.map((P) => viaEtoile(P, 20.5));
 
 /** Felder des Hofs: je vier Dachfelder (2 × 2) im Nordwest- und im Südwest-Block (Feld 22 × 15 m, Haus 25 × 19 m) */
 export const HOF_FIELDS = [[-141.5, -98.5], [-116.5, -98.5], [-141.5, -79.5], [-116.5, -79.5], [-141.5, 13.5], [-116.5, 13.5], [-141.5, 32.5], [-116.5, 32.5]];
@@ -189,6 +217,16 @@ export const PARIS_PLOTS = {
   weinberg:  { r: [-50, -140, -22, -118], f: ['s'] },
   steinfeld: { r: [-130, -140, -102, -118], f: ['s'] },
 };
+/** Kaufbare Immobilien in Saint-Valéry: Häuser am Blockrand (r, Straßenseiten) oder freie Punkte (x, z) */
+export const PARIS_PROPS = {
+  dorfhaus:       { r: [130, -60, 152, -38], f: ['s'] },
+  cafe:           { r: [98, 58, 120, 76], f: ['n', 'w'] },
+  gaestehaus:     { r: [40, 160, 66, 180], f: ['n'] },
+  werkstatt_dorf: { r: [188, -10, 210, 12], f: ['w'] },
+  marktstand:     { x: 40, z: 79 },           // auf dem Square
+  olivenhain:     { x: -150, z: 178 },        // Ecke im Jardin
+  fischerboot:    { x: 90, z: 120 },          // im Fluss vor dem Nordufer
+};
 let blocksMemo = null;
 /** Häuserblocks der ganzen Stadt = zusammenhängende Flächen zwischen Straßen und Fluss (1-m-Raster) */
 export function parisBlocks() {
@@ -215,7 +253,7 @@ let houseMemo = null;
 /** Blockrand-Häuser der ganzen Stadt außerhalb des eigenen Viertels. obstacles: weitere Rechtecke (z. B. Feld-Häuser) */
 export function parisCityHouses(obstacles = []) {
   if (houseMemo && houseMemo.key === obstacles.length) return houseMemo.list;
-  const obs = [...Object.values(PARIS_LANDMARKS).map((l) => (Array.isArray(l.r) ? { r: l.r } : l)), ...Object.values(PARIS_PLOTS).map((p) => ({ r: p.r })), ...obstacles.map((r) => ({ r }))];
+  const obs = [...Object.values(PARIS_LANDMARKS).map((l) => ({ ...(Array.isArray(l.r) ? { r: l.r } : l), open: true })), ...Object.values(PARIS_PLOTS).map((p) => ({ r: p.r })), ...Object.values(PARIS_PROPS).filter((p) => p.r).map((p) => ({ r: p.r })), ...obstacles.map((r) => ({ r }))];
   const list = [], D = 13;
   for (const B of parisBlocks()) {
     const [x0, z0, x1, z1] = B.r; if (!B.rect || inQuarter(B.r) || x1 - x0 < 12 || z1 - z0 < 12) continue;
@@ -225,9 +263,11 @@ export function parisCityHouses(obstacles = []) {
     const rows = solidX ? [[x0, x1, z0, z1, true, 'n', 'w', 'e', 's']] : [[x0, x1, z0, z0 + D, true, 'n', 'w', 'e'], [x0, x1, z1 - D, z1, true, 's', 'w', 'e']];
     if (!solidX && !solidZ) rows.push([z0 + D, z1 - D, x0, x0 + D, false, 'w'], [z0 + D, z1 - D, x1 - D, x1, false, 'e']);
     for (const [a0, a1, b0, b1, alongX, side, c0, c1, extra] of rows) {
-      let iv = [[a0, a1]];
-      for (const o of obs) { const c = cut(o, alongX, b0, b1); if (!c) continue; const nv = []; for (const [p, q] of iv) { if (c[1] <= p || c[0] >= q) { nv.push([p, q]); continue; } if (c[0] > p) nv.push([p, c[0]]); if (c[1] < q) nv.push([c[1], q]); } iv = nv; }
-      for (const [p, q] of iv) {
+      // Intervalle [von, bis, offen am Anfang, offen am Ende]: offen = Nachbar ist ein Platz/Park, dort bekommt das Haus eine Fassade
+      let iv = [[a0, a1, false, false]];
+      for (const o of obs) { const c = cut(o, alongX, b0, b1); if (!c) continue; const nv = []; for (const [p, q, op, oq] of iv) { if (c[1] <= p || c[0] >= q) { nv.push([p, q, op, oq]); continue; } if (c[0] > p) nv.push([p, c[0], op, !!o.open]); if (c[1] < q) nv.push([c[1], q, !!o.open, oq]); } iv = nv; }
+      const [sA, sB] = alongX ? ['w', 'e'] : ['n', 's'];
+      for (const [p, q, openP, openQ] of iv) {
         if (q - p < 6) continue;
         let a = p, k = 0;
         while (a < q - 0.01) {
@@ -235,6 +275,7 @@ export function parisCityHouses(obstacles = []) {
           const ha = a, hb = a + w, fronts = [side];
           if (extra) fronts.push(extra);
           if (Math.abs(ha - a0) < 0.01 && c0) fronts.push(c0); if (Math.abs(hb - a1) < 0.01 && c1) fronts.push(c1);
+          if (Math.abs(ha - p) < 0.01 && openP && !fronts.includes(sA)) fronts.push(sA); if (Math.abs(hb - q) < 0.01 && openQ && !fronts.includes(sB)) fronts.push(sB);
           const r = alongX ? [ha, b0, hb, b1] : [b0, ha, b1, hb], seed = Math.round(r[0] * 7 + r[1] * 13);
           const onBlv = alongX && (blv(side === 'n' ? b0 : b1));
           list.push({ r, fronts, floors: onBlv ? 4 : 3 + (hash(seed, 2) > 0.6 ? 1 : 0), seed, shop: onBlv || hash(seed, 5) > 0.45 });

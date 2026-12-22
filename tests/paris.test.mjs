@@ -36,7 +36,7 @@ test('Saint-Valéry: Fluss mit Quais, Dachkonzert am Boulevard, flache Stadt', (
   assert.ok(!STREETS.some((s) => CONCERT.x0 < s[2] && CONCERT.x1 > s[0] && CONCERT.z0 < s[3] && CONCERT.z1 > s[1]), 'Konzerthaus nicht auf einer Straße');
 });
 
-import { PARIS_SITES, PARIS_FILL, PARIS_ROUTES, PARIS_PATROL, WALK, PARIS_PLOTS, PARIS_LANDMARKS, parisCityHouses, parisStreet } from '../src/world/paris.js';
+import { PARIS_SITES, PARIS_FILL, PARIS_ROUTES, PARIS_PATROL, WALK, PARIS_PLOTS, PARIS_LANDMARKS, parisCityHouses, parisStreet, etoileAt, ETOILE, PARIS_PROPS } from '../src/world/paris.js';
 import { footprint } from '../src/world/parisroof.js';
 const houseOf = (r) => footprint(r, D.ALL_RECTS);
 const overlap = (a, b, tol = 0.05) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > tol && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > tol;
@@ -46,6 +46,7 @@ const allHouses = () => [
   ...PARIS_FILL.map((f, i) => ({ id: `zeile ${i}`, r: f.slice(0, 4) })),
   { id: 'konzerthaus', r: [CONCERT.x0, CONCERT.z0, CONCERT.x1, CONCERT.z1] },
   ...Object.entries(PARIS_PLOTS).map(([id, p]) => ({ id: `grundstück ${id}`, r: p.r })),
+  ...Object.entries(PARIS_PROPS).filter(([, p]) => p.r).map(([id, p]) => ({ id: `immobilie ${id}`, r: p.r })),
   { id: 'versandzentrum', r: [M.VZSITE.x0, M.VZSITE.z0, M.VZSITE.x1, M.VZSITE.z1] },
   ...parisCityHouses(D.ALL_RECTS.map(houseOf)).map((h, i) => ({ id: `stadthaus ${i} (${h.r.join(',')})`, r: h.r })),
 ];
@@ -61,6 +62,11 @@ test('Saint-Valéry: ganze Stadt bebaut, Häuser zeigen zur Straße, Flächen f�
       else { const dx = Math.max(x0 - L.x, 0, L.x - x1), dz = Math.max(z0 - L.z, 0, L.z - z1); assert.ok(Math.hypot(dx, dz) >= L.r - 0.01, `Haus ${h.r} im ${L.name}`); }
     }
   }
+  for (const [id, p] of Object.entries(PARIS_PROPS)) {
+    if (p.r) { const [x0, z0, x1, z1] = p.r, f = p.f[0], [px, pz] = f === 'n' ? [(x0 + x1) / 2, z0 - 0.5] : f === 's' ? [(x0 + x1) / 2, z1 + 0.5] : f === 'w' ? [x0 - 0.5, (z0 + z1) / 2] : [x1 + 0.5, (z0 + z1) / 2]; assert.ok(parisStreet(px, pz), `Immobilie ${id} zeigt zur Straße`); }
+    else if (id === 'fischerboot') assert.equal(M.waterAt(p.x, p.z), 'fluss');
+    else assert.ok(!parisStreet(p.x, p.z) && !etoileAt(p.x, p.z), `${id} nicht auf der Straße`);
+  }
   for (const [id, p] of Object.entries(PARIS_PLOTS)) { assert.equal(D.PLOTS[id].x, (p.r[0] + p.r[2]) / 2); const L = PARIS_LANDMARKS.halle.r; assert.ok(!overlap(p.r, L), id); }
   const vz = [M.VZSITE.x0, M.VZSITE.z0, M.VZSITE.x1, M.VZSITE.z1], H = PARIS_LANDMARKS.halle.r; assert.ok(vz[0] >= H[0] && vz[2] <= H[2] && vz[1] >= H[1] && vz[3] <= H[3], 'Versandzentrum in der Markthallen-Fläche');
 });
@@ -72,12 +78,12 @@ test('Saint-Valéry: kein Haus auf einer Straße, keine Häuser übereinander', 
 });
 
 test('Saint-Valéry: Fahrzeuge fahren nur auf Fahrbahnen, Fußgänger und Wachen nur auf Gehwegen', () => {
-  const H = allHouses(), onRoad = (x, z) => STREETS.some((s) => { if (!(x >= s[0] && x <= s[2] && z >= s[1] && z <= s[3])) return false; const w = WALK[s[4]], ns = s[2] - s[0] < s[3] - s[1], d = ns ? Math.min(x - s[0], s[2] - x) : Math.min(z - s[1], s[3] - z); return d >= w - 0.01; });
+  const H = allHouses(), onRoad = (x, z) => etoileAt(x, z) === 'road' || (etoileAt(x, z) !== 'island' && etoileAt(x, z) !== 'walk' && onRoadS(x, z)), onRoadS = (x, z) => STREETS.some((s) => { if (!(x >= s[0] && x <= s[2] && z >= s[1] && z <= s[3])) return false; const w = WALK[s[4]], ns = s[2] - s[0] < s[3] - s[1], d = ns ? Math.min(x - s[0], s[2] - x) : Math.min(z - s[1], s[3] - z); return d >= w - 0.01; });
   // Einmündungen: die Fahrbahn einer Straße läuft über den Gehweg der Querstraße bis auf deren Fahrbahn
   const roadBand = (s, x, z) => { const w = WALK[s[4]], ns = s[2] - s[0] < s[3] - s[1]; return ns ? x >= s[0] + w && x <= s[2] - w && z >= s[1] - 5 && z <= s[3] + 5 : z >= s[1] + w && z <= s[3] - w && x >= s[0] - 5 && x <= s[2] + 5; };
   const onRoad0 = onRoad, inAny = (x, z) => STREETS.some((s) => x >= s[0] && x <= s[2] && z >= s[1] && z <= s[3]);
   const onRoadJ = (x, z) => onRoad0(x, z) || (inAny(x, z) && STREETS.some((s) => roadBand(s, x, z)));
-  const inStreet = (x, z) => STREETS.some((s) => x >= s[0] - 0.01 && x <= s[2] + 0.01 && z >= s[1] - 0.01 && z <= s[3] + 0.01) || (z >= RIVER.quayN && z <= RIVER.z0);
+  const inStreet = (x, z) => (etoileAt(x, z) && etoileAt(x, z) !== 'island') || inStreet0(x, z), inStreet0 = (x, z) => STREETS.some((s) => x >= s[0] - 0.01 && x <= s[2] + 0.01 && z >= s[1] - 0.01 && z <= s[3] + 0.01) || (z >= RIVER.quayN && z <= RIVER.z0);
   const walk = (P, ok, what) => { for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az)); for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (Math.abs(x) > 280 || Math.abs(z) > 280) continue;
     assert.ok(ok(x, z), `${what} bei ${x.toFixed(1)}, ${z.toFixed(1)}`); assert.ok(!H.some((h) => x > h.r[0] + 0.05 && x < h.r[2] - 0.05 && z > h.r[1] + 0.05 && z < h.r[3] - 0.05), `${what} durch ein Haus bei ${x.toFixed(1)}, ${z.toFixed(1)}`); } } };
   PARIS_ROUTES.drive.forEach((P, i) => walk(P, onRoad, `Fahrroute ${i}`));
@@ -86,4 +92,12 @@ test('Saint-Valéry: Fahrzeuge fahren nur auf Fahrbahnen, Fußgänger und Wachen
   walk(M.VZSITE.path.slice(1), onRoadJ, 'Versand-Lkw');
   PARIS_ROUTES.walk.forEach((P, i) => walk(P, inStreet, `Gehweg ${i}`));
   walk([...PARIS_PATROL, PARIS_PATROL[0]], inStreet, 'Streife');
+  // Sternplatz: Fahrspuren kreisen um die Insel mit dem Bogen
+  assert.ok(PARIS_ROUTES.drive.some((P) => P.some(([x, z]) => Math.abs(Math.hypot(x - ETOILE.x, z - ETOILE.z) - 17) < 0.5)), 'Kreisverkehr wird befahren');
+});
+
+test('Saint-Valéry: Versandzentrum heißt Markthalle, gleiche Werte', () => {
+  const s = { world: D.PARIS_WORLD }, L = D.vzLevels(s);
+  assert.equal(L.length, D.VZ_LEVELS.length); assert.equal(L[0].name, 'Erster Pavillon'); assert.equal(L[3].cap, D.VZ_LEVELS[3].cap);
+  assert.equal(D.vzLevels({ world: 0 })[0].name, D.VZ_LEVELS[0].name);
 });

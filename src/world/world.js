@@ -15,6 +15,7 @@ import { buildThaiHarbor } from './thaiharbor.js';
 import { buildTerraBackdrop } from './terrabackdrop.js';
 import { buildTerraNature } from './terranature.js';
 import { buildParisCity } from './pariscity.js';
+import { parisProps } from './parisprops.js';
 import { parisDeckY } from './paris.js';
 
 const SEA = 0.15;          // Wasseroberfläche
@@ -251,6 +252,8 @@ export function buildWorld(mats, scene) {
     const fg = flag.build(mats); root.add(fg);
     propertySpots[id] = { x, z, y, sign: sg, flag: fg };
   }
+  if (PARIS) for (const [id, x, z, draw, dx, dz, r] of parisProps(SEA)) { propGroup(id, x, z, draw, dx, dz); if (r) { mark(x, z, Math.max(r[2] - r[0], r[3] - r[1]) / 2); houses.push({ x, z, r: Math.max(r[2] - r[0], r[3] - r[1]) / 2 }); } }   // Saint-Valéry: Immobilien als Pariser Häuser
+  else {
   propGroup('dorfhaus', 74, -14, (b, y) => { b.at(74, y, -14, Math.PI); M.adobeHouse(b, 28, 22, 2, 0xd8c59a, 77); mark(74, -14, 5); houses.push({ x: 74, z: -14, r: 5 }); }, -5, -5);
   propGroup('marktstand', 38, -30, (b, y) => { b.at(38, y, -30, 0); M.stall(b, 0x2f5fa8, 3); }, -3, 3);
   propGroup('werkstatt_dorf', 86, 28, (b, y) => {
@@ -278,6 +281,7 @@ export function buildWorld(mats, scene) {
     mark(46, 108, 9); houses.push({ x: 46, z: 108, r: 9 });
   }, 8, -8);
 
+  }
   const MEX = THEME === 'mexiko';
   let city = null;
   if (!MEX && !NOV) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }

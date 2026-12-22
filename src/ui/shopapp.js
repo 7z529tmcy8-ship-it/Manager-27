@@ -3,7 +3,7 @@
 
 import * as SH from '../sim/shop.js';
 import { strainIcon, icon } from './icons.js';
-import { strainOf, VZ_LEVELS, vzCap, vzCost } from '../sim/data.js';
+import { strainOf, VZ_LEVELS, vzLevels, vzCap, vzCost } from '../sim/data.js';
 import * as E from '../sim/economy.js';
 import { siteHTML, siteLogo, createBrowser } from './shopsite.js';
 
@@ -209,7 +209,7 @@ export function createShopApp(api) {
         ${next ? `<p class="sa-note">Nächste Stufe: <b>${next.name}</b> · +${next.cap - (SH.PACK_UP[sh.capacity ?? 0].cap ?? 0)} Pakete pro Tag<br>${SH.PACK_TEXT[(sh.capacity ?? 0) + 1] ?? ''}</p>` : '<p class="sa-note">Dein Fracht-Hub ist voll ausgebaut.</p>'}</section>
       <section class="sa-card"><div class="sa-row"><div><b>Versandzentrum am Kartenrand</b><span class="sa-muted">${(s.vz?.level ?? 0) ? `Stufe ${s.vz.level} von ${VZ_LEVELS.length} · +${vzCap(s).toLocaleString('de-DE')} Pakete pro Tag` : 'Riesige Halle mit eigener Zufahrt – für großes Werbebudget'}</span></div>${VZ_LEVELS[s.vz?.level ?? 0] ? `<button class="sa-btn" data-vz>${(s.vz?.level ?? 0) ? 'Ausbauen' : 'Bauen'} · ${dh(vzCost(s, s.vz?.level ?? 0))}</button>` : '<span class="sa-ok">Max.</span>'}</div>
         <div class="sa-pack"><i style="width:${(s.vz?.level ?? 0) / VZ_LEVELS.length * 100}%"></i></div>
-        <p class="sa-note">${VZ_LEVELS[s.vz?.level ?? 0] ? `Nächste Stufe: <b>${VZ_LEVELS[s.vz?.level ?? 0].name}</b> · +${VZ_LEVELS[s.vz?.level ?? 0].cap.toLocaleString('de-DE')} Pakete pro Tag` : 'Mega-Verteilzentrum fertig.'} · <a href="#" data-vzshow>Auf der Karte zeigen</a></p></section>`;
+        <p class="sa-note">${VZ_LEVELS[s.vz?.level ?? 0] ? `Nächste Stufe: <b>${vzLevels(s)[s.vz?.level ?? 0].name}</b> · +${VZ_LEVELS[s.vz?.level ?? 0].cap.toLocaleString('de-DE')} Pakete pro Tag` : 'Mega-Verteilzentrum fertig.'} · <a href="#" data-vzshow>Auf der Karte zeigen</a></p></section>`;
   }
 
   // ---------- Webseiten-Baukasten ----------
