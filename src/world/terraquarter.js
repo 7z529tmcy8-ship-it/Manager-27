@@ -3,6 +3,14 @@
 // Läden und Cafés im Erdgeschoss, schmiedeeiserne Balkone, Dachterrassen oder Ziegeldächer, Innenhöfe (Patios).
 // Maßstab: Erdgeschoss 3,8 m, Obergeschoss 3,2 m, Tür 1,1 × 2,3 m, Fenster 0,9 × 1,7 m, Brüstung 1 m.
 import { TERRA_OFF, terraRoadAt } from './terra.js';
+import * as M from './models.js';
+/** Bebauungsstil je Viertel: Geschosse (f0 + Schwellen), Läden, Cafés, Ziegeldach-Anteil, Garten im Hof */
+export const STYLES = {
+  zentrum: { f0: 1, f1: 0.25, f2: 0.8, shop: 0.38, cafe: 0.15, tile: 0.4 },
+  geschaeft: { f0: 2, f1: 0.45, f2: 0.95, shop: 0.62, cafe: 0.12, tile: 0.3 },
+  hafenviertel: { f0: 1, f1: 0.2, f2: 0.7, shop: 0.3, cafe: 0.22, tile: 0.5 },
+  wohnen: { f0: 1, f1: 0.45, f2: 0.97, shop: 0.08, cafe: 0.04, tile: 0.65, garden: true },
+};
 
 const O = TERRA_OFF;
 const hash = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -25,6 +33,7 @@ export function casaHQ(b, w, d, s) {
   const H = G + (s.floors - 1) * U, fz = d / 2;
   const arc = s.ground === 'arcade', inset = arc ? 2.8 : 0;
   // Baukörper (beim Arkadenhaus springt das Erdgeschoss zurück)
+  b.box(0, -1.4, 0, w, 1.4, d, darker(col, 0.72));                                           // Fundament am Hang
   b.box(0, 0, -inset / 2, w, G, d - inset, col); if (s.floors > 1) b.box(0, G, 0, w, H - G, d, col);
   b.box(0, 0, fz - inset + 0.01, w + 0.02, 0.6, 0.12, darker(col, 0.72));                    // Sockel
   for (const x of [-w / 2 + 0.18, w / 2 - 0.18]) b.box(x, arc ? G : 0.6, fz + 0.05, 0.36, H - (arc ? G : 0.6), 0.12, trim);   // Pilaster an den Hauskanten
@@ -87,7 +96,7 @@ export function buildQuarter({ chunkOf, smallOf, mark, tileTop }, blocks, plaza,
   const G = (px, pz) => [px + O.x, pz + O.z];
   const street = (px, pz) => !!terraRoadAt(...G(px, pz)) || isPlaza(px, pz);
   const put = (px, pz, rot, draw) => { const [gx, gz] = G(px, pz), b = chunkOf(gx, gz); b.at(gx, tileTop(gx, gz), gz, rot, 1); draw(b); b.at(0, 0, 0, 0); };
-  blocks.forEach(([x0, z0, x1, z1], bi) => {
+  blocks.forEach(([x0, z0, x1, z1, ST = STYLES.zentrum], bi) => {
     const W = x1 - x0, Dz = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     // aktive Seiten: dort liegt eine Straße oder der Platz
     const act = { n: street(cx, z0 - 2.5), s: street(cx, z1 + 2.5), w: street(x0 - 2.5, cz), e: street(x1 + 2.5, cz) };
@@ -108,9 +117,9 @@ export function buildQuarter({ chunkOf, smallOf, mark, tileTop }, blocks, plaza,
         const rot = R.horiz ? (R.face > 0 ? 0 : Math.PI) : (R.face > 0 ? Math.PI / 2 : -Math.PI / 2);
         // Eckhaus: Seitenfassade zur Querstraße (lokal +x = Welt +x bei Front +z, gespiegelt bei Front −z)
         const corner = !R.horiz ? 0 : (u === R.a && act.w) ? -R.face : (rem === w && act.e) ? R.face : 0;
-        const floors = onPlaza ? 2 + (r > 0.35 ? 1 : 0) : 1 + (r > 0.25 ? 1 : 0) + (r > 0.8 ? 1 : 0);
-        const ground = onPlaza ? 'arcade' : hash(r, 2) < 0.38 ? 'shop' : hash(r, 3) < 0.15 ? 'cafe' : 'door';
-        const spec = { floors, col: pick(FACADES, hash(r, 4)), ground, roof: hash(r, 6) < 0.4 ? 'tile' : 'flat', side: corner, r };
+        const floors = onPlaza ? 2 + (r > 0.35 ? 1 : 0) : ST.f0 + (r > ST.f1 ? 1 : 0) + (r > ST.f2 ? 1 : 0);
+        const ground = onPlaza ? 'arcade' : hash(r, 2) < ST.shop ? 'shop' : hash(r, 3) < ST.cafe ? 'cafe' : 'door';
+        const spec = { floors, col: pick(FACADES, hash(r, 4)), ground, roof: hash(r, 6) < ST.tile ? 'tile' : 'flat', side: corner, r };
         put(hx, hz, rot, (b) => casaHQ(b, w - 0.04, D, spec));
         placed.push(R.horiz ? [u, R.fixed - D / 2, u + w, R.fixed + D / 2] : [R.fixed - D / 2, u, R.fixed + D / 2, u + w]);
         // Café-Tische vor Cafés (auf dem Gehweg bzw. unter den Arkaden)
@@ -122,10 +131,12 @@ export function buildQuarter({ chunkOf, smallOf, mark, tileTop }, blocks, plaza,
     const ix0 = x0 + (act.w ? D : 0), ix1 = x1 - (act.e ? D : 0), iz0 = z0 + (act.n ? D : 0), iz1 = z1 - (act.s ? D : 0);
     if (ix1 - ix0 > 3 && iz1 - iz0 > 3) {
       const [gx, gz] = G((ix0 + ix1) / 2, (iz0 + iz1) / 2), y = tileTop(gx, gz), b = smallOf(gx, gz);
-      b.boxM(gx, y + 0.02, gz, ix1 - ix0 - 0.2, 0.06, iz1 - iz0 - 0.2, 0xc98a62);
-      if ((ix1 - ix0) * (iz1 - iz0) > 60) { b.boxM(gx, y + 0.08, gz, 2.4, 0.5, 2.4, STONE); b.boxM(gx, y + 0.58, gz, 2.0, 0.06, 2.0, 0x3fb6d6, 'g'); b.boxM(gx, y + 0.08, gz, 0.4, 1.4, 0.4, STONE); laurel(b, gx + (ix1 - ix0) / 2 - 2.2, y, gz - (iz1 - iz0) / 2 + 2.2, 0.8); }
+      // Hofboden folgt dem Gelände (2-m-Kacheln): Fliesen im Zentrum, Rasen in den Wohnvierteln
+      for (let x = ix0 + 0.1; x < ix1 - 0.1; x += 2) for (let z = iz0 + 0.1; z < iz1 - 0.1; z += 2) { const w = Math.min(2, ix1 - 0.1 - x), d = Math.min(2, iz1 - 0.1 - z), [qx, qz] = G(x + w / 2, z + d / 2); b.boxM(qx, tileTop(qx, qz) - 0.3, qz, w, 0.36, d, ST.garden ? 0x6f9a48 : 0xc98a62); }
+      if (ST.garden) { const nT = Math.max(1, Math.floor((ix1 - ix0) * (iz1 - iz0) / 90)); for (let k = 0; k < nT; k++) { const tx = ix0 + 2 + hash(bi, k) * (ix1 - ix0 - 4), tz = iz0 + 2 + hash(k, bi) * (iz1 - iz0 - 4), [qx, qz] = G(tx, tz); if (hash(bi + k, 9) < 0.4) { b.at(qx, tileTop(qx, qz), qz, k); M.palm(b, 18 + k * 3 % 10, bi * 7 + k); b.at(0, 0, 0, 0); } else laurel(b, qx, tileTop(qx, qz), qz, 0.6 + hash(k, 2) * 0.3); } }
+      else if ((ix1 - ix0) * (iz1 - iz0) > 60) { b.boxM(gx, y + 0.08, gz, 2.4, 0.5, 2.4, STONE); b.boxM(gx, y + 0.58, gz, 2.0, 0.06, 2.0, 0x3fb6d6, 'g'); b.boxM(gx, y + 0.08, gz, 0.4, 1.4, 0.4, STONE); laurel(b, gx + (ix1 - ix0) / 2 - 2.2, y, gz - (iz1 - iz0) / 2 + 2.2, 0.8); }
       else laurel(b, gx, y, gz, 0.7);
-      for (const [x, z] of [[ix0 + 0.8, iz0 + 0.8], [ix1 - 0.8, iz1 - 0.8]]) { const [qx, qz] = G(x, z); b.boxM(qx, y, qz, 0.6, 0.5, 0.6, TERR); b.boxM(qx, y + 0.5, qz, 0.8, 0.7, 0.8, 0x4f8a3a); }
+      if (!ST.garden) for (const [x, z] of [[ix0 + 0.8, iz0 + 0.8], [ix1 - 0.8, iz1 - 0.8]]) { const [qx, qz] = G(x, z); b.boxM(qx, y, qz, 0.6, 0.5, 0.6, TERR); b.boxM(qx, y + 0.5, qz, 0.8, 0.7, 0.8, 0x4f8a3a); }
       for (const [on, ax, az, bx, bz] of [[!act.n, x0, z0, x1, z0], [!act.s, x0, z1, x1, z1], [!act.w, x0, z0, x0, z1], [!act.e, x1, z0, x1, z1]]) if (on) { const [p0, q0] = G(ax, az), [p1, q1] = G(bx, bz); b.boxM((p0 + p1) / 2, y, (q0 + q1) / 2, Math.abs(p1 - p0) + 0.4, 2.6, Math.abs(q1 - q0) + 0.4, 0xe9dcc4); b.boxM((p0 + p1) / 2, y + 2.6, (q0 + q1) / 2, Math.abs(p1 - p0) + 0.6, 0.25, Math.abs(q1 - q0) + 0.6, TERR); }
     }
     mark(...G(cx, cz), Math.max(W, Dz) / 2);

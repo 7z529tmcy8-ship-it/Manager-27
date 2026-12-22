@@ -4,7 +4,7 @@
 // Strandpromenade mit Kiosken, großes Fußballstadion mit Vorplatz und Parkplatz.
 // Maßstab: 1 Geschoss = 3,2 m, Gehweg 1,5 m, Auto 4,4 m, Figur 1,8 m. Modelle aus models.js in Voxel-Einheiten.
 import * as M from './models.js';
-import { buildQuarter } from './terraquarter.js';
+import { buildQuarter, STYLES } from './terraquarter.js';
 import { DISTRICTS, SITES, ROADS_T, PLAZAS_T } from './terraplan.js';
 import { TERRA_OFF, terraRoadAt, terraWater, terraRailAt, shoreDistP, T_ROADW } from './terra.js';
 
@@ -86,7 +86,7 @@ export function buildTerraCity({ chunkOf, smallOf, mark, tileTop }) {
     if (x0 < sx0 || x1 > sx1 || z0 < sz0 || z1 > 284) return (STATS.bounds++, false);
     if (Object.values(TERRA_PROPS).some(([px, pz]) => px - O.x > x0 - 8 && px - O.x < x1 + 8 && pz - O.z > z0 - 8 && pz - O.z < z1 + 8)) return (STATS.prop++, false);
     if (overlaps(x0, z0, x1, z1)) return (STATS.overlap++, false);
-    if (inQ(x0, z0, x1, z1)) return (STATS.quarterSkip = (STATS.quarterSkip ?? 0) + 1, false);
+    if (inQ(x0, z0, x1, z1) || inBlock(x0, z0, x1, z1)) return (STATS.quarterSkip = (STATS.quarterSkip ?? 0) + 1, false);
     for (let x = x0 - 0.3; x <= x1 + 0.31; x += 1.5) for (let z = z0 - 0.3; z <= z1 + 0.31; z += 1.5) { const gx = x + O.x, gz = z + O.z; if (terraRoadAt(gx, gz)) return (STATS.road++, false); if (terraWater(gx, gz) || terraRailAt(gx, gz, 3) || pip(stadium, x, z) || inPlaza(x, z, 1)) return (STATS.other++, false); }
     return true;
   };
@@ -103,7 +103,32 @@ export function buildTerraCity({ chunkOf, smallOf, mark, tileTop }) {
     const zc = PLAZAS_T.zocalo, isPlaza = (x, z) => x > zc[0] - 1 && x < zc[2] + 1 && z > zc[1] - 1 && z < zc[3] + 1;
     const res = buildQuarter({ chunkOf, smallOf, mark, tileTop }, blocks, zc, isPlaza);
     for (const q of res.placed) placed.push(q); n += res.n; STATS.quarter = res.n; STATS.blocks = blocks; }
-  // ---------- Häuser an den Straßen (Front zur Straße) ----------
+  // ---------- Übrige Stadt: Blöcke automatisch aus dem Straßennetz (freie Rechtecke zwischen den Straßen) ----------
+  const cityBlocks = [];
+  { const Z1 = 283, nx = sx1 - sx0, nz = Z1 - sz0, free = new Uint8Array(nx * nz);
+    const propNear = (x, z) => Object.values(TERRA_PROPS).some(([px, pz]) => Math.abs(px - O.x - x) < 9 && Math.abs(pz - O.z - z) < 9);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = sx0 + i + 0.5, z = sz0 + j + 0.5, gx = x + O.x, gz = z + O.z, D = districtAt(x, z);
+      free[j * nx + i] = !(D === 'luxus' || D === 'promenade' || D === 'freizeit' || inQ(x, z, x, z) || terraRoadAt(gx, gz) || terraWater(gx, gz) || terraRailAt(gx, gz, 3) || pip(stadium, x, z) || inPlaza(x, z, 1) || propNear(x, z)) ? 1 : 0;
+    }
+    const seen = new Uint8Array(nx * nz), at = (i, j) => free[j * nx + i];
+    for (let j0 = 0; j0 < nz; j0++) for (let i0 = 0; i0 < nx; i0++) {
+      if (!at(i0, j0) || seen[j0 * nx + i0]) continue;
+      let a = i0, b = i0, c = j0, d = j0; const st = [[i0, j0]]; seen[j0 * nx + i0] = 1;
+      while (st.length) { const [i, j] = st.pop(); a = Math.min(a, i); b = Math.max(b, i); c = Math.min(c, j); d = Math.max(d, j); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = i + di, q = j + dj; if (p < 0 || q < 0 || p >= nx || q >= nz || !at(p, q) || seen[q * nx + p]) continue; seen[q * nx + p] = 1; st.push([p, q]); } }
+      // größtes freies Rechteck: Kanten so lange einrücken, bis keine gesperrte Zelle mehr drin ist
+      const bad = (i1, j1, i2, j2, side) => { let n = 0; if (side === 'w' || side === 'e') { const i = side === 'w' ? i1 : i2; for (let j = j1; j <= j2; j++) n += !at(i, j); } else { const j = side === 'n' ? j1 : j2; for (let i = i1; i <= i2; i++) n += !at(i, j); } return n; };
+      for (let it = 0; it < 400 && b - a > 10 && d - c > 10; it++) { const S = { w: bad(a, c, b, d, 'w'), e: bad(a, c, b, d, 'e'), n: bad(a, c, b, d, 'n'), s: bad(a, c, b, d, 's') }; const worst = Object.entries(S).sort((p, q) => q[1] - p[1])[0]; if (!worst[1]) break; if (worst[0] === 'w') a++; else if (worst[0] === 'e') b--; else if (worst[0] === 'n') c++; else d--; }
+      let ok = b - a >= 11 && d - c >= 11; if (ok) for (let j = c; j <= d && ok; j++) for (let i = a; i <= b; i++) if (!at(i, j)) { ok = false; break; }
+      if (!ok) continue;
+      const x0 = sx0 + a + 0.15, z0 = sz0 + c + 0.15, x1 = sx0 + b + 0.85, z1 = sz0 + d + 0.85, D = districtAt((x0 + x1) / 2, (z0 + z1) / 2);
+      cityBlocks.push([x0, z0, x1, z1, STYLES[D] ?? STYLES.wohnen]);
+    }
+    const mc = PLAZAS_T.mercado, isPl = (x, z) => x > mc[0] - 1 && x < mc[2] + 1 && z > mc[1] - 1 && z < mc[3] + 1;
+    const res = buildQuarter({ chunkOf, smallOf, mark, tileTop }, cityBlocks, null, isPl);
+    for (const q of res.placed) placed.push(q); n += res.n; STATS.city = res.n; STATS.cityBlocks = cityBlocks; }
+  const inBlock = (x0, z0, x1, z1) => cityBlocks.some((q) => x0 < q[2] && x1 > q[0] && z0 < q[3] && z1 > q[1]);
+  // ---------- Villen im Villenviertel und Restflächen (Front zur Straße) ----------
   for (const r of roads) {
     const [[ax, az], [bx, bz]] = r.p, horiz = Math.abs(bz - az) < Math.abs(bx - ax), len = Math.hypot(bx - ax, bz - az), half = (T_ROADW[r.t] ?? 9) / 2;
     for (const side of [-1, 1]) {
@@ -136,7 +161,7 @@ export function buildTerraCity({ chunkOf, smallOf, mark, tileTop }) {
     const r = hash(x, z); if (r > 0.62) continue;
     const gx = x + O.x, gz = z + O.z; if (overlaps(x - 1.5, z - 1.5, x + 1.5, z + 1.5) || pip(stadium, x, z) || inPlaza(x, z, 2) || terraWater(gx, gz)) continue;
     let near = false; for (const [dx, dz] of [[0, 0], [3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]]) if (terraRoadAt(gx + dx, gz + dz)) near = true; if (near) continue;
-    const D = districtAt(x, z); if (D === 'promenade' || inQ(x, z, x, z)) continue;
+    const D = districtAt(x, z); if (D === 'promenade' || inQ(x, z, x, z) || inBlock(x - 1, z - 1, x + 1, z + 1)) continue;
     putV(x, z, r * 9, (b) => { if (r < 0.12) M.palm(b, 20 + Math.floor(r * 40), Math.floor(r * 999)); else if (r < 0.26) M.frangipani(b, r * 99); else if (r < 0.34) M.oliveTree(b, r, 0.8); else M.flowerShrub(b, r * 77); });
     mark(gx, gz, 1);
   }
