@@ -2,6 +2,7 @@
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
 import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, CONCERT_LEVELS } from './data.js';
+import { isImmo, immoValue, immoHour, startImmo, IMMO_WORLD } from './immo.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -14,7 +15,7 @@ export function rand(s) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-const emptyDay = () => ({ income: { verkauf: 0, online: 0, immobilien: 0, sonstiges: 0 }, exp: { loehne: 0, qualitaet: 0, wartung: 0, automation: 0, betrieb: 0, zinsen: 0, ereignisse: 0 }, invest: { ausbau: 0, kaeufe: 0 }, soldKg: 0, harvestKg: 0 });
+export const emptyDay = () => ({ income: { verkauf: 0, online: 0, immobilien: 0, sonstiges: 0 }, exp: { loehne: 0, qualitaet: 0, wartung: 0, automation: 0, betrieb: 0, zinsen: 0, ereignisse: 0 }, invest: { ausbau: 0, kaeufe: 0 }, soldKg: 0, harvestKg: 0 });
 
 export function newGame(seed = (Date.now() % 1e9) | 0) {
   const s = {
@@ -100,6 +101,7 @@ export function advanceWorld(s) {
   pay(s, W.cost, 'kaeufe');
   const worth = netWorth(s), n = newGame();
   n.world = w; n.map = W.theme; n.cash = Math.max(n.cash, Math.round(worth * 0.1));
+  if (w === IMMO_WORLD) startImmo(n);   // Welt 12: neues Leben als Immobilienunternehmer
   n.company = s.company; n.player = s.player;   // eigene Sorten bleiben in der alten Welt – die neue fängt bei null an
   n.archive = [...(s.archive ?? []), { world: s.world ?? 0, worth, day: s.day, playSec: Math.round(s.playSec ?? 0) }];
   n.playPrev = (s.playPrev ?? 0) + (s.playSec ?? 0);   // Spielzeit der früheren Welten
@@ -428,8 +430,8 @@ export const propertyValue = (s) => Object.values(s.properties).reduce((a, p) =>
 export const farmValue = (s) => Math.round(28000 + s.fields.length * 7500 + upgradesValue(s) * 0.6 + (s.land ?? []).reduce((a, k) => a + LAND[k].cost * 0.8, 0) + s.fields.reduce((a, f) => a + (f.gh ? GREENHOUSE.slice(1, f.gh + 1).reduce((x, g) => x + g.cost, 0) * 0.6 : 0), 0));
 export const marinaValue = (s) => MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.cost, 0) * 0.6;
 export const clubValue = (s) => (s.club?.owned ? CLUB_LEVELS.slice(0, s.club.level).reduce((a, l) => a + l.cost, 0) * 0.6 + (s.club.pool ? CLUB.pool * 0.6 : 0) : 0);
-export const netWorth = (s) => Math.round(s.cash + farmValue(s) + propertyValue(s) + clubValue(s) + marinaValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
-export const creditLimit = (s) => Math.round(15000 + (farmValue(s) + propertyValue(s)) * 0.4);
+export const netWorth = (s) => isImmo(s) ? Math.round(s.cash + immoValue(s) - s.loan - s.debt) : Math.round(s.cash + farmValue(s) + propertyValue(s) + clubValue(s) + marinaValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
+export const creditLimit = (s) => Math.round(15000 + (farmValue(s) + propertyValue(s) + immoValue(s)) * 0.4);
 
 /** Tages-Einnahmen aus Immobilien (ohne Zufall – für die Schätzung) */
 export function propertyIncome(s, p, withChance = false) {
@@ -702,6 +704,7 @@ export function repayLoan(s, amount) {
 /** Eine Spielstunde. Gibt neue Meldungen zurück. */
 export function tickHour(s) {
   if (s.bankrupt) return [];
+  if (isImmo(s)) return immoHour(s);
   const out = [];
   const e = estimate(s);
   const h = 1 / HOURS;

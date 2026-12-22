@@ -4,6 +4,7 @@ import * as E from './economy.js';
 import * as D from './data.js';
 import * as SH from './shop.js';
 import * as LAB from './lab.js';
+import * as IM from './immo.js';
 
 const KEY = 'rif.dev';
 // Kein echter Schutz (der Code ist öffentlich), nur damit Spieler nicht versehentlich hineinkommen.
@@ -19,6 +20,15 @@ export function devState(w) {
   const s = E.newGame(4242);
   s.world = w; s.map = D.WORLDS[w].theme; s.company = 'Entwickler-Ansicht'; s.player = { ...(s.player ?? {}), name: 'Test' };
   s.cash = 1e15; s.reputation = 100; s.quality = 90;
+  if (w === IM.IMMO_WORLD) {   // Welt 12: Besitz in allen Stufen und Nutzungen, ein Luxusviertel, ein paar Baustellen
+    IM.startImmo(s); const B = IM.immoBuildings(), I = IM.immoOf(s);
+    const blk = B.find((b) => b.street === 'Boulevard Saint-Valéry' && b.x > 20)?.block ?? B[0].block; IM.buyBlock(s, blk);
+    for (const b of IM.blockHouses(blk)) I.b[b.id].lv = 3 + (b.seed & 1) * 2;
+    const uses = ['wohnen', 'gewerbe', 'restaurant', 'hotel', 'club'];
+    B.filter((b) => b.block !== blk && b.x > 0 && b.x < 200 && b.z > -130 && b.z < 110).slice(0, 40).forEach((b, i) => { IM.buyBuilding(s, b.id); const o = I.b[b.id]; o.lv = i % 6; o.use = o.lv >= 3 ? uses[i % 5] : o.lv >= 1 && i % 3 === 0 ? 'gewerbe' : 'wohnen'; if (i % 7 === 3) o.work = { kind: 'lv', to: Math.min(5, o.lv + 1), h: 30, total: 48 }; });
+    s.cash = 1e9; s.hour = 11; s.log = []; s.flags = { ...(s.flags ?? {}), dev: true };
+    return s;
+  }
   const rep = (f, n = 60) => { for (let i = 0; i < n; i++) { let x; try { x = f(); } catch { break; } if (!x?.ok) break; } };
   const tryf = (f) => { try { f(); } catch { /* fehlt in dieser Welt */ } };
   for (const k of Object.keys(D.UPGRADES)) rep(() => E.buyUpgrade(s, k));

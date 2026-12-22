@@ -93,7 +93,8 @@ export function hausmann(b, x0, z0, x1, z1, fronts, floors, seed, opts = {}) {
       }
       if (longB) {   // durchgehender Balkon mit Gitter
         b.boxM(fx(0, 0.5), wy - 0.18, fz(0, 0.5), along ? len - 0.8 : 1, 0.16, along ? 1 : len - 0.8, P.trim);
-        b.boxM(fx(0, 0.98), wy - 0.02, fz(0, 0.98), along ? len - 0.8 : 0.05, 0.95, along ? 0.05 : len - 0.8, P.iron);
+        for (const ry of [0.05, 0.5, 0.9]) b.boxM(fx(0, 0.98), wy - 0.02 + ry, fz(0, 0.98), along ? len - 0.8 : 0.06, 0.07, along ? 0.06 : len - 0.8, P.iron);   // Geländer aus drei Stäben (Fenster bleiben sichtbar)
+        for (let q = 0; q < n; q++) { const tq = -len / 2 + 0.7 + q * step; b.boxM(fx(tq, 0.98), wy - 0.02, fz(tq, 0.98), 0.06, 0.95, 0.06, P.iron); }
         b.boxM(fx(0, 0.98), wy + 0.9, fz(0, 0.98), along ? len - 0.8 : 0.08, 0.06, along ? 0.08 : len - 0.8, P.iron);
         if (hash(seed, f + 20) > 0.5) for (let k = 0; k < n; k += 2) { const t = -len / 2 + 0.7 + (k + 0.5) * step; b.boxM(fx(t + 0.5, 0.75), wy - 0.02, fz(t + 0.5, 0.75), 0.4, 0.4, 0.4, hash(seed, k) > 0.5 ? 0xb0302a : 0x3f7a34); }
       }
@@ -273,7 +274,8 @@ export function hausLite(b, x0, z0, x1, z1, fronts, floors, seed, y0, shop) {
       for (let k = 0; k < n; k++) { const t = -len / 2 + 0.7 + (k + 0.5) * step; b.boxM(fx(t), wy, fz(t), along ? 1.1 : 0.06, 2.1, along ? 0.06 : 1.1, P.glass, 'w'); }
       if (f === 1 || f === floors - 1) {   // durchgehender Balkon (Etage noble und oberstes Geschoss)
         b.boxM(fx(0, 0.5), wy - 0.18, fz(0, 0.5), along ? len - 0.8 : 1, 0.16, along ? 1 : len - 0.8, P.trim);
-        b.boxM(fx(0, 0.98), wy - 0.02, fz(0, 0.98), along ? len - 0.8 : 0.05, 0.95, along ? 0.05 : len - 0.8, P.iron);
+        for (const ry of [0.05, 0.5, 0.9]) b.boxM(fx(0, 0.98), wy - 0.02 + ry, fz(0, 0.98), along ? len - 0.8 : 0.06, 0.07, along ? 0.06 : len - 0.8, P.iron);   // Geländer aus drei Stäben (Fenster bleiben sichtbar)
+        for (let q = 0; q < n; q++) { const tq = -len / 2 + 0.7 + q * step; b.boxM(fx(tq, 0.98), wy - 0.02, fz(tq, 0.98), 0.06, 0.95, 0.06, P.iron); }
       }
     }
   }

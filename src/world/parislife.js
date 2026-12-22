@@ -146,6 +146,8 @@ export function createParisLife(mats, scene, ground) {
 
   return {
     group,
-    update(dt, t, cam) { nightTick(Math.min(dt, 0.1), t); group.visible = cam.dist < 420; if (!group.visible) return; for (const f of ticks) f(Math.min(dt, 0.1), t); },
+    update(dt, t, cam, st) {
+      if (st?.immo) { const n = Object.keys(st.immo.b).length; torsoM.count = restM.count = Math.min(peds.length, 50 + Math.round(n * 1.6)); }   // Welt 12: mehr Bewohner, je mehr Häuser dir gehören
+      nightTick(Math.min(dt, 0.1), t); group.visible = cam.dist < 420; if (!group.visible) return; for (const f of ticks) f(Math.min(dt, 0.1), t); },
   };
 }

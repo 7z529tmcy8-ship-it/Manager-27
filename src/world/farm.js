@@ -25,6 +25,8 @@ import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urba
 import { thaiBuilding, thaiPlot, thaiFarmPlot } from './thaibase.js';
 import { cityPlot } from './plotcity.js';
 import { parisPlot } from './parisplot.js';
+import { buildImmoWorld } from './immorender.js';
+import { isImmo } from '../sim/immo.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { parisRoofHouse, parisLift, parisBridge } from './parisroof.js';
 import { parisBuilding, parisSpot, PARIS_BUILDINGS } from './parisfarm.js';
@@ -603,7 +605,7 @@ export function createFarm(mats, root) {
   function pickGroup(b, pick) { setShift(); const g = b.build(mats); g.userData.pick = pick; g.traverse((o) => { o.userData.pick = pick; }); built.add(g); pickables.push(g); return g; }
 
   function rebuild(s) {
-    const key = JSON.stringify([s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.shop ? s.vz?.level ?? 0 : -1, s.canopy?.level ?? 0, s.canopy?.garden ? Object.keys(s.collection ?? {}).join() : 0, s.hacienda ?? null, THEME === 'terra' || THEME === 'thai' ? [s.gp ?? {}, s.gpCol ?? {}] : 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
+    const key = JSON.stringify([isImmo(s) ? Object.entries(s.immo?.b ?? {}).map(([k, o]) => `${k}:${o.lv}:${o.use}:${o.work ? o.work.kind + o.work.to : ''}`).join() : 0, s.fields.length, s.upgrades, s.company, s.shop?.open, s.shop?.capacity, s.shop?.color, s.shop?.ship, s.land, s.fields.map((f) => f.gh ?? 0), s.lab?.level ?? 0, s.ext ?? [], s.plots ?? {}, s.res ?? {}, s.club ?? {}, s.marina ?? {}, (s.rival?.until ?? 0) > s.day, s.res?.parts?.includes('tresor') ? Math.min(48, Math.floor(Math.max(0, s.cash) / 100000)) : 0, s.brand ?? null, s.hashLines ?? [], s.fleet?.level ?? 0, s.port?.level ?? 0, s.shop ? s.vz?.level ?? 0 : -1, s.canopy?.level ?? 0, s.canopy?.garden ? Object.keys(s.collection ?? {}).join() : 0, s.hacienda ?? null, THEME === 'terra' || THEME === 'thai' ? [s.gp ?? {}, s.gpCol ?? {}] : 0, s.fields.some((f) => strainOf(f.strain).crop === 'koka')]);
     if (key === sig) return false;
     sig = key;
     if (built) disposeGroup(built);
@@ -612,6 +614,7 @@ export function createFarm(mats, root) {
     built = new THREE.Group(); group.add(built);
     const u = s.upgrades;
     const st = new VB();
+    if (isImmo(s)) { buildImmoWorld(s, (b) => built.add(b.build(mats)), heightAt, BRAND_COLORS[s.brand?.col ?? 0] ?? 0xa8323a); return true; }   // Welt 12: Immobilien statt Plantage
 
     // Felder: Beete, Bewässerung, Gewächshäuser / freie Parzelle mit Schild / gepflügte Reserve
     const rects = fieldRects(s), PARIS = THEME === 'paris', MEX = THEME === 'mexiko' || PARIS, THAI = THEME === 'thai', RENO = MEX ? renoLevel(s) : 0;   // Saint-Valéry nutzt die Dachfarm von San Delgado

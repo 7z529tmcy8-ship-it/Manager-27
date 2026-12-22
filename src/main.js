@@ -24,6 +24,7 @@ import { createLab3d } from './world/lab3d.js';
 import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
+import { isImmo, immoBuildings, immoById } from './sim/immo.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { fieldRects, LAND, PLOTS, CLUB } from './sim/data.js';
@@ -128,6 +129,7 @@ const api = {
   pauseFor(k, on) { if (on) pauses.add(k); else pauses.delete(k); ui.updateTop(); },
   save: () => save(s),
   changed: () => { dirty = true; save(s); },
+  flyXZ: (x, z) => flyTo(x, z, 130),
   fly: (k) => { if (k === 'plantage') return flyFarm(); const p = PLACES[k]; if (p) flyTo(p.x, p.z, 110); },
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
@@ -169,7 +171,7 @@ function farmCenter() {
 const farmDist = () => Math.min(220, 70 + farmCenter().span * 0.45 + s.fields.length * 3 + Object.values(s.upgrades).reduce((a, b) => a + b, 0) * 1.5);
 const C0 = farmCenter();
 const cam = { x: C0.x, z: C0.z, dist: farmDist(), yaw: 0.7, tx: C0.x, tz: C0.z, tdist: farmDist(), tyaw: 0.7 };
-function flyFarm() { const c = farmCenter(); flyTo(c.x, c.z, farmDist()); }
+function flyFarm() { if (isImmo(s)) { flyTo(-15, -92, 120); return; } const c = farmCenter(); flyTo(c.x, c.z, farmDist()); }
 let hintUntil = 0;
 const farmBtn = document.getElementById('farm-btn');
 farmBtn.addEventListener('click', () => { ui.closeSheet(); flyFarm(); });
@@ -278,12 +280,17 @@ function pickAt(x, y) {
   if (cityLife) { const g = cityLife.gondolaAt(ray.ray), h0 = ray.intersectObjects([...world.pickables, ...farm.pickables], true).find((h) => h.object.userData.pick); if (g >= 0 && (!h0 || h0.distance > ray.ray.origin.distanceTo(cityLife.gondolaPos(g)) - 2)) { if (ui.detail) ui.closeSheet(); follow = g; cam.tdist = Math.min(cam.tdist, 55); selected = null; ui.toast('Kamera fährt mit der Gondel – Karte ziehen zum Beenden', 'info'); return; } }
   const hits = ray.intersectObjects([...world.pickables, ...farm.pickables], true);
   const hit = hits.find((h) => h.object.userData.pick);
+  if (isImmo(s) && !hit) {   // Welt 12: jedes Stadthaus ist antippbar (Treffpunkt → Haus)
+    const any = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && h.object.visible);
+    if (any) { const p = any.point, B = immoBuildings().find((b) => p.x > b.r[0] - 0.8 && p.x < b.r[2] + 0.8 && p.z > b.r[1] - 0.8 && p.z < b.r[3] + 0.8); if (B) { selectPick({ kind: 'immo', id: B.id }, false); return; } }
+  }
   if (hit) selectPick(hit.object.userData.pick, false, hit.object);
   else if (ui.detail) ui.closeSheet();
 }
 function selectPick(pick, fly, obj) {
   if (pick.kind === 'building' && pick.id === 'labor') { ui.openTab('labor'); return; }
   if (pick.kind === 'shop') { ui.closeSheet(); shopApp.open(); return; }
+  if (pick.kind === 'immo') { const B = immoById(pick.id); if (B) { selected = new THREE.Vector3(B.x, 4 + B.floors * 3.2 + 6, B.z); if (fly) flyTo(B.x, B.z, Math.min(cam.tdist, 110)); } ui.openDetail(pick); return; }
   let target = obj;
   if (!target) target = [...world.pickables, ...farm.pickables].find((g) => { const p = g.userData.pick; return p && p.kind === pick.kind && p.id === pick.id && p.idx === pick.idx; });
   let top = null;
@@ -475,7 +482,7 @@ function step(now) {
   if (!labView) life.update(dt, s, sp, cam);
   if (!labView) atollTraffic?.update(dt, now / 1000);
   if (!labView && speed > 0) terraTraffic?.update(dt, cam);
-  if (!labView) terraLife?.update(dt, now / 1000, cam);
+  if (!labView) terraLife?.update(dt, now / 1000, cam, s);
   plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
   farm.setLod(cam.dist > 160);
