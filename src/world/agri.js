@@ -49,8 +49,9 @@ export function buildSprinklers(level, fields, mats) {
     });
   }
   group.add(rainbow);
-  // Stufe 6 Regenmacher: kleine Wolken über den Feldern, aus denen es regnet
-  const clouds = [], rainN = level >= 6 ? Math.min(10, fields.length) * 50 : 0, rainArr = new Float32Array(rainN * 3), rainGeo = new THREE.BufferGeometry();
+  // Stufe 6 Regenmacher: Wolken und Regen sind abgeschaltet (rainN = 0)
+  const clouds = [], rainN = 0,   // Regenwolken entfernt (Wunsch: unnötig)
+    rainArr = new Float32Array(rainN * 3), rainGeo = new THREE.BufferGeometry();
   if (rainN) {
     const cb = new VB();
     fields.slice(0, 10).forEach((r, i) => {
