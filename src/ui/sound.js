@@ -1,6 +1,9 @@
 // Kleine, selbst erzeugte Töne (WebAudio) – kein Download, abschaltbar im Menü.
 let ctx = null, on = true;
 export const setSound = (v) => { on = v; };
+export const soundOn = () => on;
+/** gemeinsamer AudioContext (für die Konzertmusik) */
+export const audioCtx = () => ac();
 function ac() {
   if (!on) return null;
   try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch { return null; }

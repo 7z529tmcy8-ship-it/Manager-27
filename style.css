@@ -810,3 +810,16 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .fa-poster { border-radius: 14px; padding: 20px 16px; text-align: center; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 340px; align-self: center; width: 100%; }
 .fa-poster h2 { margin: 6px 0 0; font-size: 28px; letter-spacing: .06em; } .fa-poster h3 { margin: 0; font-size: 15px; opacity: .9; } .fa-poster ul { list-style: none; padding: 0; margin: 10px 0; font-weight: 800; line-height: 1.3; } .fa-poster p { margin: 0; font-size: 12px; opacity: .9; }
 .fa-ticket { display: flex; border-radius: 12px; overflow: hidden; max-width: 360px; align-self: center; width: 100%; background: #f2f2ee; color: #1a1a1e; } .fa-tl { width: 34%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; color: #fff; font-size: 12px; border-right: 2px dashed rgba(255,255,255,.6); } .fa-tr { flex: 1; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; } .fa-tr b { font-size: 14px; } .fa-tr i { height: 22px; margin-top: 6px; display: block; }
+/* Festival live: Hinweis-Chip und Belohnung bei ausverkauftem Konzert */
+#fest-live { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--tb) + 10px); z-index: 12; display: flex; align-items: center; gap: 7px; background: rgba(12,18,32,.92); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px 6px 9px; font-size: 12.5px; max-width: 80vw; }
+#fest-live.hidden { display: none; } #fest-live span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fest-live i { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); flex: none; } #fest-live i.on { background: #ff3a3a; animation: flive 1s ease-in-out infinite; }
+@keyframes flive { 50% { opacity: .35; } }
+#festwin { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(5,8,16,.55); }
+#festwin.hidden { display: none; }
+.fw-card { position: relative; overflow: hidden; background: linear-gradient(160deg, #1f2a44, #111a2e); border: 2px solid var(--accent); border-radius: 22px; padding: 26px 30px; text-align: center; min-width: 260px; animation: fwin .45s cubic-bezier(.2,1.4,.4,1); }
+.fw-card h1 { margin: 4px 0 8px; font-size: 36px; letter-spacing: .05em; color: #fff; } .fw-card small { color: var(--muted); } .fw-card p { margin: 4px 0; font-size: 16px; } .fw-card p.good { color: var(--good); font-weight: 800; font-size: 22px; } .fw-card p.bad { color: var(--bad); font-weight: 800; } .fw-card em { display: block; margin-top: 12px; font-size: 11px; color: var(--muted); font-style: normal; }
+@keyframes fwin { from { transform: scale(.6); opacity: 0; } }
+.fw-conf i { position: absolute; top: -10px; left: var(--x); width: 7px; height: 11px; background: var(--c); animation: fconf 2.2s var(--d) ease-in forwards; }
+@keyframes fconf { to { transform: translateY(340px) rotate(540deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fw-conf, #fest-live i.on { animation: none; } .fw-card { animation: none; } }

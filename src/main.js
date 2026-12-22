@@ -28,6 +28,9 @@ import { isImmo, immoBuildings, immoById } from './sim/immo.js';
 import { createFestival } from './world/festrender.js';
 import { createFestBuild } from './ui/festbuild.js';
 import { createFestApp } from './ui/festapp.js';
+import { createFestLive } from './world/festlive.js';
+import { createFestAudio } from './ui/festaudio.js';
+import { liveEvent } from './sim/festevents.js';
 import { inFest, PY as PARIS_PY } from './world/paris.js';
 import { createPortalApp } from './ui/portalapp.js';
 import { checkGoals } from './sim/goals.js';
@@ -178,7 +181,36 @@ const groundRay = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE
 function groundAt(cx, cy) { groundRay.setFromCamera(new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1), camera); return groundRay.ray.intersectPlane(groundPlane, groundHit) ? { x: groundHit.x, z: groundHit.z } : null; }
 const festBuild = createFestBuild({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, flyXZ: (x, z, d) => flyTo(x, z, d ?? 120), fest, groundAt, openApp: () => api.openFestApp?.() });
 api.openFestBuild = () => { ui.closeSheet(); festBuild.open(); };
-const festApp = createFestApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, openBuild: () => api.openFestBuild() });
+const festApp = createFestApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, openBuild: () => api.openFestBuild(), focusStage: () => api.focusStage() });
+const festLive = createFestLive(world.root), festAudio = createFestAudio();
+let festL = null;
+/** Kamera auf die Bühne des laufenden Konzerts */
+function focusStage() {
+  const L = isImmo(s) ? liveEvent(s) : null, F = s.fest; if (!F) return;
+  const id = L?.ev.acts[0]?.stage, it = F.items.find((o) => o.id === id) ?? F.items.find((o) => o.k.startsWith('stage_'));
+  if (!it) { flyTo(232, 257, 120); return; }
+  const fr = [[0, -1], [1, 0], [0, 1], [-1, 0]][it.r % 4]; cam.tyaw = Math.atan2(fr[0], fr[1]); flyTo(it.x + fr[0] * 14, it.z + fr[1] * 14, 62);
+}
+api.focusStage = focusStage;
+/** Konzerte in Echtzeit erleben: während Einlass bis Abbau läuft die Zeit langsamer, wenn die Kamera beim Gelände ist */
+const festSlow = () => { if (!isImmo(s) || !s.fest?.events?.length) return 1; let on = true; try { on = localStorage.getItem('rif.festSlow') !== '0'; } catch { /* egal */ } if (!on) return 1; const L = liveEvent(s); if (!L || !['einlass', 'live', 'finale', 'abbau'].includes(L.phase)) return 1; return Math.hypot(cam.x - 232, cam.z - 257) < 260 ? 4 : 1; };
+const liveChip = document.createElement('button'); liveChip.id = 'fest-live'; liveChip.className = 'hidden'; document.getElementById('app').appendChild(liveChip);
+liveChip.addEventListener('click', () => { ui.closeSheet(); focusStage(); });
+const winBox = document.createElement('div'); winBox.id = 'festwin'; winBox.className = 'hidden'; document.getElementById('app').appendChild(winBox);
+winBox.addEventListener('click', () => winBox.classList.add('hidden'));
+function festUi() {
+  const F = s.fest; if (!isImmo(s) || !F) { liveChip.classList.add('hidden'); return; }
+  const L = festL && festL.phase !== 'geplant' ? festL : null;
+  liveChip.classList.toggle('hidden', !L);
+  if (L) liveChip.innerHTML = `<i class="${L.phase === 'live' || L.phase === 'finale' ? 'on' : ''}"></i><b>${L.phase === 'live' || L.phase === 'finale' ? 'LIVE' : L.label}</b><span>${L.ev.title}</span>`;
+  if (F.last && F.shown !== F.last.id) {
+    F.shown = F.last.id; const h = F.history.find((x) => x.id === F.last.id);
+    if (h && F.last.sold) {   // Belohnung: ausverkauft (Antippen schließt, nach 5 s von selbst)
+      winBox.innerHTML = `<div class="fw-card"><div class="fw-conf">${Array.from({ length: 28 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${(k % 7) * 0.12}s;--c:${['#e0662a', '#1f8a8a', '#f2c23a', '#e84a8a', '#fff'][k % 5]}"></i>`).join('')}</div><small>${h.title}</small><h1>AUSVERKAUFT!</h1><p><b>${h.visitors.toLocaleString('de-DE')}</b> Besucher · ${'★'.repeat(Math.round(h.stars))}</p><p class="${h.profit >= 0 ? 'good' : 'bad'}">${h.profit >= 0 ? '+' : '−'}${Math.abs(Math.round(h.profit)).toLocaleString('de-DE')} DH</p><em>Tippen zum Schließen</em></div>`;
+      winBox.classList.remove('hidden'); buildSound(); try { navigator.vibrate?.([30, 60, 30]); } catch { /* egal */ } setTimeout(() => winBox.classList.add('hidden'), 5000);
+    }
+  }
+}
 api.openFestApp = (t) => { ui.closeSheet(); festBuild.close(); festApp.open(t); };
 document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); if (isImmo(s)) portalApp.open(); else shopApp.open(); });
 
@@ -486,7 +518,7 @@ function step(now) {
   if (!document.hidden) s.playSec = (s.playSec ?? 0) + dt;   // echte Spielzeit (nur solange das Spiel sichtbar ist)
   const sp = api.speed;
   if (!s.bankrupt && sp > 0) {
-    acc += dt * sp;
+    acc += dt * sp / festSlow();
     while (acc >= HOUR_SEC) {
       acc -= HOUR_SEC;
       const notes = simHour(s);
@@ -529,8 +561,8 @@ function step(now) {
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = isImmo(s) ? (s.portal?.apps?.length ?? 0) : shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
-  if (isImmo(s)) fest.update(s, dt);
-  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); if (portalApp.isOpen) portalApp.render(); festApp.tick(); }
+  if (isImmo(s)) { fest.update(s, dt); festL = festLive.update(s, dt, now / 1000, camera, hourNow, sp / (HOUR_SEC * festSlow()), nightLevel, festAudio); }
+  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); if (portalApp.isOpen) portalApp.render(); festApp.tick(); festUi(); }
   updateMarker();
   applyDayNight(hourNow);
   if (cityLife && !labView) cityLife.update(dt, now / 1000, hourNow, cam);
@@ -571,4 +603,4 @@ else ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { festBuild, get night() { return nightLevel; }, get s() { return s; }, E, world, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { festBuild, festLive, get night() { return nightLevel; }, get s() { return s; }, E, world, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };

@@ -221,6 +221,12 @@ export function undo(s) {
   bump(F); return { ok: true, e };
 }
 
+/** Raster für das Publikum: g (0 frei/begehbar, 1 gesperrt, 2 fremd), seen (vom Eingang erreichbar), Tor-Zellen */
+export function festGrid(s) {
+  const F = festOf(s), g = grid(s, F.items), seen = reach(s, g), gates = [];
+  for (const G of FEST.gates) if (F.lots.includes(G.lot)) gates.push([Math.floor((G.f === 'n' ? G.x : G.x + 1.5) - GX0), Math.floor((G.f === 'n' ? G.z + 1.5 : G.z) - GZ0)]);
+  return { g, seen, x0: GX0, z0: GZ0, w: GW, h: GH, gates };
+}
 /** Kennzahlen der Anlage (Grundlage für Phase 2) */
 export function festStats(s) {
   const F = festOf(s), sum = (k) => F.items.reduce((a, it) => a + (FEST_ITEMS[it.k][k] ?? 0), 0);

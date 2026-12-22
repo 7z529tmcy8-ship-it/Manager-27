@@ -65,7 +65,7 @@ export function createFestApp(api) {
     const s = api.s, L = ev.day === s.day ? FV.liveEvent(s) : null, acts = ev.acts.map((x) => FV.artistById(x.id)?.name).join(', ');
     return `<div class="fa-ev"><div class="fa-ev-d"><b>${ev.day}</b><small>Tag</small></div><div class="fa-grow"><b>${esc(ev.title)}</b><span>${esc(acts)} · ${FV.GENRES[ev.genre]} · ab ${ev.hour} Uhr</span>
       ${L ? `<div class="fa-bar"><i style="width:${Math.round(L.p * 100)}%"></i></div><small class="fa-acc">${L.label}</small>` : `<small>${ev.day - s.day === 1 ? 'Morgen' : `In ${ev.day - s.day} Tagen`} · ${PH_NAME[ev.state]}</small>`}</div>
-      ${ev.state === 'geplant' && ev.day > s.day ? `<button class="fa-btn ghost" data-cancel="${ev.id}">Absagen</button>` : `<span class="fa-pill">${PH_NAME[ev.state]}</span>`}</div>`;
+      ${ev.state === 'geplant' && ev.day > s.day ? `<button class="fa-btn ghost" data-cancel="${ev.id}">Absagen</button>` : L ? '<button class="fa-btn" data-focus="1">Zur Bühne</button>' : `<span class="fa-pill">${PH_NAME[ev.state]}</span>`}</div>`;
   }
   function resultCard(h) {
     return `<div class="fa-res"><div class="fa-row"><b>${esc(h.title)}</b>${stars(h.stars)}</div>
@@ -80,9 +80,10 @@ export function createFestApp(api) {
       <section class="fa-card"><div class="fa-row"><b>Nächste Konzerte</b><button class="fa-btn" data-go="plan">Konzert planen</button></div>${ev.map(evRow).join('') || '<p class="fa-muted">Noch nichts geplant. Bühne steht? Dann Künstler buchen und Termin setzen.</p>'}</section>
       ${H.length ? `<section class="fa-card"><b>Letztes Konzert</b>${resultCard(H.at(-1))}</section>` : ''}
       <section class="fa-card"><b>Dein Gelände</b><div class="fa-kpis small"><div><span>Bühnen</span><b>${st.stages}</b></div><div><span>Platz für</span><b>${fmt(st.cap)}</b></div><div><span>Showtechnik</span><b>${st.show}</b></div><div><span>Bars</span><b>${st.bars}</b></div><div><span>VIP-Plätze</span><b>${st.vip * 3}</b></div><div><span>Toiletten für</span><b>${fmt(st.wc + 200)}</b></div></div><button class="fa-btn ghost" data-build="1">Gelände umbauen</button></section>
+      <section class="fa-card"><b>Ton und Zeit</b>${(() => { let v = 70, sl = true; try { v = +(localStorage.getItem('rif.festVol') ?? 70); sl = localStorage.getItem('rif.festSlow') !== '0'; } catch { /* egal */ } return `<div class="fa-sl"><div class="fa-row"><span>Lautstärke der Konzerte</span></div><input type="range" min="0" max="100" step="5" value="${v}" id="fa-vol" style="--p:${v}%"></div><label class="fa-row"><span class="fa-muted">Konzerte in Echtzeit erleben (Zeit läuft langsamer, solange du beim Gelände zuschaust)</span><input type="checkbox" id="fa-slow" ${sl ? 'checked' : ''}></label>`; })()}</section>
       <section class="fa-card"><b>Was Gäste sagen</b>${Fs.reviews.slice(0, 4).map((r) => `<div class="fa-rev"><div class="fa-row"><b>${esc(r.name)}</b>${stars(r.stars)}</div><span>„${esc(r.text)}“ · Tag ${r.day}</span></div>`).join('') || '<p class="fa-muted">Nach dem ersten Konzert schreiben die Gäste Bewertungen.</p>'}</section>`;
   }
-  const slider = (k, label, min, max, step, v, unit = 'DH') => `<div class="fa-sl"><div class="fa-row"><span>${label}</span><b data-slv="${k}">${unit === 'DH' ? `${fmt(v)} DH` : fmt(v)}</b></div><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-sl="${k}" style="--p:${(v - min) / (max - min) * 100}%"></div>`;
+  const slider = (k, label, min, max, step, v, unit = 'DH') => `<div class="fa-sl"><div class="fa-row"><span>${label}</span><b data-slv="${k}">${unit === 'DH' ? `${fmt(v)} DH` : unit === '%' ? `${v} %` : fmt(v)}</b></div><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-sl="${k}" style="--p:${(v - min) / (max - min) * 100}%"></div>`;
   function planHTML() {
     const s = api.s, p = P(), stages = FV.stagesOf(s), has = (k) => F().items.some((it) => it.k === k), st = FE.festStats(s);
     if (!stages.length) return '<section class="fa-card"><b>Erst eine Bühne bauen</b><p class="fa-muted">Im Baumodus unter „Bühnen“. Danach kannst du Künstler buchen.</p><button class="fa-btn" data-build="1">Zum Baumodus</button></section>';
@@ -99,7 +100,21 @@ export function createFestApp(api) {
       <section class="fa-card">${slider('price', 'Ticketpreis', 50, 3000, 10, p.price)}${slider('vip', 'VIP-Ticket', 200, 10000, 50, p.vip)}${slider('limit', 'Besucherlimit', 200, capMax, 100, p.limit, 'p')}${slider('ad', 'Werbebudget', 0, 3e6, 1e4, p.ad)}${slider('show', 'Showbudget', 0, 3e6, 1e4, p.show)}
         <label class="fa-lab">Lichtshow</label><div class="fa-chips">${Object.entries(FV.LIGHT).map(([k, L]) => `<button class="${p.light === k ? 'on' : ''}" data-light="${k}">${L.name}${L.cost ? ` · ${short(L.cost)}` : ''}</button>`).join('')}</div>
         <label class="fa-lab">Effekte</label><div class="fa-chips">${[['laser', 'Laser', 'laser'], ['fog', 'Nebel', 'fog'], ['confetti', 'Konfetti', 'fx'], ['fireworks', 'Feuerwerk-Finale', 'fx']].map(([k, n, need]) => `<button class="${p.fx[k] && has(need) ? 'on' : ''}" data-fx="${k}" ${has(need) ? '' : 'disabled'}>${n}${has(need) ? '' : ' (Gerät fehlt)'}</button>`).join('')}</div></section>
+      ${lookHTML(p)}
       <section class="fa-card fa-fc" id="fa-fc"></section>`;
+  }
+  const LED = { name: 'Schriftzug', wellen: 'Wellen', raster: 'Raster', kreise: 'Kreise', streifen: 'Streifen' }, PAT = { schwenk: 'Schwenken', puls: 'Puls im Takt', strobo: 'Strobo', lauf: 'Lauflicht' };
+  /** Lichtshow gestalten: Farben, LED-Design, Muster, Tempo, Scheinwerfer, Laserfarbe, Nebel */
+  function lookHTML(p) {
+    const L = (p.look ??= { c1: F().brand.c1, c2: F().brand.c2, led: 'name', pat: 'schwenk', speed: 100, heads: true, laser: 2, fog: 50 }), has = (k) => F().items.some((it) => it.k === k);
+    const sw = (k, v) => `<div class="fa-cols">${FE.FEST_COLORS.map((c, i) => `<button class="${v === i ? 'on' : ''}" data-look="${k}" data-v="${i}" style="background:${hex(c)}"></button>`).join('')}</div>`;
+    return `<section class="fa-card"><b>Lichtshow gestalten</b>
+      <label class="fa-lab">Hauptfarbe</label>${sw('c1', L.c1)}<label class="fa-lab">Nebenfarbe</label>${sw('c2', L.c2)}
+      <label class="fa-lab">LED-Wände</label><div class="fa-chips">${Object.entries(LED).map(([k, n]) => `<button class="${L.led === k ? 'on' : ''}" data-look="led" data-v="${k}">${n}</button>`).join('')}</div>
+      <label class="fa-lab">Lichtmuster</label><div class="fa-chips">${Object.entries(PAT).map(([k, n]) => `<button class="${L.pat === k ? 'on' : ''}" data-look="pat" data-v="${k}">${n}</button>`).join('')}<button class="${L.heads ? 'on' : ''}" data-look="heads" data-v="${L.heads ? 0 : 1}">Bewegte Scheinwerfer</button></div>
+      ${slider('lk-speed', 'Tempo der Effekte', 50, 200, 5, L.speed, '%')}
+      ${has('laser') ? `<label class="fa-lab">Laserfarbe</label>${sw('laser', L.laser)}` : ''}
+      ${has('fog') ? slider('lk-fog', 'Nebel', 0, 100, 5, L.fog, '%') : ''}</section>`;
   }
   function updateForecast() {
     const el = $('fa-fc'); if (!el) return;
@@ -155,9 +170,14 @@ export function createFestApp(api) {
     body.querySelectorAll('[data-stage]').forEach((sel) => sel.addEventListener('change', () => { p.acts[+sel.dataset.stage].stage = +sel.value; re(); }));
     body.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { p.acts.splice(+b.dataset.rm, 1); re(); }));
     body.querySelectorAll('[data-sl]').forEach((inp) => inp.addEventListener('input', () => {   // Regler: nur Zahlen und Prognose aktualisieren
-      const k = inp.dataset.sl; p[k] = +inp.value; inp.style.setProperty('--p', `${(inp.value - inp.min) / (inp.max - inp.min) * 100}%`);
+      const k = inp.dataset.sl; if (k.startsWith('lk-')) { p.look[k.slice(3)] = +inp.value; inp.style.setProperty('--p', `${(inp.value - inp.min) / (inp.max - inp.min) * 100}%`); body.querySelector(`[data-slv="${k}"]`).textContent = `${inp.value} %`; return; }
+      p[k] = +inp.value; inp.style.setProperty('--p', `${(inp.value - inp.min) / (inp.max - inp.min) * 100}%`);
       body.querySelector(`[data-slv="${k}"]`).textContent = k === 'limit' ? fmt(p[k]) : `${fmt(p[k])} DH`; updateForecast();
     }));
+    body.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.look, v = b.dataset.v; p.look[k] = k === 'led' || k === 'pat' ? v : k === 'heads' ? v === '1' : +v; re(); }));
+    $('fa-vol')?.addEventListener('input', (e) => { try { localStorage.setItem('rif.festVol', e.target.value); } catch { /* egal */ } e.target.style.setProperty('--p', `${e.target.value}%`); });
+    $('fa-slow')?.addEventListener('change', (e) => { try { localStorage.setItem('rif.festSlow', e.target.checked ? '1' : '0'); } catch { /* egal */ } });
+    body.querySelectorAll('[data-focus]').forEach((b) => b.addEventListener('click', () => { close(); api.focusStage(); }));
     body.querySelectorAll('[data-gf]').forEach((b) => b.addEventListener('click', () => { gf = b.dataset.gf; re(); }));
     body.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.book, i = p.acts.findIndex((x) => x.id === id); if (i >= 0) { p.acts.splice(i, 1); re(); return; }

@@ -73,7 +73,7 @@ export function artistBlock(s, a, stage) {
 /** Neuer Entwurf für die Planung */
 export function newPlan(s) {
   const B = brandOf(s);
-  return { title: `${B.name} Nacht`, genre: 'ug', acts: [], inDays: 2, hour: 18, price: 450, vip: 1500, limit: 99999, ad: 3e5, show: 2e5, light: 'stark', fx: { laser: true, fog: true, confetti: true, fireworks: false } };
+  return { title: `${B.name} Nacht`, genre: 'ug', acts: [], inDays: 2, hour: 18, price: 450, vip: 1500, limit: 99999, ad: 3e5, show: 2e5, light: 'stark', fx: { laser: true, fog: true, confetti: true, fireworks: false }, look: { c1: B.c1, c2: B.c2, led: 'name', pat: 'schwenk', speed: 100, heads: true, laser: 2, fog: 50 } };
 }
 
 /** Prognose für einen Entwurf (rein rechnerisch, ohne Zufall) */
@@ -161,7 +161,7 @@ export function festHour(s) {
 }
 function settle(s, ev) {
   if (ev.state === 'fertig') return;
-  const F = festOf(s), r = ev.res ?? forecast(s, ev), jitter = 0.92 + rand(s) * 0.16, visitors = Math.round(r.visitors * jitter);
+  const F = festOf(s), r = ev.res ?? forecast(s, ev), jitter = 0.92 + rand(s) * 0.16, full = r.demand >= r.cap, visitors = full ? r.visitors : Math.min(r.cap, Math.round(r.visitors * jitter));   // ausverkauft bleibt ausverkauft
   const k = r.visitors ? visitors / r.visitors : 1, income = Math.round(r.income * k), costs = Math.round(r.costs - r.upfront + (r.staff * (k - 1)));
   gain(s, income, 'festival'); pay(s, Math.max(0, costs), 'betrieb');
   const stars = Math.max(1, Math.min(5, Math.round((r.stars + (rand(s) - 0.5) * 0.6) * 10) / 10));
@@ -173,6 +173,6 @@ function settle(s, ev) {
   // Bekanntheit: volle, gute Konzerte bringen viel, schlechte kosten Ruf
   F.fame = Math.max(1, Math.min(100, F.fame + Math.min(12, visitors / 1500) * (stars - 2.5) / 2.5 + (stars >= 4 ? 1 : 0)));
   ev.state = 'fertig'; ev.result = F.history.at(-1);
-  F.last = { id: ev.id, at: s.day, sold: ev.result.sold >= 0.98 };
+  F.last = { id: ev.id, at: s.day, sold: full && ev.result.sold >= 0.95 };
   note(s, `${ev.title}: ${visitors.toLocaleString('de-DE')} Besucher, ${profit >= 0 ? 'Gewinn' : 'Verlust'} ${Math.abs(Math.round(profit)).toLocaleString('de-DE')} DH, ${stars.toLocaleString('de-DE')} Sterne.`, profit >= 0 ? 'good' : 'bad', 'immobilien');
 }
