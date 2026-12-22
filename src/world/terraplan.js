@@ -262,6 +262,7 @@ export const GP_SITES = {
   winterresort: { focus: [310, -455] },
   baumhaus: { focus: [348, -158] },
   jade: { focus: [-208, 392] },
+  flughafen: { focus: [-340, -450] },
 };
 /** Zusätzliche ebene Bauflächen (Plan, feste Höhe) */
 export const GP_FLATS = [
@@ -280,6 +281,7 @@ export const GP_ZONES = [
   [-528, 10, -512, 30],      // Safari: Restaurant-Pavillon
   [-12, -412, 116, -386],    // Staudamm, Kraftwerk, Umspannwerk
   [236, -476, 336, -404],    // Winterdorf, Hotel, Talstation
+  [-548, -548, -212, -384],  // Flughafen mit Bahnhalt
   [314, -500, 412, -448],    // Seilbahn, Pisten, Gipfelrestaurant
 ];
 export const inGPZone = (px, pz, pad = 0) => GP_ZONES.some(([a, b, c, d]) => px > a - pad && px < c + pad && pz > b - pad && pz < d + pad);

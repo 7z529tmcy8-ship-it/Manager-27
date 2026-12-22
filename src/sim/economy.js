@@ -310,6 +310,13 @@ export function portEstimate(s, e = estimate(s)) {
   const kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.8);
   return { kg, value: kg * e.priceBase * L.price, L, inDays: (L.every - (s.day % L.every)) % L.every };
 }
+/** Luftfracht: erwartete Ladung beim nächsten Abflug */
+export function airEstimate(s, e = estimate(s)) {
+  const L = GP.flughafen.levels[(s.gp?.flughafen ?? 0) - 1];
+  if (!L) return { kg: 0, value: 0 };
+  const kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.7);
+  return { kg, value: kg * e.priceBase * L.price, L, inDays: (L.every - (s.day % L.every)) % L.every };
+}
 /** Erwarteter Export pro Nacht (kg, DH) – für Menü und Prognose */
 export function fleetEstimate(s, e = estimate(s)) {
   const L = FLEET_LEVELS[(s.fleet?.level ?? 0) - 1];
@@ -744,6 +751,16 @@ export function tickHour(s) {
       out.push(note(s, (s.world ?? 0) === TRUCK_WORLD ? `Lkw-Kolonne fährt ab: ${L.ships} Sattelzüge bringen ${Math.round(kg).toLocaleString('de-DE')} kg aufs Festland, +${Math.round(val).toLocaleString('de-DE')} DH.` : (s.world ?? 0) === RAIL_WORLD ? `${L.ships > 1 ? 'Güterzüge fahren' : 'Güterzug fährt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg ins Hinterland, +${Math.round(val).toLocaleString('de-DE')} DH.` : (s.world ?? 0) === RIVER_WORLD ? `Flussfrachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg flussabwärts verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.` : `Frachter ${L.ships > 1 ? 'legen' : 'legt'} ab: ${Math.round(kg).toLocaleString('de-DE')} kg in Containern verschifft, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good'));
     }
   }
+  // Flughafen (Terra Grande): an Abflugtagen startet um 21 Uhr die Frachtmaschine
+  { const L = GP.flughafen.levels[(s.gp?.flughafen ?? 0) - 1];
+    if (L && (s.world ?? 0) === TERRA_WORLD && s.hour === 21 && s.day % L.every === 0) {
+      const kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.7);
+      if (kg >= 1) {
+        s.inventory -= kg; const A = (s.air ??= { trips: 0, kg: 0, dh: 0, caught: 0 }); A.trips++;
+        if (rand(s) < L.risk * (0.6 + s.attention / 100)) { A.caught++; s.attention = clamp(s.attention + 5); out.push(note(s, `Zollkontrolle am Flughafen: ${Math.round(kg).toLocaleString('de-DE')} kg Luftfracht beschlagnahmt.`, 'bad')); }
+        else { const val = kg * e.priceBase * s.invMult * L.price; A.kg += kg; A.dh += val; gain(s, val, 'export'); s.today.soldKg += kg; s.attention = clamp(s.attention + kg * 0.0005); out.push(note(s, `Frachtmaschine gestartet: ${Math.round(kg).toLocaleString('de-DE')} kg per Luftfracht ins Ausland, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good')); }
+      }
+    } }
   // Rinderfarmen: sauberes Geld aus Fleisch, stündlich
   { const meat = plotSum(s, 'ranch', (L) => L.income); if (meat) gain(s, meat / HOURS, 'fleisch'); }
   // Außenfarmen liefern einmal am Tag

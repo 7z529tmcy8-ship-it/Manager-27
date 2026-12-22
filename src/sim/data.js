@@ -739,7 +739,7 @@ export const allStrains = () => [...STRAINS, ...CUSTOM];
 export const strainOf = (id) => STRAINS.find((x) => x.id === id) ?? CUSTOM.find((x) => x.id === id) ?? STRAINS[0];
 export function setCustom(list) { CUSTOM.length = 0; for (const c of list ?? []) CUSTOM.push(c); }
 // ---------- Terra Grande (Welt 10): Großprojekte – jede Stufe ergänzt neue Gebäudeflügel und Anlagen ----------
-export const GP_ORDER = ['luxusinsel', 'safari', 'freizeitpark', 'staudamm', 'winterresort', 'baumhaus', 'jade'];
+export const GP_ORDER = ['luxusinsel', 'safari', 'freizeitpark', 'staudamm', 'winterresort', 'baumhaus', 'jade', 'flughafen'];
 export const GP = {
   luxusinsel: { name: 'Private Luxusinsel', short: 'Palast, Pools, Gärten, Yachthafen', text: 'Die größte Privatinsel vor der Küste: ein monumentaler Palast mit Ehrenhof, Poollandschaft, Gärten, Gästevillen und eigenem Yachthafen.', levels: [
     { name: 'Inselvilla', cost: 1.5e9, p: 40, text: 'Eine weiße Villa mit Säulenportikus, Terrasse und Steg zur Fähre.' },
@@ -792,6 +792,14 @@ export const GP = {
     { name: 'Jade Palace', cost: 8e9, p: 105, text: 'Thronhalle, Bootshaus mit Barke und Laternen über der Lagune.' },
   ] },
 };
+// Flughafen Terra Grande: Großprojekt mit Luftfracht-Export (wie der Frachthafen, abends startet eine Frachtmaschine)
+GP.flughafen = { name: 'Flughafen', short: 'Luftfracht ins Ausland', cargo: true, text: 'Ein Flughafen in der Wüste im Nordwesten, mit eigenem Bahnhalt und Anschluss an die Wüstenstraße. An Abflugtagen startet um 21 Uhr eine Frachtmaschine mit deiner Ware ins Ausland – teurer verkauft, aber der Zoll kontrolliert manchmal.', levels: [
+  { name: 'Flugfeld', cost: 1e9, p: 20, cap: 3000, price: 1.6, every: 3, risk: 0.04, text: 'Graspiste, ein Hangar und eine kleine Propellermaschine. Alle 3 Tage ein Frachtflug.' },
+  { name: 'Regionalflughafen', cost: 2.5e9, p: 30, cap: 6000, price: 1.75, every: 2, risk: 0.035, text: 'Asphaltpiste, kleines Terminal, Tower, Zaun und Parkplatz. Alle 2 Tage.' },
+  { name: 'Rollfeld & Bahnhalt', cost: 5e9, p: 45, cap: 10000, price: 1.9, every: 2, risk: 0.03, text: 'Rollweg, Vorfeld, zweiter Hangar und ein eigener Bahnhalt mit überdachtem Weg zum Terminal.' },
+  { name: 'Großes Terminal', cost: 9e9, p: 65, cap: 16000, price: 2.1, every: 1, risk: 0.025, text: 'Glasterminal mit vier Fluggastbrücken, hoher Tower und Parkhaus. Jeden Tag ein Frachtflug.' },
+  { name: 'Internationaler Flughafen', cost: 15e9, p: 95, cap: 25000, price: 2.3, every: 1, risk: 0.02, text: 'Frachtzentrum mit Großraum-Frachtern, Flughafenhotel und Befeuerung der ganzen Piste.' },
+] };
 // Welt 9 (Koh Sawan): Jade Palace auf der Luxusinsel statt Residenz – gleiche Großprojekt-Mechanik
 GP.jadepalast = { world: THAI_WORLD, name: 'Jade Palace', short: 'Thai-Palast auf der Luxusinsel', text: 'Ein Königspalast auf der Luxusinsel von Koh Sawan: Palasthallen mit gestaffelten Dächern, Hofgalerien, goldene Chedis, Lotusbecken, tropische Gärten und ein Bootshaus an der Lagune.', levels: [
   { name: 'Sala am Wasser', cost: 60e6, p: 10, text: 'Ein offener Pavillon auf Stelzen in der Lagune, Steg und Torbogen an der Brücke.' },

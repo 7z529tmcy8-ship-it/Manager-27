@@ -8,6 +8,7 @@ import { TERRA_OFF, terraWaterY } from './terra.js';
 import { SITES, GP_SITES } from './terraplan.js';
 import { GP, GP_COLORS } from '../sim/data.js';
 import { buildJadeThai, jadeThaiDynamic } from './gp_jadethai.js';
+import { buildFlughafen, flughafenDynamic } from './gp_flughafen.js';
 import { buildLuxus, luxusDynamic } from './gp_luxus.js';
 import { buildSafari, safariDynamic } from './gp_safari.js';
 import { buildPark, parkDynamic } from './gp_park.js';
@@ -38,8 +39,8 @@ export function planKit(b, OFF = O) {
   return K;
 }
 
-const BUILD = { luxusinsel: buildLuxus, safari: buildSafari, freizeitpark: buildPark, staudamm: buildDamm, winterresort: buildWinter, baumhaus: buildBaum, jade: buildJade, jadepalast: buildJadeThai };
-const DYN = { luxusinsel: luxusDynamic, safari: safariDynamic, freizeitpark: parkDynamic, staudamm: dammDynamic, winterresort: winterDynamic, baumhaus: baumDynamic, jade: jadeDynamic, jadepalast: jadeThaiDynamic };
+const BUILD = { luxusinsel: buildLuxus, safari: buildSafari, freizeitpark: buildPark, staudamm: buildDamm, winterresort: buildWinter, baumhaus: buildBaum, jade: buildJade, jadepalast: buildJadeThai, flughafen: buildFlughafen };
+const DYN = { luxusinsel: luxusDynamic, safari: safariDynamic, freizeitpark: parkDynamic, staudamm: dammDynamic, winterresort: winterDynamic, baumhaus: baumDynamic, jade: jadeDynamic, jadepalast: jadeThaiDynamic, flughafen: flughafenDynamic };
 
 /** Statische Geometrie eines Projekts in Stufe L (0 = nichts) */
 export function buildGPStatic(id, L, s) {

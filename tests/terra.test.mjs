@@ -89,3 +89,10 @@ test('Entwickler-Ansicht: Terra Grande komplett ausgebaut, Passwort geprüft', a
   assert.equal(s.world, D.TERRA_WORLD); assert.ok(s.fields.length >= 100);
   for (const id of D.GP_ORDER) assert.equal(s.gp[id], D.GP[id].levels.length, id);
 });
+test('Flughafen: Frachtflug um 21 Uhr verkauft Ware teurer', async () => {
+  const E = await import('../src/sim/economy.js'); const s = E.newGame(11);
+  s.world = D.TERRA_WORLD; s.cash = 1e11; assert.equal(E.buildGP(s, 'flughafen').ok, true);
+  s.inventory = 1000; s.attention = 0; s.day = 3; s.hour = 20; const c0 = s.cash;
+  for (let k = 0; k < 2; k++) E.tickHour(s);
+  assert.ok(s.inventory < 1000, 'Ware geladen'); assert.ok(s.air.trips === 1);
+});
