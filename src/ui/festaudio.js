@@ -5,6 +5,7 @@ import { audioCtx, soundOn } from './sound.js';
 
 const STYLE = {
   ug:      { bpm: 150, kick: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], hat: 'trap', bass: 'sub', chord: 'bell', root: [0, 0, 3, -2] },
+  plugg:   { bpm: 150, kick: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], hat: 'trap', bass: 'sub', chord: 'bell', root: [0, 3, 5, 3] },
   rap:     { bpm: 140, kick: [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], hat: 'trap', bass: 'sub', chord: 'pad', root: [0, -4, -2, -5] },
   techno:  { bpm: 132, kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], hat: 'off', bass: 'roll', chord: 'stab', root: [0, 0, 0, -2] },
   house:   { bpm: 124, kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], hat: 'off', bass: 'off', chord: 'piano', root: [0, 5, 3, -2] },

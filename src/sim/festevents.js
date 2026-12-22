@@ -5,23 +5,19 @@
 import { pay, gain, note, rand } from './economy.js';
 import { festOf, festStats, FEST_ITEMS } from './festival.js';
 
-export const GENRES = { rap: 'Rap & Hip-Hop', ug: 'Underground', techno: 'Techno', house: 'House', pop: 'Pop', rnb: 'R&B', rock: 'Rock', electro: 'Electro' };
-/** Künstler: echte Namen auf Wunsch des Spielers, Bekanntheit (1–100) und Gagen sind Spielwerte (geschätzt) */
+export const GENRES = { ug: 'Underground', plugg: 'Plugg & Rage', rap: 'Rap', electro: 'Electro', house: 'House', pop: 'Pop' };
+/** Künstler: echte Namen auf Wunsch des Spielers (vor allem die deutsche Underground-Bubble, dazu ein paar Weltstars).
+ *  Bekanntheit (1–100) und Gagen sind geschätzte Spielwerte, keine echten Zahlen. */
 const POOL = [
-  // Underground-Bubble (Hamburg, Berlin)
-  ['Yungpalo', 'ug', 62], ['c4rl', 'ug', 52], ['234', 'ug', 40], ['Boondawg', 'ug', 38], ['Levin Liam', 'ug', 50], ['Yun Mufasa', 'ug', 36], ['Kasimir1441', 'ug', 60], ['wavvyboi', 'ug', 48], ['Edo Saiya', 'ug', 42], ['Tom Hengst', 'ug', 46],
-  // Rap & Hip-Hop
-  ['Apache 207', 'rap', 96], ['RAF Camora', 'rap', 92], ['Luciano', 'rap', 88], ['Ski Aggu', 'rap', 86], ['Haftbefehl', 'rap', 84], ['Pashanim', 'rap', 82], ['Kontra K', 'rap', 80], ['Badmómzjay', 'rap', 76], ['Makko', 'rap', 72], ['Symba', 'rap', 70], ['BHZ', 'rap', 62], ['Kalim', 'rap', 56],
-  // Pop
-  ['Nina Chuba', 'pop', 88], ['Mark Forster', 'pop', 86], ['Ayliva', 'pop', 84], ['Clueso', 'pop', 72], ['LEA', 'pop', 70], ['Zartmann', 'pop', 64],
-  // R&B
-  ['Shirin David', 'rnb', 90], ['Trettmann', 'rnb', 74], ['Juju', 'rnb', 70], ['Esther Graf', 'rnb', 54],
-  // Techno, House, Electro
-  ['Paul Kalkbrenner', 'techno', 86], ['Boris Brejcha', 'techno', 82], ['Ellen Allien', 'techno', 64],
-  ['Purple Disco Machine', 'house', 84], ['Robin Schulz', 'house', 80], ['Felix Jaehn', 'house', 74],
-  ['Topic', 'electro', 70], ['Monolink', 'electro', 66],
-  // Rock
-  ['Die Toten Hosen', 'rock', 90], ['Kraftklub', 'rock', 84], ['Beatsteaks', 'rock', 72], ['Donots', 'rock', 58],
+  // Hamburg und Umfeld (Bombaclart Bass & Co.)
+  ['Yungpalo', 'ug', 62], ['c4rl', 'ug', 54], ['234', 'ug', 42], ['Boondawg', 'ug', 40], ['Levin Liam', 'ug', 50], ['Yun Mufasa', 'ug', 38], ['kt', 'ug', 36], ['Kalim', 'ug', 58],
+  ['Emran', 'ug', 30], ['Hoti', 'ug', 28], ['Baneg', 'ug', 26], ['Pepino', 'ug', 24], ['Kwam.E', 'ug', 34],
+  // Berlin und Rest der Bubble
+  ['Kasimir1441', 'ug', 60], ['wavvyboi', 'ug', 48], ['Edo Saiya', 'ug', 44], ['Tom Hengst', 'ug', 46], ['BHZ', 'ug', 56],
+  // Plugg & Rage
+  ['Aachen Demon', 'plugg', 32], ['09', 'plugg', 22], ['Wecker', 'plugg', 20], ['Fatal', 'plugg', 18], ['Halb eins', 'plugg', 16], ['Krank', 'plugg', 15], ['Pupille', 'plugg', 15],
+  // Weltstars
+  ['Daft Punk', 'electro', 98], ['Stromae', 'pop', 95], ['Aya Nakamura', 'pop', 90], ['PNL', 'rap', 90], ['Justice', 'electro', 88], ['Peggy Gou', 'house', 86], ['Gesaffelstein', 'electro', 82], ['Kavinsky', 'electro', 78],
 ];
 export const TIERS = [[85, 'Weltstar'], [65, 'Star'], [45, 'Bekannt'], [25, 'Aufsteiger'], [0, 'Newcomer']];
 export const tierOf = (fame) => TIERS.find(([f]) => fame >= f)[1];
@@ -30,8 +26,8 @@ export const ARTISTS = POOL.map(([name, genre, fame], i) => {
   const needs = [];
   const size = fame >= 85 ? 3 : fame >= 60 ? 2 : 1;
   if (fame >= 65) needs.push('led'); if (fame >= 85) needs.push('backstage', 'bus');
-  if ((genre === 'techno' || genre === 'electro') && fame >= 50) needs.push('laser');
-  if ((genre === 'rap' || genre === 'rock' || genre === 'ug') && fame >= 70) needs.push('fx');
+  if ((genre === 'techno' || genre === 'electro' || genre === 'house') && fame >= 50) needs.push('laser');
+  if ((genre === 'rap' || genre === 'ug' || genre === 'pop') && fame >= 70) needs.push('fx');
   return { id: `a${i}`, name, genre, fame, fee: Math.round(1.5e4 * Math.exp(fame / 17) / 1e3) * 1e3, size, needs, draw: Math.round(fame * fame * 3.5) };
 });
 export const artistById = (id) => ARTISTS.find((a) => a.id === id) ?? null;

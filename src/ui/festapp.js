@@ -63,7 +63,7 @@ export function createFestApp(api) {
 
   function evRow(ev) {
     const s = api.s, L = ev.day === s.day ? FV.liveEvent(s) : null, acts = ev.acts.map((x) => FV.artistById(x.id)?.name).join(', ');
-    return `<div class="fa-ev"><div class="fa-ev-d"><b>${ev.day}</b><small>Tag</small></div><div class="fa-grow"><b>${esc(ev.title)}</b><span>${esc(acts)} · ${FV.GENRES[ev.genre]} · ab ${ev.hour} Uhr</span>
+    return `<div class="fa-ev"><div class="fa-ev-d"><b>${ev.day}</b><small>Tag</small></div><div class="fa-grow"><b>${esc(ev.title)}</b><span>${esc(acts)} · ${FV.GENRES[ev.genre] ?? ev.genre} · ab ${ev.hour} Uhr</span>
       ${L ? `<div class="fa-bar"><i style="width:${Math.round(L.p * 100)}%"></i></div><small class="fa-acc">${L.label}</small>` : `<small>${ev.day - s.day === 1 ? 'Morgen' : `In ${ev.day - s.day} Tagen`} · ${PH_NAME[ev.state]}</small>`}</div>
       ${ev.state === 'geplant' && ev.day > s.day ? `<button class="fa-btn ghost" data-cancel="${ev.id}">Absagen</button>` : L ? '<button class="fa-btn" data-focus="1">Zur Bühne</button>' : `<span class="fa-pill">${PH_NAME[ev.state]}</span>`}</div>`;
   }

@@ -62,7 +62,7 @@ const withSite = () => { const s = start(); F.buyLot(s, 'ost'); F.buildPreset(s)
 const stageId = (s) => FV.stagesOf(s)[0].id;
 
 test('Festival: Künstlerpool (Underground bis Superstar), Gagen wachsen mit der Bekanntheit, Anforderungen', () => {
-  assert.ok(FV.ARTISTS.length >= 40); assert.ok(Object.keys(FV.GENRES).length >= 8); assert.ok(['Yungpalo', 'c4rl', '234'].every((n) => FV.ARTISTS.some((a) => a.name === n)), 'Underground-Bubble dabei');
+  assert.ok(FV.ARTISTS.length >= 30); assert.ok(Object.keys(FV.GENRES).length >= 6); assert.ok(['Yungpalo', 'c4rl', '234'].every((n) => FV.ARTISTS.some((a) => a.name === n)), 'Underground-Bubble dabei');
   const sorted = [...FV.ARTISTS].sort((a, b) => a.fame - b.fame); assert.ok(sorted.at(-1).fee > sorted[0].fee * 20, 'Superstar viel teurer');
   const s = withSite(), star = FV.ARTISTS.find((a) => a.fame >= 85 && a.needs.includes('bus'));
   assert.ok(/Tourbus/.test(FV.artistBlock(s, star, FV.stagesOf(s)[0]) ?? ''), 'Weltstar will einen Tourbus');
@@ -87,7 +87,7 @@ test('Festival: Prognose reagiert auf Preis, Werbung und Gelände; Konzert läuf
 
 test('Festival: zu teuer und ohne Werbung → Verlust möglich; Marke erscheint', () => {
   const s = withSite(), P = FV.newPlan(s);
-  P.acts = [{ id: FV.ARTISTS.find((a) => a.name === 'Makko').id, stage: stageId(s) }]; P.price = 2500; P.ad = 0; P.inDays = 1;
+  P.acts = [{ id: FV.ARTISTS.find((a) => a.name === 'Kasimir1441').id, stage: stageId(s) }]; P.price = 2500; P.ad = 0; P.inDays = 1;
   assert.ok(FV.forecast(s, P).profit < 0, 'Verlust');
   FV.setBrand(s, { name: 'Nuit Rouge', c1: 0 }); assert.equal(FV.brandOf(s).name, 'NUIT ROUGE');
 });
