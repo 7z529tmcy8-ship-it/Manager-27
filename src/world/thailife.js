@@ -39,6 +39,7 @@ function birdParts(col, wing, beak) {
   return { body, w };
 }
 
+import { inHarbor, HARBOR_ROUTES, harborBoat } from './thaiharbor.js';
 export function createThaiLife(mats, scene) {
   const group = new THREE.Group(); group.name = 'thaileben'; scene.add(group);
   const ticks = [];
@@ -56,7 +57,7 @@ export function createThaiLife(mats, scene) {
     });
   }
   // ---------- Longtail-Boote: fahren zwischen den Inseln ----------
-  const sea = (x, z) => !!waterAt(x, z) && !!waterAt(x + 4, z) && !!waterAt(x - 4, z) && !!waterAt(x, z + 4) && !!waterAt(x, z - 4) && !roadAt(x, z);
+  const sea = (x, z) => !inHarbor(x, z, 5) && !!waterAt(x, z) && !!waterAt(x + 4, z) && !!waterAt(x - 4, z) && !!waterAt(x, z + 4) && !!waterAt(x, z - 4) && !roadAt(x, z);
   [0xc0392b, 0x2f6fd8, 0xe8c030, 0x3aa84a, 0xe86a9a, 0x8a4ab0].forEach((c, i) => {
     const g = mesh((b) => longtail(b, c)); wanderer(g, [-270, -270, 275, 275], sea, 7, 100 + i, (x, z, t) => 0.2 + Math.sin(t * 2 + i) * 0.06, 1.2);
   });
@@ -72,6 +73,14 @@ export function createThaiLife(mats, scene) {
       ticks.push((dt, t) => { const a = ph + Math.sin(t * 0.15 + i) * 1.2, x = kx + Math.cos(a) * R, z = kz + Math.sin(a) * R; if (waterAt(x, z)) { g.visible = false; return; } g.visible = true;
         g.position.set(x, heightAt(x, z) + Math.max(0, Math.sin(t * 3 + i * 2)) * 0.3, z); g.rotation.y = -a + (Math.cos(t * 0.15 + i) > 0 ? 0 : Math.PI); });
     }
+  });
+  // ---------- Fischerboote: fahren aus dem Hafen in den Kanal und zurück ----------
+  HARBOR_ROUTES.forEach((R, i) => {
+    const g = mesh((b) => harborBoat(b, [0xe8c030, 0x3aa84a][i])), cum = [0];
+    for (let k = 1; k < R.length; k++) cum.push(cum[k - 1] + Math.hypot(R[k][0] - R[k - 1][0], R[k][1] - R[k - 1][1]));
+    const tot = cum[cum.length - 1];
+    ticks.push((dt, t) => { const per = tot / 5 + 20, u = (t + i * per * 0.9) % (per * 2), s = Math.min(tot, Math.max(0, (u < per ? u : per * 2 - u) - 10) * 5), dir = u < per ? 1 : -1; let k = 1; while (k < cum.length - 1 && cum[k] < s) k++;
+      const a = R[k - 1], b = R[k], f = (s - cum[k - 1]) / (cum[k] - cum[k - 1]); g.position.set(a[0] + (b[0] - a[0]) * f, 0.2 + Math.sin(t * 2 + i) * 0.05, a[1] + (b[1] - a[1]) * f); g.rotation.y = Math.atan2((b[0] - a[0]) * dir, (b[1] - a[1]) * dir); });
   });
   // ---------- Elefant mit Mahut auf dem Lehmweg (hin und zurück) ----------
   {

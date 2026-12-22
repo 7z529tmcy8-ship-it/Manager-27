@@ -11,6 +11,7 @@ import { buildKarstGroup } from './karst.js';
 import { terraWaterY, terraDepth, terraRegion, terraSite, terraDeckY, terraIslandD } from './terra.js';
 import { buildTerraInfra, terraVegetation } from './terrainfra.js';
 import { buildTerraCity, TERRA_PROPS } from './terracity.js';
+import { buildThaiHarbor } from './thaiharbor.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const rectD2 = (x, z, [x0, z0, x1, z1]) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -140,6 +141,7 @@ export function buildWorld(mats, scene) {
 
   // ---------- Koh Sawan: Bach über die Reisterrassen mit Wasserfällen, Wasserfall am großen Kalkfelsen ----------
   if (THEME === 'thai') {
+    buildThaiHarbor({ chunkOf, smallOf, tileTop });   // Fischerhafen an der Westküste der Hafeninsel
     const WC = 0x5cc6c0, FOAM = 0xe8f4f0;
     let prev = null;
     for (let z = THAI.terrace[1] + 2; z < -60; z += 1) {
