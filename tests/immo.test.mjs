@@ -56,3 +56,28 @@ test('Welt 12: ganzer Block günstiger, Luxusviertel bringt Bonus, Verkauf', () 
   assert.equal(I.luxuryBlock(s, blk), true); assert.equal(I.buildingStats(s, H[0]).lux, true);
   const c = s.cash; assert.equal(I.sellBuilding(s, H[0].id).ok, true); assert.ok(s.cash > c);
 });
+
+import * as PO from '../src/sim/portal.js';
+test('Logis-Portal: eröffnen, Bewerber kommen, Einzug füllt das Haus schneller als ohne Portal', () => {
+  const run = (portal) => {
+    const s = start(), B = I.immoBuildings()[20]; I.buyBuilding(s, B.id); I.immoOf(s).b[B.id].fill = 0.3;
+    if (portal) { assert.equal(PO.openPortal(s).ok, true); PO.setChannel(s, 'metro', 80); PO.setAuto(s, true, 30); }
+    for (let h = 0; h < 24 * 4; h++) simHour(s);
+    return { s, fill: I.immoOf(s).b[B.id].fill };
+  };
+  const a = run(false), b = run(true);
+  assert.ok(b.fill > a.fill + 0.05, `Portal füllt schneller (${a.fill.toFixed(2)} → ${b.fill.toFixed(2)})`);
+  assert.ok(b.s.portal.stats.inq > 0 && b.s.portal.stats.moved > 0, 'Anfragen und Einzüge');
+});
+
+test('Logis-Portal: Bewerber von Hand annehmen, Ferienwohnung bringt mehr, Gäste bewerten', () => {
+  const s = start(), B = I.immoBuildings()[30]; I.buyBuilding(s, B.id); PO.openPortal(s); PO.setAuto(s, false);
+  I.immoOf(s).b[B.id].fill = 0.2;
+  for (let h = 0; h < 48 && !s.portal.apps.length; h++) simHour(s);
+  assert.ok(s.portal.apps.length > 0, 'Bewerbung da'); const f0 = I.immoOf(s).b[B.id].fill;
+  assert.equal(PO.acceptApp(s, s.portal.apps[0].id).ok, true); assert.ok(I.immoOf(s).b[B.id].fill > f0);
+  const before = I.buildingStats(s, B).income; assert.equal(PO.toggleFerien(s, B.id).ok, true);
+  for (let h = 0; h < 48; h++) simHour(s);
+  assert.ok(I.buildingStats(s, B).income > before, 'Ferienwohnung bringt mehr'); assert.ok(s.portal.reviews.length > 0, 'Gäste bewerten');
+  assert.ok(PO.titleOf(s, B).length > 5); assert.ok(PO.features(I.immoOf(s).b[B.id]).includes('Parkett'));
+});

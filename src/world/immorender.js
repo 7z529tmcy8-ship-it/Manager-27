@@ -166,6 +166,12 @@ export function buildImmoWorld(s, add, heightAt, brand = 0xa8323a) {
     const B = immoById(id); if (!B) continue;
     const [x0, z0, x1, z1] = B.r, y0 = Math.min(PY, ...[[x0 + 0.5, z0 + 0.5], [x1 - 0.5, z0 + 0.5], [x0 + 0.5, z1 - 0.5], [x1 - 0.5, z1 - 0.5]].map(([px, pz]) => heightAt(px, pz)));
     upgradeHouse(b, B, o, y0 < PY - 0.01 ? y0 : PY, brand);
+    const P = s.portal;
+    if (P?.open && !o.work) {   // Vermietung: Top-Inserat als Banner, Ferienwohnung mit Gästen und Koffern
+      const F = face(B.r, B.fronts[0]), yb = (y0 < PY - 0.01 ? y0 : PY);
+      if (P.top[id]) { F.box(b, F.len / 2 - 1.6, 0.25, yb + EG + 0.6, 0.12, 4.2, 0.12, 0xdddddd); F.box(b, F.len / 2 - 1.6, 0.6, yb + EG + 1.2, 0.08, 2.6, 1.6, 0x2f6aa8); F.box(b, F.len / 2 - 1.6, 0.66, yb + EG + 2.6, 0.04, 0.5, 1.2, 0xffffff); F.box(b, F.len / 2 - 1.6, 0.66, yb + EG + 1.8, 0.04, 0.3, 1.0, 0xffffff); }
+      if (P.ferien[id]) for (let k = 0; k < 2; k++) { const [px, pz] = F.at(1.5 + k * 1.2, 1.6); person(b, px, yb, pz, SHIRT[(k + B.nr) % SHIRT.length]); const [qx, qz] = F.at(1.5 + k * 1.2 + 0.5, 1.9); b.boxM(qx, yb, qz, 0.45, 0.65, 0.3, k ? 0x2f5fa8 : 0xc0392b); b.boxM(qx, yb + 0.65, qz, 0.06, 0.35, 0.06, 0x2a2a2a); }
+    }
     if (!lux.has(B.block) && luxuryBlock(s, B.block)) lux.add(B.block);
   }
   // Luxusviertel: Innenhof als Garten mit Brunnen

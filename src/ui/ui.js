@@ -820,7 +820,7 @@ export function createUI(api) {
     const W12 = IM.isImmo(s), nb = document.querySelector('#nav button[data-tab="plantage"]'), pb = document.querySelector('#nav button[data-tab="personal"]');
     if (!nb || nb.dataset.im === String(W12)) return;
     nb.dataset.im = String(W12); nb.querySelector('[data-icon]').innerHTML = icon(W12 ? 'house' : 'plantage', 26); nb.lastChild.textContent = W12 ? 'Häuser' : 'Plantage';
-    pb?.classList.toggle('hidden', W12); $('chip-heat')?.classList.toggle('hidden', W12); $('chip-shop')?.classList.toggle('hidden', W12);
+    pb?.classList.toggle('hidden', W12); $('chip-heat')?.classList.toggle('hidden', W12); { const cs = $('chip-shop'); if (cs) { cs.querySelector('[data-icon]').innerHTML = icon(W12 ? 'house' : 'cart', 20); cs.setAttribute('aria-label', W12 ? 'Vermietung online' : 'Online-Shop'); } }
     const fb = $('farm-btn'); if (fb) { fb.querySelector('[data-icon]').innerHTML = icon(W12 ? 'house' : 'plantage', 20); fb.lastChild.textContent = W12 ? 'Firmensitz' : 'Zur Farm'; }
   }
   const islider = (k, name, v, min, max, low, high) => `<div class="slider"><div class="head"><span>${name}</span><b data-isv="${k}">${v} %</b></div><input type="range" min="${min}" max="${max}" step="1" value="${v}" data-islider="${k}" style="--p:${(v - min) / (max - min) * 100}%" aria-label="${name}"><div class="ends"><span>${low}</span><span>${high}</span></div></div>`;

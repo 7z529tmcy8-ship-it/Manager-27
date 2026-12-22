@@ -718,3 +718,30 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .btn.danger { background: #c8402a; color: #fff; }
 .seg.mini { flex: none; } .seg.mini button { padding: 6px 10px; font-size: 12px; }
 .hidtoggle { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 0; border-radius: 10px; background: none; color: var(--muted, #9aa6c0); font: inherit; font-size: 12.5px; cursor: pointer; }
+
+/* Welt 12: Vermietungs-App (gleiches Aussehen wie die Shop-App) */
+#portalapp { position: absolute; inset: 0; z-index: 25; background: #f1f2f4; color: #1a1d24; display: flex; flex-direction: column; --sa-acc: #2f6aa8; }
+#portalapp.hidden, #pa-prev.hidden { display: none; }
+#portalapp input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--sa-acc) var(--p, 50%), #e1e3e7 var(--p, 50%)); }
+#portalapp input[type=range]::-webkit-slider-thumb { background: #fff; border-color: var(--sa-acc); }
+#portalapp input[type=range]::-moz-range-progress { background: var(--sa-acc); } #portalapp input[type=range]::-moz-range-track { background: #e1e3e7; }
+.pa-mark { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.pa-badge { font-style: normal; background: var(--sa-acc); color: #fff; border-radius: 8px; padding: 0 6px; font-size: 10.5px; margin-left: 3px; }
+.pa-ad { padding: 0; overflow: hidden; } .pa-ad-in { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 5px; }
+.pa-photo { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #d9dde3; }
+.pa-nophoto { display: grid; place-items: center; color: #8a919e; }
+.pa-feat { display: flex; flex-wrap: wrap; gap: 4px; } .pa-feat i { font-style: normal; font-size: 11px; background: #eef1f5; border-radius: 6px; padding: 2px 7px; color: #3a404d; }
+#pa-prev { position: absolute; inset: 0; background: rgba(10, 14, 22, .55); display: grid; place-items: center; z-index: 3; }
+.pa-phone { width: min(380px, 94vw); height: min(720px, 86vh); background: #fff; border-radius: 26px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.pa-bar { display: flex; align-items: center; gap: 2px; padding: 10px 12px; background: #eef0f3; font-size: 12px; color: #6b7280; } .pa-bar b { color: #1a1d24; flex: 1; } .pa-bar button { border: 0; background: none; font-size: 20px; cursor: pointer; }
+#pa-site { flex: 1; overflow: auto; }
+.ps { min-height: 100%; padding-bottom: 20px; } .ps h2 { font-size: 16px; margin: 16px 14px 8px; } .ps p { margin: 6px 14px; font-size: 13px; }
+.ps-hero { padding: 34px 16px; color: #fff; } .ps-hero h1 { margin: 0; font-size: 24px; } .ps-hero p { margin: 6px 0 0; opacity: .9; }
+.ps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px; }
+.ps-card { border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; font-size: 12px; } .ps-card b { padding: 6px 8px 0; font-size: 12.5px; } .ps-card span { padding: 2px 8px 8px; }
+.ps-img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #d9dde3; }
+.ps-rev { border-radius: 10px; padding: 8px 10px; }
+#pa-body { flex: 1; overflow-y: auto; padding: 12px 12px 20px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+#pa-body > * { flex: none; }
+.pa-ad { display: flex; } .pa-ad .pa-photo { width: 44%; max-width: 280px; flex: none; aspect-ratio: 16 / 10; height: auto; } .pa-ad-in { flex: 1; min-width: 0; }
+@media (max-width: 560px) { .pa-ad { flex-direction: column; } .pa-ad .pa-photo { width: 100%; max-width: none; } }

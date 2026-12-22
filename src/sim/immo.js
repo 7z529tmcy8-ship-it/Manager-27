@@ -6,6 +6,7 @@ import { parisCityHouses, parisBlocks, parisStreet, ETOILE, PARIS_LANDMARKS, RIV
 import { footprint } from '../world/parisroof.js';
 import { ALL_RECTS, HOURS } from './data.js';
 import { note, pay, gain, emptyDay } from './economy.js';
+import { portalMods, portalHour } from './portal.js';
 
 export const IMMO_WORLD = 11;
 export const isImmo = (s) => (s?.world ?? 0) === IMMO_WORLD;
@@ -83,12 +84,15 @@ export function buildingStats(s, B, o = own(s, B.id)) {
   const I = immoOf(s), rentF = I.rent / 100, lv = o?.lv ?? 0, use = IMMO_USES[o?.use ?? 'wohnen'];
   const lux = o && luxuryBlock(s, B.block);
   const quality = Math.max(0, Math.min(100, 35 + lv * 11 + (I.cond - 50) * 0.4 + (lux ? 8 : 0)));
-  const occ = Math.max(0.15, Math.min(1, 0.95 - (rentF > 1 ? 1.3 * (rentF - 1) : -0.15 * (1 - rentF)) + (quality - 60) / 250));
+  const M = portalMods(s, B.id, o);
+  // Ziel-Auslastung (wie viele Mieter das Haus bei dieser Miete und Qualität halten kann); die echte Belegung (fill) folgt langsam
+  const target = M.ferien ? Math.max(0.2, Math.min(1, 0.5 + quality / 220 + M.occAdd)) : Math.max(0.15, Math.min(1, 0.95 - (rentF > 1 ? 1.3 * (rentF - 1) * (1 - M.tol) : -0.15 * (1 - rentF)) + (quality - 60) / 250 + M.occAdd));
+  const occ = o ? Math.min(target, o.fill ?? target) : target;
   const units = Math.round(B.units * (lv >= 4 ? 1.15 : 1));
   const work = !!o?.work;
-  const income = work || !o ? 0 : units * B.price / B.units * 0.01 * IMMO_LEVELS[lv].mult * use.mult * rentF * occ * (lux ? 1.2 : 1);
-  const costs = o ? buildingValue(B, o) * 0.0012 * (0.4 + 1.6 * I.care / 100) : 0;
-  return { quality: Math.round(quality), occ, units, income, costs, profit: income - costs, lux };
+  const income = work || !o ? 0 : units * B.price / B.units * 0.01 * IMMO_LEVELS[lv].mult * use.mult * rentF * occ * (lux ? 1.2 : 1) * M.inc * (1 - M.loss);
+  const costs = o ? buildingValue(B, o) * 0.0012 * (0.4 + 1.6 * I.care / 100) * M.cost : 0;
+  return { quality: Math.round(quality), occ, target, units, income, costs, profit: income - costs, lux, ferien: M.ferien };
 }
 
 /** Übersicht über den ganzen Besitz */
@@ -110,7 +114,7 @@ export function buyBuilding(s, id) {
   const B = immoById(id), I = immoOf(s); if (!B) return { ok: false, why: 'Unbekanntes Haus.' };
   if (I.b[id]) return { ok: false, why: 'Gehört dir schon.' };
   if (s.cash < B.price) return { ok: false, why: `Zu wenig Geld (${B.price.toLocaleString('de-DE')} DH).` };
-  pay(s, B.price, 'kaeufe'); I.b[id] = { lv: 0, use: 'wohnen', since: s.day }; I.bought++;
+  pay(s, B.price, 'kaeufe'); I.b[id] = { lv: 0, use: 'wohnen', since: s.day, fill: 0.7 }; I.bought++;
   note(s, `${B.street} ${B.nr} gekauft: ${B.units} Wohnungen.`, 'good', 'immobilien');
   return { ok: true };
 }
@@ -120,7 +124,7 @@ export function buyBlock(s, blk) {
   const I = immoOf(s), rest = blockHouses(blk).filter((B) => !I.b[B.id]);
   if (!rest.length) return { ok: false, why: 'Der Block gehört dir schon ganz.' };
   const price = blockPrice(s, blk); if (s.cash < price) return { ok: false, why: `Zu wenig Geld (${price.toLocaleString('de-DE')} DH).` };
-  pay(s, price, 'kaeufe'); for (const B of rest) I.b[B.id] = { lv: 0, use: 'wohnen', since: s.day }; I.bought += rest.length;
+  pay(s, price, 'kaeufe'); for (const B of rest) I.b[B.id] = { lv: 0, use: 'wohnen', since: s.day, fill: 0.7 }; I.bought += rest.length;
   note(s, `Ganzer Block gekauft: ${rest.length} Häuser für ${price.toLocaleString('de-DE')} DH.`, 'good', 'immobilien');
   return { ok: true, n: rest.length };
 }
@@ -158,6 +162,14 @@ export function immoHour(s) {
   const out = [], I = immoOf(s), e = immoEstimate(s), h = 1 / HOURS;
   if (e.income > 0) { gain(s, e.income * h, 'immobilien'); I.earned += e.income * h; }
   pay(s, e.upkeep * h, 'wartung'); if (e.zinsen) pay(s, e.zinsen * h, 'zinsen');
+  // Belegung: Mieter ziehen langsam von selbst ein (Mundpropaganda), zu teure oder schlechte Häuser verlieren Mieter
+  for (const [id, o] of Object.entries(I.b)) {
+    if (o.work) continue;
+    const B = immoById(id); if (!B) continue;
+    const st = buildingStats(s, B, o), f = o.fill ?? st.target;
+    o.fill = f > st.target ? f - (f - st.target) * 0.04 : st.ferien ? st.target : f + (st.target - f) * 0.008;
+  }
+  portalHour(s);
   for (const [id, o] of Object.entries(I.b)) {
     if (!o.work) continue;
     if (--o.work.h > 0) continue;

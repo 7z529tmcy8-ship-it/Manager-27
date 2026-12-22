@@ -25,6 +25,7 @@ import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/s
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
 import { isImmo, immoBuildings, immoById } from './sim/immo.js';
+import { createPortalApp } from './ui/portalapp.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { fieldRects, LAND, PLOTS, CLUB } from './sim/data.js';
@@ -150,7 +151,24 @@ const api = {
 const ui = createUI(api);
 const shopApp = createShopApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, showBuild: (id) => api.showBuild(id) });
 shopApp.init(s);
-document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); shopApp.open(); });
+// Welt 12: Vermietungs-App statt Shop; Fotos der Häuser aus der 3D-Stadt für die Inserate
+let photoBudget = 2;
+const photoRT = new THREE.WebGLRenderTarget(320, 200), photoCam = new THREE.PerspectiveCamera(42, 1.6, 1, 900), photoCache = new Map(), photoBuf = new Uint8Array(320 * 200 * 4);
+function housePhoto(B, o) {
+  const key = `${B.id}:${o?.lv ?? 0}:${o?.use ?? ''}:${o?.work ? 1 : 0}`; if (photoCache.has(key)) return photoCache.get(key);
+  if (photoCache.size > 160) photoCache.clear();
+  if (photoBudget <= 0) return null; photoBudget--;   // höchstens zwei neue Fotos pro Bild, der Rest folgt beim nächsten Neuzeichnen
+  const f = B.fronts[0], nx = f === 'e' ? 1 : f === 'w' ? -1 : 0, nz = f === 's' ? 1 : f === 'n' ? -1 : 0, h = 4 + B.floors * 3.2;
+  // Kamera schräg von oben über der Straße (nie in einem Nachbarhaus), Blick auf die Fassade
+  const fx = B.x + nx * (B.r[2] - B.r[0]) / 2, fz = B.z + nz * (B.r[3] - B.r[1]) / 2;
+  photoCam.position.set(fx + nx * 22 + nz * 5, 2 + h + 16, fz + nz * 22 + nx * 5); photoCam.lookAt(fx, 2 + h * 0.45, fz); photoCam.updateMatrixWorld();
+  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(photoRT); renderer.render(scene, photoCam); renderer.readRenderTargetPixels(photoRT, 0, 0, 320, 200, photoBuf); renderer.setRenderTarget(prev);
+  const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'), img = g.createImageData(320, 200);
+  for (let y = 0; y < 200; y++) img.data.set(photoBuf.subarray((199 - y) * 1280, (200 - y) * 1280), y * 1280);
+  g.putImageData(img, 0, 0); const url = c.toDataURL('image/jpeg', 0.8); photoCache.set(key, url); return url;
+}
+const portalApp = createPortalApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, select: (p, fly) => api.select(p, fly), housePhoto });
+document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); if (isImmo(s)) portalApp.open(); else shopApp.open(); });
 
 function applyOpts() {
   try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch { /* egal */ }
@@ -449,6 +467,7 @@ function shootPhoto() {
 // ---------- Spieltakt ----------
 let shopT = 0, acc = 0, uiT = 0, plantT = 0, saveDay = s.day, last = performance.now();
 function step(now) {
+  photoBudget = 2;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!document.hidden) s.playSec = (s.playSec ?? 0) + dt;   // echte Spielzeit (nur solange das Spiel sichtbar ist)
   const sp = api.speed;
@@ -495,8 +514,8 @@ function step(now) {
   const arrived = labView ? 0 : farm.update(dt, now / 1000, s, hourNow);
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
-  uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
-  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = isImmo(s) ? (s.portal?.apps?.length ?? 0) : shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
+  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); if (portalApp.isOpen) portalApp.render(); }
   updateMarker();
   applyDayNight(hourNow);
   if (cityLife && !labView) cityLife.update(dt, now / 1000, hourNow, cam);
