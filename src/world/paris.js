@@ -20,17 +20,20 @@ export const STREETS = [
   [-280, -118, 280, -108, 'rue', 'Rue du Nord'],
   [-280, 100, 280, 110, 'quai', 'Quai du Nord'],
   [-280, 150, 280, 160, 'quai', 'Quai du Sud'],
-  [-164, -118, -154, 100, 'ruelle', 'Rue des Ateliers'],
+  [-164, -280, -154, 100, 'ruelle', 'Rue des Ateliers'],
   [0, -280, 10, 100, 'rue', "Rue de l'Est"],
   [-226, -280, -216, 100, 'rue', 'Rue de la Fontaine'],
   [88, -280, 98, 100, 'rue', 'Rue Valmont'],
-  [178, -280, 188, 100, 'rue', 'Rue des Lilas'],
+  [178, -188, 188, 100, 'rue', 'Rue des Lilas'],          // endet an der Rue Haute: oben liegt die Butte
   [-280, -198, 280, -188, 'rue', 'Rue Haute'],
   [-280, -38, 280, -30, 'rue', 'Rue de la Ferme'],
   [-82, -280, -74, 46.5, 'rue', 'Rue du Marché'],
   [-280, 222, 280, 232, 'rue', 'Rue du Sud'],
   [-60, 160, -50, 280, 'rue', 'Rue de la Gare'],
   [100, 160, 110, 280, 'rue', 'Rue des Arts'],
+  [-180, 160, -170, 280, 'rue', 'Rue Saint-Hubert'],
+  [15, 160, 25, 280, 'rue', 'Rue du Pont'],                 // verlängert die mittlere Brücke
+  [200, 160, 210, 280, 'rue', 'Avenue de la Tour'],
 ];
 /** Gehwegbreite je Straßenart (beidseitig) */
 export const WALK = { boulevard: 4.5, rue: 2, ruelle: 1.6, quai: 2.5 };
@@ -162,3 +165,84 @@ export const PARIS_FILL = [
 export const PARIS_COURTS = [[-154, -70, -104, -52], [-154, -14, -104, 4], [-62, -18, -12, 29]];
 /** Streife der Wachen auf den Gehwegen rund um den Hof-Block */
 export const PARIS_PATROL = [[-155, -109], [1, -109], [1, 43.2], [-155, 43.2]];
+
+// ---------- Ganze Stadt: Blocks, Freiflächen für spätere Wahrzeichen, Zukauf-Grundstücke, Blockrand-Häuser ----------
+/** Freiflächen für die nächsten Ausbauschritte (Rechteck [x0,z0,x1,z1] oder Kreis {x,z,r}) */
+export const PARIS_LANDMARKS = {
+  etoile: { x: 93, z: -34, r: 26, name: 'Place de l\'Étoile (Sternplatz mit Bogen)' },
+  butte:  { r: [140, -280, 240, -198], name: 'Butte mit Kuppelkirche' },
+  tour:   { r: [210, 160, 280, 222], name: 'Aussichtsturm am Fluss' },
+  jardin: { r: [-170, 160, -60, 222], name: 'Jardin (großer Park)' },
+  square: { r: [10, 58, 88, 100], name: 'Square mit Musikpavillon' },
+  halle:  { r: [192, -184, 252, -142], name: 'Markthalle (Versandzentrum)' },
+};
+/** Zukauf-Grundstücke als Pariser Häuser am Blockrand: [x0, z0, x1, z1], Straßenseite */
+export const PARIS_PLOTS = {
+  kueste:    { r: [34, -108, 62, -86], f: ['n'] },
+  ost:       { r: [10, -84, 32, -58], f: ['w'] },
+  westhang:  { r: [36, -60, 64, -38], f: ['s'] },
+  nord:      { r: [66, -4, 88, 18], f: ['e'] },
+  hafen:     { r: [54, 20, 82, 42], f: ['s'] },
+  tal:       { r: [118, 20, 146, 42], f: ['s'] },
+  palmen:    { r: [118, -108, 146, -86], f: ['n'] },
+  feigenhof: { r: [34, -140, 62, -118], f: ['s'] },
+  weinberg:  { r: [-50, -140, -22, -118], f: ['s'] },
+  steinfeld: { r: [-130, -140, -102, -118], f: ['s'] },
+};
+let blocksMemo = null;
+/** Häuserblocks der ganzen Stadt = zusammenhängende Flächen zwischen Straßen und Fluss (1-m-Raster) */
+export function parisBlocks() {
+  if (blocksMemo) return blocksMemo;
+  const N = 560, seen = new Uint8Array(N * N), free = (i, j) => { const x = i - 280 + 0.5, z = j - 280 + 0.5; return !(z > RIVER.quayN && z < RIVER.quayS) && !parisStreet(x, z); };
+  const out = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    if (seen[j * N + i] || !free(i, j)) continue;
+    let x0 = i, x1 = i, z0 = j, z1 = j, n = 0; const st = [j * N + i]; seen[j * N + i] = 1;
+    while (st.length) { const k = st.pop(), a = k % N, c = (k - a) / N; n++; if (a < x0) x0 = a; if (a > x1) x1 = a; if (c < z0) z0 = c; if (c > z1) z1 = c;
+      for (const [da, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const aa = a + da, cc = c + dc; if (aa < 0 || cc < 0 || aa >= N || cc >= N) continue; const q = cc * N + aa; if (!seen[q] && free(aa, cc)) { seen[q] = 1; st.push(q); } } }
+    out.push({ r: [x0 - 280, z0 - 280, x1 + 1 - 280, z1 + 1 - 280], rect: n === (x1 - x0 + 1) * (z1 - z0 + 1) });
+  }
+  return (blocksMemo = out);
+}
+const inQuarter = (r) => r[0] >= QUARTER[0] - 0.5 && r[2] <= QUARTER[2] + 0.5 && r[1] >= QUARTER[1] - 0.5 && r[3] <= QUARTER[3] + 0.5;
+/** Überdeckung eines Bandes (Achse a von a0..a1, quer b0..b1) durch ein Hindernis → Intervall auf a oder null */
+function cut(o, alongX, b0, b1) {
+  if (Array.isArray(o.r)) { const [ox0, oz0, ox1, oz1] = o.r, ob0 = alongX ? oz0 : ox0, ob1 = alongX ? oz1 : ox1; if (ob1 <= b0 + 0.05 || ob0 >= b1 - 0.05) return null; return alongX ? [ox0, ox1] : [oz0, oz1]; }
+  const cb = alongX ? o.z : o.x, ca = alongX ? o.x : o.z, db = Math.max(b0 - cb, 0, cb - b1); if (db >= o.r) return null;
+  const h = Math.sqrt(o.r * o.r - db * db); return [ca - h, ca + h];
+}
+let houseMemo = null;
+/** Blockrand-Häuser der ganzen Stadt außerhalb des eigenen Viertels. obstacles: weitere Rechtecke (z. B. Feld-Häuser) */
+export function parisCityHouses(obstacles = []) {
+  if (houseMemo && houseMemo.key === obstacles.length) return houseMemo.list;
+  const obs = [...Object.values(PARIS_LANDMARKS).map((l) => (Array.isArray(l.r) ? { r: l.r } : l)), ...Object.values(PARIS_PLOTS).map((p) => ({ r: p.r })), ...obstacles.map((r) => ({ r }))];
+  const list = [], D = 13;
+  for (const B of parisBlocks()) {
+    const [x0, z0, x1, z1] = B.r; if (!B.rect || inQuarter(B.r) || x1 - x0 < 12 || z1 - z0 < 12) continue;
+    const blv = (z) => Math.abs(z - 42) < 0.5 || Math.abs(z - 58) < 0.5;
+    const solidX = z1 - z0 < 2 * D + 8, solidZ = x1 - x0 < 2 * D + 8;
+    // Reihen: [Anfang, Ende, quer0, quer1, längs x?, Straßenseite, Ecke am Anfang, Ecke am Ende]
+    const rows = solidX ? [[x0, x1, z0, z1, true, 'n', 'w', 'e', 's']] : [[x0, x1, z0, z0 + D, true, 'n', 'w', 'e'], [x0, x1, z1 - D, z1, true, 's', 'w', 'e']];
+    if (!solidX && !solidZ) rows.push([z0 + D, z1 - D, x0, x0 + D, false, 'w'], [z0 + D, z1 - D, x1 - D, x1, false, 'e']);
+    for (const [a0, a1, b0, b1, alongX, side, c0, c1, extra] of rows) {
+      let iv = [[a0, a1]];
+      for (const o of obs) { const c = cut(o, alongX, b0, b1); if (!c) continue; const nv = []; for (const [p, q] of iv) { if (c[1] <= p || c[0] >= q) { nv.push([p, q]); continue; } if (c[0] > p) nv.push([p, c[0]]); if (c[1] < q) nv.push([c[1], q]); } iv = nv; }
+      for (const [p, q] of iv) {
+        if (q - p < 6) continue;
+        let a = p, k = 0;
+        while (a < q - 0.01) {
+          let w = 12 + hash(a * 1.3 + b0, k + a1) * 8; if (q - a - w < 7) w = q - a;
+          const ha = a, hb = a + w, fronts = [side];
+          if (extra) fronts.push(extra);
+          if (Math.abs(ha - a0) < 0.01 && c0) fronts.push(c0); if (Math.abs(hb - a1) < 0.01 && c1) fronts.push(c1);
+          const r = alongX ? [ha, b0, hb, b1] : [b0, ha, b1, hb], seed = Math.round(r[0] * 7 + r[1] * 13);
+          const onBlv = alongX && (blv(side === 'n' ? b0 : b1));
+          list.push({ r, fronts, floors: onBlv ? 4 : 3 + (hash(seed, 2) > 0.6 ? 1 : 0), seed, shop: onBlv || hash(seed, 5) > 0.45 });
+          a = hb; k++;
+        }
+      }
+    }
+  }
+  houseMemo = { key: obstacles.length, list };
+  return list;
+}

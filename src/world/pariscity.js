@@ -3,7 +3,9 @@
 // Gebäude: Erdgeschoss 4 m mit Läden oder Toreinfahrt, Obergeschosse 3,2 m, Gesims, Mansarde 2,8 m aus grauem Zink
 // mit Dachgauben, Schornsteine auf den Brandwänden, schmiedeeiserne Balkone im 2. und obersten Geschoss.
 import * as M from './models.js';
-import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet } from './paris.js';
+import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet, parisCityHouses, parisBlocks, PARIS_PLOTS, PARIS_LANDMARKS } from './paris.js';
+import { ALL_RECTS } from '../sim/data.js';
+import { footprint } from './parisroof.js';
 
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
@@ -225,45 +227,64 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
     mark(B.x, (RIVER.z0 + RIVER.z1) / 2, 8);
   }
   // ---------- Stadtkulisse: alle späteren Blocks als ruhige Häuserzeilen (wird Phase für Phase ersetzt) ----------
-  n += cityBackdrop({ chunkOf, mark, free });
+  n += cityBlocks({ chunkOf, mark, tileTop });
   return n;
 }
 
-/** Vereinfachte Blockrand-Bebauung außerhalb des Testviertels (wenige Boxen je Haus) */
-function cityBackdrop({ chunkOf, mark, free }) {
-  const xs = new Set([-280, 280]), zs = new Set([-280, 280]);
-  for (const s of STREETS) { if (s[2] - s[0] < s[3] - s[1]) { xs.add(s[0]); xs.add(s[2]); } else { zs.add(s[1]); zs.add(s[3]); } }
-  const X = [...xs].sort((a, b) => a - b), Z = [...zs].sort((a, b) => a - b);
-  const blocked = (x0, z0, x1, z1) => (z1 > RIVER.quayN - 1 && z0 < RIVER.quayS + 1) || (x1 > QUARTER[0] - 1 && x0 < QUARTER[2] + 1 && z1 > QUARTER[1] - 1 && z0 < QUARTER[3] + 1) || RESERVED.some((r) => x1 > r[0] && x0 < r[2] && z1 > r[1] && z0 < r[3]);
-  let n = 0;
-  for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Z.length - 1; j++) {
-    const x0 = X[i], x1 = X[i + 1], z0 = Z[j], z1 = Z[j + 1];
-    if (x1 - x0 < 14 || z1 - z0 < 14) continue;
-    if (parisStreet((x0 + x1) / 2, (z0 + z1) / 2)) continue;
-    const D = 11;   // Haustiefe am Blockrand
-    for (const [ax, az, bx, bz, side] of [[x0, z0, x1, z0 + D, 'n'], [x0, z1 - D, x1, z1, 's'], [x0, z0 + D, x0 + D, z1 - D, 'w'], [x1 - D, z0 + D, x1, z1 - D, 'e']]) {
-      const along = side === 'n' || side === 's', L = along ? bx - ax : bz - az; if (L < 6) continue;
-      let a = 0, k = 0;
-      while (a < L - 0.5) {
-        const w = Math.min(L - a, 13 + hash(x0 + a, z0 + k) * 9), hx0 = along ? ax + a : ax, hz0 = along ? az : az + a, hx1 = along ? ax + a + w : bx, hz1 = along ? bz : az + a + w;
-        a += w; k++;
-        if (blocked(hx0, hz0, hx1, hz1)) continue;
-        if (free && ![[hx0 + 1, hz0 + 1], [hx1 - 1, hz0 + 1], [hx0 + 1, hz1 - 1], [hx1 - 1, hz1 - 1], [(hx0 + hx1) / 2, (hz0 + hz1) / 2]].every(([px, pz]) => free(px, pz, 0.5))) continue;
-        const fl = 1 + Math.floor(hash(hx0, hz0) * 3), Hh = 4 + fl * 3.2, x = (hx0 + hx1) / 2, z = (hz0 + hz1) / 2, ww = hx1 - hx0, dd = hz1 - hz0, b = chunkOf(x, z), col = pick(P.stone, hash(hz0, hx0));
-        b.boxM(x, PY, z, ww, Hh, dd, col); b.boxM(x, PY + Hh - 0.4, z, ww + 0.3, 0.4, dd + 0.3, P.trim);
-        // Fensterbänder auf der Straßenseite (ein Band je Geschoss), EG dunkle Läden
-        const nx = side === 'e' ? 1 : side === 'w' ? -1 : 0, nz = side === 's' ? 1 : side === 'n' ? -1 : 0;
-        const fx = along ? x : x + nx * (ww / 2 + 0.03), fz = along ? z + nz * (dd / 2 + 0.03) : z;
-        b.boxM(fx, PY + 0.4, fz, along ? ww - 1 : 0.06, 2.8, along ? 0.06 : dd - 1, P.glass, 'w');
-        for (let f = 0; f < fl; f++) b.boxM(fx, PY + 4.6 + f * 3.2, fz, along ? ww - 1.2 : 0.06, 1.9, along ? 0.06 : dd - 1.2, P.glass, 'w');
-        const ins = 2.8 * Math.sin(TILT);
-        b.boxM(x, PY + Hh, z, ww, 2.8, dd, P.zinc, 'm'); b.boxM(x, PY + Hh + 2.75, z, ww - 2 * ins, 0.1, dd - 2 * ins, P.slate);
-        if (hash(hx1, hz1) > 0.5) b.boxM(hx1 - 1, PY + Hh + 2.4, z, 1, 1.6, 2.2, P.chimney);
-        mark(x, z, Math.max(ww, dd) / 2); n++;
+/** Hindernisse für die Blockrand-Bebauung: alle Feld-Häuser (gekauft oder nicht) */
+export const parisObstacles = () => ALL_RECTS.map((r) => footprint(r, ALL_RECTS));
+
+/** Leichtes Haussmann-Haus für die Stadt (gleiche Gliederung, weniger Teile): Läden, Fensterachsen, Balkone, Mansarde */
+export function hausLite(b, x0, z0, x1, z1, fronts, floors, seed, y0, shop) {
+  const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2, col = pick(P.stone, hash(seed, 1)), H = EG + floors * OG;
+  b.boxM(x, y0 - 1.5, z, w, H + 1.5, d, col);
+  b.boxM(x, y0, z, w + 0.06, 0.6, d + 0.06, P.base);
+  b.boxM(x, y0 + EG - 0.35, z, w + 0.2, 0.35, d + 0.2, P.trim);
+  b.boxM(x, y0 + H - 0.45, z, w + 0.45, 0.45, d + 0.45, P.trim);
+  for (const sd of fronts) {
+    const along = sd === 'n' || sd === 's', len = along ? w : d, nx = sd === 'e' ? 1 : sd === 'w' ? -1 : 0, nz = sd === 's' ? 1 : sd === 'n' ? -1 : 0;
+    const fx = (t, o = 0.03) => (along ? x + t : x + nx * (w / 2 + o)), fz = (t, o = 0.03) => (along ? z + nz * (d / 2 + o) : z + t);
+    const n = Math.max(1, Math.round((len - 1.4) / 3)), step = (len - 1.4) / n, door = Math.floor(n / 2);
+    for (let k = 0; k < n; k++) {
+      const t = -len / 2 + 0.7 + (k + 0.5) * step;
+      if (k === door) { b.boxM(fx(t, 0.06), y0, fz(t, 0.06), along ? 2.4 : 0.1, 3.3, along ? 0.1 : 2.4, pick(P.door, hash(seed, 3))); continue; }
+      if (shop) {
+        b.boxM(fx(t, 0.05), y0 + 0.4, fz(t, 0.05), along ? step - 0.5 : 0.08, 2.8, along ? 0.08 : step - 0.5, P.glass, 'w');
+        if ((k + seed) % 3 !== 0) b.boxM(fx(t, 0.9), y0 + 2.75, fz(t, 0.9), along ? step - 0.5 : 1.6, 0.1, along ? 1.6 : step - 0.5, pick(P.awning, hash(seed + k, 5)), 'm', along ? { tilt: nz * -0.25 } : { tilt: nx * -0.25, yaw: Math.PI / 2 });
+      } else b.boxM(fx(t), y0 + 1.1, fz(t), along ? 1.1 : 0.06, 2.2, along ? 0.06 : 1.1, P.glass, 'w');
+    }
+    for (let f = 0; f < floors; f++) {
+      const wy = y0 + EG + f * OG + 0.55;
+      b.boxM(fx(0, 0.04), y0 + EG + f * OG - 0.1, fz(0, 0.04), along ? len : 0.05, 0.14, along ? 0.05 : len, P.trim);
+      for (let k = 0; k < n; k++) { const t = -len / 2 + 0.7 + (k + 0.5) * step; b.boxM(fx(t), wy, fz(t), along ? 1.1 : 0.06, 2.1, along ? 0.06 : 1.1, P.glass, 'w'); }
+      if (f === 1 || f === floors - 1) {   // durchgehender Balkon (Etage noble und oberstes Geschoss)
+        b.boxM(fx(0, 0.5), wy - 0.18, fz(0, 0.5), along ? len - 0.8 : 1, 0.16, along ? 1 : len - 0.8, P.trim);
+        b.boxM(fx(0, 0.98), wy - 0.02, fz(0, 0.98), along ? len - 0.8 : 0.05, 0.95, along ? 0.05 : len - 0.8, P.iron);
       }
     }
   }
-  return n;
+  mansard(b, x, z, w, d, y0 + H, fronts, seed);
+  return y0 + H;
+}
+
+/** Blockrand-Bebauung der ganzen Stadt (außer eigenem Viertel), Innenhöfe mit Bäumen */
+function cityBlocks({ chunkOf, mark, tileTop }) {
+  const obst = parisObstacles(), list = parisCityHouses(obst), busy = [...obst, ...Object.values(PARIS_PLOTS).map((p) => p.r), ...Object.values(PARIS_LANDMARKS).filter((l) => Array.isArray(l.r)).map((l) => l.r)];
+  for (const h of list) {
+    const [x0, z0, x1, z1] = h.r, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    const y0 = Math.min(PY, ...[[x0 + 0.5, z0 + 0.5], [x1 - 0.5, z0 + 0.5], [x0 + 0.5, z1 - 0.5], [x1 - 0.5, z1 - 0.5]].map(([px, pz]) => tileTop(px, pz)));
+    hausLite(chunkOf(x, z), x0, z0, x1, z1, h.fronts, h.floors, h.seed, Math.max(y0, PY) === PY ? PY : y0, h.shop);
+    mark(x, z, Math.max(x1 - x0, z1 - z0) / 2);
+  }
+  // Innenhöfe: zwei Platanen, wo der Hof groß genug und eben ist
+  for (const B of parisBlocks()) {
+    const [x0, z0, x1, z1] = B.r; if (x1 - x0 < 50 || z1 - z0 < 50 || (x0 >= QUARTER[0] && x1 <= QUARTER[2] && z0 >= QUARTER[1] && z1 <= QUARTER[3])) continue;
+    for (const [tx, tz] of [[x0 + (x1 - x0) * 0.38, (z0 + z1) / 2], [x0 + (x1 - x0) * 0.62, (z0 + z1) / 2 + 4]]) {
+      if (busy.some((r) => tx > r[0] - 3 && tx < r[2] + 3 && tz > r[1] - 3 && tz < r[3] + 3) || list.some((h) => tx > h.r[0] - 3 && tx < h.r[2] + 3 && tz > h.r[1] - 3 && tz < h.r[3] + 3) || Math.abs(tileTop(tx, tz) - PY) > 0.2) continue;
+      planeTree(chunkOf(tx, tz), tx, tz, 0.8);
+    }
+  }
+  return list.length;
 }
 /** Flächen, die die Kulisse frei lässt: Außengelände, Versandzentrum, Butte (später Kirche) */
 export const RESERVED = [];

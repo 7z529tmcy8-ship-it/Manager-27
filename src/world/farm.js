@@ -23,6 +23,7 @@ import { GP_ORDER, GP_THAI } from '../sim/data.js';
 import { urbanBuilding, patioItem, tree, cityPlus, cityMilestones } from './urbanbase.js';
 import { thaiBuilding, thaiPlot, thaiFarmPlot } from './thaibase.js';
 import { cityPlot } from './plotcity.js';
+import { parisPlot } from './parisplot.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { parisRoofHouse, parisLift, parisBridge } from './parisroof.js';
 import { parisBuilding, parisSpot, PARIS_BUILDINGS } from './parisfarm.js';
@@ -1030,6 +1031,7 @@ export function createFarm(mats, root) {
       const o = s.plots?.[id], b = new VB(), y = P.y, x0 = P.x - P.w / 2, x1 = P.x + P.w / 2, z0 = P.z - P.d / 2, z1 = P.z + P.d / 2;
       const gate = P.road.at(-1), gz = gate && Math.abs(gate[1] - P.z) > Math.abs(gate[0] - P.x) ? (gate[1] < P.z ? z0 : z1) : null, gx = gate && gz == null ? (gate[0] < P.x ? x0 : x1) : null;
       const merged = o && estate.connected.has(`plot:${id}`);
+      if (PARIS) { parisPlot(b, P, o, plotPts, o?.strain ?? 'beldia'); pickGroup(b, { kind: 'plot', id }); continue; }   // Saint-Valéry: Grundstück = Pariser Haus
       if (!o && MEX) { cityPlot(b, P, null, plotPts); pickGroup(b, { kind: 'plot', id }); continue; }
       if (!o) {
         // Zu verkaufen: Pflöcke, Absperrband, Schild

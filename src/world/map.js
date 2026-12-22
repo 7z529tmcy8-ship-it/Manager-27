@@ -43,7 +43,7 @@ export function setTheme(t) {
       const o = TERRA_OFF; Object.assign(VZSITE, { x0: 262, x1: 314, z0: 382, z1: 416, gate: 'W', path: [[288, 399], [262, 399], [257, 399], [257, 306], [352, 306], [352, 240], [460, 240], [612, 234]] });
       VZSITE.y = terraHeight(288 , 399); void o;
     } else if (THEME === 'paris') {   // Nordosten an der Rue Haute, Lkw fahren nach Osten aus der Stadt
-      Object.assign(VZSITE, { x0: 196, x1: 248, z0: -180, z1: -146, y: 2, gate: 'WE', path: [[222, -163], [248, -163], [262, -163], [300, -163]] });
+      Object.assign(VZSITE, { x0: 196, x1: 248, z0: -180, z1: -146, y: 2, gate: 'W', path: [[222, -163], [185, -163], [185, -193], [300, -193]] });
     } else if (THEME === 'thai') {   // Hafeninsel, nördlicher Teil: Lkw fahren über die Brücke ins Dorf
       Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', path: [[226, 76], [196, 76], [186, 64], [182, 56], [160, 58], [130, 64], [100, 70]] });
       ROADS.push({ t: 'dirt', vz: true, p: [[182, 56], [188, 70], [196, 76]] });
@@ -136,7 +136,7 @@ export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
 import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN, MEGA_LANDS } from '../sim/data.js';
 import { TERRA_OFF, terraInit, terraHeight, terraWater, terraColor, terraRoadAt, terraRailAt } from './terra.js';
-import { parisHeight, parisWater, parisColor, parisRoadAt, PARIS_ROOF, PY as PARIS_Y, CONCERT, HOF_FIELDS } from './paris.js';
+import { parisHeight, parisWater, parisColor, parisRoadAt, PARIS_ROOF, PY as PARIS_Y, CONCERT, HOF_FIELDS, PARIS_PLOTS } from './paris.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };
@@ -751,10 +751,10 @@ function setupParis() {
   Object.assign(CLUB, { x: CONCERT.x, z: CONCERT.z, x0: CONCERT.x0, z0: CONCERT.z0, x1: CONCERT.x1, z1: CONCERT.z1, y: PARIS_Y });
   PADS.club = { x0: CLUB.x0, z0: CLUB.z0, x1: CLUB.x1, z1: CLUB.z1, y: PARIS_Y };
   // Außengelände: freie Hinterhof-Grundstücke in den späteren Stadtvierteln (östlich und nördlich vom Testviertel)
-  const LOTS = { kueste: [40, -150], ost: [130, -150], tal: [220, -150], nord: [40, -60], hafen: [130, -60], westhang: [220, -60], feigenhof: [130, 70], weinberg: [220, 70], palmen: [40, -240], steinfeld: [130, -240] };
-  for (const [id, [x, z]] of Object.entries(LOTS)) { const p = PLOTS[id]; if (!p) continue; p.x = x; p.z = z; p.y = PARIS_Y; p.road = []; PADS[`plot_${id}`] = { x0: x - p.w / 2, z0: z - p.d / 2, x1: x + p.w / 2, z1: z + p.d / 2, y: PARIS_Y }; }
+  // Zukauf-Grundstücke: Pariser Häuser am Blockrand (Plan in paris.js)
+  for (const [id, S] of Object.entries(PARIS_PLOTS)) { const p = PLOTS[id]; if (!p) continue; const [x0, z0, x1, z1] = S.r; Object.assign(p, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, y: PARIS_Y, road: [], fronts: S.f }); PADS[`plot_${id}`] = { x0, z0, x1, z1, y: PARIS_Y }; }
   // Versandzentrum im Nordosten, Lkw fahren über die Rue Haute nach Osten aus der Stadt
-  Object.assign(VZSITE, { x0: 196, x1: 248, z0: -180, z1: -146, y: PARIS_Y, gate: 'WE', path: [[222, -163], [248, -163], [262, -163], [300, -163]] });
+  Object.assign(VZSITE, { x0: 196, x1: 248, z0: -180, z1: -146, y: PARIS_Y, gate: 'W', path: [[222, -163], [185, -163], [185, -193], [300, -193]] });   // Lkw über Rue des Lilas und Rue Haute
   PADS.vz = { x0: VZSITE.x0, z0: VZSITE.z0, x1: VZSITE.x1, z1: VZSITE.z1, y: VZSITE.y };
   for (const r of ROADS) r.off = true;   // keine Feldwege in der Stadt
   GREEN_FIELDS.length = 0; OLIVE_GROVES.length = 0; PLAZAS.length = 0;
