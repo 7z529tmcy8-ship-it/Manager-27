@@ -183,6 +183,11 @@ function styledHouse(b, w, d, floors, color, seed, o) {
 }
 export function palm(b, h = 22, seed = 1) {
   if (TREE_THEME === 'russland') return R(seed, 8) > 0.4 ? spruce(b, h + 2, seed) : birch(b, h, seed);
+  if (TREE_THEME === 'paris') {   // Saint-Valéry: Linden und Platanen statt Palmen
+    b.box(0, 0, 0, 1.8, h * 0.6, 1.8, 0x8a7a62);
+    for (const [x, y, z, w] of [[0, h * 0.55, 0, 13], [-3, h * 0.7, 2, 9], [3, h * 0.72, -2, 9], [0, h * 0.85, 0, 8]]) b.box(x, y, z, w, 6, w, y > h * 0.8 ? 0x5f8f3e : 0x4f7f36);
+    return;
+  }
   let x = 0, z = 0;
   const lean = (R(seed, 1) - 0.5) * 0.35, dir = R(seed, 2) * Math.PI * 2;
   for (let y = 0; y < h; y += 2) {

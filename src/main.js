@@ -1,4 +1,5 @@
 import { createThaiLife } from './world/thailife.js';
+import { createParisLife } from './world/parislife.js';
 import { createTerraLife } from './world/terralife.js';
 // Rif Empire – Einstieg: Szene, Licht, Kamera, Eingabe, Spieltakt, Speichern.
 
@@ -89,12 +90,12 @@ const mats = makeMaterials();
 const camera = new THREE.PerspectiveCamera(30, 1, 1, THEME === 'terra' ? 3400 : 2000);
 
 // ---------- Welt ----------
-if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0, dschungel: 0x3a6a2a, mexiko: 0xc89a62, terra: 0x8a9a6a, thai: 0x8baa54 }[THEME]); scene.background.copy(DAY.sky); }
+if (THEME !== 'gruen') { hemi.groundColor.set({ wueste: 0xb89a68, lagune: 0x6a8a4a, russland: 0xd8e0e8, tropen: 0x5a9a4a, atoll: 0xe8dcc0, dschungel: 0x3a6a2a, mexiko: 0xc89a62, paris: 0xb8b0a0, terra: 0x8a9a6a, thai: 0x8baa54 }[THEME]); scene.background.copy(DAY.sky); }
 const world = buildWorld(mats, scene);
 const farm = createFarm(mats, world.root);
 const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : null;
 const terraTraffic = THEME === 'terra' ? createTerraTraffic(mats, scene) : null;
-const terraLife = THEME === 'terra' ? createTerraLife(mats, scene) : THEME === 'thai' ? createThaiLife(mats, scene) : null;
+const terraLife = THEME === 'terra' ? createTerraLife(mats, scene) : THEME === 'thai' ? createThaiLife(mats, scene) : THEME === 'paris' ? createParisLife(mats, scene, world.ground) : null;
 const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
 const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);
@@ -102,7 +103,7 @@ const lab3d = createLab3d(mats);
 let labView = false, labBox = { sheet: 0, top: 98, side: 0 };   // Maße von Menü und Leisten (alle 0,25 s gemessen, nicht jedes Bild)
 const life = createLife(mats, scene, world);
 // Fernansicht nur in der Stadt (viele Einzelteile): Welt und Farm je Material zusammengefasst
-const farLod = THEME === 'mexiko' || THEME === 'thai' || THEME === 'terra' ? createFarLod(scene, world.root) : null;
+const farLod = THEME === 'mexiko' || THEME === 'thai' || THEME === 'terra' || THEME === 'paris' ? createFarLod(scene, world.root) : null;
 let farOn = false, farKey = 2;
 setFarView(camera, false);
 

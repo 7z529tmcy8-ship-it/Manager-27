@@ -4,7 +4,7 @@
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
 export function setTheme(t) {
-  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'thai', 'terra'].includes(t) ? t : 'gruen';
+  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'thai', 'terra', 'paris'].includes(t) ? t : 'gruen';
   if (THEME === 'terra') { N = 560; HALF = 560; CX = TERRA_OFF.x; CZ = TERRA_OFF.z; } else { N = 280; HALF = 280; CX = 0; CZ = 0; }
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
   // San Delgado: Felder liegen als Dachgärten auf Häusern verschiedener Höhe; Residenz- und Clubfläche werden Stadt
@@ -21,6 +21,7 @@ export function setTheme(t) {
   if (THEME === 'atoll' && !ROADS.includes(PORT_ROAD)) ROADS.push(PORT_ROAD);
   if (THEME === 'thai') setupThai();
   if (THEME === 'terra') setupTerra();
+  if (THEME === 'paris') setupParis();
   RG.cache.clear();
   // Dschungel: vor dem Wasserfall kein Nachbarfeld, dort liegt das Becken
   if (THEME === 'dschungel') { const i = GREEN_FIELDS.findIndex((g) => g.z === -170); if (i >= 0) GREEN_FIELDS.splice(i, 1);
@@ -41,6 +42,8 @@ export function setTheme(t) {
     } else if (THEME === 'terra') {   // Industriegebiet Ost: Zufahrt von der Industriestraße, Lkw über die Autobahn nach Osten
       const o = TERRA_OFF; Object.assign(VZSITE, { x0: 262, x1: 314, z0: 382, z1: 416, gate: 'W', path: [[288, 399], [262, 399], [257, 399], [257, 306], [352, 306], [352, 240], [460, 240], [612, 234]] });
       VZSITE.y = terraHeight(288 , 399); void o;
+    } else if (THEME === 'paris') {   // Nordosten an der Rue Haute, Lkw fahren nach Osten aus der Stadt
+      Object.assign(VZSITE, { x0: 196, x1: 248, z0: -180, z1: -146, y: 2, gate: 'WE', path: [[222, -163], [248, -163], [262, -163], [300, -163]] });
     } else if (THEME === 'thai') {   // Hafeninsel, nördlicher Teil: Lkw fahren über die Brücke ins Dorf
       Object.assign(VZSITE, { x0: 196, x1: 248, z0: 54, z1: 88, y: 2, gate: 'W', path: [[226, 76], [196, 76], [186, 64], [182, 56], [160, 58], [130, 64], [100, 70]] });
       ROADS.push({ t: 'dirt', vz: true, p: [[182, 56], [188, 70], [196, 76]] });
@@ -52,7 +55,7 @@ export function setTheme(t) {
       ROADS.push({ t: 'dirt', vz: true, p: [[182, 56], [196, 59]] }, { t: 'dirt', vz: true, p: [[248, 59], [280, 59]] });
     }
     PADS.vz = { x0: VZSITE.x0, z0: VZSITE.z0, x1: VZSITE.x1, z1: VZSITE.z1, y: VZSITE.y };
-    if (THEME !== 'atoll' && THEME !== 'terra') { const f = [VZSITE.x0, VZSITE.z0, VZSITE.x1, VZSITE.z1, VZSITE.y, THEME === 'mexiko' ? 5 : 8]; f.vz = true; FLATS.push(f); }
+    if (THEME !== 'atoll' && THEME !== 'terra' && THEME !== 'paris') { const f = [VZSITE.x0, VZSITE.z0, VZSITE.x1, VZSITE.z1, VZSITE.y, THEME === 'mexiko' ? 5 : 8]; f.vz = true; FLATS.push(f); }
   }
 }
 /** Versandzentrum: Gelände je Karte (wird in setTheme gesetzt) */
@@ -82,6 +85,12 @@ const PALETTES = {
   terra: { grass: 0x8fa858, redGrass: 0x9a8a5a, olive: 0x7a9a4a, field: [0x5f9a3a, 0x679f3e, 0x6fa642, 0x77ab46, 0x7fb24a], redSoil: 0x8a5a38, plaza: 0xcfc0a0,
     sand: [0xecd9a8, 0xe6d2a0], coastSand: 0xcab98a, dirt: [0xa87a52, 0xa0744c], mud: 0x8a6a48, ocean: 0x2a8fa8, shallow: 0x58c0c4, river: 0x4fa0b0,
     adobe: [0xd8bc8a, 0xe7dfca, 0xe3cfa0, 0xc8a878, 0xefe4cc, 0xd8c8a8] },
+  paris: { grass: 0x6f9a4a, redGrass: 0x7a8a5a, olive: 0x5a7a46, field: [0x5f9a3a, 0x679f3e, 0x6fa642, 0x5a903a, 0x72a046], redSoil: 0x5a4030, plaza: 0xc8bfae,
+    sand: [0xd8cdb6, 0xd0c5ae], coastSand: 0xc8bca4, dirt: [0x45474b, 0x484a4e], mud: 0x8e8578, ocean: 0x4a7a86, shallow: 0x5a8a94, river: 0x56828c,
+    adobe: [0xe9dfc8, 0xe3d6bb, 0xeee6d2, 0xd9ccb0, 0xe6dcc4, 0xf0e8d6],
+    // Stadtfarben aus San Delgado in Pariser Stein, Zink und Schiefer umfärben
+    extra: { 0xd68b80: 0xe6dac0, 0xe3bd63: 0xeadfc6, 0x58a99e: 0xd9ccb0, 0x6595b6: 0xe0d4ba, 0xc46b45: 0xb9ad98, 0xb65c3e: 0xcfc2a8, 0xa84e34: 0xcbbda2, 0x9e5236: 0xc4b69a,
+      0xd8bc8a: 0xe3d7bd, 0xe7dfca: 0xeee6d4, 0xf2ead8: 0xf1eadb, 0x99978c: 0x8f949a, 0xc0392b: 0x2f4a6a, 0x9a6ad8: 0x5a8a3e } },   // Jacaranda → Linde
   thai: { grass: 0x8baa54, redGrass: 0x8baa54, olive: 0x638c42, field: [0x7fa64e, 0x86ac52, 0x79a04a, 0x8cb258, 0x74a04a], redSoil: 0x7a5534, plaza: 0xd8c8a4,
     sand: [0xe1d2af, 0xe1d2af], coastSand: 0xd2c29c, dirt: [0xb08d64, 0xb08d64], mud: 0xa58460, ocean: 0x468f82, shallow: 0x7bc6ae, river: 0x7bc6ae,
     adobe: [0xeee4cc, 0xe8dcc0, 0xd8c8a4, 0xf2ead6, 0xe4d6b8, 0xf6f0e0] },
@@ -94,11 +103,12 @@ const EARTH = [0xcbb184, 0xc2a06a, 0xd4bd90, 0xbd9a62, 0xc8ad7a, 0xd8c59a, 0xe8d
 export function themeColorMap(t) {
   const P = PALETTES[t]; if (!P) return null;
   const m = {}; EARTH.forEach((c, i) => { m[c] = P.adobe[i % P.adobe.length]; });
+  if (P.extra) Object.assign(m, P.extra);
   return m;
 }
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
-export const THEME_SKY = { terra: 0xa4d6ee, gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec, thai: 0xa6dcef };
-export const THEME_FAR = { terra: 0x8a9a6a, gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a, thai: 0x468f82 };
+export const THEME_SKY = { paris: 0xb4d2e6, terra: 0xa4d6ee, gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec, thai: 0xa6dcef };
+export const THEME_FAR = { paris: 0x9aa0a4, terra: 0x8a9a6a, gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a, thai: 0x468f82 };
 export const TILE = 2;            // Meter pro Bodenkachel
 export let N = 280;               // Kacheln je Seite → 560 m (Terra Grande: 560 → 1.120 m)
 export let HALF = (N * TILE) / 2;
@@ -126,6 +136,7 @@ export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
 import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN, MEGA_LANDS } from '../sim/data.js';
 import { TERRA_OFF, terraInit, terraHeight, terraWater, terraColor, terraRoadAt, terraRailAt } from './terra.js';
+import { parisHeight, parisWater, parisColor, parisRoadAt, PARIS_ROOF, PY as PARIS_Y, CONCERT } from './paris.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };
@@ -193,6 +204,7 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - ax - dx * t, pz - az - dz * t);
 }
 export function roadAt(x, z) {
+  if (THEME === 'paris') return parisRoadAt(x, z) ? 'dirt' : null;
   if (THEME === 'terra') { const t = terraRoadAt(x, z); if (t) return t === 'side' ? 'mud' : 'dirt'; }
   for (const r of ROADS) if (!r.off) for (let k = 0; k < r.p.length - 1; k++) {
     if (segDist(x, z, r.p[k][0], r.p[k][1], r.p[k + 1][0], r.p[k + 1][1]) < 2.4) return r.t;
@@ -233,6 +245,7 @@ export function islandDist(x, z) {
 }
 export function waterAt(x, z) {
   if (THEME === 'terra') return terraWater(x, z);
+  if (THEME === 'paris') return parisWater(x, z);
   if (THEME === 'thai') { const d = thaiDist(x, z); return d < 0 ? null : d > 26 ? 'meer' : 'flach'; }
   if (THEME === 'atoll') {
     const d = islandDist(x, z); if (d < 0) return null;
@@ -257,7 +270,7 @@ function natCityH(x, z) {
 /** Höhe einer Straße an einem Punkt: gemitteltes Gelände entlang der Straße (gemeinsam für Gelände und Fahrzeuge) */
 const RG = { cache: new Map() };
 export function roadGrade(x, z) {
-  if (THEME === 'terra') return null;
+  if (THEME === 'terra' || THEME === 'paris') return null;
   let best = null;
   for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
     const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1]; if (Math.min(ax, bx) - 6 > x || Math.max(ax, bx) + 6 < x || Math.min(az, bz) - 6 > z || Math.max(az, bz) + 6 < z) continue;
@@ -274,13 +287,14 @@ export function roadGrade(x, z) {
   return y == null ? null : { d: best.d, y };
 }
 export function heightAt(x, z) {
-  const h = rawHeightAt(x, z); if (THEME === 'terra' || THEME === 'atoll' && inPort(x, z, 0.01)) return h;
+  const h = rawHeightAt(x, z); if (THEME === 'terra' || THEME === 'paris' || THEME === 'atoll' && inPort(x, z, 0.01)) return h;
   if (THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < CITY.hwW / 2 + 1) return h;
   const g = roadGrade(x, z); if (!g) return h;
   return Math.max(0.5, Math.round(lerp(g.y, h, smooth(2.6, 5, g.d)) * 2) / 2);
 }
 function rawHeightAt(x, z) {
   if (THEME === 'terra') return terraHeight(x, z);
+  if (THEME === 'paris') return parisHeight(x, z, PADS.technik);
   if (THEME === 'thai') return thaiHeight(x, z);
   if (THEME === 'atoll') {
     const d = islandDist(x, z);
@@ -414,6 +428,7 @@ export const PLAZAS = [{ x: 46, z: -26, w: 22, d: 16 }, { x: 102, z: 82, w: 18, 
 const DESERT = { sand: [0xe2c48a, 0xdcbb7e], dune: 0xe8cc94, rock: 0xb8724a, rock2: 0xa86440, dry: 0xc9a46a, oasis: [0x6aa040, 0x7aac46], yard: 0xcfae78 };
 export function groundColor(x, z, h) {
   if (THEME === 'terra') return terraColor(x, z, h, farmGround);
+  if (THEME === 'paris') return parisColor(x, z, h);
   if (THEME === 'thai') return thaiColor(x, z, h);
   if (THEME === 'wueste') return desertColor(x, z, h);
   if (THEME === 'mexiko') return mexColor(x, z, h);
@@ -715,4 +730,31 @@ function setupTerra() {
     });
     terraInit(FLATS);
   }
+}
+
+// ---------- Bonuswelt Saint-Valéry: Dachfarm auf Pariser Häuserblocks (Plan in paris.js) ----------
+let parisDone = false;
+function setupParis() {
+  if (parisDone) return; parisDone = true;
+  // Kaufbare Nachbarhäuser rücken an die Blockkanten: Westblock jenseits der Rue des Ateliers, Südblock hinter dem Boulevard, Ostblock jenseits der Rue de l'Est
+  const shift = (k, dx, dz) => { const L = LAND[k]; L.rects.forEach((r) => { r.x += dx; r.z += dz; }); L.region = { x0: L.region.x0 + dx, z0: L.region.z0 + dz, x1: L.region.x1 + dx, z1: L.region.z1 + dz }; };
+  shift('west', -7, 0); shift('sued', 0, 21); shift('fluss', 39, -12);
+  LAND.west.name = 'Häuser Rue des Ateliers'; LAND.sued.name = 'Häuser am Boulevard'; LAND.fluss.name = "Häuser Rue de l'Est"; LAND.nord.name = 'Dachgärten Nord';
+  // Flaches Stadtgelände: jedes Feld liegt auf dem Dach eines Hauses mit 2–4 Geschossen
+  for (const k of ['hof', ...LAND_ORDER]) LAND[k].rects.forEach((r, i) => { r.ground = PARIS_Y; r.y = PARIS_Y + PARIS_ROOF[(((i + Math.round(r.x / 7) + Math.round(r.z / 5)) % PARIS_ROOF.length) + PARIS_ROOF.length) % PARIS_ROOF.length]; });
+  for (const r of ALL_RECTS) { const src = LAND[r.parcel].rects[+r.key.split(':')[1]]; r.x = src.x; r.z = src.z; r.ground = src.ground; r.y = src.y; }
+  // Keine Residenz, kein Strand, keine Bucht, kein Flugfeld – dafür das Dachkonzert auf dem Eckhaus am Boulevard
+  delete PADS.residenz; delete PADS.bucht; delete PADS.piste;
+  Object.assign(CLUB, { x: CONCERT.x, z: CONCERT.z, x0: CONCERT.x0, z0: CONCERT.z0, x1: CONCERT.x1, z1: CONCERT.z1, y: PARIS_Y });
+  PADS.club = { x0: CLUB.x0, z0: CLUB.z0, x1: CLUB.x1, z1: CLUB.z1, y: PARIS_Y };
+  // Außengelände: freie Hinterhof-Grundstücke in den späteren Stadtvierteln (östlich und nördlich vom Testviertel)
+  const LOTS = { kueste: [40, -150], ost: [130, -150], tal: [220, -150], nord: [40, -60], hafen: [130, -60], westhang: [220, -60], feigenhof: [130, 70], weinberg: [220, 70], palmen: [40, -240], steinfeld: [130, -240] };
+  for (const [id, [x, z]] of Object.entries(LOTS)) { const p = PLOTS[id]; if (!p) continue; p.x = x; p.z = z; p.y = PARIS_Y; p.road = []; PADS[`plot_${id}`] = { x0: x - p.w / 2, z0: z - p.d / 2, x1: x + p.w / 2, z1: z + p.d / 2, y: PARIS_Y }; }
+  // Versandzentrum im Nordosten, Lkw fahren über die Rue Haute nach Osten aus der Stadt
+  Object.assign(VZSITE, { x0: 196, x1: 248, z0: -180, z1: -146, y: PARIS_Y, gate: 'WE', path: [[222, -163], [248, -163], [262, -163], [300, -163]] });
+  PADS.vz = { x0: VZSITE.x0, z0: VZSITE.z0, x1: VZSITE.x1, z1: VZSITE.z1, y: VZSITE.y };
+  for (const r of ROADS) r.off = true;   // keine Feldwege in der Stadt
+  GREEN_FIELDS.length = 0; OLIVE_GROVES.length = 0; PLAZAS.length = 0;
+  Object.assign(PLACES.taziri, { x: -90, z: 50, name: 'Boulevard Saint-Valéry' }); Object.assign(PLACES.hafen, { x: 20, z: 130, name: "Quai de l'Argent" });
+  Object.assign(PLACES.oliven, { x: -32, z: 79, name: 'Dachkonzert' }); Object.assign(PLACES.strand, { x: -159, z: -40, name: 'Rue des Ateliers' }); Object.assign(PLACES.driss, { x: 190, z: -235, name: 'Butte' });
 }

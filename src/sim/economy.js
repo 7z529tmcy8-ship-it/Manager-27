@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, CONCERT_LEVELS } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -89,7 +89,8 @@ export function gate(s, len, lvl) {
 /** In San Delgado (Welt 8) gibt es keine Residenz, keinen Club und keine Marina */
 /** Terra Grande: Marina und Schmuggel-Bucht kommen erst mit dem Yachthafen der Luxusinsel (Phase 3) */
 export const notInTerra = (s, what) => ((s.world ?? 0) === TERRA_WORLD ? { ok: false, why: `${what} kommt in Terra Grande später an die Küste (Luxusinsel und Frachthafen).` } : null);
-export const notInCity = (s, what) => ((s.world ?? 0) === MEX_WORLD ? { ok: false, why: `${what} gibt es in San Delgado nicht.` } : null);
+export const notInCity = (s, what) => ((s.world ?? 0) === MEX_WORLD ? { ok: false, why: `${what} gibt es in San Delgado nicht.` }
+  : (s.world ?? 0) === PARIS_WORLD && what !== 'Den Nachtclub' ? { ok: false, why: `${what} gibt es in Saint-Valéry nicht – hier gibt es das Dachkonzert.` } : null);
 export function needWorld(s, w) { return (s.world ?? 0) >= w ? null : { ok: false, locked: true, why: `Erst in ${worldLabel(w)}.` }; }
 /** In die nächste Welt ziehen: kostet viel Geld, neue Farm mit 10 % vom Vermögen als Startgeld */
 export function advanceWorld(s) {
@@ -200,7 +201,7 @@ export function buildClub(s) {
   { const g = notInCity(s, 'Den Nachtclub') ?? needWorld(s, 1) ?? gate(s, CLUB_LEVELS.length, c.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); c.owned = true; c.level++;
-  note(s, c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
+  note(s, (s.world ?? 0) === PARIS_WORLD ? (c.level === 1 ? `Dachkonzert „${c.name}“ eröffnet.` : `${c.name}: ${CONCERT_LEVELS[c.level - 1].name}.`) : c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
   return { ok: true };
 }
 export function buildMarina(s) {
@@ -216,7 +217,7 @@ export function buildMarina(s) {
 export function buildFleet(s) {
   const f = (s.fleet ??= { level: 0, trips: 0, caught: 0 }), next = FLEET_LEVELS[f.level];
   if (!next) return { ok: false, why: 'Höchste Stufe erreicht.' };
-  { const g = notInTerra(s, 'Die Schmuggel-Bucht') ?? gate(s, FLEET_LEVELS.length, f.level + 1); if (g) return g; }
+  { const g = notInTerra(s, 'Die Schmuggel-Bucht') ?? ((s.world ?? 0) === PARIS_WORLD ? { ok: false, why: 'In Saint-Valéry gibt es keine Bucht – nur den Fluss.' } : null) ?? gate(s, FLEET_LEVELS.length, f.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'ausbau'); f.level++;
   note(s, `Schmuggel-Bucht: ${next.name}.`, 'good');

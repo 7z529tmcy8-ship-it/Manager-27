@@ -519,6 +519,7 @@ export const WORLDS = [
   { id: 'mexiko', name: 'Mexiko – San Delgado', theme: 'mexiko', cap: 25, cost: 1.2e9, town: 'San Delgado', text: 'Eine bunte Küstenstadt am Hang: enge Gassen, Flachdächer, Strandpromenade und Villen am Berg. Dein Anbau wandert auf die Dächer – kaufe Nachbarhäuser und ganze Blocks.' },
   { id: 'thai', name: 'Thailand – Koh Sawan', theme: 'thai', cap: 30, cost: 3e9, town: 'Koh Sawan', text: 'Sechs Inseln im jadegrünen Meer zwischen hohen Kalkfelsen: Hauptinsel, Dorf, Reisterrassen, Hafen, Tempel und eine Luxusinsel für den Jade Palace. Gebäude bis Stufe 30.' },
   { id: 'terra', name: 'Terra Grande', theme: 'terra', cap: 35, cost: 1e10, town: 'Terra Grande', text: 'Die letzte und größte Welt: doppelt so groß, alle Landschaften auf einer Karte – Schneegebirge, Wüste, Savanne, Regenwald, Mangroven, Küstenstadt und Inseln. Autobahn, Eisenbahn und Platz für die Mega-Farm.' },
+  { id: 'paris', name: 'Saint-Valéry (Bonus)', theme: 'paris', cap: 35, cost: 1.5e10, town: 'Saint-Valéry', text: 'Bonuswelt: eine Stadt nach Pariser Vorbild – cremefarbene Steinfassaden, graue Mansarddächer, Boulevards mit Cafés, ein Fluss mit Steinbrücken. Deine Farm liegt auf den Dachterrassen ganzer Häuserblocks, dazu ein eigenes Dachkonzert.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 // Ortsnamen je Welt (Texte, Sprungziele, Kunden-Städte). Alles erfunden bzw. nur grobe Regionen.
@@ -532,6 +533,7 @@ export const LOCAL = {
   dschungel: { village: 'Puerto Selva', port: 'Flusshafen Puerto Selva', grove: 'Regenwald', region: 'Amazonas', bank: 'Banco del Río', press: 'Manaus', cities: ['Manaus', 'Iquitos', 'Belém', 'Leticia', 'Santarém', 'Pucallpa', 'Porto Velho', 'Tabatinga'] },
   thai:      { village: 'Ban Sawan', port: 'Hafen Koh Sawan', grove: 'Reisterrassen', region: 'Inseln', bank: 'Siam Island Bank', press: 'Bangkok', cities: ['Bangkok', 'Phuket', 'Krabi', 'Chiang Mai', 'Pattaya', 'Hua Hin', 'Surat Thani', 'Ko Samui'] },
   terra:     { village: 'Terra Grande', port: 'Frachthafen Terra Grande', grove: 'Olivenhügel', region: 'Terra Grande', bank: 'Banco Grande', press: 'der Hauptstadt', cities: ['Puerto Alto', 'Villa Norte', 'San Ramón', 'Costa Real', 'Monte Claro', 'Río Verde', 'Bahía Grande', 'Sierra Blanca'] },
+  paris:     { village: 'Saint-Valéry', port: 'Quai Saint-Valéry', grove: 'Dachgärten', region: 'Stadt', bank: 'Banque de la Rive', press: 'Saint-Valéry', cities: ['Lyon-sur-Rive', 'Marbourg', 'Port-Lune', 'Belleroche', 'Valmont', 'Saint-Aubin', 'Rocheval', 'Clairmont'] },
   mexiko:    { village: 'San Delgado', port: 'Hafen San Delgado', grove: 'Agavenfelder', region: 'Küste', bank: 'Banco del Pacífico', press: 'Guadalajara', cities: ['Guadalajara', 'Monterrey', 'Puebla', 'Oaxaca', 'Mazatlán', 'Acapulco', 'Mérida', 'Tijuana'] },
 };
 export const localOf = (s) => LOCAL[worldOf(s).id] ?? LOCAL.gruen;
@@ -550,7 +552,17 @@ export const MEX_WORLD = 7;
 export const TERRA_WORLD = 9;
 /** Welt 9 (Index 8): Thailand – Koh Sawan, sechs Inseln, Jade Palace statt Residenz */
 export const THAI_WORLD = 8;
-export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world >= 8 ? 4 : 2];
+/** Welt 11 (Index 10): Bonuswelt Saint-Valéry – Pariser Dächer, Dachfarm wie in San Delgado, Dachkonzert statt Nachtclub */
+export const PARIS_WORLD = 10;
+/** Dachkonzert in Saint-Valéry: gleiche Kosten und Einnahmen wie der Nachtclub, eigene Stufen */
+export const CONCERT_LEVELS = [
+  { name: 'Dach-Session', text: 'Kleine Holzbühne auf dem Eckhaus, Lichterketten, ein DJ-Pult und die ersten Gäste.' },
+  { name: 'Open-Air-Bühne', text: 'Größere Bühne mit Traverse und Scheinwerfern, der Rapper „MC Valéro“ tritt auf, Bar am Rand.' },
+  { name: 'VIP-Dachterrasse', text: 'Gläserne VIP-Lounge mit Sofas und Blick über die Dächer, Absperrungen und Türsteher.' },
+  { name: 'Lichtshow über den Dächern', text: 'LED-Wand hinter der Bühne, Moving Heads, Nebel und eine zweite Tribüne auf dem Nachbardach.' },
+  { name: 'Rooftop-Festival', text: 'Riesige LED-Wand, Laser und Suchscheinwerfer über der ganzen Stadt, Feuerwerk um Mitternacht.' },
+];
+export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world === 10 ? 3 : s.world >= 8 ? 4 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
 export const worldFor = (len, lvl) => (lvl > 30 ? WORLDS.findIndex((w) => w.cap >= 35) : lvl > 25 ? WORLDS.findIndex((w) => w.cap >= 30) : lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));

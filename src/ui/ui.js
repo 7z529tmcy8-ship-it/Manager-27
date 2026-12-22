@@ -2,7 +2,8 @@
 
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, TRUCK_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost , localOf, TERRA_WORLD, GP, GP_ORDER, GP_THAI, GP_COLORS, gpLevel, THAI_WORLD } from '../sim/data.js';
+import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, TRUCK_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost , localOf, TERRA_WORLD, GP, GP_ORDER, GP_THAI, GP_COLORS, gpLevel, THAI_WORLD, PARIS_WORLD, CONCERT_LEVELS } from '../sim/data.js';
+const CLUB_LV = CLUB_LEVELS;
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
 import { LOOK, DEFAULT_LOOK } from '../world/models.js';
@@ -946,13 +947,14 @@ export function createUI(api) {
       h += `<div class="list">${MARINA_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· +${l.p} Prestige</span></div><div class="s">${l.text}</div></div>${i < lv ? '<span class="small good">gebaut</span>' : i === lv && s.res?.owned ? `<button class="btn small" data-act="marina" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>`;
       body.innerHTML = h;
     } else if (d.kind === 'club') {
-      const c = s.club ?? { owned: false, level: 0 };
-      setHead(c.owned ? c.name : 'Nachtclub', 'cafe');
+      const c = s.club ?? { owned: false, level: 0 }, PAR = (s.world ?? 0) === PARIS_WORLD;
+      const CLUB_LEVELS = PAR ? CLUB_LV.map((l, i) => ({ ...l, ...CONCERT_LEVELS[i] })) : CLUB_LV;   // Saint-Valéry: Dachkonzert
+      setHead(c.owned ? c.name : PAR ? 'Dachkonzert' : 'Nachtclub', 'cafe');
       let h = '';
       const hex = (v) => `#${v.toString(16).padStart(6, '0')}`;
-      if (!c.owned) h = `<p class="muted" style="margin:0 0 10px">Freies Grundstück am Rand von ${worldOf(s).town}, nur ein paar Schritte vom Ortskern. Hier entsteht dein Club – von der Bar bis zum Mega-Club mit LED-Wand und Lasern.</p>
+      if (!c.owned) h = PAR ? `<p class="muted" style="margin:0 0 10px">Die Dachterrasse des Eckhauses am Boulevard Saint-Valéry, mit Blick über die Dächer bis zum Fluss. Hier entsteht dein Dachkonzert – von der kleinen Dach-Session bis zum Rooftop-Festival mit LED-Wand und Lasern.</p>` : `<p class="muted" style="margin:0 0 10px">Freies Grundstück am Rand von ${worldOf(s).town}, nur ein paar Schritte vom Ortskern. Hier entsteht dein Club – von der Bar bis zum Mega-Club mit LED-Wand und Lasern.</p>`; if (!c.owned) h += `
         <div class="impact"><div class="full"><span>Einnahmen</span><b>nur nachts, 20–4 Uhr</b></div><div class="full"><span>Erste Stufe</span><b>${CLUB_LEVELS[0].name} · ${dh(CLUB_LEVELS[0].income)}/Nacht</b></div></div>
-        <button class="btn wide" data-act="clubbuild" data-cost="${CLUB_LEVELS[0].cost}">Club eröffnen · ${dh(CLUB_LEVELS[0].cost)}</button>`;
+        <button class="btn wide" data-act="clubbuild" data-cost="${CLUB_LEVELS[0].cost}">${PAR ? 'Dachkonzert starten' : 'Club eröffnen'} · ${dh(CLUB_LEVELS[0].cost)}</button>`;
       else {
         h = `<div class="split"><div class="stat"><span>Stufe</span><b>${c.level} / ${CLUB_LEVELS.length}</b></div><div class="stat"><span>Pro Nacht</span><b class="good">${dh(E.clubIncome(s))}</b></div></div>`;
         h += seg('club', [['ausbau', 'Ausbau'], ['look', 'Gestaltung']]);

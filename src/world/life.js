@@ -1,3 +1,4 @@
+import { PARIS_ROUTES } from './paris.js';
 // Leben in der Welt: Arbeiter auf der Plantage, Leute im Dorf und am Hafen, Fahrzeuge auf den Straßen,
 // Boote, Polizei-Streife (bei hoher Aufmerksamkeit), Traktor (bei Automatisierung), Staub und Pollen.
 
@@ -222,10 +223,11 @@ export function createLife(mats, scene, world) {
   ];
   // Fahrzeuge auf weggefallenen Feldwegen (Terra Grande) gibt es nicht
   for (const [i, k] of [[4, 3], [3, 4]]) if (ROADS[k].off) { root.remove(vehicles[i].g); vehicles.splice(i, 1); }
+  if (THEME === 'paris') { vehicles.forEach((v, i) => { v.route = PARIS_ROUTES.drive[i % PARIS_ROUTES.drive.length]; }); walkers.forEach((p, i) => { p.route = PARIS_ROUTES.walk[i % PARIS_ROUTES.walk.length]; p.seg = 0; }); }   // Saint-Valéry: Straßen und Gehwege der Stadt
   vehicles.forEach((v, i) => { v.seg = i % (v.route.length - 1); });
   // Polizei
   const police = vehicle((b) => M.policeCar(b), [...ROADS[1].p.slice().reverse(), ...ROADS[8].p.slice(2, 6).reverse(), ...ROADS[0].p.slice().reverse().slice(1)], 9);
-  police.g.visible = false;
+  police.g.visible = false; if (THEME === 'paris') police.route = PARIS_ROUTES.drive[0];
   const lb = new VB(); lb.box(-1.2, 7, -0.5, 2, 0.8, 1.4, 0x3a6aff, 'e'); const lightBlue = lb.build(mats); police.g.add(lightBlue);
   const lr = new VB(); lr.box(1.2, 7, -0.5, 2, 0.8, 1.4, 0xff3030, 'e'); const lightRed = lr.build(mats); police.g.add(lightRed);
   // Traktor (Automatisierung)
@@ -437,9 +439,9 @@ export function createLife(mats, scene, world) {
   const couriers = [];
   const vanGeo = (() => { const b = new VB(); M.pickup(b, 0xf2f2f2); b.box(0, 4.2, -4.5, 6.8, 3.2, 7.2, 0xf2f2f2); return b; })();
   const droneGeo = (() => { const b = new VB(); b.box(0, 0, 0, 3, 1, 3, 0x1d2433); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { b.box(x / 1.5, 0.4, z / 1.5, 0.6, 0.4, 0.6, 0x9a9a92, 'c'); b.box(x, 1, z, 3.4, 0.15, 0.5, 0x2a2a2a); } b.box(0, -1.4, 0, 1.8, 1.4, 1.8, 0xc8a070); b.box(0, 0.3, 1.6, 0.6, 0.3, 0.2, 0x3ccf7a, 'e'); return b; })();
-  const VAN_ROUTE = [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], [-30, -4], ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
+  const VAN_ROUTE = THEME === 'paris' ? [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], ...PARIS_ROUTES.van] : [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], [-30, -4], ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
   const truckGeo = (() => { const b = new VB(); M.truck(b, 0xd8a040, 0x9a7a58); return b; })();
-  const TRUCK_ROUTE = [...ROADS[9].p.slice(0, 3), ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
+  const TRUCK_ROUTE = THEME === 'paris' ? PARIS_ROUTES.truck : [...ROADS[9].p.slice(0, 3), ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
   const shopTruckGeo = (() => { const b = new VB(); M.truck(b, 0x3a7bff, 0xe8e8e8); return b; })();
   const pizzaGeo = (() => { const b = new VB(); M.pizzaScooter(b); return b; })();
   const planeGeo = (() => { const b = new VB(); M.cargoPlane(b, 0x2f5fa8); return b; })();

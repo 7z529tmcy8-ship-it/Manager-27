@@ -9,7 +9,7 @@ const G = (px, pz) => [px + TERRA_OFF.x, pz + TERRA_OFF.z];   // Plan → Spiel
 
 test('Welt 10 Daten: Terra Grande, 10 Mrd, eigene Ortsnamen', () => {
   const W = D.WORLDS[D.TERRA_WORLD];
-  assert.equal(W.theme, 'terra'); assert.equal(W.cost, 1e10); assert.equal(D.WORLDS.length, 10);
+  assert.equal(W.theme, 'terra'); assert.equal(W.cost, 1e10); assert.equal(D.WORLDS.length, 11);
   assert.equal(D.localOf({ world: D.TERRA_WORLD }).village, 'Terra Grande');
 });
 

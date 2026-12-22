@@ -6,7 +6,7 @@ import { VB, VOX, setShift } from './voxel.js';
 import * as M from './models.js';
 import { buildCity } from './city.js';
 import { TILE, N, HALF, CX, CZ, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, roadGrade, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, roadGrade, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI, PADS } from './map.js';
 import { buildKarstGroup } from './karst.js';
 import { terraWaterY, terraDepth, terraRegion, terraSite, terraDeckY, terraIslandD } from './terra.js';
 import { buildTerraInfra, terraVegetation } from './terrainfra.js';
@@ -14,6 +14,8 @@ import { buildTerraCity, TERRA_PROPS } from './terracity.js';
 import { buildThaiHarbor } from './thaiharbor.js';
 import { buildTerraBackdrop } from './terrabackdrop.js';
 import { buildTerraNature } from './terranature.js';
+import { buildParisCity } from './pariscity.js';
+import { parisDeckY } from './paris.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const rectD2 = (x, z, [x0, z0, x1, z1]) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -21,7 +23,7 @@ const inRegion2 = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > 
 const BED = -1.4;          // Grund unter Wasser
 
 export function buildWorld(mats, scene) {
-  const t0 = performance.now(), TERRA = THEME === 'terra';
+  const t0 = performance.now(), TERRA = THEME === 'terra', PARIS = THEME === 'paris', NOV = TERRA || PARIS;   // NOV: keine Dorf-, Hafen- und Feldweg-Kulisse
   // ---------- Kachel-Raster ----------
   const H = new Float32Array(N * N), W = new Uint8Array(N * N), occ = new Uint8Array(N * N);
   const wx = (i) => CX - HALF + i * TILE + TILE / 2, wz = (j) => CZ - HALF + j * TILE + TILE / 2, ti = (x) => Math.floor((x - CX + HALF) / TILE), tj = (z) => Math.floor((z - CZ + HALF) / TILE);
@@ -93,7 +95,7 @@ export function buildWorld(mats, scene) {
   // ---------- Statische Objekte, nach Stücken gesammelt ----------
   const chunks = new Map();
   const smallChunks = new Map();
-  const CK = THEME === 'mexiko' || TERRA ? 100 : 60;   // Stadt: größere Stücke, weniger Zeichenaufrufe
+  const CK = THEME === 'mexiko' || TERRA || PARIS ? 100 : 60;   // Stadt: größere Stücke, weniger Zeichenaufrufe
   const smallOf = (x, z) => { const key = `${Math.floor((x - CX + HALF) / CK)}:${Math.floor((z - CZ + HALF) / CK)}`; let b = smallChunks.get(key); if (!b) smallChunks.set(key, (b = new VB())); return b; };
   const chunkOf = (x, z) => { const key = `${Math.floor((x - CX + HALF) / CK)}:${Math.floor((z - CZ + HALF) / CK)}`; let b = chunks.get(key); if (!b) chunks.set(key, (b = new VB())); return b; };
   const mark = (x, z, r) => { for (let j = tj(z - r); j <= tj(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) if (i >= 0 && j >= 0 && i < N && j < N) occ[j * N + i] = 1; };
@@ -104,7 +106,7 @@ export function buildWorld(mats, scene) {
   const bridgeWater = (x, z) => (THEME === 'atoll' || THEME === 'thai' ? !!waterAt(x, z) : waterAt(x, z) === 'fluss');
   const deckAt = new Map(), dkey = (x, z) => `${Math.round(x)},${Math.round(z)}`;
   const deckY = (x, z) => { let v = deckAt.get(dkey(x, z)); if (v != null) return v; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { v = deckAt.get(dkey(x + a, z + b)); if (v != null) return v; } return null; };
-  if (!TERRA) for (const r of ROADS) {
+  if (!NOV) for (const r of ROADS) {
     const pts = []; let acc = 0;
     for (let k = 0; k < r.p.length - 1; k++) { const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
       for (let s = 0; s < len; s += 1) pts.push({ x: ax + (bx - ax) * s / len, z: az + (bz - az) * s / len, yaw, s: acc + s, nx: (bz - az) / len, nz: -(bx - ax) / len }); acc += len; }
@@ -278,9 +280,9 @@ export function buildWorld(mats, scene) {
 
   const MEX = THEME === 'mexiko';
   let city = null;
-  if (!MEX && !TERRA) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }
+  if (!MEX && !NOV) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }
 
-  if (!TERRA) {   // Dorf, Hafen und Nachbargut gibt es in Terra Grande nicht
+  if (!NOV) {   // Dorf, Hafen und Nachbargut gibt es in Terra Grande nicht
   // Souk: Marktstände um den Platz
   const awn = [0xc0392b, 0x2f5fa8, 0xe8c04a, 0x3a8a5a, 0xd8584a, 0x8a4ab0];
   for (let i = 0; i < 9; i++) {
@@ -304,7 +306,7 @@ export function buildWorld(mats, scene) {
     if (pi) { const y = tileTop(P.x, P.z); b.boxM(P.x, y, P.z, 4.4, 0.8, 4.4, FOUNT[0]); b.boxM(P.x, y + 0.8, P.z, 3.8, 0.12, 3.8, 0x3fb6bf, 'g'); b.boxM(P.x, y, P.z, 0.6, 2.4, 0.6, FOUNT[1]); b.boxM(P.x, y + 2.4, P.z, 1.4, 0.3, 1.4, FOUNT[0]); }
     planterTree(b, P.x - P.w / 2 + 1.2, P.z); planterTree(b, P.x + P.w / 2 - 1.2, P.z);
   }
-  if (!TERRA) {
+  if (!NOV) {
   // Brunnen auf dem großen Dorfplatz: Schmuckrand und Fliesenband in Weltfarben
   { const b = smallOf(52, -22), y = tileTop(52, -22); b.boxM(52, y, -22, 3.6, 0.35, 3.6, FOUNT[1]); for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b.boxM(52 + dx * 1.55, y + 0.75, -22 + dz * 1.55, dx ? 0.25 : 3, 0.25, dz ? 0.25 : 3, FOUNT[0]); b.boxM(52, y + 2.25, -22, 0.4, 0.5, 0.4, 0xd8f0ff, 'e'); }
   // Parkplatz neben dem Dorfplatz mit abgestellten Autos
@@ -313,7 +315,7 @@ export function buildWorld(mats, scene) {
       for (const [k, c] of [[0, 0xc0392b], [2, 0xe8e4da], [3, 0x2f5fa8]]) { b.at(px - 4.5 + k * 3, y, pz, 0); M.pickup(b, c); } b.at(0, 0, 0, 0); mark(px, pz, 7); } }
   }
   // Straßenlaternen an den Dorf- und Hafenstraßen (nur in Ortsnähe, nicht auf Brücken)
-  if (!TERRA) for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
+  if (!NOV) for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
     const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
     for (let s = 6; s < len; s += 14) {
       const x = ax + (bx - ax) * s / len + nx * 3.4, z = az + (bz - az) * s / len + nz * 3.4;
@@ -324,7 +326,7 @@ export function buildWorld(mats, scene) {
   }
 
   // Gut El Mansouri (Rivale): große Mauer, Villa, Palmen
-  if (!TERRA) {
+  if (!NOV) {
     const cx = -122, cz = -122, b = chunkOf(cx, cz), y = tileTop(cx, cz);
     b.at(cx, y, cz, 0);
     for (const [x, z, w, d] of [[0, -84, 180, 3], [0, 84, 180, 3], [-90, 0, 3, 168], [90, 0, 3, 168]]) b.box(x, 0, z, w, 9, d, 0xc8a878);
@@ -338,7 +340,7 @@ export function buildWorld(mats, scene) {
 
   // Hafen: Stege, Mole mit Leuchtfeuer, Boote, Fischhalle
   const harborBoats = [];
-  if (!TERRA) {
+  if (!NOV) {
   for (const px of [86, 100, 114]) {
     const z0 = coastZ(px) - 3, b = chunkOf(px, z0 + 10);
     b.at(px, 0, z0, 0); M.pier(b, 92);
@@ -376,7 +378,7 @@ export function buildWorld(mats, scene) {
     b.boxM(g.x, y, g.z - g.d / 2, g.w, 0.3, 0.4, 0x6a5a34); b.boxM(g.x, y, g.z + g.d / 2, g.w, 0.3, 0.4, 0x6a5a34);
   }
   // Flussufer: Steine, Schilf und kleine Sandbänke
-  if (THEME !== 'atoll' && THEME !== 'thai' && !TERRA) for (let z = -184; z < HALF - 10; z += 2.5) {
+  if (THEME !== 'atoll' && THEME !== 'thai' && !NOV) for (let z = -184; z < HALF - 10; z += 2.5) {
     if (coastZ(riverX(z)) - z < 6) break;
     for (const s of [-1, 1]) {
       const x = riverX(z) + s * (riverHalf(z) + 0.8 + rnd(z, s) * 1.6); if (waterAt(x, z) || roadAt(x, z) || !free(x, z, 0.4)) continue;
@@ -386,11 +388,12 @@ export function buildWorld(mats, scene) {
       else if (q > 0.93) b.boxM(x - s * 0.6, SEA - 0.05, z, 2.4, 0.3, 1.6, C.coastSand);
     }
   }
+  if (PARIS) console.info(`Saint-Valéry: ${buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved: Object.entries(PADS).filter(([k]) => k.startsWith('plot_') || k === 'vz').map(([, r]) => [r.x0 - 3, r.z0 - 3, r.x1 + 3, r.z1 + 3]) })} Bauten`);
   if (TERRA) console.info(`Hauptstadt: ${buildTerraCity({ chunkOf, smallOf, mark, tileTop })} Bauten`);
   if (TERRA) buildTerraNature({ chunkOf, smallOf, mark, tileTop });
   if (TERRA) trees += terraVegetation({ chunkOf, smallOf, free, tileTop, houses });
   if (TERRA) buildTerraInfra({ chunkOf, smallOf, mark, tileTop, pickables });
-  if (!MEX && !TERRA) for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
+  if (!MEX && !NOV) for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
     const jx = x + (rnd(x, z) - 0.5) * 4, jz = z + (rnd(z, x) - 0.5) * 4;
     if (!free(jx, jz, 1.2)) continue;
     if (GREEN_FIELDS.some((g) => inRect(jx, jz, g, 1)) || OLIVE_GROVES.some((g) => inRect(jx, jz, g, 1)) || PLAZAS.some((p) => inRect(jx, jz, p, 2))) continue;
@@ -478,7 +481,7 @@ export function buildWorld(mats, scene) {
     else if (dc < 60 && r > 0.965) { b.at(jx, y, jz, rot); M.palm(b, 20, Math.floor(r * 500)); trees++; }
   }
   // Palmen rund um Dorf und Hafen
-  if (!MEX && !TERRA) for (const [cx, cz, n] of [[46, -26, 10], [100, 76, 8]]) for (let i = 0; i < n; i++) {
+  if (!MEX && !NOV) for (const [cx, cz, n] of [[46, -26, 10], [100, 76, 8]]) for (let i = 0; i < n; i++) {
     const a = i / n * 6.28 + 0.3, x = cx + Math.cos(a) * (cx === -40 ? 6 : 30 + rnd(i, cx) * 8), z = cz + Math.sin(a) * (cx === -40 ? 10 : 26);
     if (!free(x, z, 1) || houses.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + 1.5)) continue;
     const b = chunkOf(x, z); b.at(x, tileTop(x, z), z, i); if (THEME === 'russland') M.birch(b, 22, i * 7 + cx); else M.palm(b, 22 + (i % 3) * 3, i * 7 + cx); trees++;
@@ -497,6 +500,7 @@ export function buildWorld(mats, scene) {
     // Wasser nach derselben 2-m-Kachel wie das Gelände – sonst landet man an Küstenkanten auf dem Meeresgrund
     const i = ti(x), j = tj(z), wt = i < 0 || j < 0 || i >= N || j >= N ? 1 : W[j * N + i], w = wt || waterAt(x, z);
     if (TERRA && w) { const dk = roadAt(x, z) ? terraDeckY(x, z) : null; return dk ?? terraWaterY(x, z); }
+    if (PARIS) { const dk = parisDeckY(x, z); if (dk != null) return dk; if (w) return SEA; return tileTop(x, z); }
     if ((wt === 3 || waterAt(x, z) === 'fluss' || ((THEME === 'atoll' || THEME === 'thai') && w)) && roadAt(x, z)) return deckY(x, z) ?? roadGrade(x, z)?.y ?? 1.35;
     if (!w) { const g = roadGrade(x, z); if (g && g.d < 3) return g.y; }   // Straße: glattes Höhenprofil (wie das Gelände darunter)
     if (w) return SEA;
