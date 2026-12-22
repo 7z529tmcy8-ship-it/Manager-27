@@ -3,7 +3,7 @@
 // Gebäude: Erdgeschoss 4 m mit Läden oder Toreinfahrt, Obergeschosse 3,2 m, Gesims, Mansarde 2,8 m aus grauem Zink
 // mit Dachgauben, Schornsteine auf den Brandwänden, schmiedeeiserne Balkone im 2. und obersten Geschoss.
 import * as M from './models.js';
-import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, parisStreet } from './paris.js';
+import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet } from './paris.js';
 
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
@@ -154,54 +154,43 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
       H(along ? x0 + a : x0, along ? z0 : z0 + a, along ? x0 + a + w : x1, along ? z1 : z0 + a + w, fronts, fl, seed * 31 + k, o); a += w; k++; }
   };
   // ---------- Westblock (jenseits der Rue des Ateliers): Blockrand im Norden, Innenhof, kaufbare Häuser im Süden (Farm) ----------
-  row(-216, -108, -164, -96, ['n'], 11, { shop: true });
-  row(-216, 29, -164, 42, ['s'], 14, { shop: true, floors: 1 });
-  row(-216, -96, -204, -30, ['w'], 12);
-  row(-176, -96, -164, -30, ['e'], 13, { shop: true });
   // Hinterhof: Bäume, Mülltonnen, Fahrräder
   { const b = chunkOf(-190, -62); for (const [x, z] of [[-196, -80], [-184, -50], [-192, -40]]) planeTree(b, x, z, 0.8); for (let k = 0; k < 4; k++) b.boxM(-200 + k * 1.3, PY, -88, 1.1, 1.2, 0.9, [0x2f5a3a, 0x3a3a3a, 0xe8c04a, 0x2f5a3a][k]); }
-  // ---------- Hof-Block: Häuserzeile an der Rue du Nord (Farm, Technik-Hof und Dachgärten liegen dahinter) ----------
-  row(-154, -108, -68, -99, ['n'], 21, { shop: true });
-  row(-31, -108, 0, -96, ['n', 'e'], 22, { floors: 3 });
-  // Häuserzeilen am Boulevard (niedrig, damit die Dachfelder dahinter frei sichtbar bleiben) und an der Rue de l'Est mit Toreinfahrt zum Hof
-  row(-154, 29, -101, 42, ['s'], 23, { shop: true, floors: 1 });
-  row(-99, 29, -12, 42, ['s'], 24, { shop: true });
-  row(-12, 29, 0, 42, ['s', 'e'], 25, { shop: true, floors: 2 });
-  row(-12, -96, 0, -9, ['e'], 26);
-  row(-12, 1, 0, 29, ['e'], 27, { shop: true });
+  // ---------- Hof-Viertel: Blockrand-Häuser zwischen Dachfeldern und Betriebsgebäuden (parisfarm.js), begrünte Innenhöfe ----------
+  for (const [x0, z0, x1, z1, f, seed, o] of PARIS_FILL) row(x0, z0, x1, z1, f, seed, o ?? {});
+  for (const [x0, z0, x1, z1] of PARIS_COURTS) {
+    const b = chunkOf((x0 + x1) / 2, (z0 + z1) / 2), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    b.boxM(cx, PY, cz, x1 - x0 - 2, 0.05, z1 - z0 - 2, 0xd2c8b4);
+    for (const [x, z] of [[x0 + 4, z0 + 4], [x1 - 4, z1 - 4], [x0 + 4, z1 - 4], [x1 - 4, z0 + 4]]) planeTree(b, x, z, 0.7);
+    b.boxM(cx, PY, cz, 4, 0.6, 4, 0xcfc3a6); b.boxM(cx, PY + 0.6, cz, 3.4, 0.08, 3.4, 0x5ab0c8, 'g'); b.boxM(cx, PY, cz, 0.6, 1.8, 0.6, 0xcfc3a6);   // Brunnen
+    bench(b, cx - 5, cz, false); bench(b, cx + 5, cz, false);
+    for (let k = 0; k < 3; k++) b.boxM(x0 + 2 + k * 1.2, PY, z1 - 1.6, 1, 1.1, 0.8, [0x2f5a3a, 0x3a3a3a, 0xe8c04a][k]);
+  }
   // ---------- Südblock: Ecke Boulevard / Rue des Ateliers, Quai-Zeile, Eckhaus mit Dachkonzert ----------
-  row(-154, 58, -119, 73, ['n'], 31, { shop: true });
-  row(-154, 73, -142, 100, ['w', 's'], 32);
-  row(-142, 88, -119, 100, ['s'], 33);
-  row(-117, 93, -51, 100, ['s'], 34, { floors: 2 });
-  row(-14, 62, 0, 96, ['e'], 35, { shop: true, floors: 2 });
   // Eckhaus mit Dachkonzert: vier Geschosse, Dachterrasse statt Mansarde (Bühne kommt aus concert.js)
   { const C = CONCERT, b = chunkOf(C.x, C.z); hausmann(b, C.x0, C.z0, C.x1, C.z1, ['n', 'e', 's'], 3, 77, { shop: true, noRoof: true });
     const top = PY + EG + 3 * OG; b.boxM(C.x, top, C.z, C.x1 - C.x0 - 0.2, 0.15, C.z1 - C.z0 - 0.2, 0x8a8478);
     for (const [x, z, w, d] of [[C.x, C.z0 + 0.2, C.x1 - C.x0, 0.4], [C.x, C.z1 - 0.2, C.x1 - C.x0, 0.4], [C.x0 + 0.2, C.z, 0.4, C.z1 - C.z0], [C.x1 - 0.2, C.z, 0.4, C.z1 - C.z0]]) { b.boxM(x, top, z, w, 1.0, d, P.trim); b.boxM(x, top + 1.0, z, w + 0.1, 0.12, d + 0.1, P.base); }
     mark(C.x, C.z, 18); n++; }
   // Westlicher Südblock (zwischen Rue de la Fontaine und Rue des Ateliers)
-  row(-216, 58, -164, 70, ['n'], 41, { shop: true });
-  row(-216, 88, -164, 100, ['s'], 42);
-  row(-216, 70, -204, 88, ['w'], 43);
   // ---------- Boulevard Saint-Valéry im Testviertel: Platanen, Laternen, Bänke, Kiosk, Metro, Café-Terrassen ----------
   { const xa = QUARTER[0], xb = QUARTER[2];
-    for (let x = xa + 4; x < xb; x += 9) for (const z of [43.9, 56.1]) { const b = chunkOf(x, z); if (Math.abs(x + 159) < 8 || Math.abs(x - 5) < 8) continue; if (Math.round(x / 9) % 2) planeTree(b, x, z); else lamp(b, x, z); }
+    for (let x = xa + 4; x < xb; x += 9) for (const z of [43.9, 56.1]) { const b = chunkOf(x, z); if (Math.abs(x + 159) < 8 || Math.abs(x - 5) < 8 || Math.abs(x + 78) < 7) continue; if (Math.round(x / 9) % 2) planeTree(b, x, z); else lamp(b, x, z); }
     let b = chunkOf(-120, 50); kiosk(b, -128, 56.3); metro(b, -96, 56.0, true); bench(b, -138, 56.4, true); bench(b, -60, 43.6, true);
-    cafe(b, -150, 59.8, 5, true, 0xa8323a); cafe(b, -136, 59.8, 4, true, 0x24406a); cafe(b, -208, 59.8, 6, true, 0x2f5a3a); cafe(b, -46, 59.8, 6, true, 0x8a2a4a); cafe(b, -90, 40.2, 6, true, 0x2f5a3a); cafe(b, -40, 40.2, 5, true, 0xa8323a);
+    cafe(b, -150, 57.3, 5, true, 0xa8323a); cafe(b, -136, 57.3, 4, true, 0x24406a); cafe(b, -208, 57.3, 6, true, 0x2f5a3a); cafe(b, -46, 57.3, 6, true, 0x8a2a4a); cafe(b, -66, 42.8, 6, true, 0x2f5a3a); cafe(b, -36, 42.8, 5, true, 0xa8323a);
     // Zebrastreifen an den Kreuzungen
-    for (const x of [-159, 5, -221]) for (let k = 0; k < 6; k++) { b = chunkOf(x, 50); b.boxM(x + (k - 2.5) * 1.4, PY + 0.02, 50, 0.7, 0.02, 7, 0xeeeeea); }
+    for (const x of [-159, 5, -221, -78]) for (let k = 0; k < 6; k++) { b = chunkOf(x, 50); b.boxM(x + (k - 2.5) * 1.4, PY + 0.02, 50, 0.7, 0.02, 7, 0xeeeeea); }
     for (const z of [40, 60]) for (const x of [-159, 5]) for (let k = 0; k < 4; k++) { b = chunkOf(x, z); b.boxM(x, PY + 0.02, z + (k - 1.5) * 1.1, 6, 0.02, 0.5, 0xeeeeea); }
     // Mittellinie
     for (let x = xa; x < xb; x += 6) { b = chunkOf(x, 50); b.boxM(x, PY + 0.02, 50, 3, 0.02, 0.15, 0xeeeeea); }
   }
   // ---------- Rue des Ateliers: Kopfsteinpflaster, Graffiti, Baugerüst, Container, kleine Läden ----------
   { let b = chunkOf(-159, -60);
-    graffiti(b, -164.02, PY, -60, 1, 0, 30, 3); graffiti(b, -164.02, PY, -36, 1, 0, 10, 7); graffiti(b, -176.03 + 12, PY, -84, 1, 0, 16, 11);
+    graffiti(b, -164.02, PY, -60, 1, 0, 30, 3); graffiti(b, -164.02, PY, -47, 1, 0, 10, 7); graffiti(b, -176.03 + 12, PY, -84, 1, 0, 16, 11);
     graffiti(b, -153.98, PY, 82, -1, 0, 18, 5);
     scaffold(b, -214, -108, -200, PY, 13, -1);                     // Gerüst an der Rue du Nord
-    b = chunkOf(-159, -10); b.boxM(-158.5, PY, -16, 2.2, 1.6, 4.2, 0xd0782a); b.boxM(-158.5, PY + 1.6, -16, 2.0, 0.6, 4.0, 0x8a7a6a);   // Bauschuttcontainer
-    for (let k = 0; k < 4; k++) b.boxM(-157.5, PY, -24 + k * 1.2, 0.4, 0.7, 0.4, k % 2 ? 0xf2f2ee : 0xe8602a);                          // Leitkegel
+    b = chunkOf(-190, -60); b.boxM(-192, PY, -60, 2.2, 1.6, 4.2, 0xd0782a); b.boxM(-192, PY + 1.6, -60, 2.0, 0.6, 4.0, 0x8a7a6a);   // Bauschuttcontainer im Hinterhof
+    b = chunkOf(-207, -109); for (let k = 0; k < 4; k++) b.boxM(-215 + k * 4.5, PY, -109.3, 0.4, 0.7, 0.4, k % 2 ? 0xf2f2ee : 0xe8602a);   // Leitkegel am Gerüst
     for (let k = 0; k < 5; k++) { b = chunkOf(-162, -70 + k * 3); b.boxM(-162.6, PY, -70 + k * 3, 0.5, 1.0, 1.6, [0x3a8a3a, 0xe8a83a, 0xc0392b, 0x3a8a3a, 0xe8c04a][k]); }   // Obstkisten der Épicerie
     for (let k = 0; k < 6; k++) { b = chunkOf(-155.2, -90 + k * 1.1); b.boxM(-155.2, PY + 0.4, -90 + k * 1.1, 0.06, 0.9, 1.2, 0x2a2a2a); }   // Fahrräder (vereinfacht)
     for (let z = -110; z < 98; z += 14) { if (z > 38 && z < 62) continue; b = chunkOf(-155.4, z); lamp(b, -155.4, z); }

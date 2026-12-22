@@ -3,7 +3,7 @@
 // (Fußgänger und Autos kommen aus life.js und folgen den Wegen aus paris.js.)
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
-import { RIVER, PY } from './paris.js';
+import { RIVER, PY, PARIS_ROUTES } from './paris.js';
 
 const hash = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 const SHIRT = [0xe8742a, 0x2f5fa8, 0xf2f2ee, 0x1a1a1e, 0xc0392b, 0x3a8a5a, 0xe8c04a, 0x5a3a8a];
@@ -46,16 +46,13 @@ export function createParisLife(mats, scene, ground) {
   const ticks = [];
   const mesh = (draw) => { const b = new VB(); b.at(0, 0, 0, 0, 1); draw(b); const g = b.build(mats); g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } }); group.add(g); return g; };
   // Fahrräder und Roller: Fahrradspur am Boulevardrand, Nebenstraßen
-  const lanes = [
-    [[-280, 43.8], [280, 43.8]], [[280, 56.2], [-280, 56.2]], [[-159.8, -116], [-159.8, 98]], [[-158.2, 98], [-158.2, -116]],
-    [[2, 100], [2, -280]], [[8, -280], [8, 100]], [[-280, -111], [280, -111]], [[280, -115], [-280, -115]], [[-280, 103], [280, 103]],
-  ];
+  const lanes = PARIS_ROUTES.bike;
   const movers = [];
   for (let i = 0; i < 26; i++) {
     const isBike = i % 3 !== 2, P = lanes[i % lanes.length], g = mesh((b) => (isBike ? bike(b, SHIRT[i % SHIRT.length]) : scooter(b, [0xc0392b, 0xf2f2ee, 0x3a8a5a, 0x2f5fa8, 0xe8c04a][i % 5], SHIRT[(i + 3) % SHIRT.length])));
     movers.push({ g, P, s: hash(i, 7) * 600, v: isBike ? 4 + hash(i, 2) * 2 : 8 + hash(i, 3) * 3 });
   }
-  for (const [i, c] of [[0, 0xf2f2ee], [1, 0x2f4a6a], [2, 0xe8c04a]].map(([k, c]) => [k, c])) movers.push({ g: mesh((b) => van(b, c)), P: [[[-280, 47.5], [280, 47.5]], [[280, 52.5], [-280, 52.5]], [[4.5, -280], [4.5, 100]]][i], s: hash(i, 11) * 500, v: 7 });
+  for (const [i, c] of [[0, 0xf2f2ee], [1, 0x2f4a6a], [2, 0xe8c04a]].map(([k, c]) => [k, c])) movers.push({ g: mesh((b) => van(b, c)), P: PARIS_ROUTES.vans[i], s: hash(i, 11) * 500, v: 7 });
   ticks.push((dt) => { for (const m of movers) { m.s += m.v * dt; const p = pathAt(m.P, m.s); m.g.position.set(p.x, ground(p.x, p.z), p.z); m.g.rotation.y = p.yaw; } });
   // Ausflugsboote auf dem Fluss (fahren hin und her, Gegenrichtung auf der anderen Flussseite)
   const zc = (RIVER.z0 + RIVER.z1) / 2;

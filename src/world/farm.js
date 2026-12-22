@@ -25,6 +25,7 @@ import { thaiBuilding, thaiPlot, thaiFarmPlot } from './thaibase.js';
 import { cityPlot } from './plotcity.js';
 import { roofHouse, renoLevel, stairs as roofStairs, bridge as roofBridge, neighbours, saleBanner } from './barrio.js';
 import { parisRoofHouse, parisLift, parisBridge } from './parisroof.js';
+import { parisBuilding, parisSpot, PARIS_BUILDINGS } from './parisfarm.js';
 import { buildConcert, buildConcertLot } from './concert.js';
 import { buildSprinklers, buildHarvesters, hashDisplay, brandSign } from './agri.js';
 import { FIELD_RECTS, FARM, C, heightAt, inRegion, rnd, waterAt, HALF, TILE, THEME, PORT, CANOPY, VZSITE, roadAt, channelAt, PADS } from './map.js';
@@ -117,6 +118,7 @@ export function estateLayout(s) {
 }
 
 export function createFarm(mats, root) {
+  if (THEME === 'paris') for (const id of PARIS_BUILDINGS) Object.assign(SPOTS[id] ??= {}, parisSpot(id));   // Saint-Valéry: Betriebsgebäude sind Stadthäuser
   const group = new THREE.Group(); root.add(group);
   let built = null, sig = '', clubDyn = null, sprDyn = null, harvDyn = null, fleetDyn = null, portDyn = null, canopyDyn = null, canopyPrev = null, canopyAnim = null, hacDyn = null, gardenDyn = null, vzDyn = null, gpDyn = [];
   const pickables = [];
@@ -625,16 +627,16 @@ export function createFarm(mats, root) {
       sprDyn = buildSprinklers(Math.min(6, u.sprinkler), open, mats); built.add(sprDyn.group);
     }
     // Erntemaschine: parkt neben der Werkstatt, fährt bei jeder Ernte übers Feld
-    if ((u.ernte ?? 0) > 0) { harvDyn = buildHarvesters(Math.min(7, u.ernte), mats); built.add(harvDyn.group); }
+    if ((u.ernte ?? 0) > 0 && !PARIS) { harvDyn = buildHarvesters(Math.min(7, u.ernte), mats); built.add(harvDyn.group); }
     // Eigene Marke: Schilder vor Lager, Presse und Versandhaus
-    if ((s.brand?.level ?? 0) > 0) {
+    if ((s.brand?.level ?? 0) > 0 && !PARIS) {
       const sc = 1 + (s.brand.level >= 4 ? 0.3 : 0);
       built.add(brandSign(s, mats, BRAND_AT.lager.x, Y, BRAND_AT.lager.z, BRAND_AT.lager.r, sc));
       if ((u.presse ?? 0) > 0) built.add(brandSign(s, mats, BRAND_AT.presse.x, Y, BRAND_AT.presse.z, BRAND_AT.presse.r, sc));
       if (s.shop?.open) built.add(brandSign(s, mats, BRAND_AT.versand.x, Y, BRAND_AT.versand.z, BRAND_AT.versand.r, sc));
     }
     // Schmuggel-Bucht westlich der Residenz
-    { const b = new VB(), L = s.fleet?.level ?? 0; buildFleetStatic(b, L); pickGroup(b, { kind: 'fleet' }); fleetDyn = buildFleetBoats(L, mats); built.add(fleetDyn.group); }
+    if (!PARIS) { const b = new VB(), L = s.fleet?.level ?? 0; buildFleetStatic(b, L); pickGroup(b, { kind: 'fleet' }); fleetDyn = buildFleetBoats(L, mats); built.add(fleetDyn.group); }
     // Frachthafen auf der Hafeninsel (nur Karibik-Atoll)
     if (THEME === 'atoll') {
       const b = new VB(), L = s.port?.level ?? 0;
@@ -712,7 +714,7 @@ export function createFarm(mats, root) {
       if (s.canopy?.garden) { const gb = new VB(); buildGardenStatic(gb, (x, z) => heightAt(x, z)); pickGroup(gb, { kind: 'canopy' }); gardenDyn = buildGardenDynamic(s, mats); built.add(gardenDyn.group); }
     }
     // Koka-Trockenplatz: Planen mit ausgebreiteten Blättern, Körbe, Schutzdach
-    if (s.fields.some((f) => strainOf(f.strain).crop === 'koka')) {
+    if (s.fields.some((f) => strainOf(f.strain).crop === 'koka') && !PARIS) {
       const b = new VB(), x = DRY.x, z = DRY.z;
       for (const [dx, col] of [[-1.9, 0x2f6fc0], [1.9, 0x3a8a8a]]) {
         b.boxM(x + dx, Y, z, 3.4, 0.05, 5.2, col);
@@ -728,7 +730,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'trockner' });
     }
     // Hasch-Linien: Ausstellungspaletten an der Presse
-    if ((u.presse ?? 0) > 0 && (s.hashLines ?? []).length) { const b = new VB(); hashDisplay(b, s.hashLines, BRAND_AT.hash.x, Y, BRAND_AT.hash.z); pickGroup(b, { kind: 'building', id: 'presse' }); }
+    if ((u.presse ?? 0) > 0 && (s.hashLines ?? []).length && !PARIS) { const b = new VB(); hashDisplay(b, s.hashLines, BRAND_AT.hash.x, Y, BRAND_AT.hash.z); pickGroup(b, { kind: 'building', id: 'presse' }); }
     // Unverkauftes Land: Wildwuchs, Grenzpflöcke, Verkaufsschild
     for (const k of LAND_ORDER) {
       if ((s.land ?? []).includes(k)) continue;
@@ -866,7 +868,7 @@ export function createFarm(mats, root) {
       }
     }
     // San Delgado: Stadtversionen der Hofgebäude (gleiche Plätze, gleiche Stufen)
-    if (MEX) {
+    if (MEX && !PARIS) {
       const acc = BRAND_COLORS[s.brand?.col ?? 0] ?? 0xc0392b;
       for (const [id, L] of [['haus', u.anwesen ?? 0], ['lager', u.lager ?? 0], ['trockner', u.trockner ?? 0], ['werkstatt', u.werkstatt ?? 0], ['unterkunft', u.unterkunft ?? 0], ['bewaesserung', u.bewaesserung ?? 0], ['presse', u.presse ?? 0]]) {
         if (id === 'presse' && !L) continue;
@@ -888,7 +890,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'presse' });
     }
     // Versandhaus des Online-Shops
-    if (s.shop?.open) {
+    if (s.shop?.open && !PARIS) {
       sh('versand'); const b = new VB(), p = BASE.versand, L = s.shop.capacity ?? 0;
       const acc = parseInt((['#ff5a3c', '#2fb36a', '#3a7bff', '#b469ff', '#f4b23a', '#1d2433', '#e5484d', '#14b8a6', '#ec4899', '#84cc16'][s.shop.color] ?? '#ff5a3c').slice(1), 16);
       const fl = L >= 6 ? 3 : L >= 2 ? 2 : 1, top = Y + fl * 3;
@@ -915,7 +917,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'shop' });
     }
     // Tiefbrunnen mit Wasserbecken (Technik-Platz nördlich der Mauer)
-    if ((u.brunnen ?? 0) > 0) {
+    if ((u.brunnen ?? 0) > 0 && !PARIS) {
       const b = new VB(), p = BASE.brunnen, L = Math.min(3, u.brunnen), Yt = 3.5;
       b.at(p.x, Yt, p.z, 0);
       // Brunnenhaus mit Seilwinde
@@ -933,7 +935,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'brunnen' });
     }
     // Solarfeld: Reihen mit Paneelen, ab Stufe 3 Batteriecontainer
-    if ((u.solar ?? 0) > 0) {
+    if ((u.solar ?? 0) > 0 && !PARIS) {
       const b = new VB(), p = BASE.solar, L = Math.min(3, u.solar), Yt = 3.5, rows = [0, 2, 4, 6][L];
       for (let r = 0; r < rows; r++) for (let c = 0; c < 4; c++) {
         b.at(p.x - 9 + c * 6, Yt, p.z + 8 - r * 4.2, 0);   // 2 m Abstand zum Brunnenhaus
@@ -947,7 +949,7 @@ export function createFarm(mats, root) {
       pickGroup(b, { kind: 'building', id: 'solar' });
     }
     // Fuhrpark östlich vom Tor
-    if ((u.fuhrpark ?? 0) > 0) {
+    if ((u.fuhrpark ?? 0) > 0 && !PARIS) {
       const b = new VB(), p = BASE.fuhrpark, L = u.fuhrpark;
       if (THEME === 'dschungel') { jungleFleet(b, p, Y, L); pickGroup(b, { kind: 'building', id: 'fuhrpark' }); }
       else {
@@ -988,12 +990,12 @@ export function createFarm(mats, root) {
     else if (s.club?.owned) { clubDyn = buildClubModel(mats, s); const pick = { kind: 'club' }; clubDyn.group.userData.pick = pick; clubDyn.group.traverse((o) => { o.userData.pick = pick; }); built.add(clubDyn.group); pickables.push(clubDyn.group); }
     else { const b = new VB(); buildClubLot(b); pickGroup(b, { kind: 'club' }); }
     // Gut El Mansouri nach dem Überfall: deine Flagge am Tor, Tor mit Brettern vernagelt
-    if ((s.rival?.until ?? 0) > s.day) { const b = new VB(), gx = -122, gz = -100.4, y = heightAt(gx, gz + 2);
+    if ((s.rival?.until ?? 0) > s.day && !PARIS) { const b = new VB(), gx = -122, gz = -100.4, y = heightAt(gx, gz + 2);
       b.boxM(gx + 6, y, gz + 1.5, 0.25, 8, 0.25, 0x9a9a92, 'c'); b.boxM(gx + 7.3, y + 6.6, gz + 1.5, 2.4, 1.4, 0.06, 0x1d2433); b.boxM(gx + 7.3, y + 7, gz + 1.52, 1.4, 0.5, 0.06, 0xff5a3c);
       for (const k of [-1, 0, 1]) b.boxM(gx, y + 1.2 + k * 0.9, gz, 4.6, 0.35, 0.15, 0x8a6440, 'm', { yaw: k * 0.08 });
       built.add(b.build(mats)); }
     // Residenz
-    { const b = new VB();
+    if (!PARIS) { const b = new VB();
       if (s.res?.owned) buildResidenz(b, s);
       else {
         for (const [cx, cz] of [[RES.x0, RES.z0], [RES.x1, RES.z0], [RES.x0, RES.z1], [RES.x1, RES.z1]]) { b.boxM(cx, RES.y, cz, 0.3, 1.6, 0.3, 0xd8c070); b.boxM(cx, RES.y + 1.6, cz, 0.35, 0.3, 0.35, 0xd8b04a); }
@@ -1003,7 +1005,7 @@ export function createFarm(mats, root) {
       b.boxM(RES.gate.x, RES.y - 0.2, RES.gate.z + 3, 6, 0.25, 6, C.dirt[0]);
       pickGroup(b, { kind: 'res' }); }
     // Privat-Marina (Strand vor der Residenz)
-    if (s.res?.owned) { const b = new VB();
+    if (s.res?.owned && !PARIS) { const b = new VB();
       if ((s.marina?.level ?? 0) > 0) buildMarina(b, s);
       else { b.at(-154, heightAt(-154, 106), 106, 0); M.forSaleSign(b); for (const [x, z] of [[-160, 104], [-148, 104], [-160, 116], [-148, 116]]) b.boxM(x, heightAt(x, z), z, 0.3, 1.4, 0.3, 0xd8b04a); }
       pickGroup(b, { kind: 'marina' }); }
@@ -1113,6 +1115,14 @@ export function createFarm(mats, root) {
       const n = plotPts.length, mkP = (geo, mat) => { const m = new THREE.InstancedMesh(geo.clone(), mat, n); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; built.add(m); return m; };
       plotPlants = { pts: plotPts, p: mkP(plantGeo, plantMat), b: mkP(budGeo, budMat), h: mkP(hairGeo, hairMat), key: '' };
       updatePlotPlants(s, 0);
+    }
+    // Saint-Valéry: Betriebsgebäude als Pariser Stadthäuser; Meilensteine, Extras, Hofwege und Mauern entfallen (die Häuser zeigen den Ausbau)
+    if (PARIS) {
+      const acc = BRAND_COLORS[s.brand?.col ?? 0] ?? 0xa8323a;
+      const lv = { haus: u.anwesen ?? 0, labor: s.lab?.level ?? 0, versand: s.shop?.open ? Math.max(1, s.shop.capacity ?? 0) : 0 };
+      for (const id of PARIS_BUILDINGS) { const b = new VB(); parisBuilding(b, id, lv[id] ?? u[id] ?? 0, acc); pickGroup(b, id === 'versand' ? { kind: 'shop' } : { kind: 'building', id }); }
+      built.add(st.build(mats));
+      return true;
     }
     // Spätspiel-Meilensteine der Gebäude
     // Jeder Meilenstein landet beim eigenen Gebäude (Antippen wählt das Gebäude, Prüfung der Bauplätze sieht alles)

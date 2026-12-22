@@ -136,7 +136,7 @@ export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
 import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN, MEGA_LANDS } from '../sim/data.js';
 import { TERRA_OFF, terraInit, terraHeight, terraWater, terraColor, terraRoadAt, terraRailAt } from './terra.js';
-import { parisHeight, parisWater, parisColor, parisRoadAt, PARIS_ROOF, PY as PARIS_Y, CONCERT } from './paris.js';
+import { parisHeight, parisWater, parisColor, parisRoadAt, PARIS_ROOF, PY as PARIS_Y, CONCERT, HOF_FIELDS } from './paris.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
 export const FARM = { x0: -155, z0: -56, x1: -30, z1: 28, gate: { x: -30, z: -4 } };
@@ -739,12 +739,15 @@ function setupParis() {
   // Kaufbare Nachbarhäuser rücken an die Blockkanten: Westblock jenseits der Rue des Ateliers, Südblock hinter dem Boulevard, Ostblock jenseits der Rue de l'Est
   const shift = (k, dx, dz) => { const L = LAND[k]; L.rects.forEach((r) => { r.x += dx; r.z += dz; }); L.region = { x0: L.region.x0 + dx, z0: L.region.z0 + dz, x1: L.region.x1 + dx, z1: L.region.z1 + dz }; };
   shift('west', -7, 0); shift('sued', 0, 21); shift('fluss', 39, -12);
+  shift('nord', -1, 1.5);
+  // Hof: keine freie Hoffläche mehr – je vier Dachfelder in zwei Häuserblocks, die Betriebsgebäude sind Stadthäuser (parisfarm.js)
+  LAND.hof.rects.forEach((r, i) => { r.x = HOF_FIELDS[i][0]; r.z = HOF_FIELDS[i][1]; });
   LAND.west.name = 'Häuser Rue des Ateliers'; LAND.sued.name = 'Häuser am Boulevard'; LAND.fluss.name = "Häuser Rue de l'Est"; LAND.nord.name = 'Dachgärten Nord';
   // Flaches Stadtgelände: jedes Feld liegt auf dem Dach eines Hauses mit 2–4 Geschossen
   for (const k of ['hof', ...LAND_ORDER]) LAND[k].rects.forEach((r, i) => { r.ground = PARIS_Y; r.y = PARIS_Y + PARIS_ROOF[(((i + Math.round(r.x / 7) + Math.round(r.z / 5)) % PARIS_ROOF.length) + PARIS_ROOF.length) % PARIS_ROOF.length]; });
   for (const r of ALL_RECTS) { const src = LAND[r.parcel].rects[+r.key.split(':')[1]]; r.x = src.x; r.z = src.z; r.ground = src.ground; r.y = src.y; }
   // Keine Residenz, kein Strand, keine Bucht, kein Flugfeld – dafür das Dachkonzert auf dem Eckhaus am Boulevard
-  delete PADS.residenz; delete PADS.bucht; delete PADS.piste;
+  delete PADS.residenz; delete PADS.bucht; delete PADS.piste; delete PADS.technik; delete PADS.fuhrpark;
   Object.assign(CLUB, { x: CONCERT.x, z: CONCERT.z, x0: CONCERT.x0, z0: CONCERT.z0, x1: CONCERT.x1, z1: CONCERT.z1, y: PARIS_Y });
   PADS.club = { x0: CLUB.x0, z0: CLUB.z0, x1: CLUB.x1, z1: CLUB.z1, y: PARIS_Y };
   // Außengelände: freie Hinterhof-Grundstücke in den späteren Stadtvierteln (östlich und nördlich vom Testviertel)

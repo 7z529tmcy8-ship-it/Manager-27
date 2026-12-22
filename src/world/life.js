@@ -1,4 +1,5 @@
-import { PARIS_ROUTES } from './paris.js';
+import { PARIS_ROUTES, PARIS_PATROL } from './paris.js';
+import { ALL_RECTS } from '../sim/data.js';
 // Leben in der Welt: Arbeiter auf der Plantage, Leute im Dorf und am Hafen, Fahrzeuge auf den Straßen,
 // Boote, Polizei-Streife (bei hoher Aufmerksamkeit), Traktor (bei Automatisierung), Staub und Pollen.
 
@@ -11,6 +12,9 @@ import { fieldRects, loadout, PLOTS, PLOT_TYPES } from '../sim/data.js';
 import { SPOTS } from './farm.js';
 
 const FY = 2.0;
+const PARIS = () => THEME === 'paris';
+/** Saint-Valéry: Höhe der Dachterrasse unter einem Punkt (Arbeiter und Spielfigur bleiben auf den Dächern) */
+const roofY = (x, z) => { for (const r of ALL_RECTS) if (Math.abs(x - r.x) < r.w / 2 + 1 && Math.abs(z - r.z) < r.d / 2 + 1.2) return r.y; return null; };
 const rr = (a, b) => a + Math.random() * (b - a);
 
 export function createLife(mats, scene, world) {
@@ -53,14 +57,15 @@ export function createLife(mats, scene, world) {
     n = Math.min(24, n);
     while (workers.length < n) {
       const g = makePerson(Math.floor(Math.random() * 10));
-      const p = { g, x: SPOTS.haus.x + rr(-3, 3), z: SPOTS.haus.z + 6, tx: 0, tz: 0, state: 'idle', t: rr(0, 2), field: 0 };
+      const f0 = PARIS() ? fieldRects(s)[workers.length % Math.max(1, s.fields.length)] : null;
+      const p = { g, x: f0 ? f0.x + rr(-5, 5) : SPOTS.haus.x + rr(-3, 3), z: f0 ? f0.z : SPOTS.haus.z + 6, tx: 0, tz: 0, state: 'idle', t: rr(0, 2), field: 0 };
       g.position.set(p.x, FY, p.z); workers.push(p);
     }
     while (workers.length > n) { const p = workers.pop(); p.g.removeFromParent(); }
   }
   function pickWorkerTarget(p, s) {
     const n = s.fields.length;
-    if (Math.random() < 0.72 && n > 0) {
+    if ((Math.random() < 0.72 || PARIS()) && n > 0) {
       const r = fieldRects(s)[Math.floor(Math.random() * n)];
       const row = Math.floor(rr(0, (r.d - 2) / 1.5));
       p.tx = r.x + rr(-r.w / 2 + 1, r.w / 2 - 1); p.tz = r.z - r.d / 2 + 1.2 + row * 1.5 + 0.75; p.next = 'work';
@@ -84,7 +89,7 @@ export function createLife(mats, scene, world) {
     if (arm === 'flinte' || arm === 'gewehr') { const L = arm === 'gewehr' ? 4.4 : 4; b.box(0, 3.6, 1.1, 0.35, 0.5, L, 0x1a1a1a, 'm', { yaw: 0.6, tilt: -0.25 }); if (arm === 'gewehr') b.box(0.3, 3.2, 1.3, 0.3, 0.9, 0.5, 0x1a1a1a, 'm', { yaw: 0.6 }); }
     return (guardGeos[arm] = b.geometry());
   }
-  const PATROL = [[FARM.x0 + 3, FARM.z0 + 3], [FARM.x1 - 4, FARM.z0 + 3], [FARM.x1 - 4, FARM.z1 - 3], [FARM.x0 + 3, FARM.z1 - 3]];
+  const PATROL = THEME === 'paris' ? PARIS_PATROL : [[FARM.x0 + 3, FARM.z0 + 3], [FARM.x1 - 4, FARM.z0 + 3], [FARM.x1 - 4, FARM.z1 - 3], [FARM.x0 + 3, FARM.z1 - 3]];
   const guards = []; let guardSig = '';
   function setGuards(s) {
     const lo = loadout(s), sig = lo.map((w) => w.arm ?? '-').join(',');
@@ -107,7 +112,7 @@ export function createLife(mats, scene, world) {
   const CREW_AREA = { lager: [-48, -10, 8, 10], trockner: [-50, 14, 6, 7], werkstatt: [-38, 28, 6, 5], unterkunft: [-38, -47, 7, 4], presse: [-38, 12, 5, 4], bewaesserung: [-58, -50, 5, 4] };
   const crews = []; let crewSig = '';
   function setCrews(s) {
-    const want = [];
+    const want = []; if (PARIS()) return;   // Saint-Valéry: Crews arbeiten in den Häusern
     for (const [k, a] of Object.entries(CREW_AREA)) { const L = s.upgrades[k] ?? 0; if (L >= 5) for (let i = 0; i < Math.min(3, 1 + Math.floor((L - 5) / 4)); i++) want.push([k, i, a]); }
     const sig = want.map((w) => w[0] + w[1]).join(',');
     if (sig === crewSig) return;
@@ -127,11 +132,11 @@ export function createLife(mats, scene, world) {
   function updateGuests(s, dt, sdt, speed) {
     const c = s.club, night = s.hour >= 20 || s.hour <= 4;
     const want = c?.owned ? Math.min(32, night ? 6 + c.level * 5 : 1 + c.level) : 0;
-    while (guests.length < want) { const g = makePerson(Math.floor(Math.random() * 10)); const p = { g, x: rr(73, 80), z: rr(-17, -2), tx: 0, tz: 0, t: rr(0, 3), state: 'idle' }; g.position.set(p.x, 2, p.z); guests.push(p); }
+    while (guests.length < want) { const g = makePerson(Math.floor(Math.random() * 10)); const p = PARIS() ? { g, x: rr(-46, -20), z: rr(58.6, 61.4), tx: 0, tz: 0, t: rr(0, 3), state: 'idle' } : { g, x: rr(73, 80), z: rr(-17, -2), tx: 0, tz: 0, t: rr(0, 3), state: 'idle' }; g.position.set(p.x, 2, p.z); guests.push(p); }
     while (guests.length > want) guests.pop().g.removeFromParent();
     for (const p of guests) {
       if (speed === 0) { animateWalk(p, false, dt, 1); continue; }
-      if (p.state === 'idle') { p.t -= sdt; animateWalk(p, false, dt, 1); if (p.t <= 0) { const q = Math.random() < 0.35; p.tx = q ? rr(74.5, 80.5) : rr(73, 81); p.tz = q ? rr(-11.6, -11) : rr(-17.5, -1.5); p.state = 'walk'; } }
+      if (p.state === 'idle') { p.t -= sdt; animateWalk(p, false, dt, 1); if (p.t <= 0) { const q = Math.random() < 0.35; if (PARIS()) { p.tx = q ? rr(-34, -30) : rr(-46, -20); p.tz = q ? rr(61, 61.6) : rr(58.6, 61.4); } else { p.tx = q ? rr(74.5, 80.5) : rr(73, 81); p.tz = q ? rr(-11.6, -11) : rr(-17.5, -1.5); } p.state = 'walk'; } }
       else { const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), v = 1.1 * sdt; if (d < 0.2) { p.state = 'idle'; p.t = rr(2, 7); } else { p.x += dx / d * Math.min(v, d); p.z += dz / d * Math.min(v, d); p.g.rotation.y = Math.atan2(dx, dz); animateWalk(p, true, sdt, 1.1); } }
       p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
     }
@@ -234,7 +239,7 @@ export function createLife(mats, scene, world) {
   const tractors = [0, 1, 2, 3, 4].map((k) => { const tb = new VB(); M.tractor(tb, [0xb83a2a, 0x3a7a3a, 0x2f5fa8, 0xd8a040, 0xb83a2a][k]); const g = tb.build(mats); g.name = 'traktor'; g.visible = false; root.add(g); return { g, t: k * 0.37 }; });
   const dogB = new VB(); dogB.box(0, 1.6, 0, 1.2, 1.4, 3.2, 0x5a3a22); dogB.box(0, 2.6, 1.8, 1, 1.2, 1.2, 0x5a3a22); dogB.box(0, 2.6, 2.6, 0.6, 0.5, 0.6, 0x2a1a10); dogB.box(0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18); dogB.box(-0.35, 3.7, 1.6, 0.3, 0.6, 0.3, 0x3a2a18);
   for (const [x, z] of [[-0.4, -1.2], [0.4, -1.2], [-0.4, 1.1], [0.4, 1.1]]) dogB.box(x, 0, z, 0.35, 1.7, 0.35, 0x4a2a18); dogB.box(0, 2.6, -1.9, 0.3, 0.3, 1.2, 0x5a3a22, 'm', { tilt: -0.6 });
-  const dog = { g: dogB.build(mats), x: -46, z: -10, tx: -46, tz: -10, wait: 1 }; dog.g.visible = false; root.add(small(dog.g));
+  const dog = { g: dogB.build(mats), x: -46, z: THEME === 'paris' ? 0 : -10, tx: -46, tz: THEME === 'paris' ? 0 : -10, wait: 1 }; dog.g.visible = false; root.add(small(dog.g));
 
   // ---------- Boote ----------
   const boats = world.harborBoats.map((h) => {
@@ -328,7 +333,7 @@ export function createLife(mats, scene, world) {
         u.hip.rotation.x = strike ? 0 : 0.45 + Math.sin(time * 4 + u.phase) * 0.12;
         if (p.t <= 0) { u.hip.rotation.x = 0; p.state = 'idle'; p.t = rr(0.3, 1.5); }
       }
-      p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
+      p.g.position.set(p.x, PARIS() ? roofY(p.x, p.z) ?? world.ground(p.x, p.z) : world.ground(p.x, p.z), p.z);
     }
     // Rinder
     setCows(s);
@@ -377,7 +382,7 @@ export function createLife(mats, scene, world) {
         p.t -= sdt; animateWalk(p, false, dt, 1);
         if (p.t <= 0) {
           const r = Math.random(), n = s.fields.length;
-          if (r < 0.5 && n) { const f = fieldRects(s)[Math.floor(Math.random() * n)]; p.tx = f.x + f.w / 2 + 1; p.tz = f.z + rr(-f.d / 2, f.d / 2); }
+          if ((r < 0.5 || PARIS()) && n) { const f = fieldRects(s)[Math.floor(Math.random() * n)]; p.tx = f.x + f.w / 2 + 1; p.tz = f.z + rr(-f.d / 2, f.d / 2); }
           else { const sp = [SPOTS.haus, SPOTS.lager, SPOTS.trockner, SPOTS.werkstatt][Math.floor(Math.random() * 4)]; p.tx = sp.x + 6; p.tz = sp.z + rr(-2, 2); }
           p.state = 'walk';
         }
@@ -386,7 +391,7 @@ export function createLife(mats, scene, world) {
         if (d < 0.2) { p.state = 'idle'; p.t = rr(3, 8); }
         else { p.x += (dx / d) * Math.min(v, d); p.z += (dz / d) * Math.min(v, d); p.g.rotation.y = Math.atan2(dx, dz); animateWalk(p, true, sdt, 1.3); }
       }
-      p.g.position.set(p.x, world.ground(p.x, p.z), p.z);
+      p.g.position.set(p.x, PARIS() ? roofY(p.x, p.z) ?? world.ground(p.x, p.z) : world.ground(p.x, p.z), p.z);
     }
     // Passanten
     for (const p of walkers) { const moved = speed > 0 && bridgeFollow(p, sdt); animateWalk(p, moved && p.pause <= 0, sdt, p.speed); }
@@ -414,7 +419,7 @@ export function createLife(mats, scene, world) {
     dog.g.visible = s.upgrades.sicherung > 0 || s.fields.length >= 10;
     if (dog.g.visible && speed > 0) {
       const dx = dog.tx - dog.x, dz = dog.tz - dog.z, d = Math.hypot(dx, dz);
-      if (d < 0.3) { dog.wait -= sdt; if (dog.wait <= 0) { dog.tx = rr(-62, -34); dog.tz = rr(-30, 30); dog.wait = rr(1, 5); } }
+      if (d < 0.3) { dog.wait -= sdt; if (dog.wait <= 0) { dog.tx = PARIS() ? rr(-58, -16) : rr(-62, -34); dog.tz = PARIS() ? rr(-14, 25) : rr(-30, 30); dog.wait = rr(1, 5); } }
       else { const v = 2.6 * sdt; dog.x += dx / d * Math.min(v, d); dog.z += dz / d * Math.min(v, d); dog.g.rotation.y = Math.atan2(dx, dz); }
       dog.g.position.set(dog.x, FY + (d > 0.3 ? Math.abs(Math.sin(time * 14)) * 0.08 : 0), dog.z);
     }
@@ -439,7 +444,7 @@ export function createLife(mats, scene, world) {
   const couriers = [];
   const vanGeo = (() => { const b = new VB(); M.pickup(b, 0xf2f2f2); b.box(0, 4.2, -4.5, 6.8, 3.2, 7.2, 0xf2f2f2); return b; })();
   const droneGeo = (() => { const b = new VB(); b.box(0, 0, 0, 3, 1, 3, 0x1d2433); for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { b.box(x / 1.5, 0.4, z / 1.5, 0.6, 0.4, 0.6, 0x9a9a92, 'c'); b.box(x, 1, z, 3.4, 0.15, 0.5, 0x2a2a2a); } b.box(0, -1.4, 0, 1.8, 1.4, 1.8, 0xc8a070); b.box(0, 0.3, 1.6, 0.6, 0.3, 0.2, 0x3ccf7a, 'e'); return b; })();
-  const VAN_ROUTE = THEME === 'paris' ? [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], ...PARIS_ROUTES.van] : [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], [-30, -4], ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
+  const VAN_ROUTE = THEME === 'paris' ? PARIS_ROUTES.van : [[SPOTS.versand.x, SPOTS.versand.z - 6], [SPOTS.versand.x, -4], [-30, -4], ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
   const truckGeo = (() => { const b = new VB(); M.truck(b, 0xd8a040, 0x9a7a58); return b; })();
   const TRUCK_ROUTE = THEME === 'paris' ? PARIS_ROUTES.truck : [...ROADS[9].p.slice(0, 3), ...ROADS[0].p.slice(1), ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1, 4)];
   const shopTruckGeo = (() => { const b = new VB(); M.truck(b, 0x3a7bff, 0xe8e8e8); return b; })();

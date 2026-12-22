@@ -5,25 +5,35 @@ import { hausmann, mansard, P } from './pariscity.js';
 import { darker } from './models.js';
 
 const EG = 4, OG = 3.2, MS = 2.8, PX = 1.5, PZ = 2.0;   // Hausrand über das Feld hinaus (die Häuser stoßen aneinander)
-const footprint = (r) => [r.x - r.w / 2 - PX, r.z - r.d / 2 - PZ, r.x + r.w / 2 + PX, r.z + r.d / 2 + PZ];
+/** Hausgrundriss unter einem Feld: bis 1,5 m (x) bzw. 2 m (z) über das Feld hinaus, höchstens bis zur Mitte der Lücke zum Nachbarfeld */
+export function footprint(r, all = []) {
+  let [x0, z0, x1, z1] = [r.x - r.w / 2 - PX, r.z - r.d / 2 - PZ, r.x + r.w / 2 + PX, r.z + r.d / 2 + PZ];
+  for (const q of all) {
+    if (q === r || (q.x === r.x && q.z === r.z)) continue;
+    const oz = Math.min(r.z + r.d / 2, q.z + q.d / 2) - Math.max(r.z - r.d / 2, q.z - q.d / 2), ox = Math.min(r.x + r.w / 2, q.x + q.w / 2) - Math.max(r.x - r.w / 2, q.x - q.w / 2);
+    if (oz > 0) { const g = (q.x - q.w / 2) - (r.x + r.w / 2); if (g >= 0 && g < 2 * PX) x1 = Math.min(x1, r.x + r.w / 2 + g / 2); const g2 = (r.x - r.w / 2) - (q.x + q.w / 2); if (g2 >= 0 && g2 < 2 * PX) x0 = Math.max(x0, r.x - r.w / 2 - g2 / 2); }
+    if (ox > 0) { const g = (q.z - q.d / 2) - (r.z + r.d / 2); if (g >= 0 && g < 2 * PZ) z1 = Math.min(z1, r.z + r.d / 2 + g / 2); const g2 = (r.z - r.d / 2) - (q.z + q.d / 2); if (g2 >= 0 && g2 < 2 * PZ) z0 = Math.max(z0, r.z - r.d / 2 - g2 / 2); }
+  }
+  return [x0, z0, x1, z1];
+}
 
 /** Haus unter einem Dachfeld. R = Renovierung 0–3, opts.ruin = ungekauft */
 export function parisRoofHouse(b, r, R, idx, opts = {}) {
-  const g = r.ground ?? 2, top = r.y, [x0, z0, x1, z1] = footprint(r), floors = Math.max(0, Math.round((top - g - MS - EG) / OG));
+  const g = r.ground ?? 2, top = r.y, [x0, z0, x1, z1] = footprint(r, opts.all), floors = Math.max(0, Math.round((top - g - MS - EG) / OG));
   const ruin = opts.ruin, col = ruin ? [0xc9bea6, 0xc2b69c, 0xcdc2aa][idx % 3] : R >= 3 ? 0xf1eadb : [0xe9dfc8, 0xe3d6bb, 0xeee6d2, 0xdfd2b6][idx % 4];
   const yTop = hausmann(b, x0, z0, x1, z1, ['n', 's', 'e', 'w'], floors, 500 + idx * 7 + Math.round(r.x), { y: g, col, shop: idx % 3 === 0, noRoof: true });
   // Mansarde ohne Dachfläche: oben liegt die offene Terrasse mit dem Feld
   mansard(b, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, yTop, ['n', 's'], idx * 13, false);
-  const ins = MS * Math.sin(0.36), tw = x1 - x0 - 2 * ins, td = z1 - z0 - 2 * ins;
-  b.boxM(r.x, top - 0.14, r.z, tw, 0.14, td, ruin ? 0x7a7a74 : 0x9a8c74);                                      // Terrassenboden
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ins = MS * Math.sin(0.36), tw = x1 - x0 - 2 * ins, td = z1 - z0 - 2 * ins;
+  b.boxM(mx, top - 0.14, mz, tw, 0.14, td, ruin ? 0x7a7a74 : 0x9a8c74);                                      // Terrassenboden
   // Geländer: schmiedeeisern (R ≥ 3 Glas) auf einer niedrigen Steinkante
   const rail = R >= 3 && !ruin ? [0xcfe6ee, 'g'] : [P.iron, 'm'];
-  for (const [px, pz, pw, pd] of [[r.x, r.z - td / 2 + 0.1, tw, 0.2], [r.x, r.z + td / 2 - 0.1, tw, 0.2], [r.x - tw / 2 + 0.1, r.z, 0.2, td], [r.x + tw / 2 - 0.1, r.z, 0.2, td]]) {
+  for (const [px, pz, pw, pd] of [[mx, mz - td / 2 + 0.1, tw, 0.2], [mx, mz + td / 2 - 0.1, tw, 0.2], [mx - tw / 2 + 0.1, mz, 0.2, td], [mx + tw / 2 - 0.1, mz, 0.2, td]]) {
     b.boxM(px, top - 0.05, pz, pw, 0.35, pd, ruin ? 0xb8ae98 : P.trim);
     b.boxM(px, top + 0.3, pz, pw, 0.7, pd * 0.25, rail[0], rail[1]);
     b.boxM(px, top + 1.0, pz, pw + 0.05, 0.08, pd * 0.6, P.iron);
   }
-  if (!ruin && R >= 1) for (let k = 0; k < Math.floor(tw / 3.2); k++) b.boxM(r.x - tw / 2 + 1.6 + k * 3.2, top + 0.3, r.z + td / 2 - 0.45, 0.9, 0.45, 0.45, k % 2 ? 0x3f7a34 : 0xc04a5a);   // Blumenkästen
+  if (!ruin && R >= 1) for (let k = 0; k < Math.floor(tw / 3.2); k++) b.boxM(mx - tw / 2 + 1.6 + k * 3.2, top + 0.3, mz + td / 2 - 0.45, 0.9, 0.45, 0.45, k % 2 ? 0x3f7a34 : 0xc04a5a);   // Blumenkästen
   if (!ruin && R >= 2) for (const sx of [-1, 1]) b.boxM(r.x + sx * (x1 - x0) / 2, g + EG, r.z + (z1 - z0) / 2 + 0.05, 1.2, Math.max(1, yTop - g - EG - 0.6), 0.1, 0x4a7f3a);   // Kletterpflanzen
   if (ruin) {   // verwittert: Gerüstreste, vernagelte EG-Fenster, Rost
     for (let k = 0; k < 3; k++) b.boxM(x0 + 2 + k * 4, g + 1, z1 + 0.08, 2.2, 1.6, 0.06, 0x8a6a44);
@@ -34,7 +44,7 @@ export function parisRoofHouse(b, r, R, idx, opts = {}) {
 /** Gläsernes Aufzugshaus an einer freien Hausseite (kein Nachbarhaus dort), dazu ein kleiner Dachausstieg */
 export function parisLift(b, r, R, all, i) {
   if (i % 2) return;
-  const [x0, z0, x1, z1] = footprint(r), g = r.ground ?? 2;
+  const [x0, z0, x1, z1] = footprint(r, all), g = r.ground ?? 2;
   const near = (dx, dz) => all.some((q) => q !== r && Math.abs(q.x - (r.x + dx)) < q.w / 2 + 4 && Math.abs(q.z - (r.z + dz)) < q.d / 2 + 4);
   const sides = [['e', r.w / 2 + 6, 0], ['w', -r.w / 2 - 6, 0], ['n', 0, -r.d / 2 - 6], ['s', 0, r.d / 2 + 6]].filter(([, dx, dz]) => !near(dx, dz));
   if (!sides.length) return;

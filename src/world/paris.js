@@ -26,6 +26,8 @@ export const STREETS = [
   [88, -280, 98, 100, 'rue', 'Rue Valmont'],
   [178, -280, 188, 100, 'rue', 'Rue des Lilas'],
   [-280, -198, 280, -188, 'rue', 'Rue Haute'],
+  [-280, -38, 280, -30, 'rue', 'Rue de la Ferme'],
+  [-82, -280, -74, 46.5, 'rue', 'Rue du Marché'],
   [-280, 222, 280, 232, 'rue', 'Rue du Sud'],
   [-60, 160, -50, 280, 'rue', 'Rue de la Gare'],
   [100, 160, 110, 280, 'rue', 'Rue des Arts'],
@@ -36,7 +38,10 @@ export const WALK = { boulevard: 4.5, rue: 2, ruelle: 1.6, quai: 2.5 };
 export const QUARTER = [-216, -118, 0, 110];
 /** Häuserblocks im Testviertel (Blockkanten an den Gehwegen) */
 export const BLOCKS = {
-  hof: [-154, -108, 0, 42],          // Hof-Block: Dachfarm, Hofgebäude im Innenhof, Technik-Hof, Häuserzeilen ringsum
+  a1: [-154, -108, -82, -38],        // Nordwest: vier Dachfelder, Lager, Trockner, Presse, Brunnen, Bewässerung
+  a2: [-74, -108, 0, -38],           // Nordost: Dachgärten Nord, Stadtpalais (Wohnhaus), Fuhrpark
+  a3: [-154, -30, -82, 42],          // Südwest: vier Dachfelder, Werkstatt, Unterkünfte, Labor, Solar, Versandhaus
+  a4: [-74, -30, 0, 42],             // Südost: Wohn- und Geschäftshäuser um einen Garten
   west: [-216, -108, -164, 42],      // Westblock: kaufbare Nachbarhäuser
   sued: [-216, 58, 0, 100],          // Südblock: Häuser am Boulevard, Eckhaus mit Dachkonzert
 };
@@ -102,13 +107,58 @@ export const parisRoadAt = (x, z) => (parisStreet(x, z) ? 'paris' : parisBridgeA
 /** Wege für Passanten und Fahrzeuge (Spielkoordinaten): Gehwege, Fahrspuren, Lieferweg vom Hof durch die Toreinfahrt */
 export const PARIS_ROUTES = {
   walk: [
-    [[-214, 44], [-2, 44]], [[-214, 56], [-2, 56]], [[-162.8, -116], [-162.8, 98]], [[-155.2, -116], [-155.2, 98]],
-    [[-214, -109.6], [-2, -109.6]], [[-216, 112.4], [0, 112.4]], [[1.2, -116], [1.2, 98]], [[-214, 101.5], [-2, 101.5]],
+    [[-214, 44], [-2, 44]], [[-214, 56], [-2, 56]], [[-162.8, -116], [-162.8, 98]], [[-155.2, -116], [-155.2, 98]], [[-214, -109.6], [-2, -109.6]],
+    [[-216, 112.4], [0, 112.4]], [[1.2, -116], [1.2, 98]], [[-214, 101.5], [-2, 101.5]], [[-152, -37], [-2, -37]], [[-150, -31], [-2, -31]],
+    [[-80.8, -106], [-80.8, 40]], [[-75.2, -106], [-75.2, 40]],
   ],
   drive: [
     [[-159, -113], [7, -113], [7, 53], [-159, 53], [-159, -113]],
     [[-280, 47], [280, 47]], [[280, 53], [-280, 53]], [[3, -280], [3, 100]], [[-221, 100], [-221, -280]], [[-280, 105], [280, 105]],
+    [[-159, -34], [-78, -34], [-78, 47], [-159, 47], [-159, -34]], [[-280, -35], [280, -35]], [[280, -33], [-280, -33]], [[-79, -280], [-79, 42]], [[-77, 42], [-77, -280]],
   ],
-  van: [[-30, -4], [-6, -4], [3, -4], [3, 47], [-280, 47]],
-  truck: [[-22, -30], [-22, -4], [3, -4], [3, 47], [280, 47]],
+  bike: [
+    [[-280, 47.2], [280, 47.2]], [[280, 52.8], [-280, 52.8]], [[-160, -116], [-160, 98]], [[-158, 98], [-158, -116]], [[2.8, 100], [2.8, -280]], [[7.2, -280], [7.2, 100]],
+    [[-280, -110.8], [280, -110.8]], [[280, -115.2], [-280, -115.2]], [[-280, 103.2], [280, 103.2]], [[-280, -35.6], [280, -35.6]], [[280, -32.4], [-280, -32.4]], [[-79.6, -280], [-79.6, 42]], [[-76.4, 42], [-76.4, -280]],
+  ],
+  vans: [[[-280, 47.5], [280, 47.5]], [[280, 52.5], [-280, 52.5]], [[4.5, -280], [4.5, 100]]],
+  van: [[-78, 31], [-78, 47], [-280, 47]],
+  truck: [[3, -57], [3, 47], [280, 47]],
 };
+
+/** Felder des Hofs: je vier Dachfelder (2 × 2) im Nordwest- und im Südwest-Block (Feld 22 × 15 m, Haus 25 × 19 m) */
+export const HOF_FIELDS = [[-141.5, -98.5], [-116.5, -98.5], [-141.5, -79.5], [-116.5, -79.5], [-141.5, 13.5], [-116.5, 13.5], [-141.5, 32.5], [-116.5, 32.5]];
+/** Betriebsgebäude als Pariser Häuser: Grundriss [x0, z0, x1, z1], Straßenseiten */
+export const PARIS_SITES = {
+  lager:        { r: [-104, -108, -82, -84], f: ['n', 'e'] },
+  trockner:     { r: [-104, -84, -82, -62], f: ['e'] },
+  presse:       { r: [-104, -62, -82, -38], f: ['e', 's'] },
+  brunnen:      { r: [-154, -52, -129, -38], f: ['s', 'w'] },
+  bewaesserung: { r: [-129, -52, -104, -38], f: ['s'] },
+  werkstatt:    { r: [-154, -30, -129, -14], f: ['n', 'w'] },
+  unterkunft:   { r: [-129, -30, -104, -14], f: ['n'] },
+  labor:        { r: [-104, -30, -82, -6], f: ['n', 'e'] },
+  solar:        { r: [-104, -6, -82, 20], f: ['e'] },
+  versand:      { r: [-104, 20, -82, 42], f: ['e', 's'] },
+  haus:         { r: [-31, -108, 0, -76], f: ['n', 'e'] },
+  fuhrpark:     { r: [-31, -76, 0, -38], f: ['e', 's'] },
+};
+/** Weitere Häuser im Hof-Viertel (Blockrand) und Innenhöfe */
+export const PARIS_FILL = [
+  [-216, -108, -164, -96, ['n'], 11, { shop: true }],
+  [-216, 29, -164, 42, ['s'], 14, { shop: true, floors: 1 }],
+  [-216, -96, -204, -38, ['w'], 12],
+  [-176, -96, -164, -38, ['e'], 13, { shop: true }],
+  [-154, 58, -119, 73, ['n'], 31, { shop: true }],
+  [-154, 73, -142, 100, ['w', 's'], 32],
+  [-142, 88, -119, 100, ['s'], 33],
+  [-117, 93, -51, 100, ['s'], 34, { floors: 2 }],
+  [-14, 62, 0, 96, ['e'], 35, { shop: true, floors: 2 }],
+  [-216, 58, -164, 70, ['n'], 41, { shop: true }],
+  [-216, 88, -164, 100, ['s'], 42],
+  [-216, 70, -204, 88, ['w'], 43],
+  [-74, -108, -67, -58, ['w'], 51], [-74, -58, -31, -38, ['s'], 52, { shop: true }],
+  [-74, -30, 0, -18, ['n'], 53], [-74, 29, 0, 42, ['s'], 54, { shop: true }], [-74, -18, -62, 29, ['w'], 55, { shop: true }], [-12, -18, 0, 29, ['e'], 56, { shop: true }],
+];
+export const PARIS_COURTS = [[-154, -70, -104, -52], [-154, -14, -104, 4], [-62, -18, -12, 29]];
+/** Streife der Wachen auf den Gehwegen rund um den Hof-Block */
+export const PARIS_PATROL = [[-155, -109], [1, -109], [1, 43.2], [-155, 43.2]];
