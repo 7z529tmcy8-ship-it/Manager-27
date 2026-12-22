@@ -7,6 +7,7 @@ import { footprint } from '../world/parisroof.js';
 import { ALL_RECTS, HOURS } from './data.js';
 import { note, pay, gain, emptyDay } from './economy.js';
 import { portalMods, portalHour } from './portal.js';
+import { festHour } from './festevents.js';
 
 export const IMMO_WORLD = 11;
 export const isImmo = (s) => (s?.world ?? 0) === IMMO_WORLD;
@@ -295,7 +296,7 @@ export function immoHour(s) {
     const st = buildingStats(s, B, o), f = o.fill ?? st.target;
     o.fill = f > st.target ? f - (f - st.target) * 0.04 : f + (st.target - f) * 0.008;
   }
-  portalHour(s);
+  portalHour(s); festHour(s);
   for (const [id, o] of Object.entries(I.b)) {
     if (!o.work) continue;
     if (--o.work.h > 0) continue;

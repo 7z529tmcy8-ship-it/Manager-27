@@ -48,7 +48,7 @@ export const FEST_ITEMS = {
   backst:  { cat: 'infra', name: 'Backstage-Halle', w: 12, d: 8, h: 5, cost: 6e5, artist: 3, text: 'Leichtbauhalle für Garderoben und Technik.' },
   artist:  { cat: 'infra', name: 'Künstlerbereich', w: 8, d: 6, h: 2.8, cost: 2.5e5, artist: 2, color: 5, text: 'Container mit Holzdeck und Sonnenschirm.' },
   bus:     { cat: 'infra', name: 'Tourbus', w: 3, d: 12, h: 3.6, cost: 3e5, artist: 1, color: 5, text: 'Nightliner für die Künstler.' },
-  wc:      { cat: 'infra', name: 'Toiletten', w: 6, d: 2, h: 2.4, cost: 8e4, wc: 400, text: 'Reihe aus sechs Kabinen.' },
+  wc:      { cat: 'infra', name: 'Toiletten', w: 6, d: 2, h: 2.4, cost: 8e4, wc: 800, text: 'Reihe aus sechs Kabinen.' },
   parking: { cat: 'infra', name: 'Parkplatz', w: 10, d: 10, h: 1.5, cost: 1.5e5, park: 30, text: 'Asphaltfläche mit Markierung.' },
   path:    { cat: 'infra', name: 'Fußweg', w: 2, d: 6, h: 0.1, cost: 6e3, walk: true, floor: true, text: 'Weg aus Betonplatten.' },
   fence:   { cat: 'infra', name: 'Absperrung', w: 6, d: 1, h: 1.2, cost: 1e4, text: 'Mobile Gitter.' },
@@ -241,7 +241,7 @@ export const FEST_PRESET = [
   { k: 'truck', x: 246, z: 275.5, r: 0, c: 1, v: 0 }, { k: 'drinks', x: 252.5, z: 276, r: 0, c: 8 },
   { k: 'seats', x: 236, z: 268, r: 0 },
   { k: 'vipdeck', x: 263, z: 252, r: 3 }, { k: 'lounge', x: 263.5, z: 250, r: 3, c: 7 }, { k: 'vipbar', x: 265, z: 254, r: 3 }, { k: 'sunroof', x: 263, z: 252, r: 3, c: 4 }, { k: 'stairs', x: 258.5, z: 252, r: 3 },
-  { k: 'wc', x: 225, z: 235, r: 2 },
+  { k: 'wc', x: 225, z: 235, r: 2 }, { k: 'wc', x: 243, z: 235, r: 2 }, { k: 'wc', x: 250, z: 235, r: 2 },
   { k: 'banner', x: 233, z: 235.5, r: 2, t: 'BIENVENUE', c: 9 }, { k: 'lights', x: 246, z: 262.5, r: 0 }, { k: 'plant', x: 227, z: 239, r: 0 }, { k: 'plant', x: 258, z: 239, r: 0 }, { k: 'lamp', x: 240.5, z: 241.5, r: 0 }, { k: 'lamp', x: 256.5, z: 270.5, r: 0 },
   { k: 'f_holz', x: 234, z: 268, r: 0 }, { k: 'f_holz', x: 238, z: 268, r: 0 }, { k: 'f_holz', x: 261, z: 252, r: 0 }, { k: 'f_holz', x: 265, z: 252, r: 0 },
 ];

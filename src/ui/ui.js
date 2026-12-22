@@ -303,6 +303,7 @@ export function createUI(api) {
     else if (a === 'flot') r = FE.buyLot(s, arg);
     else if (a === 'fpreset') r = FE.buildPreset(s);
     else if (a === 'fbuild') { api.openFestBuild?.(); return; }
+    else if (a === 'fapp') { api.openFestApp?.(); return; }
     else if (a === 'icx') { const [id, k] = arg.split(':'); r = IM.buildComplex(s, id, k); }
     else if (a === 'imod') { const [id, k] = arg.split(':'); r = IM.buildMod(s, id, k); }
     else if (a === 'iuse') { const [id, u] = arg.split(':'); r = IM.setUse(s, id, u); }
@@ -929,9 +930,10 @@ export function createUI(api) {
     if (F.lots.length) {
       h += `<div class="split" style="margin-top:10px"><div class="stat"><span>Bühnen</span><b>${st.stages}</b></div><div class="stat"><span>Zuschauer möglich</span><b>${fmt(st.cap)}</b></div><div class="stat"><span>Showqualität</span><b>${st.show}</b></div><div class="stat"><span>Wert der Anlage</span><b>${short(st.value)}</b></div></div>
         <div class="impact"><div><span>Bars & Essen</span><b>${st.bars}</b></div><div><span>VIP-Plätze</span><b>${st.vip}</b></div><div><span>Toiletten (Besucher)</span><b>${fmt(st.wc)}</b></div><div><span>Einlass pro Stunde</span><b>${fmt(st.entry)}</b></div></div>
-        <button class="btn wide" style="margin-top:10px" data-act="fbuild">Baumodus öffnen</button>
+        <button class="btn wide" style="margin-top:10px" data-act="fapp">Konzerte planen</button>
+        <button class="btn ghost wide" style="margin-top:8px" data-act="fbuild">Baumodus öffnen</button>
         ${!F.items.length ? `<button class="btn ghost wide" style="margin-top:8px" data-act="fpreset" data-cost="${FE.presetCost()}">Beispielanlage bauen (${short(FE.presetCost())} DH)</button>` : ''}
-        <p class="small muted">Konzerte, Künstler und Tickets kommen in der nächsten Ausbaustufe. Schon jetzt zählt: Freie Fläche vor den Bühnen = Zuschauerplätze, Technik = Showqualität, Bars und VIP bringen später Umsatz.</p>`;
+        <p class="small muted">So wirkt das Gelände auf die Konzerte: freie Fläche = Zuschauerplätze, Technik = Showqualität, Tore und Kassen = Einlass, Bars und VIP = Zusatzumsatz, Toiletten = Zufriedenheit.</p>`;
     }
     body.innerHTML = h; bind();
   }

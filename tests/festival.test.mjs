@@ -55,3 +55,39 @@ test('Festival: Beispielanlage passt komplett auf den Kesselhof', () => {
   const st = F.festStats(s); assert.equal(st.stages, 1); assert.ok(st.cap > 2000 && st.show > 50 && st.bars > 10 && st.vip > 40, JSON.stringify(st));
   assert.ok(STREETS.length > 10);
 });
+
+import * as FV from '../src/sim/festevents.js';
+import { simHour } from '../src/sim/news.js';
+const withSite = () => { const s = start(); F.buyLot(s, 'ost'); F.buildPreset(s); return s; };
+const stageId = (s) => FV.stagesOf(s)[0].id;
+
+test('Festival: Künstlerpool erfunden, Gagen wachsen mit der Bekanntheit, Anforderungen', () => {
+  assert.ok(FV.ARTISTS.length >= 40); assert.ok(Object.keys(FV.GENRES).length >= 8);
+  const sorted = [...FV.ARTISTS].sort((a, b) => a.fame - b.fame); assert.ok(sorted.at(-1).fee > sorted[0].fee * 50, 'Superstar viel teurer');
+  const s = withSite(), star = FV.ARTISTS.find((a) => a.fame >= 85 && a.needs.includes('bus'));
+  assert.ok(/Tourbus/.test(FV.artistBlock(s, star, FV.stagesOf(s)[0]) ?? ''), 'Weltstar will einen Tourbus');
+  const small = FV.ARTISTS.find((a) => a.fame < 30); assert.equal(FV.artistBlock(s, small, FV.stagesOf(s)[0]), null);
+});
+
+test('Festival: Prognose reagiert auf Preis, Werbung und Gelände; Konzert läuft durch und wird genau einmal abgerechnet', () => {
+  const s = withSite(), P = FV.newPlan(s);
+  P.genre = 'house'; P.acts = [{ id: FV.ARTISTS.find((a) => a.name === 'Les Pianos Roses').id, stage: stageId(s) }, { id: FV.ARTISTS.find((a) => a.name === 'Sunset Rive').id, stage: stageId(s) }];
+  const a = FV.forecast(s, P), cheap = FV.forecast(s, { ...P, price: 200 }), noAd = FV.forecast(s, { ...P, ad: 0 });
+  assert.ok(cheap.demand > a.demand && noAd.demand < a.demand, 'Preis und Werbung wirken');
+  assert.ok(a.visitors > 0 && a.income > 0 && a.costs > 0);
+  const lim = FV.forecast(s, { ...P, limit: 500 }); assert.equal(lim.visitors, 500); assert.equal(lim.limitBy, 'Limit');
+  const c0 = s.cash, r = FV.scheduleEvent(s, P); assert.equal(r.ok, true, r.why); assert.ok(s.cash < c0, 'Gagen sofort');
+  const ev = r.ev, phases = new Set();
+  for (let h = 0; h < 24 * 3 + 2; h++) { simHour(s); const L = FV.liveEvent(s); if (L) phases.add(L.phase); }
+  assert.ok(['aufbau', 'anreise', 'einlass', 'live', 'finale', 'abbau'].every((p) => phases.has(p)), [...phases].join());
+  assert.equal(ev.state, 'fertig'); const H = F.festOf(s).history; assert.equal(H.length, 1); assert.ok(H[0].visitors > 0 && H[0].stars >= 1);
+  const cash = s.cash; for (let h = 0; h < 48; h++) simHour(s); assert.equal(F.festOf(s).history.length, 1, 'keine doppelte Abrechnung');
+  assert.ok(F.festOf(s).reviews.length >= 3); void cash;
+});
+
+test('Festival: zu teuer und ohne Werbung → Verlust möglich; Marke erscheint', () => {
+  const s = withSite(), P = FV.newPlan(s);
+  P.acts = [{ id: FV.ARTISTS.find((a) => a.name === 'Les Comètes').id, stage: stageId(s) }]; P.price = 2500; P.ad = 0; P.inDays = 1;
+  assert.ok(FV.forecast(s, P).profit < 0, 'Verlust');
+  FV.setBrand(s, { name: 'Nuit Rouge', c1: 0 }); assert.equal(FV.brandOf(s).name, 'NUIT ROUGE');
+});

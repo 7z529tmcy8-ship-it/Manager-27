@@ -197,7 +197,7 @@ function build(L, it, s) {
 function labelsOf(it, s, y0) {
   const D = FEST_ITEMS[it.k], [fx, fz] = frontDir(it.r), yaw = Math.atan2(fx, fz), at = (v, y) => [it.x + fx * v, y0 + y, it.z + fz * v];
   const name = s.fest?.brand?.name || 'FESTIVAL', c1 = FEST_COLORS[s.fest?.brand?.c1 ?? 6];
-  if (it.k === 'gate') return [{ p: at(0.08, 3.75), yaw, w: 6.4, h: 1.0, text: it.t || name, bg: col(it), two: true }];
+  if (it.k === 'gate') return [{ p: at(0.08, 3.75), yaw, w: 6.4, h: 1.0, text: !it.t || it.t === 'FESTIVAL' ? name : it.t, bg: col(it), two: true }];
   if (it.k === 'banner') return [{ p: at(0.04, 2.7), yaw, w: 5.4, h: 2.2, text: it.t || name, bg: col(it), two: true }];
   if (it.k === 'sign') return [{ p: at(0.12, 2.05), yaw, w: 1.7, h: 0.8, text: it.t || 'INFO', bg: col(it), two: true }];
   if (it.k === 'stage_l' && it.parts?.led) return [{ p: at(-4.2, 6.15), yaw, w: 13.8, h: 2.4, text: name, bg: 0x0a0c14, fg: c1, glow: true }];

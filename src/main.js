@@ -27,6 +27,7 @@ import { simHour } from './sim/news.js';
 import { isImmo, immoBuildings, immoById } from './sim/immo.js';
 import { createFestival } from './world/festrender.js';
 import { createFestBuild } from './ui/festbuild.js';
+import { createFestApp } from './ui/festapp.js';
 import { inFest, PY as PARIS_PY } from './world/paris.js';
 import { createPortalApp } from './ui/portalapp.js';
 import { checkGoals } from './sim/goals.js';
@@ -175,8 +176,10 @@ const fest = createFestival(mats, world.root);
 const groundRay = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -PARIS_PY), groundHit = new THREE.Vector3();
 /** Punkt auf Straßenhöhe unter dem Finger (für den Baumodus) */
 function groundAt(cx, cy) { groundRay.setFromCamera(new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1), camera); return groundRay.ray.intersectPlane(groundPlane, groundHit) ? { x: groundHit.x, z: groundHit.z } : null; }
-const festBuild = createFestBuild({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, flyXZ: (x, z, d) => flyTo(x, z, d ?? 120), fest, groundAt });
+const festBuild = createFestBuild({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, flyXZ: (x, z, d) => flyTo(x, z, d ?? 120), fest, groundAt, openApp: () => api.openFestApp?.() });
 api.openFestBuild = () => { ui.closeSheet(); festBuild.open(); };
+const festApp = createFestApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, openBuild: () => api.openFestBuild() });
+api.openFestApp = (t) => { ui.closeSheet(); festBuild.close(); festApp.open(t); };
 document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); if (isImmo(s)) portalApp.open(); else shopApp.open(); });
 
 function applyOpts() {
@@ -527,7 +530,7 @@ function step(now) {
   updateLabels(dt);
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = isImmo(s) ? (s.portal?.apps?.length ?? 0) : shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
   if (isImmo(s)) fest.update(s, dt);
-  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); if (portalApp.isOpen) portalApp.render(); }
+  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); if (portalApp.isOpen) portalApp.render(); festApp.tick(); }
   updateMarker();
   applyDayNight(hourNow);
   if (cityLife && !labView) cityLife.update(dt, now / 1000, hourNow, cam);

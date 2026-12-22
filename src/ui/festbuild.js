@@ -54,6 +54,7 @@ export function createFestBuild(api) {
     if (a === 'preset') return done(FE.buildPreset(s), () => { api.buildSound(); buzz(25); api.toast('Beispielanlage steht.', 'good'); });
     if (a === 'undo') return done(FE.undo(s), () => buzz(8));
     if (a === 'exit') { close(); return; }
+    if (a === 'app') { close(); api.openApp(); return; }
     if (a === 'cancel') { mode = mode?.m === 'move' ? { m: 'sel', id: mode.id } : null; preview(); render(); return; }
     if (a === 'rot') { if (mode?.m === 'place' || mode?.m === 'move') { mode.r = (mode.r + 1) % 4; [mode.x, mode.z] = FE.snap(mode.k, mode.x, mode.z, mode.r); buzz(6); preview(); render(); } else if (it) done(FE.rotateItem(s, it.id), () => buzz(8)); return; }
     if (a === 'build' && mode?.m === 'place') {
@@ -87,7 +88,7 @@ export function createFestBuild(api) {
         <div class="fb-btns"><button data-fa="move">Verschieben</button><button data-fa="rot">Drehen</button><button data-fa="copy">Kopieren</button>${D.label ? '<button data-fa="txt">Schriftzug</button>' : ''}${D.kinds ? `<button data-fa="var">${D.kinds[(it.v ?? 0) % D.kinds.length]}</button>` : ''}<button class="bad" data-fa="sell">Verkaufen +${short(FE.itemCost(it) * FE.SELL_BACK)}</button></div></div>`;
     }
     const items = Object.entries(FE.FEST_ITEMS).filter(([, D]) => D.cat === cat);
-    root.innerHTML = `<div class="fb-head"><b>${icon('star', 18)} Festival bauen</b><span>${short(s.cash)} DH</span><button data-fa="undo" ${Fs.undo.length ? '' : 'disabled'}>Rückgängig</button><button data-fa="exit">Fertig</button></div>
+    root.innerHTML = `<div class="fb-head"><b>${icon('star', 18)} Festival bauen</b><span>${short(s.cash)} DH</span>${Fs.lots.length ? '<button data-fa="app">Konzerte</button>' : ''}<button data-fa="undo" ${Fs.undo.length ? '' : 'disabled'}>Rückgängig</button><button data-fa="exit">Fertig</button></div>
       ${!Fs.lots.length || lots.length ? `<div class="fb-lots">${lots.map(([k, L]) => `<button data-fa="lot" data-arg="${k}" ${L.need && !Fs.lots.includes(L.need) ? 'disabled' : ''}><b>${L.name}</b><small>${short(L.price)} DH kaufen</small></button>`).join('')}${Fs.lots.includes('ost') && !Fs.items.length ? `<button data-fa="preset"><b>Beispielanlage</b><small>${short(FE.presetCost())} DH bauen</small></button>` : ''}</div>` : ''}
       ${bar}
       ${Fs.lots.length && !(mode?.m === 'place' || mode?.m === 'move') ? `<div class="fb-cats">${Object.entries(FE.FEST_CATS).map(([k, n]) => `<button class="${k === cat ? 'on' : ''}" data-fa="cat" data-arg="${k}">${icon(CAT_ICON[k], 16)}${n}</button>`).join('')}</div>
