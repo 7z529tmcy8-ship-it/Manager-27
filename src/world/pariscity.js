@@ -3,7 +3,8 @@
 // Gebäude: Erdgeschoss 4 m mit Läden oder Toreinfahrt, Obergeschosse 3,2 m, Gesims, Mansarde 2,8 m aus grauem Zink
 // mit Dachgauben, Schornsteine auf den Brandwänden, schmiedeeiserne Balkone im 2. und obersten Geschoss.
 import * as M from './models.js';
-import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet, parisCityHouses, parisBlocks, PARIS_PLOTS, PARIS_LANDMARKS } from './paris.js';
+import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet, parisCityHouses, parisBlocks, PARIS_PLOTS, PARIS_LANDMARKS, FOOTBRIDGE } from './paris.js';
+import { buildStreetDetails, buildFootbridge } from './parisstreets.js';
 import { ALL_RECTS } from '../sim/data.js';
 import { footprint } from './parisroof.js';
 import { buildEtoile } from './parisetoile.js';
@@ -104,28 +105,28 @@ export function hausmann(b, x0, z0, x1, z1, fronts, floors, seed, opts = {}) {
 const darkerC = (c, f = 0.86) => M.darker(c, f);
 
 // ---------- Straßenmöbel ----------
-function planeTree(b, x, z, s = 1) {
+export function planeTree(b, x, z, s = 1) {
   b.boxM(x, PY, z, 0.5 * s, 5 * s, 0.5 * s, 0x8a7a62);
   for (const [dx, dy, dz, r] of [[0, 4.6, 0, 4.2], [-1.2, 5.6, 0.8, 3], [1.1, 5.8, -0.7, 3.2], [0.2, 6.8, 0.1, 2.6]]) b.boxM(x + dx * s, PY + dy * s, z + dz * s, r * s, 2.2 * s, r * s, dy > 6 ? 0x5f8f3e : 0x4f7f36);
   b.boxM(x, PY + 0.01, z, 1.6, 0.06, 1.6, 0x3a3a36);   // Baumgitter
 }
-function lamp(b, x, z) {
+export function lamp(b, x, z) {
   b.boxM(x, PY, z, 0.5, 0.5, 0.5, 0x2a3a30); b.boxM(x, PY, z, 0.16, 4.4, 0.16, 0x2a3a30);
   b.boxM(x, PY + 4.3, z, 0.5, 0.7, 0.5, 0xffe2a8, 'e'); b.boxM(x, PY + 5.0, z, 0.7, 0.2, 0.7, 0x2a3a30);
 }
-function bench(b, x, z, along) { b.boxM(x, PY + 0.45, z, along ? 1.8 : 0.5, 0.1, along ? 0.5 : 1.8, 0x3a5a40); b.boxM(x, PY, z, along ? 1.6 : 0.4, 0.45, along ? 0.4 : 1.6, 0x2a2a2a); }
-function cafe(b, x, z, n, along, aw) {   // Café-Terrasse: runde Tische, Bistro-Stühle
+export function bench(b, x, z, along) { b.boxM(x, PY + 0.45, z, along ? 1.8 : 0.5, 0.1, along ? 0.5 : 1.8, 0x3a5a40); b.boxM(x, PY, z, along ? 1.6 : 0.4, 0.45, along ? 0.4 : 1.6, 0x2a2a2a); }
+export function cafe(b, x, z, n, along, aw) {   // Café-Terrasse: runde Tische, Bistro-Stühle
   for (let k = 0; k < n; k++) {
     const px = along ? x + k * 2.2 : x, pz = along ? z : z + k * 2.2;
     b.boxM(px, PY, pz, 0.12, 0.72, 0.12, P.iron); b.boxM(px, PY + 0.72, pz, 0.7, 0.05, 0.7, 0xd8d0c0);
     for (const [dx, dz] of [[-0.6, 0], [0.6, 0]]) { const cx = px + (along ? dx : dz), cz = pz + (along ? dz : dx); b.boxM(cx, PY, cz, 0.4, 0.45, 0.4, aw); b.boxM(cx + (along ? dx * 0.3 : 0), PY + 0.45, cz + (along ? 0 : dx * 0.3), along ? 0.06 : 0.4, 0.45, along ? 0.4 : 0.06, aw); }
   }
 }
-function kiosk(b, x, z) {   // Litfaßsäule / Zeitungskiosk
+export function kiosk(b, x, z) {   // Litfaßsäule / Zeitungskiosk
   b.boxM(x, PY, z, 1.6, 3.2, 1.6, 0x2f4a3a); b.boxM(x, PY + 0.4, z, 1.68, 2.4, 1.68, 0xe8d8a0); for (let k = 0; k < 4; k++) b.boxM(x, PY + 0.6 + k * 0.6, z, 1.72, 0.35, 1.72, [0xc0392b, 0x2f5fa8, 0xe8a83a, 0x3a8a5a][k]);
   b.boxM(x, PY + 3.2, z, 1.9, 0.3, 1.9, 0x2f4a3a); b.boxM(x, PY + 3.5, z, 1.2, 0.6, 1.2, 0x2f4a3a); b.boxM(x, PY + 4.1, z, 0.3, 0.4, 0.3, 0x2f4a3a);
 }
-function metro(b, x, z, along) {   // Metro-Eingang: Treppe nach unten, grünes Geländer, Bogen mit zwei Leuchten
+export function metro(b, x, z, along) {   // Metro-Eingang: Treppe nach unten, grünes Geländer, Bogen mit zwei Leuchten
   const L = 6, W = 2.6;
   b.boxM(x, PY - 0.02, z, along ? L : W, 0.06, along ? W : L, 0x2a2a2a);
   for (let k = 0; k < 6; k++) b.boxM(along ? x - L / 2 + 0.5 + k * 0.9 : x, PY - 0.3 - k * 0.3, along ? z : z - L / 2 + 0.5 + k * 0.9, along ? 0.9 : W - 0.3, 0.3, along ? W - 0.3 : 0.9, 0x9a9488);
@@ -204,16 +205,22 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
   for (let x = -280; x < 280; x += 10) {
     const b = chunkOf(x + 5, (RIVER.z0 + RIVER.z1) / 2);
     for (const [zq, s] of [[RIVER.quayN, 1], [RIVER.quayS, -1]]) {
-      if (BRIDGES.some((q) => Math.abs(x + 5 - q.x) < q.w / 2 + 5)) { b.boxM(x + 5, RIVER.low, zq, 10, PY - RIVER.low, 0.6, 0xcfc3a6); continue; }
+      if (BRIDGES.some((q) => Math.abs(x + 5 - q.x) < q.w / 2 + 5) || Math.abs(x + 5 - FOOTBRIDGE.x) < 3) { b.boxM(x + 5, RIVER.low, zq, 10, PY - RIVER.low, 0.6, 0xcfc3a6); continue; }
       b.boxM(x + 5, RIVER.low, zq, 10, PY - RIVER.low + 0.9, 0.6, 0xcfc3a6); b.boxM(x + 5, PY + 0.9, zq, 10, 0.18, 0.8, 0xe2d8c0);   // Brüstung
       const zw = s > 0 ? RIVER.z0 : RIVER.z1; b.boxM(x + 5, -1.4, zw, 10, RIVER.low + 1.4, 0.8, 0xbfb398);                             // Kaimauer unten
-      if (Math.round(x / 10) % 3 === 0) { b.boxM(x + 5, PY + 1.08, zq - s * 0.1, 2.2, 0.7, 0.7, 0x2f5a3e); b.boxM(x + 5, PY + 1.78, zq - s * 0.1, 2.3, 0.1, 0.8, 0x2f5a3e); }   // Bücherkiste
+      if (Math.round(x / 10) % 2 === 0) for (const dx of [2.6, 5, 7.4]) {   // Bücherkisten der Bouquinistes auf der Brüstung, manche geöffnet
+        const bx = x + dx, open = hash(bx, zq) > 0.45;
+        b.boxM(bx, PY + 1.08, zq, 2.2, 0.7, 0.7, 0x2f5a3e);
+        if (open) { for (let k = 0; k < 5; k++) b.boxM(bx - 0.88 + k * 0.44, PY + 1.78, zq, 0.36, 0.22, 0.5, [0xc0392b, 0xe8c04a, 0x2f5fa8, 0xf2f2ee, 0x3a8a5a][(k + Math.round(bx)) % 5]); b.boxM(bx, PY + 1.78, zq + s * 0.45, 2.3, 0.9, 0.08, 0x2f5a3e, 'm', { tilt: s * 0.35 }); }
+        else b.boxM(bx, PY + 1.78, zq, 2.3, 0.1, 0.8, 0x2f5a3e);
+      }
       if (Math.round(x / 10) % 2 === 0) planeTree(b, x + 5, zq - s * 3.5, 0.9);
       if (Math.round(x / 10) % 7 === 3) for (let k = 0; k < 8; k++) b.boxM(x + 2 + k * 0.45, RIVER.low + (PY - RIVER.low) * (1 - k / 8), zq + s * 1.6, 0.45, (PY - RIVER.low) / 8 + 0.02, 1.8, 0xb8ac90);   // Treppe hinab
     }
   }
   // Hausboote (Péniches) am Nordufer
-  for (const [x, c] of [[-190, 0x2f4a3a], [-60, 0x5a2a2a], [110, 0x1f2f4a]]) { const z = RIVER.z0 + 3.5, b = chunkOf(x, z); b.boxM(x, 0.0, z, 22, 1.1, 4.2, c); b.boxM(x, 1.1, z, 22, 0.15, 4.2, 0x8a6a44); b.boxM(x + 2, 1.25, z, 12, 1.8, 3.2, 0xe8e0cc); for (let k = 0; k < 5; k++) b.boxM(x - 3 + k * 2.4, 1.85, z + 1.62, 1, 0.8, 0.06, P.glass, 'w'); for (let k = 0; k < 4; k++) b.boxM(x - 8 + k * 1.2, 1.25, z, 0.6, 0.5, 0.6, 0x3f7a34); }
+  // Hausboote (Péniches) an beiden Ufern: Rumpf, Deck, Wohnaufbau mit Fenstern zur Flussmitte, Topfpflanzen
+  for (const [x, c, sd] of [[-190, 0x2f4a3a, 1], [-60, 0x5a2a2a, 1], [110, 0x1f2f4a, 1], [-150, 0x3a2f4a, -1], [60, 0x2f4a3a, -1], [230, 0x6a3a2a, -1]]) { const z = sd > 0 ? RIVER.z0 + 3.5 : RIVER.z1 - 3.5, b = chunkOf(x, z); b.boxM(x, 0.0, z, 22, 1.1, 4.2, c); b.boxM(x, 1.1, z, 22, 0.15, 4.2, 0x8a6a44); b.boxM(x + 2, 1.25, z, 12, 1.8, 3.2, 0xe8e0cc); for (let k = 0; k < 5; k++) b.boxM(x - 3 + k * 2.4, 1.85, z + sd * 1.62, 1, 0.8, 0.06, P.glass, 'w'); for (let k = 0; k < 4; k++) b.boxM(x - 8 + k * 1.2, 1.25, z, 0.6, 0.5, 0.6, 0x3f7a34); }
   // ---------- Steinbrücken mit drei Bögen ----------
   for (const B of BRIDGES) {
     const b = chunkOf(B.x, (RIVER.z0 + RIVER.z1) / 2), z0 = RIVER.quayN - 1, z1 = RIVER.quayS + 1, L = z1 - z0, zc = (z0 + z1) / 2, stone = 0xd6cbb2, stone2 = 0xc8bc9f;
@@ -229,10 +236,11 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
     for (const s of [-1, 1]) for (const z of [z0 + 4, zc, z1 - 4]) { const t = (z - zc) / (L / 2), y = PY + 1.2 * (1 - t * t); b.boxM(B.x + s * (B.w / 2 - 0.2), y + 1.0, z, 0.3, 3.6, 0.3, 0x2a3a30); b.boxM(B.x + s * (B.w / 2 - 0.2), y + 4.5, z, 0.55, 0.6, 0.55, 0xffe2a8, 'e'); }
     mark(B.x, (RIVER.z0 + RIVER.z1) / 2, 8);
   }
-  // ---------- Stadtkulisse: alle späteren Blocks als ruhige Häuserzeilen (wird Phase für Phase ersetzt) ----------
+  // ---------- Ganze Stadt: Blockrand-Häuser, Sternplatz, Wahrzeichen, Grünflächen, Straßendetails, Fußgängerbrücke ----------
   n += cityBlocks({ chunkOf, mark, tileTop });
   buildEtoile({ chunkOf, mark, houses: parisCityHouses(parisObstacles()) }); n++;
-  buildBasilica({ chunkOf, mark, tileTop }); buildTower({ chunkOf, mark }); buildJardin({ chunkOf, mark }); buildSquare({ chunkOf, mark }); n += 4;   // Wahrzeichen und Grünflächen   // Sternplatz mit Bogen
+  buildBasilica({ chunkOf, mark, tileTop }); buildTower({ chunkOf, mark }); buildJardin({ chunkOf, mark }); buildSquare({ chunkOf, mark }); n += 4;
+  n += buildStreetDetails({ chunkOf }); buildFootbridge({ chunkOf, mark });
   return n;
 }
 

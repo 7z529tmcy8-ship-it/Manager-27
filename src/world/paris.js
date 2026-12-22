@@ -14,6 +14,8 @@
 export const PY = 2.0;                       // Straßenniveau
 export const RIVER = { z0: 115, z1: 145, low: 0.8, quayN: 110, quayS: 150 };
 export const BRIDGES = [-120, 20, 160].map((x) => ({ x, w: 14 }));
+/** Fußgängerbrücke mit Liebesschlössern (Treppen an beiden Quais) */
+export const FOOTBRIDGE = { x: -35, w: 5 };
 /** Straßen als Rechtecke [x0, z0, x1, z1, Art, Name]. Art: boulevard, rue, ruelle, quai */
 export const STREETS = [
   [-280, 42, 280, 58, 'boulevard', 'Boulevard Saint-Valéry'],

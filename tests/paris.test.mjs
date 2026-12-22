@@ -111,3 +111,9 @@ test('Saint-Valéry: Park und Square liegen in ihren Flächen, Pavillon und Karu
   assert.ok(Math.hypot(JARDIN.cafe[0] - o.x, JARDIN.cafe[1] - o.z) > 14, 'Café nicht im Olivenhain');
   assert.ok(Math.hypot(SQUARE.stand[0] - m.x, SQUARE.stand[1] - m.z) > 14, 'Pavillon nicht am Marktstand');
 });
+
+import { FOOTBRIDGE, BRIDGES } from '../src/world/paris.js';
+test('Saint-Valéry: Fußgängerbrücke liegt frei zwischen den Steinbrücken und Hausbooten', () => {
+  for (const B of BRIDGES) assert.ok(Math.abs(B.x - FOOTBRIDGE.x) > B.w / 2 + FOOTBRIDGE.w / 2 + 10);
+  for (const x of [-190, -60, 110, -150, 60, 230]) assert.ok(Math.abs(x - FOOTBRIDGE.x) > 11 + FOOTBRIDGE.w / 2 + 1, `Hausboot bei ${x}`);
+});
