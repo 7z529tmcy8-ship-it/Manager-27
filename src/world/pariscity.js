@@ -20,6 +20,40 @@ export const P = {
 };
 const EG = 4, OG = 3.2, MS = 2.8, TILT = 0.36;
 
+// ---------- Französische Details: Trikolore, Straßenschilder, typische Läden ----------
+export const TRI = [0x1f3f8a, 0xf4f4f0, 0xc8282e];
+/** Trikolore: hängt ab Oberkante y, Streifen ab (x, z) entlang der Achse (ux, uz) */
+export function tricolore(b, x, y, z, ux, uz, w = 1.8, h = 1.2) {
+  for (let k = 0; k < 3; k++) { const t = (k + 0.5) * w / 3, wv = (k % 2) * 0.07; b.boxM(x + ux * t + uz * wv, y - h, z + uz * t + ux * wv, ux ? w / 3 : 0.05, h, uz ? w / 3 : 0.05, TRI[k]); }
+}
+/** Fahnenmast mit Trikolore */
+export function flagMast(b, x, y, z, ux, uz, H = 8, w = 1.8) {
+  b.boxM(x, y, z, 0.16, H, 0.16, 0xd8d8d8, 'c'); b.boxM(x, y + H, z, 0.28, 0.28, 0.28, 0xd8b04a);
+  tricolore(b, x + ux * 0.1, y + H - 0.15, z + uz * 0.1, ux, uz, w, w * 0.66);
+}
+/** Fahne an der Fassade: Stange waagrecht aus der Wand (Normale nx, nz), Fahne hängt darunter */
+export function wallFlag(b, x, y, z, nx, nz, L = 2.2) {
+  b.boxM(x + nx * L / 2, y, z + nz * L / 2, nx ? L : 0.1, 0.1, nz ? L : 0.1, 0xd8d8d8, 'c'); b.boxM(x + nx * L, y - 0.05, z + nz * L, 0.2, 0.2, 0.2, 0xd8b04a);
+  tricolore(b, x + nx * 0.35, y - 0.02, z + nz * 0.35, nx, nz, L - 0.5, 1.4);
+}
+/** Typische Läden: Schildfarbe und Auslage vor dem Laden (o = Abstand vor der Wand, t = Lage entlang der Fassade) */
+const SHOPS = ['boulangerie', 'fromagerie', 'fleuriste', 'patisserie', 'cafe', 'primeur', 'librairie', 'creperie'];
+const FASCIA = { boulangerie: 0x7a5230, fromagerie: 0x2f4a3a, fleuriste: 0x3a5a40, patisserie: 0xd890a8, cafe: 0x8a2030, primeur: 0x5a7a2a, librairie: 0x1f2f4a, creperie: 0x24406a };
+function shopFront(b, kind, at, box, y0, w, seed) {
+  box(0, 0.12, y0 + 3.05, w, 0.6, 0.16, FASCIA[kind]); box(0, 0.22, y0 + 3.2, w * 0.7, 0.28, 0.05, 0xe8d08a, 'e');   // Schild mit goldener Schrift
+  const put = (t, o, y, ww, h, dd, c, m) => box(t, o, y0 + y, ww, h, dd, c, m);
+  if (kind === 'boulangerie') { put(0, 0.2, 1.0, w * 0.8, 0.08, 0.35, 0xf2efe6); for (let k = 0; k < 6; k++) put(-w * 0.35 + k * w * 0.14, 0.25, 1.08, 0.12, 0.7, 0.12, 0xd8a060); put(w * 0.3, 0.7, 0, 0.6, 0.7, 0.6, 0x8a6440); for (let k = 0; k < 4; k++) put(w * 0.3 - 0.2 + k * 0.13, 0.7, 0.7, 0.1, 0.6, 0.1, 0xd8a060); }
+  else if (kind === 'fromagerie') { put(0, 0.75, 0, w * 0.6, 0.85, 0.8, 0x6a4a2a); for (let k = 0; k < 3; k++) put(-w * 0.2 + k * w * 0.2, 0.75, 0.85, 0.55, 0.3, 0.55, [0xf2c94a, 0xe8b830, 0xf4e0a0][k]); put(w * 0.2, 0.75, 1.15, 0.45, 0.25, 0.45, 0xf2c94a); }
+  else if (kind === 'fleuriste') { for (let k = 0; k < 6; k++) { const t = -w * 0.38 + k * w * 0.15, o = 0.5 + (k % 2) * 0.45; put(t, o, 0, 0.4, 0.45 + (k % 2) * 0.2, 0.4, 0x3a4a3a); put(t, o, 0.45 + (k % 2) * 0.2, 0.55, 0.4, 0.55, [0xe84a8a, 0xb8322a, 0xf2c23a, 0xf4f4f0, 0xa05ad8, 0xff8a3a][(k + seed) % 6]); } }
+  else if (kind === 'patisserie') { put(0, 0.2, 1.0, w * 0.8, 0.08, 0.4, 0xf4f4f0); for (let k = 0; k < 8; k++) put(-w * 0.35 + k * w * 0.1, 0.25, 1.08, 0.18, 0.14, 0.18, [0xf2b8c8, 0xb8e0c8, 0xf2e0a0, 0xc8b8f0][k % 4]); put(0, 0.2, 1.6, w * 0.8, 0.08, 0.4, 0xf4f4f0); for (let k = 0; k < 5; k++) put(-w * 0.3 + k * w * 0.15, 0.25, 1.68, 0.35, 0.3, 0.35, [0xf4f4f0, 0x8a4a2a, 0xe84a8a][k % 3]); }
+  else if (kind === 'cafe') { for (let k = 0; k < 2; k++) { const t = -w * 0.25 + k * w * 0.5; put(t, 0.9, 0, 0.08, 0.72, 0.08, 0x2a2a2a); put(t, 0.9, 0.72, 0.65, 0.05, 0.65, 0xd8d0c0); for (const d of [-0.55, 0.55]) { put(t + d, 0.9, 0, 0.4, 0.45, 0.4, 0xb08a50); put(t + d, 0.9 + (d > 0 ? 0.18 : -0.18), 0.45, 0.4, 0.45, 0.06, 0xb08a50); } } }
+  else if (kind === 'primeur') { for (let k = 0; k < 4; k++) { const t = -w * 0.33 + k * w * 0.22; put(t, 0.6, 0, 0.75, 0.55, 0.7, 0x9a7a4a); put(t, 0.6, 0.55, 0.65, 0.15, 0.6, [0xc8282e, 0xff8a2a, 0x6ab040, 0xf2c23a][(k + seed) % 4]); } }
+  else if (kind === 'librairie') { put(0, 0.7, 0, w * 0.55, 0.9, 0.7, 0x5a3a2a); for (let k = 0; k < 9; k++) put(-w * 0.24 + k * w * 0.06, 0.7, 0.9, w * 0.05, 0.3, 0.55, [0x8a2030, 0x24406a, 0x3a5a40, 0xe8c04a, 0xf4f4f0][k % 5]); }
+  else { put(0, 0.12, 1.0, w * 0.5, 0.9, 0.3, 0xe8e0d0); put(0, 0.18, 1.9, w * 0.5, 0.06, 0.4, 0x3a3a3a); put(w * 0.35, 0.8, 0, 0.08, 1.05, 0.08, 0x2a2a2a); put(w * 0.35, 0.8, 1.05, 0.6, 0.05, 0.6, 0xd8d0c0); }
+}
+/** Blaues Straßenschild an einer Hausecke */
+function streetPlate(box, t, y) { box(t, 0.04, y, 1.25, 0.5, 0.06, 0xf4f4f0); box(t, 0.07, y + 0.06, 1.13, 0.38, 0.04, 0x24508a); box(t, 0.09, y + 0.18, 0.8, 0.1, 0.02, 0xf4f4f0); }
+
 /** Mansarde rundum: geneigte Zinkflächen, oben flaches Dach; gauben = Gauben an Straßenseiten */
 export function mansard(b, x, z, w, d, y, sides, seed, flatTop = true) {
   const ins = MS * Math.sin(TILT);
@@ -177,6 +211,7 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
   // ---------- Südblock: Ecke Boulevard / Rue des Ateliers, Quai-Zeile, Eckhaus mit Dachkonzert ----------
   // Eckhaus mit Dachkonzert: vier Geschosse, Dachterrasse statt Mansarde (Bühne kommt aus concert.js)
   { const C = CONCERT, b = chunkOf(C.x, C.z); hausmann(b, C.x0, C.z0, C.x1, C.z1, ['n', 'e', 's'], 3, 77, { shop: true, noRoof: true });
+    for (const x of [C.x0 + 6, C.x, C.x1 - 6]) wallFlag(b, x, PY + EG + OG + 2.4, C.z0, 0, -1);   // Trikoloren über dem Eingang
     const top = PY + EG + 3 * OG; b.boxM(C.x, top, C.z, C.x1 - C.x0 - 0.2, 0.15, C.z1 - C.z0 - 0.2, 0x8a8478);
     for (const [x, z, w, d] of [[C.x, C.z0 + 0.2, C.x1 - C.x0, 0.4], [C.x, C.z1 - 0.2, C.x1 - C.x0, 0.4], [C.x0 + 0.2, C.z, 0.4, C.z1 - C.z0], [C.x1 - 0.2, C.z, 0.4, C.z1 - C.z0]]) { b.boxM(x, top, z, w, 1.0, d, P.trim); b.boxM(x, top + 1.0, z, w + 0.1, 0.12, d + 0.1, P.base); }
     mark(C.x, C.z, 18); n++; }
@@ -267,6 +302,15 @@ export function hausLite(b, x0, z0, x1, z1, fronts, floors, seed, y0, shop) {
         b.boxM(fx(t, 0.05), y0 + 0.4, fz(t, 0.05), along ? step - 0.5 : 0.08, 2.8, along ? 0.08 : step - 0.5, P.glass, 'w');
         if ((k + seed) % 3 !== 0) b.boxM(fx(t, 0.9), y0 + 2.75, fz(t, 0.9), along ? step - 0.5 : 1.6, 0.1, along ? 1.6 : step - 0.5, pick(P.awning, hash(seed + k, 5)), 'm', along ? { tilt: nz * -0.25 } : { tilt: nx * -0.25, yaw: Math.PI / 2 });
       } else b.boxM(fx(t), y0 + 1.1, fz(t), along ? 1.1 : 0.06, 2.2, along ? 0.06 : 1.1, P.glass, 'w');
+    }
+    const box = (t, o, y, ww, h, dd, c, m = 'm') => b.boxM(fx(t, o), y, fz(t, o), along ? ww : dd, h, along ? dd : ww, c, m);
+    if (fronts.length > 1) {   // Eckhaus: blaues Straßenschild an der Ecke
+      const end = along ? (fronts.includes('e') ? 1 : fronts.includes('w') ? -1 : 0) : (fronts.includes('s') ? 1 : fronts.includes('n') ? -1 : 0);
+      if (end) streetPlate(box, end * (len / 2 - 1), y0 + EG + 0.25);
+    }
+    if (shop && sd === fronts[0] && n > 1) {   // ein typischer Laden pro Haus
+      const k = door === 0 ? 1 : 0, t = -len / 2 + 0.7 + (k + 0.5) * step;
+      shopFront(b, SHOPS[Math.floor(hash(seed, 31) * SHOPS.length)], null, (tt, o, y, ww, h, dd, c, m) => box(t + tt, o, y, ww, h, dd, c, m), y0, step - 0.5, seed);
     }
     for (let f = 0; f < floors; f++) {
       const wy = y0 + EG + f * OG + 0.55;

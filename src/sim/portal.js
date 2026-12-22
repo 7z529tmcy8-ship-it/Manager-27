@@ -55,7 +55,7 @@ export const rentLoss = (s) => (s.portal?.open ? Math.max(0, (75 - s.portal.scor
 export function portalMods(s, id, o) {
   const P = s.portal; if (!P?.open) return { occAdd: 0, tol: 0, inc: 1, cost: 1, ferien: false, loss: 0.02 };
   const mk = marketing(P), fer = !!P.ferien[id] && (o?.use ?? 'wohnen') === 'wohnen';
-  return { occAdd: 0.03 + 0.06 * mk + (P.rating - 4) * 0.03 + (P.top[id] ? 0.05 : 0), tol: 0.35 * mk + (P.top[id] ? 0.1 : 0), inc: fer ? 1.45 : 1, cost: fer ? 1.6 : 1, ferien: fer, loss: rentLoss(s) };
+  return { occAdd: 0.03 + 0.06 * mk + (P.rating - 4) * 0.03 + (P.top[id] ? 0.05 : 0), tol: 0.35 * mk + (P.top[id] ? 0.1 : 0), inc: 1, cost: fer ? 1.6 : 1, ferien: fer, npf: P.fer?.[id]?.pf ?? 100, loss: rentLoss(s) };
 }
 
 // ---------- Aktionen ----------
@@ -65,6 +65,27 @@ export function toggleFerien(s, id) {
   const P = portalOf(s), o = immoOf(s).b[id]; if (!o) return { ok: false, why: 'Gehört dir nicht.' };
   if (o.use !== 'wohnen') return { ok: false, why: 'Ferienwohnungen gehen nur in Wohnhäusern.' };
   if (P.ferien[id]) delete P.ferien[id]; else P.ferien[id] = true; return { ok: true };
+}
+// ---------- Ferienwohnungen: Buchungskalender ----------
+// Ein Spieltag ist ein Monat: der Kalender zeigt die 30 Nächte des laufenden Monats. Buchungen kommen Stunde für Stunde
+// für die noch freien Nächte; die Belegung des Monats ist die Auslastung des Hauses.
+export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+export const monthName = (s) => MONTHS[((s.day ?? 1) - 1 + 5) % 12];
+export const ferOf = (s, id) => { const P = portalOf(s); P.fer ??= {}; return (P.fer[id] ??= { pf: 100, cal: [], m: -1 }); };
+export const curNight = (s) => Math.min(29, Math.floor((s.hour ?? 0) * 30 / HOURS));
+export function setNightPrice(s, id, pf) { ferOf(s, id).pf = Math.max(50, Math.min(200, Math.round(pf))); }
+/** Durchschnittliche Sterne eines Hauses (aus seinen Bewertungen) */
+export function houseRating(s, id) { const R = (s.portal?.reviews ?? []).filter((r) => r.b === id); return R.length ? { avg: R.reduce((a, r) => a + r.stars, 0) / R.length, n: R.length } : { avg: s.portal?.rating ?? 4, n: 0 }; }
+function ferienCalendar(s, id, o, B, mk) {
+  const F = ferOf(s, id), st = buildingStats(s, B, o), U = Math.max(1, st.units), want = Math.round(st.target * U);
+  if (F.m !== s.day || F.cal.length !== 30) {   // neuer Monat: ein Teil ist schon vorgebucht
+    F.m = s.day; F.cal = Array.from({ length: 30 }, (_, n) => Math.min(U, Math.round(want * (0.3 + 0.35 * rand(s)) * (1 - n / 70))));
+  }
+  for (let n = curNight(s); n < 30; n++) {
+    if (F.cal[n] < want && rand(s) < 0.1 + 0.1 * mk) { F.cal[n]++; s.portal.stats.book = (s.portal.stats.book ?? 0) + 1; }
+    else if (F.cal[n] > want && rand(s) < 0.04) F.cal[n]--;   // Stornierung, wenn der Preis zu hoch ist
+  }
+  o.fill = F.cal.reduce((a, b) => a + b, 0) / (30 * U);
 }
 export function setTitle(s, id, t) { portalOf(s).titles[id] = String(t).slice(0, 40); }
 export const titleOf = (s, B) => s.portal?.titles?.[B.id] || autoTitle(s, B);
@@ -112,6 +133,7 @@ export function portalHour(s) {
       P.stats.inq++; P.stats.today.inq++;
     }
   }
+  for (const id of Object.keys(P.ferien)) { const o = I.b[id], B = immoById(id); if (o && B && !o.work && o.use === 'wohnen') ferienCalendar(s, id, o, B, mk); }
   for (const a of [...P.apps]) { a.left--; if (P.auto && a.ok !== false && a.score >= P.autoMin && a.left < 22) acceptApp(s, a.id); else if (a.left <= 0) rejectApp(s, a.id); }
   if (s.hour === 20) {   // Ferienwohnungen: Gäste bewerten, Bewertung des Vermieters folgt allen Bewertungen
     for (const id of Object.keys(P.ferien)) {

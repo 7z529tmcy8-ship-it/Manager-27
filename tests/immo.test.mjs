@@ -95,3 +95,42 @@ test('Logis-Portal: Bewerber von Hand annehmen, Ferienwohnung bringt mehr, Gäst
   assert.ok(I.buildingStats(s, B).income > before, 'Ferienwohnung bringt mehr'); assert.ok(s.portal.reviews.length > 0, 'Gäste bewerten');
   assert.ok(PO.titleOf(s, B).length > 5); assert.ok(PO.features(I.immoOf(s).b[B.id]).includes('Parkett'));
 });
+
+test('Welt 12: große Ausbauten – Maisonette, Tiefgarage, Luxushotel mit Suiten, VIP nur im Club', () => {
+  const s = start(); s.cash = 1e12; const B = I.immoBuildings().find((b) => b.floors >= 3 && b.units >= 6); I.buyBuilding(s, B.id);
+  const o = I.immoOf(s).b[B.id], run = (k) => { assert.equal(I.buildMod(s, B.id, k).ok, true, k); for (let h = 0; h < 24 * 7; h++) simHour(s); assert.ok(o.mods.includes(k), k); };
+  assert.ok(I.modBlock(B, o, 'luxus'), 'Luxus braucht Fassade und Aufzug'); assert.ok(I.modBlock(B, o, 'vip'), 'VIP nur im Club');
+  for (const k of ['fassade', 'aufzug', 'lobby']) run(k);
+  const a = I.buildingStats(s, B); run('maisonette'); const b = I.buildingStats(s, B);
+  assert.ok(b.units < a.units && b.income > a.income, 'Maisonetten: weniger, aber teurere Wohnungen');
+  assert.ok(I.apartments(s, B).some((x) => x.kind === 'mais'));
+  run('garage'); assert.ok(I.buildingStats(s, B).extra > 0, 'Stellplätze bringen extra');
+  run('luxus'); assert.ok(I.apartments(s, B)[0].name.startsWith('Luxusapartment'));
+  assert.equal(I.setUse(s, B.id, 'hotel').ok, true); for (let h = 0; h < 24 * 3; h++) simHour(s);
+  const h0 = I.buildingStats(s, B).income; run('suiten'); assert.ok(I.buildingStats(s, B).income > h0); assert.ok(I.suites(s, B).length >= 3, 'Suiten mit Namen');
+});
+
+test('Welt 12: Nachbarhäuser zusammenlegen – Passage, Halle, Wohnkomplex; Verkauf löst auf', () => {
+  const s = start(); s.cash = 1e12;
+  const pair = I.immoBuildings().map((b) => [b, I.neighbours(b)]).filter(([, n]) => n.length).slice(0, 40);
+  assert.ok(pair.length > 20, 'Häuser haben Nachbarn');
+  const [A, [nb]] = pair[0]; I.buyBuilding(s, A.id); assert.equal(I.buildComplex(s, A.id, 'passage').ok, false, 'braucht Nachbarn');
+  I.buyBuilding(s, nb); const r = I.buildComplex(s, A.id, 'passage'); assert.equal(r.ok, true); assert.equal(r.n, 2);
+  assert.equal(I.buildingStats(s, A).income, 0, 'Bauzeit');
+  for (let h = 0; h < 24 * 7; h++) simHour(s);
+  const o = I.immoOf(s).b[A.id]; assert.equal(o.use, 'passage'); assert.ok(I.cxOf(s, o)); assert.equal(I.setUse(s, A.id, 'hotel').ok, false, 'Nutzung fest');
+  assert.ok(I.buildingStats(s, A).income > 0);
+  I.sellBuilding(s, nb); assert.equal(o.cx, undefined, 'Komplex aufgelöst'); assert.equal(o.use, 'wohnen');
+  const [C, [nc]] = pair.find(([b, n]) => b.id !== A.id && b.id !== nb && !n.includes(A.id) && !n.includes(nb)); I.buyBuilding(s, C.id); I.buyBuilding(s, nc);
+  const before = I.buildingStats(s, C).rentMonth; assert.equal(I.buildComplex(s, C.id, 'komplex').ok, true); for (let h = 0; h < 24 * 6; h++) simHour(s);
+  assert.ok(I.buildingStats(s, C).rentMonth > before, 'Wohnkomplex: mehr Miete');
+});
+
+test('Logis: Ferienwohnung mit Buchungskalender und Übernachtungspreis', () => {
+  const s = start(), B = I.immoBuildings()[30]; I.buyBuilding(s, B.id); PO.openPortal(s); PO.toggleFerien(s, B.id);
+  for (let h = 0; h < 20; h++) simHour(s);
+  const F = PO.ferOf(s, B.id); assert.equal(F.cal.length, 30); assert.ok(F.cal.some((n) => n > 0), 'Buchungen im Kalender');
+  const st = I.buildingStats(s, B); assert.ok(st.night > 500 && st.income > 0, `Preis ${st.night} DH/Nacht`);
+  PO.setNightPrice(s, B.id, 190); const hi = I.buildingStats(s, B); assert.ok(hi.night > st.night && hi.target < st.target, 'teurer → weniger Buchungen');
+  assert.ok(PO.monthName(s).length > 2); assert.ok(PO.houseRating(s, B.id).avg > 0);
+});

@@ -5,6 +5,7 @@
 //    gläserne Aussichtskanzel, Leuchtfeuer. Rasen mit Kieswegen rundherum.
 // Kuppeln entstehen aus geneigten Platten rundum (keine gestapelten Ringe, damit sie rund wirken).
 import { PY, PARIS_LANDMARKS } from './paris.js';
+import { tricolore } from './pariscity.js';
 
 const WHITE = 0xf2efe6, WHITE2 = 0xe4ded0, DOME = 0xece8dc, GOLD = 0xd8b04a, IRON = 0x5a4a3a, IRON2 = 0x6a5a48;
 
@@ -120,6 +121,7 @@ export function buildTower({ chunkOf, mark }) {
   for (let h = 4; h < H2; h += 4) { const w = T - (T - 0.6) * h / H2; b.boxM(cx, top + h, cz, 2 * w, 0.2, 2 * w, IRON2, 'c'); }
   b.boxM(cx, top + 10, cz, 4.2, 3, 4.2, 0xbfe0ea, 'g'); b.boxM(cx, top + 13, cz, 4.6, 0.3, 4.6, IRON2, 'c');
   b.boxM(cx, top + H2, cz, 0.3, 4, 0.3, IRON, 'c'); b.boxM(cx, top + H2 + 4, cz, 0.7, 0.7, 0.7, 0xff3a2a, 'e');
+  tricolore(b, cx + 0.15, top + H2 + 3.7, cz, 1, 0, 3, 2);   // Trikolore an der Spitze
   for (const [dx, dz] of [[-p1, -p1], [p1, -p1], [-p1, p1], [p1, p1]]) b.boxM(cx + dx, Y + 15.3, cz + dz, 0.5, 0.5, 0.5, 0xffd890, 'e');   // Lichter an der Plattform
   mark(cx, cz, B + 3);
   // Rasen mit Baumreihen entlang der Kieswege

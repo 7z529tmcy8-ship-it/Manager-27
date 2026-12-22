@@ -745,3 +745,13 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 #pa-body > * { flex: none; }
 .pa-ad { display: flex; } .pa-ad .pa-photo { width: 44%; max-width: 280px; flex: none; aspect-ratio: 16 / 10; height: auto; } .pa-ad-in { flex: 1; min-width: 0; }
 @media (max-width: 560px) { .pa-ad { flex-direction: column; } .pa-ad .pa-photo { width: 100%; max-width: none; } }
+/* Logis: Ferien-Buchung mit Kalender */
+.pa-fer { padding: 0; overflow: hidden; display: flex; } .pa-fer .pa-photo { width: 40%; max-width: 260px; flex: none; aspect-ratio: 16 / 10; height: auto; object-fit: cover; }
+@media (max-width: 560px) { .pa-fer { flex-direction: column; } .pa-fer .pa-photo { width: 100%; max-width: none; } }
+.pa-cal { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 2px 0 4px; }
+.pa-cal i { font-style: normal; font-size: 10px; text-align: center; line-height: 22px; border-radius: 5px; color: #1f2937; background: color-mix(in srgb, var(--sa-acc, #e8732a) calc(var(--v) * 100%), #eef0f3); }
+.pa-cal i.full { color: #fff; } .pa-cal i.past { opacity: .45; } .pa-cal i.now { outline: 2px solid #1f2937; outline-offset: -2px; }
+.pa-cal.mini { gap: 2px; } .pa-cal.mini i { line-height: 9px; height: 9px; border-radius: 2px; background: color-mix(in srgb, #c0392b calc(var(--v) * 100%), #3fae6a); }
+.ps-book { margin: 0 14px 10px; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; font-size: 12px; }
+.ps-bk { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 4px; } .ps-bk b { font-size: 13px; } .ps-price b { font-size: 16px; }
+.ps-bk button { border: 0; border-radius: 9px; color: #fff; font-weight: 700; padding: 8px; margin-top: 4px; }

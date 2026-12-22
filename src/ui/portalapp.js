@@ -92,11 +92,28 @@ export function createPortalApp(api) {
       <section class="sa-card">${P.apps.map((a) => appRow(s, a)).join('') || '<p class="sa-muted">Gerade keine offenen Bewerbungen. Mehr Werbung oder Top-Inserate bringen mehr Anfragen – aber nur, wenn Wohnungen frei sind.</p>'}</section>`;
   }
   function reviewRow(r) { const B = IM.immoById(r.b); return `<div class="sa-review"><div class="sa-row"><b>${esc(r.name)}</b>${stars(r.stars)}</div><span>„${esc(r.text)}“ · ${esc(B?.street ?? '')} · Tag ${r.day}</span></div>`; }
+  /** Buchungskalender: 30 Nächte des laufenden Monats, Farbe = Anteil gebuchter Wohnungen */
+  function calHTML(s, B, o, mini = false) {
+    const F = PO.ferOf(s, B.id), U = Math.max(1, IM.buildingStats(s, B, o).units), cur = PO.curNight(s);
+    const cells = Array.from({ length: 30 }, (_, n) => { const v = (F.cal[n] ?? 0) / U, full = v >= 0.999; return `<i class="${n < cur ? 'past' : ''} ${n === cur ? 'now' : ''} ${full ? 'full' : ''}" style="--v:${v.toFixed(2)}" title="${n + 1}. ${PO.monthName(s)}: ${F.cal[n] ?? 0} von ${U} gebucht">${mini ? '' : n + 1}</i>`; }).join('');
+    return `<div class="pa-cal ${mini ? 'mini' : ''}">${cells}</div>`;
+  }
   function ferienHTML(s) {
-    const P = s.portal, L = owned(s).filter(([, o]) => o.use === 'wohnen');
-    return `<section class="sa-card"><p class="sa-note">Ferienwohnungen bringen etwa 45 % mehr Einnahmen, nutzen das Haus aber stärker ab (Instandhaltung teurer). Die Gäste schreiben Bewertungen – gute Häuser bekommen mehr Sterne.</p>
+    const P = s.portal, L = owned(s).filter(([, o]) => o.use === 'wohnen'), F = L.filter(([B]) => P.ferien[B.id]);
+    const st = F.map(([B, o]) => [B, o, IM.buildingStats(s, B, o)]), inc = st.reduce((a, x) => a + x[2].income, 0), units = st.reduce((a, x) => a + x[2].units, 0), occ = units ? st.reduce((a, x) => a + x[2].occ * x[2].units, 0) / units : 0;
+    const avgN = st.length ? st.reduce((a, x) => a + x[2].night, 0) / st.length : 0;
+    return `<section class="sa-kpis"><div class="sa-kpi"><span>Ferienhäuser</span><b>${F.length}</b><small>${units} Wohnungen</small></div><div class="sa-kpi"><span>Belegt im ${PO.monthName(s)}</span><b>${Math.round(occ * 100)} %</b><small>${fmt(P.stats.book ?? 0)} Buchungen insgesamt</small></div>
+        <div class="sa-kpi"><span>Einnahmen/Monat</span><b>${short(inc)}</b><small>DH</small></div><div class="sa-kpi"><span>Ø pro Nacht</span><b>${short(avgN)}</b><small>DH je Wohnung</small></div></section>
+      ${st.map(([B, o, x]) => { const R = PO.houseRating(s, B.id), pf = PO.ferOf(s, B.id).pf, rv = P.reviews.filter((r) => r.b === B.id).slice(0, 3);
+        return `<section class="sa-card pa-fer">${photo(B, o)}<div class="pa-ad-in"><div class="sa-row"><b>${esc(PO.titleOf(s, B))}</b><span>${stars(R.avg)} <small class="sa-muted">${R.n ? `${R.avg.toFixed(1).replace('.', ',')} (${R.n})` : 'neu'}</small></span></div>
+          <span class="sa-muted">${esc(B.street)} ${B.nr} · ${x.units} Wohnungen · ${PO.features(o).slice(2, 6).join(' · ') || 'Altbau mit Charme'}</span>
+          <div class="sa-row"><span class="sa-muted">Preis pro Nacht <small>(empfohlen ${short(x.nightRef)})</small></span><b>${dh(x.night)}</b></div>
+          <input type="range" min="50" max="200" step="5" value="${pf}" data-npf="${B.id}" style="--p:${(pf - 50) / 150 * 100}%">
+          <div class="sa-row"><b>${PO.monthName(s)}</b><span class="sa-muted">${Math.round(x.occ * 100)} % belegt · ${short(x.income)} DH im Monat</span></div>${calHTML(s, B, o)}
+          ${rv.map(reviewRow).join('')}</div></section>`; }).join('')}
+      <section class="sa-card"><b>Häuser als Ferienwohnung anbieten</b><p class="sa-note">Gäste buchen Nacht für Nacht über deine Seite. Ein Spieltag ist ein Monat: Der Kalender füllt sich im Lauf des Tages. Teurer Preis = weniger Buchungen. Mehr Abnutzung (Instandhaltung ×1,6), dafür oft mehr Einnahmen als feste Mieter.</p>
         ${L.map(([B, o]) => `<div class="sa-toggle"><div class="sa-row"><div><b>${esc(B.street)} ${B.nr}</b><span class="sa-muted">${IM.IMMO_LEVELS[IM.levelOf(o)].name} · Qualität ${IM.buildingStats(s, B, o).quality}</span></div><label class="sa-switch"><input type="checkbox" data-fer="${B.id}" ${P.ferien[B.id] ? 'checked' : ''}><i></i></label></div></div>`).join('') || '<p class="sa-muted">Nur reine Wohnhäuser können Ferienwohnungen werden.</p>'}</section>
-      <section class="sa-card"><div class="sa-row"><b>Gästebewertungen</b><span>${stars(P.rating)} ${P.rating.toFixed(1).replace('.', ',')}</span></div>${P.reviews.slice(0, 12).map(reviewRow).join('') || '<p class="sa-muted">Noch keine Bewertungen.</p>'}</section>`;
+      <section class="sa-card"><div class="sa-row"><b>Gästebewertungen</b><span>${stars(P.rating)} ${P.rating.toFixed(1).replace('.', ',')}</span></div>${P.reviews.slice(0, 8).map(reviewRow).join('') || '<p class="sa-muted">Noch keine Bewertungen.</p>'}</section>`;
   }
   function adHTML(s) {
     const P = s.portal, mk = PO.marketing(P);
@@ -121,7 +138,9 @@ export function createPortalApp(api) {
     const blocks = {
       hero: `<div class="ps-hero" style="background:${c}"><h1>${esc(st.title)}</h1><p>${esc(st.slogan)}</p></div>`,
       listings: `<h2>Wohnungen</h2><div class="ps-grid">${L.filter(([B]) => !P.ferien[B.id]).slice(0, 6).map(([B, o]) => card(B, o)).join('') || '<p>Bald verfügbar.</p>'}</div>`,
-      ferien: `<h2>Ferienwohnungen</h2><div class="ps-grid">${L.filter(([B]) => P.ferien[B.id]).slice(0, 4).map(([B, o]) => card(B, o)).join('') || '<p>Noch keine.</p>'}</div>`,
+      ferien: `<h2>Ferienwohnungen buchen</h2>${L.filter(([B]) => P.ferien[B.id]).slice(0, 4).map(([B, o]) => { const x = IM.buildingStats(s, B, o), R = PO.houseRating(s, B.id), F = PO.ferOf(s, B.id), free = F.cal.slice(PO.curNight(s)).filter((n) => n < x.units).length;
+        return `<div class="ps-book" style="background:${t.card}">${photo(B, o, 'ps-img')}<div class="ps-bk"><b>${esc(PO.titleOf(s, B))}</b><span style="color:${t.muted}">${esc(B.street)} · ${stars(R.avg)} ${R.n ? `(${R.n})` : ''}</span>
+          <div class="ps-price"><b>${dh(x.night)}</b> <span style="color:${t.muted}">pro Nacht</span></div>${calHTML(s, B, o, true)}<span style="color:${t.muted}">${free} Nächte frei im ${PO.monthName(s)}</span><button style="background:${c}">Jetzt buchen</button></div></div>`; }).join('') || '<p>Noch keine.</p>'}`,
       reviews: `<h2>Bewertungen ${stars(P.rating)}</h2>${P.reviews.slice(0, 3).map((r) => `<p style="background:${t.card}" class="ps-rev">„${esc(r.text)}“ – ${esc(r.name)}</p>`).join('') || '<p>Noch keine Bewertungen.</p>'}`,
       about: `<h2>Über uns</h2><p>Wir vermieten ${L.length} Häuser in Saint-Valéry – frisch renoviert, mit Herz für den Altbau.</p>`,
       contact: `<h2>Kontakt</h2><p>Anfragen direkt über ${PO.PORTAL_NAME}.</p>`,
@@ -141,6 +160,7 @@ export function createPortalApp(api) {
     body.querySelectorAll('[data-rej]').forEach((b) => b.addEventListener('click', () => act(PO.rejectApp(s, +b.dataset.rej))));
     $('pa-auto')?.addEventListener('change', (e) => act(PO.setAuto(s, e.target.checked)));
     $('pa-min')?.addEventListener('input', (e) => { PO.setAuto(s, null, +e.target.value); e.target.style.setProperty('--p', `${(e.target.value - 20) / 70 * 100}%`); });
+    body.querySelectorAll('[data-npf]').forEach((inp) => inp.addEventListener('input', () => { PO.setNightPrice(s, inp.dataset.npf, +inp.value); inp.style.setProperty('--p', `${(inp.value - 50) / 150 * 100}%`); }));
     body.querySelectorAll('[data-fer]').forEach((c) => c.addEventListener('change', () => act(PO.toggleFerien(s, c.dataset.fer))));
     body.querySelectorAll('[data-ch]').forEach((inp) => inp.addEventListener('input', () => { PO.setChannel(s, inp.dataset.ch, +inp.value); inp.style.setProperty('--p', `${inp.value}%`); }));
     body.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => { s.portal.site.theme = b.dataset.theme; act(); }));

@@ -2,6 +2,7 @@
 // Der Bogen ist ein eigenes Design: vier Pfeiler, großer Rundbogen (Nord–Süd), kleine Querbögen (Ost–West),
 // Reliefs, Gesimse, Attika mit Rosetten, eine Flamme unter dem Bogen. Rundherum Laternen, Poller und Zebrastreifen.
 import { PY, ETOILE as E, LAMP_POS } from './paris.js';
+import { tricolore, flagMast } from './pariscity.js';
 
 const STONE = 0xe6dcc4, STONE2 = 0xd8ccb0, TRIM = 0xf3ecdc, RELIEF = 0xcabd9e, IRON = 0x2a3a30;
 
@@ -47,6 +48,9 @@ export function buildEtoile({ chunkOf, mark, houses = [] }) {
   for (const zs of [-1, 1]) { for (let k = 0; k < 6; k++) b.boxM(x - 6.25 + k * 2.5, y0 + H1 + 2.4, z + zs * (D / 2 + 0.08), 1.1, 1.1, 0.14, RELIEF);
     b.boxM(x, y0 + H1 + 1.3, z + zs * (D / 2 + 0.06), W - 1, 0.25, 0.12, TRIM); b.boxM(x, y0 + H1 + 4.0, z + zs * (D / 2 + 0.06), W - 1, 0.25, 0.12, TRIM); }
   for (const xs of [-1, 1]) for (let k = 0; k < 3; k++) b.boxM(x + xs * (W / 2 + 0.08), y0 + H1 + 2.4, z - 2.5 + k * 2.5, 0.14, 1.1, 1.1, RELIEF);
+  // Große Trikolore im Hauptbogen (wie am Nationalfeiertag), Fahnen auf der Attika
+  tricolore(b, x - 2.85, y0 + 10.6, z, 1, 0, 5.7, 6.4);
+  for (const sx of [-1, 1]) flagMast(b, x + sx * 6.8, y0 + H1 + 5.6, z, 1, 0, 4.5, 2.2);
   // Flamme unter dem Bogen
   b.boxM(x, y0, z, 1.6, 0.3, 1.6, 0x5a5a5a); b.boxM(x, y0 + 0.3, z, 0.5, 0.6, 0.5, 0xff8a2a, 'e'); b.boxM(x, y0 + 0.6, z, 0.25, 0.4, 0.25, 0xffd25a, 'e');
   mark(x, z, E.island);

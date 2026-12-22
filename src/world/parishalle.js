@@ -4,7 +4,7 @@
 //         5 Markenbanner und Laternen · 6 Kühlpavillon (blaues Glas) und Werkstatt aus Backstein · 7 Uhr- und Drohnenturm
 //         8 Prunktor mit Rundbogen, Uhr und Leuchtschrift
 import { VZSITE as S } from './map.js';
-import { P } from './pariscity.js';
+import { P, flagMast } from './pariscity.js';
 
 const IRON = 0x2f4a3a, GLASS = 0xcfe6ee, ZINC = 0x8a9298, BRICK = 0xb65c3e, COBBLE = 0x8e8578, STONE = 0xe6dcc4;
 
@@ -44,6 +44,7 @@ export function buildHalleStatic(b, L, brand = 0xc0392b) {
     box(-W / 2 - 0.1, 1, 0, 0.1, 2, 6, 0xff5a3c); box(-W / 2 - 0.15, 2.3, 0, 0.04, 0.35, 4.6, 0xffffff);
     return;
   }
+  for (const v of [-9, 9]) flagMast(b, cx - W / 2 + 0.8, Y, cz + v, 0, 1, 9, 2.2);   // Trikoloren am Westeingang
   // Ladestraße in der Mitte (v −4…4): Asphalt mit Markierung
   box(0, 0.05, 0, W, 0.02, 8, 0x45474b); for (let u = -W / 2 + 2; u < W / 2; u += 4) box(u, 0.08, 0, 2, 0.02, 0.18, 0xeeeeea);
   pavilion(box, -20, -1.5, -16.5, -4.5);                         // 1: Nordwest
