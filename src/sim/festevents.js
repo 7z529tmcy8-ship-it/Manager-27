@@ -5,7 +5,7 @@
 import { pay, gain, note, rand } from './economy.js';
 import { festOf, festStats, FEST_ITEMS } from './festival.js';
 
-export const GENRES = { ug: 'Underground', plugg: 'Plugg & Rage', rap: 'Rap', electro: 'Electro', house: 'House', pop: 'Pop' };
+export const GENRES = { ug: 'Underground', rap: 'Rap', electro: 'Electro', house: 'House', pop: 'Pop' };
 /** Künstler: echte Namen auf Wunsch des Spielers (vor allem die deutsche Underground-Bubble, dazu ein paar Weltstars).
  *  Bekanntheit (1–100) und Gagen sind geschätzte Spielwerte, keine echten Zahlen. */
 const POOL = [
@@ -13,9 +13,7 @@ const POOL = [
   ['Yungpalo', 'ug', 62], ['c4rl', 'ug', 54], ['234', 'ug', 42], ['Boondawg', 'ug', 40], ['Levin Liam', 'ug', 50], ['Yun Mufasa', 'ug', 38], ['kt', 'ug', 36], ['Kalim', 'ug', 58],
   ['Emran', 'ug', 30], ['Hoti', 'ug', 28], ['Baneg', 'ug', 26], ['Pepino', 'ug', 24], ['Kwam.E', 'ug', 34],
   // Berlin und Rest der Bubble
-  ['Kasimir1441', 'ug', 60], ['wavvyboi', 'ug', 48], ['Edo Saiya', 'ug', 44], ['Tom Hengst', 'ug', 46], ['BHZ', 'ug', 56],
-  // Plugg & Rage
-  ['Aachen Demon', 'plugg', 32], ['09', 'plugg', 22], ['Wecker', 'plugg', 20], ['Fatal', 'plugg', 18], ['Halb eins', 'plugg', 16], ['Krank', 'plugg', 15], ['Pupille', 'plugg', 15],
+  ['Kasimir1441', 'ug', 60], ['BHZ', 'ug', 56], ['Zackavelli', 'ug', 52], ['figgdasgeld', 'ug', 46],
   // Weltstars
   ['Daft Punk', 'electro', 98], ['Stromae', 'pop', 95], ['Aya Nakamura', 'pop', 90], ['PNL', 'rap', 90], ['Justice', 'electro', 88], ['Peggy Gou', 'house', 86], ['Gesaffelstein', 'electro', 82], ['Kavinsky', 'electro', 78],
 ];

@@ -62,7 +62,7 @@ const withSite = () => { const s = start(); F.buyLot(s, 'ost'); F.buildPreset(s)
 const stageId = (s) => FV.stagesOf(s)[0].id;
 
 test('Festival: Künstlerpool (Underground bis Superstar), Gagen wachsen mit der Bekanntheit, Anforderungen', () => {
-  assert.ok(FV.ARTISTS.length >= 30); assert.ok(Object.keys(FV.GENRES).length >= 6); assert.ok(['Yungpalo', 'c4rl', '234'].every((n) => FV.ARTISTS.some((a) => a.name === n)), 'Underground-Bubble dabei');
+  assert.ok(FV.ARTISTS.length >= 20); assert.ok(Object.keys(FV.GENRES).length >= 5); assert.ok(['Yungpalo', 'c4rl', '234'].every((n) => FV.ARTISTS.some((a) => a.name === n)), 'Underground-Bubble dabei');
   const sorted = [...FV.ARTISTS].sort((a, b) => a.fame - b.fame); assert.ok(sorted.at(-1).fee > sorted[0].fee * 20, 'Superstar viel teurer');
   const s = withSite(), star = FV.ARTISTS.find((a) => a.fame >= 85 && a.needs.includes('bus'));
   assert.ok(/Tourbus/.test(FV.artistBlock(s, star, FV.stagesOf(s)[0]) ?? ''), 'Weltstar will einen Tourbus');
