@@ -13,11 +13,11 @@ export const isImmo = (s) => (s?.world ?? 0) === IMMO_WORLD;
 /** Ausbaustufen: Mietfaktor, Kosten (Anteil am Kaufpreis), Bauzeit in Tagen */
 export const IMMO_LEVELS = [
   { name: 'Altbau', mult: 0.8, text: 'So gekauft, wie es ist: graue Fassade, alte Fenster.' },
-  { name: 'Renoviert', mult: 1.0, cost: 0.15, days: 1, text: 'Fassade gereinigt, neue Fenster, Blumenkästen.' },
-  { name: 'Modernisiert', mult: 1.25, cost: 0.25, days: 2, text: 'Schmiedeeiserne Balkone auf allen Etagen, Aufzug, neue Bäder.' },
-  { name: 'Dachterrasse', mult: 1.5, cost: 0.4, days: 3, text: 'Begrünte Dachterrasse mit Pergola für alle Mieter.' },
-  { name: 'Penthouse', mult: 1.85, cost: 0.6, days: 4, text: 'Gläsernes Penthouse auf dem Dach – mehr Wohnfläche, beste Aussicht.' },
-  { name: 'Luxus', mult: 2.3, cost: 0.9, days: 5, text: 'Goldene Gesimse, Concierge, Fassadenbeleuchtung, Dachpool.' },
+  { name: 'Renoviert', mult: 1.0, cost: 0.15, days: 3, text: 'Fassade gereinigt, neue Fenster, Blumenkästen.' },
+  { name: 'Modernisiert', mult: 1.25, cost: 0.25, days: 4, text: 'Schmiedeeiserne Balkone auf allen Etagen, Aufzug, neue Bäder.' },
+  { name: 'Dachterrasse', mult: 1.5, cost: 0.4, days: 5, text: 'Begrünte Dachterrasse mit Pergola für alle Mieter.' },
+  { name: 'Penthouse', mult: 1.85, cost: 0.6, days: 6, text: 'Gläsernes Penthouse auf dem Dach – mehr Wohnfläche, beste Aussicht.' },
+  { name: 'Luxus', mult: 2.3, cost: 0.9, days: 7, text: 'Goldene Gesimse, Concierge, Fassadenbeleuchtung, Dachpool.' },
 ];
 /** Nutzungen: Mietfaktor, nötige Ausbaustufe */
 export const IMMO_USES = {
@@ -27,7 +27,14 @@ export const IMMO_USES = {
   hotel:      { name: 'Hotel', mult: 1.8, min: 3, text: 'Boutique-Hotel mit Vordach, Fahnen und Leuchtschild.' },
   club:       { name: 'Nachtclub', mult: 2.1, min: 3, text: 'Club mit Neonfassade – voll ab dem Abend.' },
 };
-export const USE_COST = 0.2, USE_DAYS = 2, UNIT_PRICE = 1.2e7, BLOCK_DISCOUNT = 0.1, SELL = 0.85;
+/** Bauablauf: Gerüst aufbauen (erste 15 %), Bauarbeiten, Gerüst abbauen (letzte 20 %) – stage 0–9 für die Darstellung */
+export function workPhase(o) {
+  const w = o?.work; if (!w) return null;
+  const p = Math.max(0, Math.min(1, 1 - w.h / w.total));
+  const phase = p < 0.15 ? 'aufbau' : p < 0.8 ? 'arbeit' : 'abbau';
+  return { p, phase, stage: Math.min(9, Math.floor(p * 10)), name: { aufbau: 'Gerüst wird aufgebaut', arbeit: w.kind === 'lv' ? 'Handwerker bei der Arbeit' : 'Umbau läuft', abbau: 'Gerüst wird abgebaut' }[phase] };
+}
+export const USE_COST = 0.2, USE_DAYS = 3, UNIT_PRICE = 1.2e7, BLOCK_DISCOUNT = 0.1, SELL = 0.85;
 
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 let memo = null;

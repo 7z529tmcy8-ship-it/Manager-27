@@ -29,11 +29,14 @@ test('Welt 12: Renovierung dauert, steigert Miete und Wert; Nutzung braucht Stuf
   const before = I.buildingStats(s, B).income;
   assert.equal(I.setUse(s, B.id, 'hotel').ok, false, 'Hotel erst ab Stufe 3');
   assert.equal(I.renovate(s, B.id).ok, true); assert.equal(I.buildingStats(s, B).income, 0, 'während der Bauzeit keine Miete');
-  for (let h = 0; h < 24; h++) simHour(s);
+  const o = I.immoOf(s).b[B.id], seen = new Set();
+  for (let h = 0; h < 24 * I.IMMO_LEVELS[1].days; h++) { if (o.work) seen.add(I.workPhase(o).phase); simHour(s); }
+  assert.deepEqual([...seen], ['aufbau', 'arbeit', 'abbau'], 'Gerüst auf, Arbeiten, Gerüst ab');
+  assert.ok(I.IMMO_LEVELS.slice(1).every((L) => L.days >= 3 && L.days <= 7), 'Bauzeit ein paar Tage');
   assert.equal(I.immoOf(s).b[B.id].lv, 1); assert.ok(I.buildingStats(s, B).income > before);
-  for (let k = 0; k < 2; k++) { I.renovate(s, B.id); for (let h = 0; h < 24 * 5; h++) simHour(s); }
+  for (let k = 0; k < 2; k++) { I.renovate(s, B.id); for (let h = 0; h < 24 * 7; h++) simHour(s); }
   assert.equal(I.immoOf(s).b[B.id].lv, 3);
-  assert.equal(I.setUse(s, B.id, 'hotel').ok, true); for (let h = 0; h < 48; h++) simHour(s); assert.equal(I.immoOf(s).b[B.id].use, 'hotel');
+  assert.equal(I.setUse(s, B.id, 'hotel').ok, true); for (let h = 0; h < 24 * I.USE_DAYS; h++) simHour(s); assert.equal(I.immoOf(s).b[B.id].use, 'hotel');
 });
 
 test('Welt 12: Regler – zu hohe Miete senkt die Auslastung, Instandhaltung hebt die Qualität', () => {

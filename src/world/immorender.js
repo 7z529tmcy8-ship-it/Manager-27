@@ -11,7 +11,7 @@ import { parisRoofHouse, parisLift, parisBridge } from './parisroof.js';
 import { parisBuilding } from './parisfarm.js';
 import { PY, PARIS_SITES, PARIS_PLOTS, parisBlocks } from './paris.js';
 import { ALL_RECTS } from '../sim/data.js';
-import { immoOf, immoById, luxuryBlock, blockHouses } from '../sim/immo.js';
+import { immoOf, immoById, luxuryBlock, blockHouses, workPhase } from '../sim/immo.js';
 
 const EG = 4, OG = 3.2, MS = 2.8, INS = MS * Math.sin(0.36);
 const GOLD = 0xd8b04a, IRON = 0x1f2428, GREEN = 0x3f7a34, WATER = 0x43b9bd;
@@ -61,10 +61,41 @@ function leisureRoof(b, r, i) {
   }
 }
 
+/** Gerüst vor einer Fassade je nach Bauabschnitt */
+function scaffold(b, F, y0, top, ph, main, roofWork) {
+  const full = top - y0 + 1, H = ph.phase === 'aufbau' ? Math.max(2, Math.ceil(full * ph.p / 0.15 / 2) * 2) : ph.phase === 'abbau' ? Math.max(0, Math.floor(full * (1 - (ph.p - 0.8) / 0.2) / 2) * 2) : full;
+  if (H <= 0) return;
+  for (let t = -F.len / 2; t <= F.len / 2 + 0.01; t += 2.5) for (const off of [1.0, 2.0]) { const [px, pz] = F.at(t, off); b.boxM(px, y0, pz, 0.08, H, 0.08, 0xb8bcc0); }
+  for (let yy = y0 + 2; yy <= y0 + H + 0.01; yy += 2) { F.box(b, 0, 1.5, yy, F.len, 0.08, 1.2, 0xa87a4a); F.box(b, 0, 2.0, yy + 1, F.len, 0.06, 0.06, 0xd8dcd0); }
+  if (ph.phase === 'arbeit') {
+    F.box(b, 0, 2.1, y0 + 2, F.len, H - 2, 0.04, 0x3a8a5a, 'g');   // grünes Schutznetz
+    for (let k = 0; k < 3; k++) {   // Bauarbeiter auf den Gerüstlagen (orange Weste, gelber Helm)
+      const wy = y0 + 2.08 + k * 4; if (wy > y0 + H - 1) break;
+      const [px, pz] = F.at(-F.len / 3 + k * F.len / 3, 1.5);
+      b.boxM(px - 0.13, wy, pz, 0.2, 0.85, 0.24, 0x2f4a7a); b.boxM(px + 0.13, wy, pz, 0.2, 0.85, 0.24, 0x2f4a7a);
+      b.boxM(px, wy + 0.85, pz, 0.5, 0.6, 0.3, 0xff7a1a); b.boxM(px, wy + 1.47, pz, 0.3, 0.3, 0.3, 0xd8a880); b.boxM(px, wy + 1.77, pz, 0.36, 0.16, 0.36, 0xf2d23a);
+    }
+  }
+  if (!main) return;
+  // Am Boden: Bauschild, Absperrung, Paletten, Container mit Schuttrutsche, Bauaufzug
+  const sl = F.len / 2 - 1.2;
+  { const [px, pz] = F.at(-sl, 2.6); b.boxM(px, y0, pz, 0.12, 2.2, 0.12, 0x5a5a5a); b.boxM(px, y0 + 1.4, pz, F.along ? 1.8 : 0.06, 1.1, F.along ? 0.06 : 1.8, 0xf2f2ee); b.boxM(px, y0 + 2.2, pz, F.along ? 1.8 : 0.08, 0.25, F.along ? 0.08 : 1.8, 0xff7a1a); }
+  for (let k = 0; k < 4; k++) { const [px, pz] = F.at(-F.len / 2 + 2 + k * (F.len - 4) / 3, 2.5); b.boxM(px, y0, pz, 0.5, 0.9, 0.5, k % 2 ? 0xf2f2ee : 0xe8602a); }
+  if (ph.phase !== 'abbau') { const [px, pz] = F.at(-sl + 3, 1.2); b.boxM(px, y0, pz, 1.2, 0.2, 1.0, 0x8a6440); b.boxM(px, y0 + 0.2, pz, 1.0, 0.7, 0.9, ph.phase === 'aufbau' ? 0xb8bcc0 : 0xd8cdb6); }
+  if (ph.phase === 'arbeit') {
+    const [cxp, czp] = F.at(sl - 1, 1.4); b.boxM(cxp, y0, czp, F.along ? 2.4 : 1.6, 1.3, F.along ? 1.6 : 2.4, 0xe0782a);   // Schuttcontainer
+    for (let k = 0; k < Math.floor((H - 2) / 1.2); k++) { const [px, pz] = F.at(sl - 1, 1.4); b.boxM(px, y0 + 1.3 + k * 1.2, pz, 0.6, 1.0, 0.6, 0xe8c040); }   // Schuttrutsche
+    const [hx, hz] = F.at(0, 2.4); b.boxM(hx, y0, hz, 0.3, H + 1, 0.3, 0xe8c040); b.boxM(hx, y0 + H * 0.5, hz, 1.2, 1.0, 1.2, 0xd8dcd0);   // Bauaufzug
+    if (roofWork) { const [px, pz] = F.at(-sl + 3, 2.6); b.boxM(px, y0, pz, 0.8, 0.6, 0.8, 0x5a5e62); }
+  }
+}
+
 /** Ausbau eines gekauften Stadthauses (über das Grundhaus der Stadt gelegt) */
 function upgradeHouse(b, B, o, y0, brand) {
   const [x0, z0, x1, z1] = B.r, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, top = y0 + EG + B.floors * OG, roof = top + MS + 0.13;
-  const rw = w - 2 * INS - 0.8, rd = d - 2 * INS - 0.8, lv = o.lv, use = o.use;
+  // Während des Gerüstabbaus ist der neue Zustand schon zu sehen
+  const ph = workPhase(o), done = ph?.phase === 'abbau';
+  const rw = w - 2 * INS - 0.8, rd = d - 2 * INS - 0.8, lv = done && o.work.kind === 'lv' ? o.work.to : o.lv, use = done && o.work.kind === 'use' ? o.work.to : o.use;
   for (const f of B.fronts) {
     const F = face(B.r, f);
     if (lv >= 1) for (const t of F.bays) { F.box(b, t, 0.35, y0 + EG + 0.35, 1.3, 0.3, 0.5, 0x8a5a3a); F.box(b, t, 0.35, y0 + EG + 0.65, 1.2, 0.25, 0.4, hash(t, B.seed) > 0.5 ? 0xc0392b : 0xe84a8a); }
@@ -90,14 +121,15 @@ function upgradeHouse(b, B, o, y0, brand) {
       for (let k = 0; k < 5; k++) { const [px, pz] = F.at(-1 + k * 1.1, 2.4); person(b, px, y0, pz, SHIRT[(k + 3) % SHIRT.length]); }
       for (const t of [-2, 4]) { const [px, pz] = F.at(t, 1.6); b.boxM(px, y0, pz, 0.15, 0.9, 0.15, GOLD); }
     }
-    // Baustelle: Gerüst mit Netz, Bauarbeiter
-    if (o.work) {
-      const H = top - y0 + 1;
-      for (let t = -F.len / 2; t <= F.len / 2 + 0.01; t += 2.5) for (const off of [1.0, 2.0]) { const [px, pz] = F.at(t, off); b.boxM(px, y0, pz, 0.08, H, 0.08, 0xb8bcc0); }
-      for (let yy = y0 + 2; yy < y0 + H; yy += 2) F.box(b, 0, 1.5, yy, F.len, 0.08, 1.2, 0xa87a4a);
-      F.box(b, 0, 2.1, y0 + H * 0.3, F.len, H * 0.65, 0.04, 0x3a8a5a, 'g');
-      for (let k = 0; k < 2; k++) { const [px, pz] = F.at(-F.len / 4 + k * F.len / 2, 1.5); person(b, px, y0 + 2.08 + k * 4, pz, 0xff7a1a); }
-    }
+    // Baustelle in drei Abschnitten: Gerüst wächst Etage für Etage, Bauarbeiten mit Netz, Aufzug und Schuttrutsche,
+    // dann wird das Gerüst von oben abgebaut und die neue Fassade kommt zum Vorschein
+    if (ph) scaffold(b, F, y0, top, ph, f === B.fronts[0], o.work.kind === 'lv' && o.work.to >= 3);
+  }
+  if (ph?.phase === 'arbeit' && o.work.kind === 'lv' && o.work.to >= 3) {   // Dacharbeiten: kleiner Baukran auf dem Dach
+    const kx = cx + rw * 0.3, kz = cz;
+    b.boxM(kx, roof, kz, 1.4, 0.4, 1.4, 0xd8b030); b.boxM(kx, roof + 0.4, kz, 0.5, 9, 0.5, 0xe8c040);
+    b.boxM(kx - 4, roof + 9.4, kz, 11, 0.5, 0.5, 0xe8c040); b.boxM(kx + 2.2, roof + 8.4, kz, 1.4, 1, 1.2, 0x5a5a5a);
+    b.boxM(kx - 7, roof + 4.4, kz, 0.06, 5, 0.06, 0x2a2a2a); b.boxM(kx - 7, roof + 3.6, kz, 1.2, 0.8, 1.2, 0xc8a070);
   }
   // Dach
   if (lv >= 3) {
