@@ -130,12 +130,12 @@ export function labHour(s) {
 // ---------- Mischkessel: Sorten reinwerfen, mischen, überraschen lassen ----------
 export const MAX_CUSTOM = 40, MIX_MAX = 8;
 export const MUTATIONS = {
-  neon:   { name: 'Neonblüte', text: 'Leuchtend grüne Buds, die nachts schimmern.', bud: [0.55, 1, 0.25], tint: [0.15, 0.85, 0.35], fx: { price: 1.15 } },
-  gold:   { name: 'Goldblüte', text: 'Goldene Buds. Händler zahlen deutlich mehr.', bud: [1, 0.8, 0.2], tint: [0.55, 0.5, 0.15], fx: { price: 1.4 } },
+  neon:   { name: 'Neonblüte', text: 'Hellgrüne, frische Blüten mit kräftigem Duft.', bud: [0.66, 0.84, 0.4], tint: [0.3, 0.6, 0.24], fx: { price: 1.15 } },
+  gold:   { name: 'Goldblüte', text: 'Bernsteinfarbene Blüten. Händler zahlen deutlich mehr.', bud: [0.86, 0.7, 0.4], tint: [0.44, 0.52, 0.22], fx: { price: 1.4 } },
   riese:  { name: 'Riesenwuchs', text: 'Wächst riesig und bringt viel mehr Ertrag.', fx: { h: 1.45, w: 1.25, yield: 1.35, growth: 1.08 } },
-  frost:  { name: 'Frostkönig', text: 'Eisblaue Blätter, dick mit Kristallen besetzt.', bud: [0.9, 1, 1], tint: [0.45, 0.68, 0.8], fx: { frost: 1, care: -10 } },
-  geist:  { name: 'Geisterpflanze', text: 'Dunkel und fast geruchlos – fällt kaum auf.', bud: [0.4, 0.42, 0.45], tint: [0.1, 0.13, 0.12], fx: { attn: 0.55 } },
-  feuer:  { name: 'Feuerblüte', text: 'Glutrote Buds, wächst im Eiltempo.', bud: [1, 0.35, 0.12], tint: [0.45, 0.2, 0.1], fx: { growth: 0.78 } },
+  frost:  { name: 'Frostkönig', text: 'Blaugrüne Blätter, die Blüten dicht mit hellem Harz überzogen.', bud: [0.86, 0.9, 0.82], tint: [0.28, 0.5, 0.42], fx: { frost: 1, care: -10 } },
+  geist:  { name: 'Geisterpflanze', text: 'Dunkles Laub, fast geruchlos – fällt kaum auf.', bud: [0.5, 0.52, 0.44], tint: [0.16, 0.26, 0.15], fx: { attn: 0.55 } },
+  feuer:  { name: 'Feuerblüte', text: 'Orangerote Blütenhaare, wächst im Eiltempo.', bud: [0.84, 0.5, 0.3], tint: [0.4, 0.46, 0.2], fx: { growth: 0.78 } },
   // Exoten: eigenes Aussehen auf dem Feld, selten (etwa jede 15. Mischung mit passendem Zeug)
   kristall:  { name: 'Kristallblüte', exotic: true, text: 'Aus den Blüten wachsen durchsichtige, leuchtende Kristalle.', bud: [0.75, 0.92, 1], tint: [0.32, 0.55, 0.6], fx: { price: 1.3, frost: 0.6 } },
   regenbogen:{ name: 'Regenbogen', exotic: true, text: 'Jede Blütenetage in einer anderen Farbe – von Rot bis Violett.', bud: [1, 0.55, 0.3], tint: [0.36, 0.62, 0.3], fx: { price: 1.22, yield: 1.08 } },
@@ -304,7 +304,7 @@ export function mixStrains(s, ids) {
   // Exoten: mit passendem Zeug etwa jede 15. Mischung, sonst sehr selten (nicht bei Koka)
   if (!rec?.mut && P[0].crop !== 'koka') {
     const ex = its.map((x) => x.pref).filter((k) => MUTATIONS[k]?.exotic && !MUTATIONS[k].top);   // Goldregen nur per Rezept
-    if (rand(s) < (ex.length ? 0.068 : 0.006)) mut = ex.length ? ex[Math.floor(rand(s) * ex.length)] : ['kristall', 'regenbogen', 'drache', 'neonpuls'][Math.floor(rand(s) * 4)];
+    if (ex.length && rand(s) < 0.025) mut = ex[Math.floor(rand(s) * ex.length)];   // Exoten nur noch selten und nur mit passendem Zeug
   }
   if (mut) {
     const m = MUTATIONS[mut];
@@ -312,6 +312,7 @@ export function mixStrains(s, ids) {
     if (m.tint) st.tint = m.tint; if (m.bud) st.bud = m.bud;
     if (m.minPrice) st.price = Math.max(st.price, m.minPrice + rand(s) * 0.25);
   }
+  if (P[0].crop !== 'koka' && !MUTATIONS[mut]?.exotic) naturalize(s, st, P, mut);
   const score = (st.price * st.yield / st.growth) / (P.reduce((a, p) => a + p.price * p.yield / p.growth, 0) / n);
   const TIERS = ['gewoehnlich', 'selten', 'episch', 'legendaer', 'mythisch'];
   let tier = score > 1.4 ? 3 : score > 1.22 ? 2 : score > 1.08 ? 1 : 0;
@@ -339,6 +340,44 @@ export function renameCustom(s, id, name) {
   c.name = nm; setCustom(s.custom); return { ok: true };
 }
 /** Verworfene Sorten wiederherstellen (für „Rückgängig“) */
+// ---------- Natürliche Pflanzenoptik für neue Sorten ----------
+// Blattfarben und Blütenfarben aus einer natürlichen Palette, Wuchsform (kompakt / mittel / schlank) und Blütenform
+// (dicht, lang, luftig, rund). Ersetzt bunte Mischfarben durch die nächste natürliche Farbe mit leichter Abweichung.
+export const NAT_LEAF = [[0.3, 0.55, 0.2], [0.2, 0.42, 0.17], [0.42, 0.62, 0.22], [0.26, 0.48, 0.34], [0.36, 0.4, 0.24], [0.33, 0.3, 0.34], [0.48, 0.58, 0.2], [0.24, 0.36, 0.2]];
+export const NAT_BUD = [[0.78, 0.84, 0.52], [0.86, 0.9, 0.74], [0.62, 0.74, 0.4], [0.6, 0.44, 0.62], [0.84, 0.66, 0.4], [0.72, 0.52, 0.64], [0.46, 0.32, 0.5], [0.7, 0.78, 0.6]];
+export const BUD_SHAPES = ['dicht', 'lang', 'luftig', 'rund'];
+const nearest = (c, pal) => pal.reduce((a, p) => (Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]) ? p : a), pal[0]);
+function naturalize(s, st, P, mut) {
+  const j = (c, a) => c.map((v) => clamp(v + (rand(s) - 0.5) * a, 0, 1));
+  st.tint = j(nearest(st.tint, NAT_LEAF), 0.06); st.bud = j(nearest(st.bud, NAT_BUD), 0.06);
+  if (st.late) st.late = j(nearest(st.late, [[0.56, 0.5, 0.22], [0.5, 0.3, 0.4], [0.62, 0.46, 0.2]]), 0.05);
+  st.leaf2 = st.tint.map((v, i) => clamp(v * (0.82 + rand(s) * 0.1) + (i === 2 ? 0.02 : 0), 0, 1));
+  const pf = P.map((p) => p.form).filter((x) => x != null);
+  st.form = pf.length && rand(s) < 0.5 ? pf[Math.floor(rand(s) * pf.length)] : rand(s) < 0.5 ? (st.h > 1.12 ? 2 : st.w > 1.18 ? 0 : 1) : Math.floor(rand(s) * 3);
+  const ps = P.map((p) => p.budShape).filter(Boolean);
+  st.budShape = ps.length && rand(s) < 0.6 ? ps[Math.floor(rand(s) * ps.length)] : BUD_SHAPES[Math.floor(rand(s) * BUD_SHAPES.length)];
+  st.pistil = rand(s) < 0.5 ? 0xd08a4a : rand(s) < 0.5 ? 0xe8e0c8 : 0xc0643a;
+  st.h = clamp(st.h, 0.7, 1.6); st.w = clamp(st.w, 0.75, 1.4);
+  if (mut === 'riese') { st.h = clamp(st.h * 1.15, 0.7, 1.9); }
+  st.nat = 1;
+}
+/** Mehrere eigene Sorten löschen; Sorten, die gerade wachsen, bleiben (Felder werden nie verändert) */
+export function discardMany(s, ids) {
+  const gone = [], kept = [];
+  for (const id of ids ?? []) { const st = (s.custom ?? []).find((x) => x.id === id); if (!st) continue; (discardCustom(s, id).ok ? gone : kept).push(st); }
+  return { ok: gone.length > 0, gone, kept };
+}
+export function toggleFav(s, id) { s.favs ??= []; const i = s.favs.indexOf(id); if (i >= 0) s.favs.splice(i, 1); else s.favs.push(id); return { ok: true, on: i < 0 }; }
+/** Basissorten aus- oder einblenden (nur ungenutzte; Besitz bleibt erhalten) */
+export function setHidden(s, ids, on) {
+  s.hidden ??= []; let n = 0;
+  for (const id of ids ?? []) {
+    if (!STRAINS.some((x) => x.id === id)) continue;
+    if (on) { if (isPlanted(s, id) || s.hidden.includes(id)) continue; s.hidden.push(id); n++; }
+    else if (s.hidden.includes(id)) { s.hidden = s.hidden.filter((x) => x !== id); n++; }
+  }
+  return { ok: n > 0, n };
+}
 export function restoreCustom(s, list) {
   for (const st of list ?? []) { if ((s.custom ?? []).some((x) => x.id === st.id)) continue; s.custom = [...(s.custom ?? []), st]; if (!s.strains.includes(st.id)) s.strains.push(st.id); }
   setCustom(s.custom); return { ok: true };
@@ -348,5 +387,6 @@ export function discardCustom(s, id) {
   if (!(s.custom ?? []).some((x) => x.id === id)) return { ok: false };
   if (s.fields.some((f) => f.strain === id) || Object.values(s.plots ?? {}).some((o) => o.strain === id)) return { ok: false, why: 'Die Sorte wächst gerade noch auf einem Feld.' };
   s.custom = s.custom.filter((x) => x.id !== id); setCustom(s.custom); s.strains = s.strains.filter((x) => x !== id);
+  if (s.favs) s.favs = s.favs.filter((x) => x !== id);
   return { ok: true };
 }

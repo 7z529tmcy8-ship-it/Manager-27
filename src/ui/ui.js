@@ -535,7 +535,7 @@ export function createUI(api) {
   }
 
   // ---------- Sortenbuch und Kreuzungslabor ----------
-  let book = null, pv = null, labA = null, labB = null, labName = '', bookFilter = null, undoList = null;
+  let book = null, pv = null, labA = null, labB = null, labName = '', bookFilter = null, undoList = null, bookCrop = 'hanf', bookEdit = false, bookSel = new Set(), showHidden = false;
   const stopPv = () => { pv?.dispose(); pv = null; kes?.dispose(); kes = null; };
   const bar5 = (label, v, lo, hi, invert) => { const p = Math.max(4, Math.min(100, ((v - lo) / (hi - lo)) * 100)); return `<div class="sb"><span>${label}</span><div class="bar"><i style="width:${p}%;background:${invert ? (p > 60 ? 'var(--bad)' : 'var(--good)') : 'var(--accent)'}"></i></div></div>`; };
   function strainBook(s) {
@@ -552,40 +552,44 @@ export function createUI(api) {
         ${strainTags(s, st)}
         <div style="margin-top:10px">${have ? (counts[st.id] === s.fields.length ? '<p class="small good">Wächst auf allen Feldern.</p>' : `<button class="btn wide" data-act="plant" data-arg="all:${st.id}">Auf allen Feldern pflanzen</button>`)
           : locked ? `<p class="small warnc">Der Saatgut-Händler verkauft erst ab Ruf ${st.rep}.</p>` : `<button class="btn wide" data-act="unlock" data-arg="${st.id}" data-cost="${st.cost}">Saatgut kaufen · ${dh(st.cost)}</button>`}</div>
-        ${(s.custom ?? []).some((c) => c.id === st.id) ? `<button class="btn ghost wide" style="margin-top:8px" data-act="discard" data-arg="${st.id}">Sorte verwerfen</button>` : ''}`;
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost grow" data-fav="${st.id}">${(s.favs ?? []).includes(st.id) ? 'Aus den Favoriten' : 'Zu den Favoriten'}</button>
+        ${(s.custom ?? []).some((c) => c.id === st.id) ? `<button class="btn ghost grow" data-act="discard" data-arg="${st.id}" ${LAB.isPlanted(s, st.id) ? 'disabled title="Wächst gerade"' : ''}>Löschen</button>` : LAB.isPlanted(s, st.id) ? '' : `<button class="btn ghost grow" data-hide1="${st.id}">${(s.hidden ?? []).includes(st.id) ? 'Wieder einblenden' : 'Ausblenden'}</button>`}</div>`;
     }
-    const bf0 = bookFilter ?? ((s.custom ?? []).length ? 'eigene' : 'alle');
-    const list = allStrains().filter((x) => (bf0 === 'koka') === (x.crop === 'koka'));
-    const have = list.filter((x) => s.strains.includes(x.id)).length;
-    // Wert einer Sorte: DH pro Tag und Feld bei deiner aktuellen Qualität und dem Marktpreis
+    // ---------- Liste: Filter Alle / Eigene / Favoriten, Hanf oder Koka, Bearbeiten-Modus zum Löschen und Ausblenden ----------
+    const koka = bookCrop === 'koka', favs = new Set(s.favs ?? []), hid = new Set(s.hidden ?? []), mine = (s.custom ?? []).filter((x) => (x.crop === 'koka') === koka);
     const val = (st) => Math.round(E.fieldYield(s, { strain: st.id, gh: 0 }) / (CYCLE_DAYS * st.growth) * s.market.price * st.price * (0.7 + s.quality / 100 * 0.6));
-    const owned = list.filter((x) => s.strains.includes(x.id)), best = owned.reduce((a, x) => (!a || val(x) > val(a) ? x : a), null), bestV = best ? val(best) : 1;
+    const base = STRAINS.filter((x) => (x.crop === 'koka') === koka), all = [...base, ...mine];
+    const owned = all.filter((x) => s.strains.includes(x.id)), best = owned.reduce((a, x) => (!a || val(x) > val(a) ? x : a), null), bestV = best ? val(best) : 1;
+    const bf = bookFilter ?? 'alle';
+    let list = bf === 'eigene' ? mine : bf === 'fav' ? all.filter((x) => favs.has(x.id)) : all.filter((x) => showHidden || !hid.has(x.id));
+    list = [...list].sort((a, b) => (s.strains.includes(b.id) - s.strains.includes(a.id)) || val(b) - val(a));
+    const star = (on) => `<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="${on ? '#f2b23a' : 'none'}" stroke="${on ? '#f2b23a' : '#6b7894'}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+    const row = (st) => {
+      const rar = RARITY[st.rarity] ?? RARITY.gewoehnlich, own = s.strains.includes(st.id), custom = !STRAINS.includes(st), locked = !own && s.reputation < st.rep, n = counts[st.id] ?? 0, planted = LAB.isPlanted(s, st.id);
+      const info = own ? `${dh(val(st))}/Tag${n ? ` · ${n} Feld${n > 1 ? 'er' : ''}` : ''}` : locked ? `ab Ruf ${st.rep}` : dh(st.cost);
+      const chk = bookEdit ? `<label class="mychk"><input type="checkbox" data-sel="${st.id}" ${bookSel.has(st.id) ? 'checked' : ''} ${planted ? 'disabled title="Wächst gerade"' : ''}></label>` : '';
+      return `<div class="myrow ${hid.has(st.id) ? 'hid' : ''}" style="--rc:${rar.color}">${chk}<button class="mymain" data-book="${st.id}">${strainIcon(st, 28, locked)}<div><b>${esc(st.name)}${best && st.id === best.id ? ' <em class="bestb">Beste</em>' : ''}</b><span><i style="color:${rar.color}">${custom ? 'Eigene · ' : ''}${rar.name}</i> · ${info}${hid.has(st.id) ? ' · ausgeblendet' : ''}</span></div></button>
+        <button class="mystar" data-fav="${st.id}" aria-label="Favorit">${star(favs.has(st.id))}</button></div>`;
+    };
+    const kokaOk = (s.world ?? 0) >= KOKA_WORLD || (s.custom ?? []).some((x) => x.crop === 'koka');
+    const tabsH = `<div class="seg" style="margin-bottom:6px"><button data-bf="alle" class="${bf === 'alle' ? 'on' : ''}">Alle</button><button data-bf="eigene" class="${bf === 'eigene' ? 'on' : ''}">Eigene · ${(s.custom ?? []).length}/${LAB.MAX_CUSTOM}</button><button data-bf="fav" class="${bf === 'fav' ? 'on' : ''}">Favoriten · ${favs.size}</button></div>
+      <div class="row" style="gap:6px;margin-bottom:8px;align-items:center">${kokaOk ? `<div class="seg mini"><button data-crop="hanf" class="${koka ? '' : 'on'}">Hanf</button><button data-crop="koka" class="${koka ? 'on' : ''}">Koka</button></div>` : ''}
+        <button class="btn ghost small grow" data-mixopen="1">Mischkessel</button><button class="btn ghost small" data-edit>${bookEdit ? 'Fertig' : 'Bearbeiten'}</button></div>`;
+    const undoH = undoList?.length ? `<div class="undo"><span>${undoList.length === 1 ? `„${esc(undoList[0].name)}“ gelöscht` : `${undoList.length} Sorten gelöscht`}</span><button data-undo>Rückgängig</button></div>` : '';
     const allBest = best && s.fields.length && s.fields.every((f) => f.strain === best.id);
-    const bestH = best ? `<div class="bestcard" style="--rc:${(RARITY[best.rarity] ?? RARITY.gewoehnlich).color}"><div class="crown">BESTE SORTE</div><button class="mymain" data-book="${best.id}">${strainIcon(best, 40)}<div><b>${esc(best.name)}</b><span>${dh(bestV)}/Tag je Feld</span></div></button>
-      ${allBest ? '<span class="small good">wächst überall</span>' : `<button class="btn small" data-act="plant" data-arg="all:${best.id}">Überall pflanzen</button>`}</div>` : '';
-    const vbar = (v) => `<em class="vbar"><i style="width:${Math.max(6, Math.min(100, v / bestV * 100))}%"></i></em>`;
-    const mine = s.custom ?? [];
-    const bf = bookFilter ?? (mine.length ? 'eigene' : 'alle');
-    const tabsH = `<div class="seg" style="margin-bottom:8px"><button data-bf="eigene" class="${bf === 'eigene' ? 'on' : ''}">Eigene · ${mine.length}</button><button data-bf="alle" class="${bf === 'alle' ? 'on' : ''}">Hanf</button><button data-bf="koka" class="${bf === 'koka' ? 'on' : ''}">Koka${(s.world ?? 0) < KOKA_WORLD ? ' · ab Welt 3' : ''}</button></div>`;
-    const undoH0 = undoList?.length ? `<div class="undo"><span>${undoList.length === 1 ? `„${esc(undoList[0].name)}“ verworfen` : `${undoList.length} Sorten verworfen`}</span><button data-undo>Rückgängig</button></div>` : '';
-    const undoH = undoH0 + bestH;
-    if (bf === 'eigene') {
-      const TIER = { mythisch: 5, legendaer: 4, episch: 3, selten: 2, gewoehnlich: 1, eigen: 0 };
-      const rows = [...mine].sort((a, b) => val(b) - val(a));
-      const junkable = mine.filter((c) => (c.rarity === 'gewoehnlich' || c.rarity === 'eigen') && !LAB.isPlanted(s, c.id)).length;
-      return tabsH + undoH + `<div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost small grow" data-mixopen="1">Mischkessel öffnen</button>${junkable ? `<button class="btn ghost small" data-cleanup>Gewöhnliche weg · ${junkable}</button>` : ''}</div>
-        ${rows.length ? `<div class="mylist">${rows.map((st) => { const rar = RARITY[st.rarity] ?? RARITY.gewoehnlich, planted = LAB.isPlanted(s, st.id), n = counts[st.id] ?? 0;
-          return `<div class="myrow" style="--rc:${rar.color}"><button class="mymain" data-book="${st.id}">${strainIcon(st, 30)}<div><b>${esc(st.name)}</b><span><i style="color:${rar.color}">${rar.name}</i>${st.mutation ? ` · ${LAB.MUTATIONS[st.mutation]?.name ?? ''}` : ''} · <b class="vnum">${dh(val(st))}/Tag</b>${n ? ` · ${n} Feld${n > 1 ? 'er' : ''}` : ''}</span>${vbar(val(st))}</div></button>
-            ${n === s.fields.length ? '' : `<button class="myplant" data-act="plant" data-arg="all:${st.id}" title="Auf allen Feldern pflanzen">Pflanzen</button>`}
-            <button class="mydel" data-del="${st.id}" ${planted ? 'disabled title="Wächst gerade"' : 'title="Verwerfen"'} aria-label="Verwerfen">×</button></div>`; }).join('')}</div>` : '<p class="small muted">Noch keine eigenen Sorten. Wirf im Mischkessel ein paar Sorten zusammen.</p>'}`;
+    const bestH = !bookEdit && best && !allBest ? `<div class="bestline"><span>Beste Sorte: <b>${esc(best.name)}</b> · ${dh(bestV)}/Tag je Feld</span><button class="btn small" data-act="plant" data-arg="all:${best.id}">Überall pflanzen</button></div>` : '';
+    let editH = '';
+    if (bookEdit) {
+      const selC = [...bookSel].filter((id) => mine.some((x) => x.id === id)), selB = [...bookSel].filter((id) => base.some((x) => x.id === id));
+      const selHid = selB.filter((id) => hid.has(id)), selShow = selB.filter((id) => !hid.has(id));
+      const unused = base.filter((x) => !hid.has(x.id) && !LAB.isPlanted(s, x.id) && !favs.has(x.id)).length;
+      editH = `<div class="editbar">${selC.length ? `<button class="btn small danger" data-delsel>Löschen · ${selC.length}</button>` : ''}${selShow.length ? `<button class="btn small" data-hidesel>Ausblenden · ${selShow.length}</button>` : ''}${selHid.length ? `<button class="btn small" data-showsel>Einblenden · ${selHid.length}</button>` : ''}
+        ${!bookSel.size ? `<span class="small muted">Sorten antippen, die du löschen oder ausblenden willst.</span>${bf === 'alle' && unused ? `<button class="btn ghost small" data-hideunused>Ungenutzte Basissorten ausblenden · ${unused}</button>` : ''}${bf === 'eigene' && mine.length ? `<button class="btn ghost small" data-selall>Alle ungenutzten wählen</button>` : ''}` : ''}</div>`;
     }
-    const kokaH = bf === 'koka' ? `<div class="koka-hero"><b>Koka-Plantage</b><span>Koka-Sträucher wachsen auf deinen normalen Feldern. Die Blätter gehen an den Großhandel, als Koka-Tee in den Online-Shop und mit den Booten ins Ausland.${(s.world ?? 0) < KOKA_WORLD ? ' <em>Freigeschaltet ab Welt 3: Florida-Lagune.</em>' : ''}</span></div>` : '';
-    return tabsH + undoH + kokaH + `<div class="split" style="margin-bottom:8px"><div class="stat"><span>Gesammelt</span><b>${have} / ${list.length}</b></div><button class="stat lab-btn" data-book="lab"><span>Kreuzungslabor</span><b>Neue Sorte züchten →</b></button></div>
-      <button class="stat lab-btn" style="width:100%;margin-bottom:8px" data-mixopen="1"><span>Untergrund-Labor</span><b>Mischkessel öffnen →</b></button>
-      <div class="sgrid">${[...list].sort((a, b) => (s.strains.includes(b.id) - s.strains.includes(a.id)) || val(b) - val(a)).map((st) => {
-        const own = s.strains.includes(st.id), locked = !own && s.reputation < st.rep, rar = RARITY[st.rarity] ?? RARITY.gewoehnlich;
-        return `<button class="scard ${own ? 'own' : ''} ${best && st.id === best.id ? 'best' : ''}" data-book="${st.id}" style="--rc:${rar.color}">${best && st.id === best.id ? '<i class="crown-s">BESTE</i>' : ''}${strainIcon(st, 44, locked)}<b>${esc(st.name)}</b><span class="vnum">${dh(val(st))}/Tag</span>${vbar(val(st))}<span>${own ? (counts[st.id] ? `${counts[st.id]} Feld${counts[st.id] > 1 ? 'er' : ''}` : 'im Besitz') : locked ? `Ruf ${st.rep}` : dh(st.cost)}</span></button>`;
-      }).join('')}</div>`;
+    const hidH = bf === 'alle' && hid.size ? `<button class="hidtoggle" data-showhid>${showHidden ? 'Ausgeblendete verbergen' : `${hid.size} ausgeblendete Basissorten zeigen`}</button>` : '';
+    const empty = bf === 'eigene' ? 'Noch keine eigenen Sorten. Im Mischkessel entstehen neue.' : bf === 'fav' ? 'Noch keine Favoriten. Tippe auf den Stern neben einer Sorte.' : 'Keine Sorten.';
+    const kokaHint = koka && (s.world ?? 0) < KOKA_WORLD ? '<p class="small muted">Koka gibt es ab Welt 3 (Florida-Lagune).</p>' : '';
+    return tabsH + undoH + bestH + editH + kokaHint + (list.length ? `<div class="mylist">${list.map(row).join('')}</div>` : `<p class="small muted">${empty}</p>`) + hidH;
   }
   function labHTML(s) {
     const own = s.strains.map(strainOf);
@@ -602,7 +606,18 @@ export function createUI(api) {
       <button class="btn wide" style="margin-top:10px" id="lab-go" data-cost="${c}">Kreuzen · ${dh(c)}</button>`;
   }
   function bindBook(s) {
-    body.querySelectorAll('[data-bf]').forEach((b) => b.addEventListener('click', () => { bookFilter = b.dataset.bf; body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-bf]').forEach((b) => b.addEventListener('click', () => { bookFilter = b.dataset.bf; bookSel.clear(); body.scrollTop = 0; render(); }));
+    body.querySelectorAll('[data-crop]').forEach((b) => b.addEventListener('click', () => { bookCrop = b.dataset.crop; bookSel.clear(); render(); }));
+    body.querySelector('[data-edit]')?.addEventListener('click', () => { bookEdit = !bookEdit; bookSel.clear(); render(); });
+    body.querySelectorAll('[data-sel]').forEach((c) => c.addEventListener('change', () => { if (c.checked) bookSel.add(c.dataset.sel); else bookSel.delete(c.dataset.sel); render(); }));
+    body.querySelectorAll('[data-fav]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); LAB.toggleFav(s, b.dataset.fav); api.changed(); render(); }));
+    body.querySelector('[data-delsel]')?.addEventListener('click', () => { const r = LAB.discardMany(s, [...bookSel]); undoList = r.gone; bookSel.clear(); if (r.kept.length) toast(`${r.kept.length} Sorte${r.kept.length > 1 ? 'n wachsen' : ' wächst'} gerade und ${r.kept.length > 1 ? 'bleiben' : 'bleibt'}.`, 'info'); api.changed(); render(); });
+    body.querySelector('[data-hidesel]')?.addEventListener('click', () => { LAB.setHidden(s, [...bookSel], true); bookSel.clear(); api.changed(); render(); });
+    body.querySelector('[data-showsel]')?.addEventListener('click', () => { LAB.setHidden(s, [...bookSel], false); bookSel.clear(); api.changed(); render(); });
+    body.querySelector('[data-hideunused]')?.addEventListener('click', () => { const ids = STRAINS.filter((x) => (x.crop === 'koka') === (bookCrop === 'koka') && !(s.favs ?? []).includes(x.id)).map((x) => x.id); const r = LAB.setHidden(s, ids, true); toast(`${r.n} ungenutzte Basissorten ausgeblendet.`, 'info'); api.changed(); render(); });
+    body.querySelector('[data-selall]')?.addEventListener('click', () => { for (const x of s.custom ?? []) if ((x.crop === 'koka') === (bookCrop === 'koka') && !LAB.isPlanted(s, x.id)) bookSel.add(x.id); render(); });
+    body.querySelector('[data-showhid]')?.addEventListener('click', () => { showHidden = !showHidden; render(); });
+    body.querySelector('[data-hide1]')?.addEventListener('click', (e) => { const id = e.currentTarget.dataset.hide1; LAB.setHidden(s, [id], !(s.hidden ?? []).includes(id)); api.changed(); render(); });
     body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const st = (s.custom ?? []).find((x) => x.id === b.dataset.del); const r = LAB.discardCustom(s, b.dataset.del); if (!r.ok) { if (r.why) toast(r.why, 'bad'); return; } undoList = [st]; api.changed(); render(); }));
     body.querySelector('[data-cleanup]')?.addEventListener('click', () => { const gone = (s.custom ?? []).filter((c) => (c.rarity === 'gewoehnlich' || c.rarity === 'eigen') && !LAB.isPlanted(s, c.id)); gone.forEach((c) => LAB.discardCustom(s, c.id)); undoList = gone; api.changed(); render(); });
     body.querySelector('[data-undo]')?.addEventListener('click', () => { LAB.restoreCustom(s, undoList); undoList = null; api.changed(); render(); });

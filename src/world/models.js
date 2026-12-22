@@ -421,6 +421,7 @@ export function plantModel(b, st, stage = 1, locked = false) {
     if (stage > 0.45 && !locked) for (const [x, y, z] of [[0.5, 0.55, 0.12], [-0.48, 0.5, -0.2], [0.18, 0.86, 0.42], [-0.22, 0.9, -0.38], [0.36, 0.42, -0.42], [-0.3, 0.4, 0.44], [0.05, 1.08, 0.18], [0.55, 0.78, -0.1]]) b.box(x * KW, y * K2, z * KW, 0.09 * KW, 0.09 * K2, 0.09 * KW, mul(st.bud, 1));
     return;
   }
+  if (st.nat) return natPlant(b, st, stage, locked, g, mul);
   const late = st.late && stage > 0.7 ? st.late : st.tint;
   const leaf = (f) => (locked ? 0x1d2433 : mul(late, f)), bud = (f) => (locked ? 0x262f44 : mul(st.bud, f));
   b.box(0, 0, 0, 0.18 * W, 0.5 * H, 0.18 * W, locked ? 0x1d2433 : 0x6a5a3a);
@@ -449,6 +450,31 @@ export function plantModel(b, st, stage = 1, locked = false) {
       if (NEW_EXO.includes(m)) exoShape(b, m, bw, H, null, m === 'diamantkrone' ? 'g' : 'm', 'e');
     }
   }
+}
+
+/** Natürliche Pflanze (neue Sorten aus dem Mischkessel): Wuchsform, Fächerblätter in zwei Grüntönen, Blütenform */
+function natPlant(b, st, stage, locked, g, mul) {
+  const form = st.form ?? 1, H = g * st.h * (form === 0 ? 0.86 : form === 2 ? 1.16 : 1), W = (0.55 + g * 0.55) * st.w * (form === 0 ? 1.14 : form === 2 ? 0.8 : 1);
+  const base = st.late && stage > 0.7 ? st.late : st.tint;
+  const leaf = (f, alt) => (locked ? 0x1d2433 : mul(alt && st.leaf2 ? st.leaf2 : base, f)), bud = (f) => (locked ? 0x262f44 : mul(st.bud, f));
+  b.box(0, 0, 0, 0.14 * W, 0.6 * H, 0.14 * W, locked ? 0x1d2433 : 0x5e6a3a);
+  // Laubstockwerke: je Etage ein Blattpolster (abwechselnd zwei Grüntöne, leicht verdreht) und ein Kranz aus Fächerblättern
+  const tiers = form === 2 ? 5 : form === 0 ? 3 : 4, n = form === 0 ? 7 : 5;
+  for (let t = 0; t < tiers; t++) {
+    const u = t / tiers, y = (0.16 + u * 0.92) * H, r = (1 - u * 0.78) * (form === 0 ? 0.95 : 0.85) * W, th = (1.05 / tiers) * H;
+    b.box(0, y, 0, r * 0.82, th * 0.9, r * 0.82, leaf(0.7 + u * 0.3, t % 2), 'm', { yaw: t % 2 ? 0.785 : 0 });
+    for (let k = 0; k < n; k++) {
+      const a = k * (2 * Math.PI / n) + t * 0.5;
+      for (const [d, l] of [[0, 1], [0.3, 0.7], [-0.3, 0.7]]) b.box(Math.sin(a + d) * r * 0.42 * l, y + th * 0.15, Math.cos(a + d) * r * 0.42 * l, 0.07 * W, 0.04, r * 0.62 * l, leaf(0.8 + u * 0.15, (k + t) % 2), 'm', { tilt: 0.45, yaw: a + d });
+    }
+  }
+  if (stage <= 0.45) return;
+  const k = Math.min(1, (stage - 0.45) / 0.5), bw = W * (0.35 + k * 0.6), sh = st.budShape ?? 'dicht';
+  if (sh === 'lang') { for (let i = 0; i < 7; i++) { const y = (0.68 + i * 0.12) * H, o = (i % 2 ? 0.05 : -0.05) * bw, w = (0.27 - i * 0.016) * bw; b.box(o, y, -o, w, 0.13 * H, w, bud(0.9 + i * 0.02)); } }
+  else if (sh === 'luftig') { for (let i = 0; i < 6; i++) { const a = i * 1.05, rr = 0.24 * bw; b.box(Math.sin(a) * rr, (0.72 + (i % 3) * 0.17) * H, Math.cos(a) * rr, 0.14 * bw, 0.16 * H, 0.14 * bw, bud(0.92)); } b.box(0, 1.05 * H, 0, 0.16 * bw, 0.32 * H, 0.16 * bw, bud(1)); }
+  else if (sh === 'rund') { b.box(0, 0.95 * H, 0, 0.3 * bw, 0.36 * H, 0.3 * bw, bud(1)); b.box(0, 1.02 * H, 0, 0.38 * bw, 0.2 * H, 0.24 * bw, bud(0.94)); b.box(0, 1.02 * H, 0, 0.24 * bw, 0.2 * H, 0.38 * bw, bud(0.94)); b.box(0, 1.3 * H, 0, 0.16 * bw, 0.12 * H, 0.16 * bw, bud(0.97)); }
+  else { b.box(0, 0.84 * H, 0, 0.28 * bw, 0.6 * H, 0.28 * bw, bud(1)); b.box(0, 1.42 * H, 0, 0.17 * bw, 0.14 * H, 0.17 * bw, bud(0.95)); for (const [x, z] of [[0.28, 0], [-0.28, 0], [0, 0.28], [0, -0.28]]) b.box(x * bw, 0.62 * H, z * bw, 0.16 * bw, 0.22 * H, 0.16 * bw, bud(0.9)); }
+  if (k > 0.5 && !locked) for (const [x, y, z] of [[0.12, 1.18, 0.05], [-0.1, 1.04, -0.08], [0.04, 1.3, 0.12]]) b.box(x * bw, y * H, z * bw, 0.05, 0.05, 0.05, st.pistil ?? 0xd08a4a);
 }
 
 // ---------- Bäume der anderen Welten ----------
