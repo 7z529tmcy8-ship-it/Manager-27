@@ -105,9 +105,16 @@ export function immoOf(s) {
     s.immo.v2 = true;
   }
   s.immo.cx ??= {}; s.immo.ncx ??= 0;
+  if (!s.immo.v3) {   // Häuser auf dem späteren Festivalgelände wurden abgerissen: Kaufpreis plus Umbauten zurück
+    for (const [id, o] of Object.entries(s.immo.b)) if (GONE[id] && !immoById(id)) { const v = Math.round(GONE[id] * (1 + 0.8 * (o.mods ?? []).reduce((a, k) => a + (IMMO_MODS[k]?.cost ?? 0), 0))); s.cash += v; delete s.immo.b[id]; for (const C of Object.values(s.immo.cx)) C.ids = C.ids.filter((k) => k !== id); }
+    for (const [k, C] of Object.entries(s.immo.cx)) if (C.ids.length < 2) { for (const id of C.ids) { const m = s.immo.b[id]; if (m) { delete m.cx; if (IMMO_USES[m.use]?.cx) m.use = 'wohnen'; } } delete s.immo.cx[k]; }
+    s.immo.v3 = true;
+  }
   return s.immo;
 }
 const own = (s, id) => immoOf(s).b[id] ?? null;
+/** Kaufpreise der Häuser, die für das Festivalgelände abgerissen wurden (alte Spielstände bekommen das Geld zurück) */
+const GONE = {"h431":28000000,"h432":28000000,"h433":32000000,"h434":36000000,"h435":32000000,"h436":24000000,"h437":28000000,"h438":28000000,"h439":24000000,"h440":24000000,"h441":28000000,"h442":40000000,"h443":24000000,"h444":12000000,"h445":33600000,"h446":28800000,"h447":28800000,"h448":38400000,"h449":20000000,"h450":24000000,"h451":28000000,"h452":24000000,"h453":12000000,"h454":32000000,"h455":40000000};
 /** Ein Umbau wirkt nur, wenn er zur Nutzung passt (Suiten nur im Hotel, VIP nur im Club) */
 const active = (o, k) => !IMMO_MODS[k]?.use || IMMO_MODS[k].use === (o?.use ?? 'wohnen');
 /** Wohnungsmix: normale Wohnungen, Maisonetten (2 Etagen), Penthouses; weight = Mietgewicht */

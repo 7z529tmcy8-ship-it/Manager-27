@@ -25,6 +25,9 @@ import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/s
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
 import { isImmo, immoBuildings, immoById } from './sim/immo.js';
+import { createFestival } from './world/festrender.js';
+import { createFestBuild } from './ui/festbuild.js';
+import { inFest, PY as PARIS_PY } from './world/paris.js';
 import { createPortalApp } from './ui/portalapp.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
@@ -168,6 +171,12 @@ function housePhoto(B, o) {
   g.putImageData(img, 0, 0); const url = c.toDataURL('image/jpeg', 0.8); photoCache.set(key, url); return url;
 }
 const portalApp = createPortalApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, select: (p, fly) => api.select(p, fly), housePhoto });
+const fest = createFestival(mats, world.root);
+const groundRay = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -PARIS_PY), groundHit = new THREE.Vector3();
+/** Punkt auf Straßenhöhe unter dem Finger (für den Baumodus) */
+function groundAt(cx, cy) { groundRay.setFromCamera(new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1), camera); return groundRay.ray.intersectPlane(groundPlane, groundHit) ? { x: groundHit.x, z: groundHit.z } : null; }
+const festBuild = createFestBuild({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, flyXZ: (x, z, d) => flyTo(x, z, d ?? 120), fest, groundAt });
+api.openFestBuild = () => { ui.closeSheet(); festBuild.open(); };
 document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); if (isImmo(s)) portalApp.open(); else shopApp.open(); });
 
 function applyOpts() {
@@ -260,7 +269,7 @@ canvas.addEventListener('pointermove', (e) => {
 function endPtr(e) {
   const p = ptrs.get(e.pointerId); if (!p) return;
   ptrs.delete(e.pointerId);
-  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) { if (labView) { const r = lab3d.pick(e.clientX, e.clientY, innerWidth, innerHeight); if (r) ui.labRoom(r); } else if (!photo.on) pickAt(e.clientX, e.clientY); }
+  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) { if (labView) { const r = lab3d.pick(e.clientX, e.clientY, innerWidth, innerHeight); if (r) ui.labRoom(r); } else if (festBuild.on) festBuild.tap(e.clientX, e.clientY); else if (!photo.on) pickAt(e.clientX, e.clientY); }
 }
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
@@ -300,6 +309,7 @@ function pickAt(x, y) {
   const hit = hits.find((h) => h.object.userData.pick);
   if (isImmo(s) && !hit) {   // Welt 12: jedes Stadthaus ist antippbar (Treffpunkt → Haus)
     const any = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && h.object.visible);
+    if (any && inFest(any.point.x, any.point.z)) { selectPick({ kind: 'fest' }, false); return; }
     if (any) { const p = any.point, B = immoBuildings().find((b) => p.x > b.r[0] - 0.8 && p.x < b.r[2] + 0.8 && p.z > b.r[1] - 0.8 && p.z < b.r[3] + 0.8); if (B) { selectPick({ kind: 'immo', id: B.id }, false); return; } }
   }
   if (hit) selectPick(hit.object.userData.pick, false, hit.object);
@@ -308,6 +318,7 @@ function pickAt(x, y) {
 function selectPick(pick, fly, obj) {
   if (pick.kind === 'building' && pick.id === 'labor') { ui.openTab('labor'); return; }
   if (pick.kind === 'shop') { ui.closeSheet(); shopApp.open(); return; }
+  if (pick.kind === 'fest') { selected = new THREE.Vector3(238, 18, 256); ui.openDetail(pick); return; }
   if (pick.kind === 'immo') { const B = immoById(pick.id); if (B) { selected = new THREE.Vector3(B.x, 4 + B.floors * 3.2 + 6, B.z); if (fly) flyTo(B.x, B.z, Math.min(cam.tdist, 110)); } ui.openDetail(pick); return; }
   let target = obj;
   if (!target) target = [...world.pickables, ...farm.pickables].find((g) => { const p = g.userData.pick; return p && p.kind === pick.kind && p.id === pick.id && p.idx === pick.idx; });
@@ -515,6 +526,7 @@ function step(now) {
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = isImmo(s) ? (s.portal?.apps?.length ?? 0) : shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
+  if (isImmo(s)) fest.update(s, dt);
   shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); if (portalApp.isOpen) portalApp.render(); }
   updateMarker();
   applyDayNight(hourNow);
@@ -556,4 +568,4 @@ else ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, world, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { festBuild, get night() { return nightLevel; }, get s() { return s; }, E, world, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };

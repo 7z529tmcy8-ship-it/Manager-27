@@ -1,5 +1,6 @@
 // Bedienoberfläche: Topbar, Status, Meldungen, Navigation, Bottom-Sheets mit Reglern, Ereigniskarten, Menü.
 
+import * as FE from '../sim/festival.js';
 import * as IM from '../sim/immo.js';
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
@@ -299,6 +300,9 @@ export function createUI(api) {
     else if (a === 'plant') { const [i, id] = arg.split(':'); r = E.plantStrain(s, i === 'all' ? 'all' : +i, id); }
     else if (a === 'ibuy') r = IM.buyBuilding(s, arg);
     else if (a === 'iblock') r = IM.buyBlock(s, +arg);
+    else if (a === 'flot') r = FE.buyLot(s, arg);
+    else if (a === 'fpreset') r = FE.buildPreset(s);
+    else if (a === 'fbuild') { api.openFestBuild?.(); return; }
     else if (a === 'icx') { const [id, k] = arg.split(':'); r = IM.buildComplex(s, id, k); }
     else if (a === 'imod') { const [id, k] = arg.split(':'); r = IM.buildMod(s, id, k); }
     else if (a === 'iuse') { const [id, u] = arg.split(':'); r = IM.setUse(s, id, u); }
@@ -309,7 +313,7 @@ export function createUI(api) {
     if (r && !r.ok && r.why) toast(r.why, 'bad');
     if (r?.ok && (a === 'hacbuild' || a === 'hacpart')) api.showBuild('hacienda');
     if (r?.ok && a === 'gpbuild') api.showBuild('gp:' + arg);
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'vz') api.showBuild('vz'); if (a === 'brand') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'vz') api.showBuild('vz'); if (a === 'brand' || a === 'flot' || a === 'fpreset') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -848,7 +852,7 @@ export function createUI(api) {
     setHead(s.company || 'A New Life', 'welt');
     body.innerHTML = `${worldCardHTML(s)}
       <p class="muted" style="margin:0 0 10px">Die Plantage ist Geschichte. In Saint-Valéry baust du dir ein Immobilien-Imperium auf: Häuser kaufen, umbauen (bis zum Penthouse), vermieten – und ganze Blocks zu Luxusvierteln machen. Ein Spieltag ist ein Monat.</p>
-      <div class="places">${[['Firmensitz', -15, -92], ['Boulevard', -40, 50], ['Sternplatz', 93, -34], ['Markthalle', 222, -163], ['Basilika', 190, -238], ['Turm', 245, 191], ['Park', -115, 191], ['Square', 49, 79]].map(([n, x, z]) => `<button data-flyxz="${x},${z}">${n}</button>`).join('')}</div>
+      <div class="places">${[['Firmensitz', -15, -92], ['Festival', 232, 257], ['Boulevard', -40, 50], ['Sternplatz', 93, -34], ['Markthalle', 222, -163], ['Basilika', 190, -238], ['Turm', 245, 191], ['Park', -115, 191], ['Square', 49, 79]].map(([n, x, z]) => `<button data-flyxz="${x},${z}">${n}</button>`).join('')}</div>
       <div class="kpis">${ikpi('house', 'Häuser', 'n')}${ikpi('personal', 'Wohnungen', 'units')}${ikpi('herz', 'Vermietet', 'occ', 'occW')}${ikpi('star', 'Wohnqualität', 'q', 'qW')}${ikpi('geld', 'Ergebnis/Monat', 'profit')}${ikpi('gear', 'Baustellen', 'work')}</div>
       <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Neueste Nachrichten <button class="btn ghost small" data-open="news">Alle</button></div>
       <div class="feed card">${feedHTML(s, s.log.slice(0, 4))}</div>`;
@@ -917,6 +921,20 @@ export function createUI(api) {
     }
     body.innerHTML = h; bind(); refresh();
   }
+  function renderFestDetail(s) {
+    const F = FE.festOf(s), st = FE.festStats(s);
+    setHead('Festivalgelände', 'star');
+    let h = `<p class="muted" style="margin:0 0 10px">Altes Fabrikgelände am Südrand: Backsteinhallen, Stahlvordach, viel Platz. Hier baust du deine eigene Open-Air-Location – Bühnen, Bars, VIP-Bereiche, alles frei platzierbar.</p>`;
+    h += `<div class="list">${Object.entries(FE.FEST_LOTS).map(([k, L]) => { const own = F.lots.includes(k); return `<div class="item"><div class="ic">${icon('welt', 24)}</div><div class="grow"><div class="t">${L.name}${own ? ' <span class="small good">gehört dir</span>' : ''}</div><div class="s">${L.text}</div></div>${own ? '' : `<button class="btn small" data-act="flot" data-arg="${k}" data-cost="${L.price}" ${L.need && !F.lots.includes(L.need) ? 'disabled' : ''}>${short(L.price)}</button>`}</div>`; }).join('')}</div>`;
+    if (F.lots.length) {
+      h += `<div class="split" style="margin-top:10px"><div class="stat"><span>Bühnen</span><b>${st.stages}</b></div><div class="stat"><span>Zuschauer möglich</span><b>${fmt(st.cap)}</b></div><div class="stat"><span>Showqualität</span><b>${st.show}</b></div><div class="stat"><span>Wert der Anlage</span><b>${short(st.value)}</b></div></div>
+        <div class="impact"><div><span>Bars & Essen</span><b>${st.bars}</b></div><div><span>VIP-Plätze</span><b>${st.vip}</b></div><div><span>Toiletten (Besucher)</span><b>${fmt(st.wc)}</b></div><div><span>Einlass pro Stunde</span><b>${fmt(st.entry)}</b></div></div>
+        <button class="btn wide" style="margin-top:10px" data-act="fbuild">Baumodus öffnen</button>
+        ${!F.items.length ? `<button class="btn ghost wide" style="margin-top:8px" data-act="fpreset" data-cost="${FE.presetCost()}">Beispielanlage bauen (${short(FE.presetCost())} DH)</button>` : ''}
+        <p class="small muted">Konzerte, Künstler und Tickets kommen in der nächsten Ausbaustufe. Schon jetzt zählt: Freie Fläche vor den Bühnen = Zuschauerplätze, Technik = Showqualität, Bars und VIP bringen später Umsatz.</p>`;
+    }
+    body.innerHTML = h; bind();
+  }
   function renderFinImmo(s) {
     setHead('Geld', 'finanzen');
     sub.finImmo ??= 'uebersicht';
@@ -933,6 +951,7 @@ export function createUI(api) {
   function renderDetail(s) {
     const d = detail;
     if (d.kind === 'immo') return renderImmoDetail(s, d.id);
+    if (d.kind === 'fest') return renderFestDetail(s);
     if (d.kind === 'property') {
       const p = PROPERTIES.find((q) => q.id === d.id), o = s.properties[p.id];
       setHead(p.name, PROP_ICON[p.id]);

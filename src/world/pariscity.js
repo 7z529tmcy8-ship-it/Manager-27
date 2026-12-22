@@ -10,6 +10,7 @@ import { footprint } from './parisroof.js';
 import { buildEtoile } from './parisetoile.js';
 import { buildBasilica, buildTower } from './parislandmarks.js';
 import { buildJardin, buildSquare } from './parisparks.js';
+import { buildFestSite } from './festsite.js';
 
 const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
@@ -275,6 +276,7 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
   }
   // ---------- Ganze Stadt: Blockrand-Häuser, Sternplatz, Wahrzeichen, Grünflächen, Straßendetails, Fußgängerbrücke ----------
   n += cityBlocks({ chunkOf, mark, tileTop });
+  n += buildFestSite({ chunkOf, mark });   // altes Fabrikgelände am Südrand (Festival in Welt 12)
   buildEtoile({ chunkOf, mark, houses: parisCityHouses(parisObstacles()) }); n++;
   buildBasilica({ chunkOf, mark, tileTop }); buildTower({ chunkOf, mark }); buildJardin({ chunkOf, mark }); buildSquare({ chunkOf, mark }); n += 4;
   n += buildStreetDetails({ chunkOf }); buildFootbridge({ chunkOf, mark });

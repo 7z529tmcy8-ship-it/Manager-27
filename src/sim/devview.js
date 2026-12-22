@@ -4,6 +4,7 @@ import * as E from './economy.js';
 import * as D from './data.js';
 import * as SH from './shop.js';
 import * as LAB from './lab.js';
+import * as FE from './festival.js';
 import * as IM from './immo.js';
 
 const KEY = 'rif.dev';
@@ -39,6 +40,10 @@ export function devState(w) {
       const r = IM.buildComplex(s, id, kind); if (!r.ok) continue;
       for (const k of I.cx[r.cid].ids) { const o = I.b[k]; o.work = null; o.cx = r.cid; if (IM.IMMO_CX[kind].use) o.use = IM.IMMO_CX[kind].use; }
     }
+    FE.buyLot(s, 'ost'); FE.buyLot(s, 'west'); FE.buildPreset(s);   // Festivalgelände mit Beispielanlage
+    for (const [k, x, z, r, o] of [['stage_m', 175, 240, 2, { parts: { led: 1, rig: 1 } }], ['stage_s', 126, 245, 1, { parts: { rig: 1 } }], ['resto', 145, 238, 2], ['backst', 140, 251, 2], ['bus', 194, 247, 0], ['artist', 157, 252, 2],
+      ['sail', 145, 247, 0], ['tree', 133, 238, 0], ['graffiti', 155, 244.5, 0], ['vipzone', 175, 251, 0], ['roof', 164, 252, 0], ['truss', 186, 236, 0], ['led', 167, 247.5, 2], ['drinks', 152, 237, 2], ['seats', 160, 238, 0], ['fence', 131, 252.5, 0], ['sign', 135, 244.5, 0, { t: 'BAR' }], ['lamp', 151.5, 247.5, 0], ['lights', 139, 243.5, 0]])
+      FE.placeItem(s, k, x, z, r, o ?? {});
     s.cash = 1e9; s.hour = 11; s.log = []; s.flags = { ...(s.flags ?? {}), dev: true };
     return s;
   }

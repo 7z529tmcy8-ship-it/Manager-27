@@ -11,6 +11,7 @@
 // Phase 1 (Testviertel x −216…0, z −118…110): Hof-Block mit Dachfarm, Westblock (kaufbare Häuser), Südblock mit
 // Dachkonzert, Boulevard, Rue des Ateliers, Quai am Fluss. Der Rest der Stadt erscheint zunächst als ruhige Kulisse.
 
+import { festGround } from './festsite.js';
 export const PY = 2.0;                       // Straßenniveau
 /** Laternenköpfe [x, y, z] der Stadt (für den Lichtschein in der Nacht), wird beim Bau der Stadt gefüllt */
 export const LAMP_POS = [];
@@ -37,7 +38,7 @@ export const STREETS = [
   [100, 160, 110, 280, 'rue', 'Rue des Arts'],
   [-180, 160, -170, 280, 'rue', 'Rue Saint-Hubert'],
   [15, 160, 25, 280, 'rue', 'Rue du Pont'],                 // verlängert die mittlere Brücke
-  [200, 160, 210, 280, 'rue', 'Avenue de la Tour'],
+  [200, 160, 210, 232, 'rue', 'Avenue de la Tour'],        // endet an der Rue du Sud: dahinter liegt das alte Fabrikgelände (Festival)
 ];
 /** Gehwegbreite je Straßenart (beidseitig) */
 export const WALK = { boulevard: 4.5, rue: 2, ruelle: 1.6, quai: 2.5 };
@@ -91,6 +92,7 @@ const C = {
 };
 /** Bodenfarbe (Gehwege, Fahrbahnen, Boulevard-Mittelstreifen, Höfe, Parks) */
 export function parisColor(x, z, h) {
+  if (inFest(x, z)) return festGround(x, z);
   const ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1;
   const et = etoileAt(x, z);
   if (et) { const d = Math.hypot(x - ETOILE.x, z - ETOILE.z); if (et === 'island') return d > ETOILE.island - 0.8 ? C.kerb : C.pave[ck]; if (et === 'walk') return d < ETOILE.r - ETOILE.walk + 0.35 ? C.kerb : C.walk[ck]; return C.asphalt[ck]; }
@@ -220,6 +222,17 @@ export const PARIS_PATROL = [[-155, -109], [1, -109], [1, 43.2], [-155, 43.2]];
 
 // ---------- Ganze Stadt: Blocks, Freiflächen für spätere Wahrzeichen, Zukauf-Grundstücke, Blockrand-Häuser ----------
 /** Freiflächen für die nächsten Ausbauschritte (Rechteck [x0,z0,x1,z1] oder Kreis {x,z,r}) */
+/** Welt 12: ehemaliges Fabrikgelände am Südrand (Festival Empire). Zwei kaufbare Teile, feste Altbauten am Rand,
+ *  dazwischen freie Baufläche. Haupteingang an der Rue du Sud (Ende der Avenue de la Tour), Nebeneingang an der Rue des Arts. */
+export const FEST = {
+  r: [110, 232, 280, 280],
+  lots: { ost: { r: [200, 232, 280, 279], name: 'Kesselhof (Ost)' }, west: { r: [110, 232, 200, 279], name: 'Webereihof (West)' } },
+  halls: [{ id: 'weberei', r: [116, 266, 196, 279.4], h: 10, name: 'Alte Weberei' }, { id: 'kessel', r: [268, 240, 279.4, 272], h: 12, name: 'Kesselhaus' }],
+  canopy: [120, 258, 192, 266],          // Stahlvordach vor der Weberei (Laderampe)
+  gates: [{ x: 205, z: 232.5, f: 'n', lot: 'ost', main: true }, { x: 110.5, z: 250, f: 'w', lot: 'west' }],
+  wall: 0.6,
+};
+export const inFest = (x, z, pad = 0) => x > FEST.r[0] - pad && x < FEST.r[2] + pad && z > FEST.r[1] - pad && z < FEST.r[3] + pad;
 export const PARIS_LANDMARKS = {
   etoile: { x: 93, z: -34, r: 26, name: 'Place de l\'Étoile (Sternplatz mit Bogen)' },
   butte:  { r: [140, -280, 240, -198], name: 'Butte mit Kuppelkirche' },
@@ -277,7 +290,7 @@ let houseMemo = null;
 /** Blockrand-Häuser der ganzen Stadt außerhalb des eigenen Viertels. obstacles: weitere Rechtecke (z. B. Feld-Häuser) */
 export function parisCityHouses(obstacles = []) {
   if (houseMemo && houseMemo.key === obstacles.length) return houseMemo.list;
-  const obs = [...Object.values(PARIS_LANDMARKS).map((l) => ({ ...(Array.isArray(l.r) ? { r: l.r } : l), open: true })), ...Object.values(PARIS_PLOTS).map((p) => ({ r: p.r })), ...Object.values(PARIS_PROPS).filter((p) => p.r).map((p) => ({ r: p.r })), ...obstacles.map((r) => ({ r }))];
+  const obs = [{ r: FEST.r }, ...Object.values(PARIS_LANDMARKS).map((l) => ({ ...(Array.isArray(l.r) ? { r: l.r } : l), open: true })), ...Object.values(PARIS_PLOTS).map((p) => ({ r: p.r })), ...Object.values(PARIS_PROPS).filter((p) => p.r).map((p) => ({ r: p.r })), ...obstacles.map((r) => ({ r }))];
   const list = [], D = 13;
   for (const B of parisBlocks()) {
     const [x0, z0, x1, z1] = B.r; if (!B.rect || inQuarter(B.r) || x1 - x0 < 12 || z1 - z0 < 12) continue;

@@ -755,3 +755,20 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .ps-book { margin: 0 14px 10px; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; font-size: 12px; }
 .ps-bk { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 4px; } .ps-bk b { font-size: 13px; } .ps-price b { font-size: 16px; }
 .ps-bk button { border: 0; border-radius: 9px; color: #fff; font-weight: 700; padding: 8px; margin-top: 4px; }
+/* Festival-Baumodus: kompakte Leiste unten, Karte bleibt bedienbar */
+#festbuild { position: absolute; left: 8px; right: 8px; bottom: calc(var(--nav) + 8px); z-index: 22; background: rgba(12, 18, 32, .94); border: 1px solid var(--line); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 7px; max-width: 760px; margin: 0 auto; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+#festbuild.hidden { display: none; }
+.fb-head { display: flex; align-items: center; gap: 8px; } .fb-head b { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 14px; } .fb-head > span { color: var(--muted); font-size: 12.5px; }
+.fb-head button, .fb-btns button { background: var(--card2); border-radius: 10px; padding: 7px 11px; font-weight: 600; font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
+.fb-head button:disabled, .fb-btns button:disabled { opacity: .4; }
+.fb-btns { display: flex; gap: 6px; flex-wrap: wrap; } .fb-btns .go { background: var(--accent); color: #fff; flex: 1; justify-content: center; } .fb-btns .bad { color: var(--bad); }
+.fb-btns button:active, .fb-items button:active, .fb-cats button:active { transform: scale(.95); }
+.fb-bar { display: flex; flex-direction: column; gap: 6px; background: var(--card); border-radius: 12px; padding: 8px; }
+.fb-info { display: flex; flex-direction: column; gap: 1px; } .fb-info b { font-size: 14px; } .fb-info span { font-size: 12.5px; color: var(--muted); } .fb-info span.good { color: var(--good); } .fb-info span.bad { color: var(--bad); } .fb-info small { font-size: 11px; color: var(--muted); }
+.fb-cols { display: flex; gap: 6px; flex-wrap: wrap; } .fb-cols button { width: 26px; height: 26px; border-radius: 8px; border: 2px solid transparent; } .fb-cols button.on { border-color: #fff; }
+.fb-parts { display: flex; gap: 6px; flex-wrap: wrap; } .fb-parts button { background: var(--card2); border-radius: 10px; padding: 6px 9px; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: flex-start; border: 1px solid transparent; } .fb-parts button.on { border-color: var(--good); } .fb-parts small { font-weight: 400; color: var(--muted); font-size: 10.5px; }
+.fb-cats, .fb-items, .fb-lots { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; } .fb-cats::-webkit-scrollbar, .fb-items::-webkit-scrollbar, .fb-lots::-webkit-scrollbar { display: none; }
+.fb-cats button { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; background: var(--card); font-size: 12.5px; font-weight: 600; color: var(--muted); } .fb-cats button.on { background: var(--accent); color: #fff; }
+.fb-items button, .fb-lots button { flex: none; min-width: 112px; text-align: left; background: var(--card); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); }
+.fb-items b, .fb-lots b { font-size: 12.5px; } .fb-items small, .fb-lots small { font-size: 11px; color: var(--muted); } .fb-items .poor { opacity: .5; }
+.fb-lots button { border-color: var(--accent); } .fb-lots button:disabled { opacity: .45; }
