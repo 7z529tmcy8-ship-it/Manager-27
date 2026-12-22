@@ -28,6 +28,26 @@ export const RIVERS = [
 export const LAKES = [
   { id: 'bergsee', name: 'Bergsee', poly: blob(60, -455, 90, 48, 2.2, 30, 0.14) },
   { id: 'jade', name: 'Jade-Lagune', poly: blob(-215, 392, 64, 24, 5.1, 30, 0.12) },
+  // Natürliche Seen: Wasserspiegel aus dem Gelände (auto), eigenes Ufer, kurzer Übergang ins Umland
+  { id: 'oase', name: 'Oase', poly: blob(-415, -358, 16, 11, 3.7, 22, 0.2), auto: true, shore: 'sand', e: 12 },
+  { id: 'bergwaldsee', name: 'Bergwaldsee', poly: blob(-180, -410, 14, 10, 1.3, 22, 0.2), auto: true, shore: 'rock', e: 12 },
+  { id: 'savannensee', name: 'Savannensee', poly: blob(-430, 200, 18, 11, 6.2, 22, 0.22), auto: true, shore: 'reed', e: 14 },
+  { id: 'regenwaldsee', name: 'Regenwaldsee', poly: blob(260, -66, 12, 20, 2.8, 22, 0.2), auto: true, shore: 'reed', e: 12 },
+  { id: 'altarm', name: 'Altarm des Amazonas', poly: blob(495, -40, 30, 12, 4.9, 26, 0.22), auto: true, shore: 'reed', e: 14 },
+  { id: 'karsee', name: 'Karsee', poly: blob(240, -505, 22, 13, 8.1, 24, 0.18), auto: true, shore: 'rock', e: 12 },
+];
+/** Wasserfälle: Felswand am Seeufer, Wasser stürzt in den See (at = Fuß der Wand, n = Blickrichtung zum See) */
+export const WATERFALLS = [
+  { lake: 'regenwaldsee', at: [279, -66], n: [-1, 0], w: 5, h: 11 },
+  { lake: 'karsee', at: [240, -525], n: [0, 1], w: 6, h: 13 },
+  { lake: 'bergwaldsee', at: [-180, -424], n: [0, 1], w: 3.5, h: 7 },
+];
+/** Felsformationen: [x, z, Art, Größe, seed] – Art: turm (Sandstein-Türme), bogen (Felsbogen), kopje (Granitkuppe), zacken (Bergzacken) */
+export const ROCKS = [
+  [-470, -362, 'bogen', 1.2, 1], [-500, -352, 'turm', 1.3, 2], [-452, -346, 'turm', 1, 3], [-392, -372, 'turm', 0.8, 4], [-520, -368, 'turm', 1.1, 5],
+  [-405, 222, 'kopje', 1.1, 6], [-458, 178, 'kopje', 0.9, 7], [-470, 120, 'kopje', 1.2, 8],
+  [470, -12, 'kopje', 1, 9], [530, -80, 'kopje', 1.3, 10],
+  [210, -478, 'zacken', 1.1, 11], [205, -540, 'zacken', 1.2, 12], [-150, -398, 'zacken', 0.8, 13],
 ];
 /** Inseln (Meer) */
 export const ISLANDS = [

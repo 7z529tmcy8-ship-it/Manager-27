@@ -97,7 +97,9 @@ function data() {
   const flat = [];
   for (const k of ['flughafen', 'solar', 'freizeitpark', 'industrie', 'winterdorf', 'baumhaus', 'tempel', 'jade']) flat.push({ k, r: SITES[k].r });
   for (const f of GP_FLATS) flat.push({ ...f });
-  D = { riv, roads, rail, flat, regions: REGIONS.map(prepPoly), islands: ISLANDS.map(prepPoly), lakes: LAKES.map(prepPoly), lakeIsl: LAKE_ISLANDS.map(prepPoly), cache: new Float32Array(560 * 560).fill(NaN), wcache: new Int8Array(560 * 560).fill(-1) };
+  D = { riv, roads, rail, flat, regions: REGIONS.map(prepPoly), islands: ISLANDS.map(prepPoly), lakes: LAKES.map((L) => prepPoly({ ...L })), lakeIsl: LAKE_ISLANDS.map(prepPoly), cache: new Float32Array(560 * 560).fill(NaN), wcache: new Int8Array(560 * 560).fill(-1) };
+  // Natürliche Seen: Wasserspiegel knapp unter dem tiefsten Geländepunkt im Umriss
+  for (const L of D.lakes) if (L.auto) { let m = 99; const [x0, z0, x1, z1] = L.bb; for (let x = x0; x <= x1; x += 3) for (let z = z0; z <= z1; z += 3) if (pip(L.poly, x, z)) m = Math.min(m, natural(x, z)); L.y = Math.max(SEA_Y + 0.5, Math.floor(m * 2) / 2 - 0.5); }
   // Höhe der eingeebneten Flächen: natürliche Höhe in der Mitte
   for (const f of flat) { if (f.y != null) continue; const [x0, z0, x1, z1] = f.r; f.y = Math.max(1.5, Math.round(Math.min(...[[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([a, b]) => natural(x0 + (x1 - x0) * a, z0 + (z1 - z0) * b))) * 2) / 2); }
   // Höhenprofile: Bahn zuerst (max. 3 % Steigung), dann Straßen mit Brückenrampen über die Gleise und Bahnübergängen
@@ -210,11 +212,13 @@ function base(px, pz) {
     const I = lineInfo(R, px, pz); if (I.d > R.w / 2 + 26) continue;
     const hw = halfW(R, I); h = lerp(riverY(R, I.t) + 0.5, h, smooth(hw + 0.5, hw + 20, I.d));
   }
-  for (const L of data().lakes) { const d = polyDist(L, px, pz); if (d < 26) h = lerp(lakeY(L) + 0.5, h, smooth(0, 26, d)); }
+  for (const L of data().lakes) { const d = polyDist(L, px, pz), e = L.e ?? 26; if (d < e) h = lerp(lakeY(L) + 0.5, h, smooth(0, e, d)); }
   return h;
 }
 const riverY = (R, t) => (R.id === 'bergfluss' ? SEA_Y + (R.y0 - SEA_Y) * (1 - t) ** 1.6 : R.id === 'amazonas' ? SEA_Y + (R.y0 - SEA_Y) * (1 - t) : SEA_Y);
-const lakeY = (L) => (L.id === 'bergsee' ? 14 : SEA_Y);
+const lakeY = (L) => (L.id === 'bergsee' ? 14 : L.y ?? SEA_Y);
+/** Natürliche Seen mit Wasserspiegel (Plankoordinaten) */
+export const terraLakes = () => data().lakes.map((L) => ({ id: L.id, poly: L.poly, bb: L.bb, y: lakeY(L), shore: L.shore }));
 
 /** Höhe einer Trasse (Straße, Bahn) an ihrer Mittellinie: über Flusstälern auf Brückenhöhe */
 function lineY(px, pz) {
@@ -330,6 +334,11 @@ export function terraColor(x, z, h, farmColor) {
   const di = islandD(px, pz);
   if (di < 0) { const V = LANDMARKS[0]; if (Math.hypot(px - V.at[0], pz - V.at[1]) < 70 && h > 3) return h > 30 ? TC.lava : TC.volcano[ck]; }
   if (sd < 8) return TC.beach[ck];
+  for (const L of data().lakes) { if (!L.shore || px < L.bb[0] - 14 || px > L.bb[2] + 14 || pz < L.bb[1] - 14 || pz > L.bb[3] + 14) continue;
+    const d = polyDist(L, px, pz), r = fbm(x / 7, z / 7, 2) * 2.5;
+    if (d < 2.5 + r) return L.shore === 'sand' ? TC.beach[ck] : L.shore === 'rock' ? TC.gravel[ck] : TC.mud;
+    if (d < 9 + r * 2) return L.shore === 'rock' ? TC.taiga[ck] : TC.lush[ck];   // grüner Ring (Oase, Röhricht)
+  }
   for (const R of data().riv) {
     if (px < R.bb[0] - 30 || px > R.bb[2] + 30 || pz < R.bb[1] - 30 || pz > R.bb[3] + 30) continue;
     const I = lineInfo(R, px, pz); if (I.d > R.w + 20) continue; const hw = halfW(R, I);

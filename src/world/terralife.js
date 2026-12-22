@@ -4,8 +4,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import { heightAt } from './map.js';
-import { TERRA_OFF, terraWater, terraWaterY, terraRoadAt, terraRailAt } from './terra.js';
-import { inGPZone } from './terraplan.js';
+import { TERRA_OFF, terraWater, terraWaterY, terraRoadAt, terraRailAt, terraLakes } from './terra.js';
+import { inGPZone, WATERFALLS } from './terraplan.js';
 
 const O = TERRA_OFF, G = (x, z) => [x + O.x, z + O.z];
 const hash = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -77,6 +77,27 @@ export function createTerraLife(mats, scene) {
   const mesh = (draw) => { const b = new VB(); b.at(0, 0, 0, 0, 1); draw(b); const g = b.build(mats); g.name = 'tier'; g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } }); group.add(g); return g; };
   const landOk = (x, z) => !terraWater(x, z) && !terraRoadAt(x, z) && !terraRailAt(x, z, 4) && !inGPZone(x - O.x, z - O.z, 3);
   const lineOk = (ax, az, bx, bz, ok) => { const L = Math.hypot(bx - ax, bz - az); for (let s = 0; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; if (!ok(x, z)) return false; } return true; };
+
+  // ---------- Wasserfälle: fließendes Wasser (Streifentextur) und Gischt ----------
+  {
+    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 128; const cx = cv.getContext('2d');
+    for (let y = 0; y < 128; y += 4) { cx.fillStyle = ['#b8dce6', '#ffffff', '#e2f4f8', '#8fc0cc'][(y * 7 + (y >> 3)) % 4]; cx.fillRect(0, y, 32, 4); }
+    for (let i = 0; i < 40; i++) { cx.fillStyle = 'rgba(255,255,255,.9)'; cx.fillRect((i * 13) % 32, (i * 29) % 128, 2, 10); }
+    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 2);
+    const fallMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, toneMapped: false, side: THREE.DoubleSide, depthWrite: false });
+    const mistMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
+    const lakes = terraLakes(), puffs = [];
+    for (const F of WATERFALLS) {
+      const L = lakes.find((q) => q.id === F.lake); if (!L) continue;
+      const [nx, nz] = F.n, x = F.at[0] + O.x - nx * 0.7, z = F.at[1] + O.z - nz * 0.7, H = F.h - 0.2, rot = Math.atan2(nx, nz);
+      for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(F.w * (1 - k * 0.2), H), fallMat); m.position.set(x + nx * k * 0.35, L.y + H / 2, z + nz * k * 0.35); m.rotation.set(-0.05 - k * 0.05, rot, 0, 'YXZ'); group.add(m); }
+      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), mistMat.clone()); group.add(m); puffs.push({ m, k: i, x: x + nx * 2, z: z + nz * 2, y: L.y, w: F.w, nx, nz }); }
+    }
+    ticks.push((dt, t) => {
+      tex.offset.y = (t * 1.4) % 1;
+      for (const P of puffs) { const u = (t * 0.3 + P.k / 6) % 1, side = (hash(P.k, 3) - 0.5) * P.w; P.m.position.set(P.x - P.nz * side + P.nx * u * 2, P.y + 0.4 + u * 3, P.z + P.nx * side + P.nz * u * 2); P.m.scale.setScalar(0.8 + u * 2.2); P.m.material.opacity = 0.45 * (1 - u); }
+    });
+  }
 
   // ---------- Herdentiere: wandern ruhig zwischen Zielen in ihrer Landschaft ----------
   function herd(draw, n, rect, speed, seed, spread = 8) {

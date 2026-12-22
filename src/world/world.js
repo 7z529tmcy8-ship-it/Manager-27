@@ -13,6 +13,7 @@ import { buildTerraInfra, terraVegetation } from './terrainfra.js';
 import { buildTerraCity, TERRA_PROPS } from './terracity.js';
 import { buildThaiHarbor } from './thaiharbor.js';
 import { buildTerraBackdrop } from './terrabackdrop.js';
+import { buildTerraNature } from './terranature.js';
 
 const SEA = 0.15;          // Wasseroberfläche
 const rectD2 = (x, z, [x0, z0, x1, z1]) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -386,6 +387,7 @@ export function buildWorld(mats, scene) {
     }
   }
   if (TERRA) console.info(`Hauptstadt: ${buildTerraCity({ chunkOf, smallOf, mark, tileTop })} Bauten`);
+  if (TERRA) buildTerraNature({ chunkOf, smallOf, mark, tileTop });
   if (TERRA) trees += terraVegetation({ chunkOf, smallOf, free, tileTop, houses });
   if (TERRA) buildTerraInfra({ chunkOf, smallOf, mark, tileTop, pickables });
   if (!MEX && !TERRA) for (let z = -HALF + 3; z < HALF; z += 5) for (let x = -HALF + 3; x < HALF; x += 5) {
