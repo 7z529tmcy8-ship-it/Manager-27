@@ -819,12 +819,12 @@ export const GP = {
   ] },
 };
 // Flughafen Terra Grande: Großprojekt mit Luftfracht-Export (wie der Frachthafen, abends startet eine Frachtmaschine)
-GP.flughafen = { name: 'Flughafen', short: 'Luftfracht ins Ausland', cargo: true, text: 'Ein Flughafen in der Wüste im Nordwesten, mit eigenem Bahnhalt und Anschluss an die Wüstenstraße. An Abflugtagen startet um 21 Uhr eine Frachtmaschine mit deiner Ware ins Ausland – teurer verkauft, aber der Zoll kontrolliert manchmal.', levels: [
-  { name: 'Flugfeld', cost: 1e9, p: 20, cap: 3000, price: 1.6, every: 3, risk: 0.04, text: 'Graspiste, ein Hangar und eine kleine Propellermaschine. Alle 3 Tage ein Frachtflug.' },
-  { name: 'Regionalflughafen', cost: 2.5e9, p: 30, cap: 6000, price: 1.75, every: 2, risk: 0.035, text: 'Asphaltpiste, kleines Terminal, Tower, Zaun und Parkplatz. Alle 2 Tage.' },
-  { name: 'Rollfeld & Bahnhalt', cost: 5e9, p: 45, cap: 10000, price: 1.9, every: 2, risk: 0.03, text: 'Rollweg, Vorfeld, zweiter Hangar und ein eigener Bahnhalt mit überdachtem Weg zum Terminal.' },
-  { name: 'Großes Terminal', cost: 9e9, p: 65, cap: 16000, price: 2.1, every: 1, risk: 0.025, text: 'Glasterminal mit vier Fluggastbrücken, hoher Tower und Parkhaus. Jeden Tag ein Frachtflug.' },
-  { name: 'Internationaler Flughafen', cost: 15e9, p: 95, cap: 25000, price: 2.3, every: 1, risk: 0.02, text: 'Frachtzentrum mit Großraum-Frachtern, Flughafenhotel und Befeuerung der ganzen Piste.' },
+GP.flughafen = { name: 'Flughafen', short: 'Luftfracht ins Ausland', cargo: true, text: 'Ein Flughafen in der Wüste im Nordwesten, mit eigenem Bahnhalt und Anschluss an die Wüstenstraße. Jeden Abend um 21 Uhr startet eine Frachtmaschine mit deiner Ware ins Ausland und verkauft sie teurer. Auf den ersten beiden Stufen kontrolliert kein Zoll.', levels: [
+  { name: 'Flugfeld', cost: 2.5e8, p: 20, cap: 3000, price: 1.6, every: 1, risk: 0, text: 'Graspiste, ein Hangar und eine kleine Propellermaschine. Jeden Tag ein Frachtflug, kein Zoll.' },
+  { name: 'Regionalflughafen', cost: 8e8, p: 30, cap: 6000, price: 1.75, every: 1, risk: 0, text: 'Asphaltpiste, kleines Terminal, Tower, Zaun und Parkplatz. Mehr Ladung, immer noch kein Zoll.' },
+  { name: 'Rollfeld & Bahnhalt', cost: 2e9, p: 45, cap: 10000, price: 1.9, every: 1, risk: 0.015, text: 'Rollweg, Vorfeld, zweiter Hangar und ein eigener Bahnhalt mit überdachtem Weg zum Terminal.' },
+  { name: 'Großes Terminal', cost: 5e9, p: 65, cap: 16000, price: 2.1, every: 1, risk: 0.012, text: 'Glasterminal mit vier Fluggastbrücken, hoher Tower und Parkhaus.' },
+  { name: 'Internationaler Flughafen', cost: 1e10, p: 95, cap: 25000, price: 2.3, every: 1, risk: 0.01, text: 'Frachtzentrum mit Großraum-Frachtern, Flughafenhotel und Befeuerung der ganzen Piste.' },
 ] };
 // Welt 9 (Koh Sawan): Jade Palace auf der Luxusinsel statt Residenz – gleiche Großprojekt-Mechanik
 GP.jadepalast = { world: THAI_WORLD, name: 'Jade Palace', short: 'Thai-Palast auf der Luxusinsel', text: 'Ein Königspalast auf der Luxusinsel von Koh Sawan: Palasthallen mit gestaffelten Dächern, Hofgalerien, goldene Chedis, Lotusbecken, tropische Gärten und ein Bootshaus an der Lagune.', levels: [

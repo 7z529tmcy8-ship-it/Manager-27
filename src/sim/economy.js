@@ -320,6 +320,12 @@ export function airEstimate(s, e = estimate(s)) {
   const kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.7);
   return { kg, value: kg * e.priceBase * L.price, L, inDays: (L.every - (s.day % L.every)) % L.every };
 }
+/** Luftfracht: grob, was eine Stufe pro Tag einbringt (Tagesernte, höchstens die Ladung pro Flug) */
+export function airPerDay(s, L, e = estimate(s)) {
+  if (!L) return 0;
+  const kg = Math.min(L.cap, Math.max(0, e.productionKg) * 0.7);
+  return kg * e.priceBase * L.price * (1 - L.risk) / L.every;
+}
 /** Erwarteter Export pro Nacht (kg, DH) – für Menü und Prognose */
 export function fleetEstimate(s, e = estimate(s)) {
   const L = FLEET_LEVELS[(s.fleet?.level ?? 0) - 1];
