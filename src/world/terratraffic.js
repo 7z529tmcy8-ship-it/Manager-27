@@ -101,7 +101,7 @@ export function createTerraTraffic(mats, root) {
       // Zug fährt, bremst vor Bahnhöfen und hält 8 s
       if (train.wait > 0) train.wait -= dt;
       else {
-        const next = stops.map((p) => ((p - train.s) % R.total + R.total) % R.total).sort((a, b) => a - b)[0];
+        const next = Math.min(...stops.map((p) => ((p - train.s) % R.total + R.total) % R.total).filter((d) => d > 0.5 && d < R.total - 0.5));   // der Bahnhof, an dem er gerade stand, zählt nicht mehr
         const target = next < 90 ? Math.max(3, next * 0.28) : 26;
         train.v += Math.max(-6 * dt, Math.min(3 * dt, target - train.v));
         const step = train.v * dt;
