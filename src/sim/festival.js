@@ -251,12 +251,49 @@ export const FEST_PRESET = [
   { k: 'banner', x: 233, z: 235.5, r: 2, t: 'BIENVENUE', c: 9 }, { k: 'lights', x: 246, z: 262.5, r: 0 }, { k: 'plant', x: 227, z: 239, r: 0 }, { k: 'plant', x: 258, z: 239, r: 0 }, { k: 'lamp', x: 240.5, z: 241.5, r: 0 }, { k: 'lamp', x: 256.5, z: 270.5, r: 0 },
   { k: 'f_holz', x: 234, z: 268, r: 0 }, { k: 'f_holz', x: 238, z: 268, r: 0 }, { k: 'f_holz', x: 261, z: 252, r: 0 }, { k: 'f_holz', x: 265, z: 252, r: 0 },
 ];
-export function presetCost() { return FEST_PRESET.reduce((a, p) => a + itemCost({ k: p.k, parts: p.parts }), 0); }
+/** Fertige Anlagen in vier Preisklassen (ein Tipp baut alles, danach frei veränderbar) */
+const deco = [{ k: 'lights', x: 246, z: 262.5, r: 0 }, { k: 'plant', x: 227, z: 239, r: 0 }, { k: 'plant', x: 258, z: 239, r: 0 }, { k: 'lamp', x: 240.5, z: 241.5, r: 0 }, { k: 'lamp', x: 256.5, z: 270.5, r: 0 }];
+const WEST = [
+  { k: 'stage_l', x: 150, z: 245, r: 0, parts: { led: 1, rig: 1, wings: 1 } },
+  { k: 'speaker', x: 133, z: 248, r: 0 }, { k: 'speaker', x: 167, z: 248, r: 0 }, { k: 'spot', x: 134.5, z: 252.5, r: 0 }, { k: 'spot', x: 165.5, z: 252.5, r: 0 }, { k: 'laser', x: 150.5, z: 256.5, r: 0 }, { k: 'fx', x: 140, z: 256, r: 0 }, { k: 'fx', x: 160, z: 256, r: 0 },
+  { k: 'contbar', x: 186, z: 240.5, r: 0, c: 2 }, { k: 'contbar', x: 186, z: 250.5, r: 0, c: 5 }, { k: 'truck', x: 124, z: 236.5, r: 0, c: 4, v: 1 }, { k: 'resto', x: 121, z: 252, r: 0, c: 6 },
+  { k: 'wc', x: 193, z: 236, r: 2 }, { k: 'wc', x: 117, z: 241, r: 2 }, { k: 'drinks', x: 193.5, z: 256, r: 0, c: 3 },
+  { k: 'banner', x: 150, z: 233.5, r: 0, t: 'MEGA', c: 2 }, { k: 'lights', x: 176, z: 246.5, r: 0 }, { k: 'tree', x: 196.5, z: 244.5, r: 0 },
+];
+export const FEST_PRESETS = {
+  hinterhof: { name: 'Hinterhof-Party', text: 'Kleine Bühne, eine Bar, Getränke, Toiletten und Lichterketten – für den Anfang.', lots: ['ost'], items: [
+    { k: 'stage_s', x: 212, z: 257, r: 1, parts: { rig: 1 } }, { k: 'gate', x: 205, z: 235, r: 0, t: 'FESTIVAL', c: 0 }, { k: 'wc', x: 225, z: 235, r: 2 },
+    { k: 'contbar', x: 232, z: 275.5, r: 0, c: 0 }, { k: 'drinks', x: 252.5, z: 276, r: 0, c: 8 }, ...deco] },
+  club: { name: 'Club-Open-Air', text: 'Mittlere Bühne mit LED, DJ-Technik, Licht, zwei Bars, Foodtruck und Sitzplätze.', lots: ['ost'], items: [
+    { k: 'stage_m', x: 212, z: 257, r: 1, parts: { led: 1, rig: 1 } }, { k: 'speaker', x: 226, z: 243, r: 1 }, { k: 'speaker', x: 226, z: 271, r: 1 },
+    { k: 'spot', x: 228.5, z: 246.5, r: 1 }, { k: 'spot', x: 228.5, z: 267.5, r: 1 }, { k: 'laser', x: 225.5, z: 252.5, r: 1 }, { k: 'laser', x: 225.5, z: 261.5, r: 1 }, { k: 'fog', x: 224.5, z: 257.5, r: 1 },
+    { k: 'gate', x: 205, z: 235, r: 0, t: 'FESTIVAL', c: 0 }, { k: 'tickets', x: 215, z: 236.5, r: 0, c: 1 }, { k: 'wc', x: 225, z: 235, r: 2 }, { k: 'wc', x: 243, z: 235, r: 2 },
+    { k: 'contbar', x: 232, z: 275.5, r: 0, c: 0 }, { k: 'contbar', x: 239, z: 275.5, r: 0, c: 3 }, { k: 'truck', x: 246, z: 275.5, r: 0, c: 1, v: 0 }, { k: 'drinks', x: 252.5, z: 276, r: 0, c: 8 },
+    { k: 'seats', x: 236, z: 268, r: 0 }, { k: 'f_holz', x: 234, z: 268, r: 0 }, { k: 'f_holz', x: 238, z: 268, r: 0 }, { k: 'banner', x: 233, z: 235.5, r: 2, t: 'BIENVENUE', c: 9 }, ...deco] },
+  stadtfest: { name: 'Stadtfest', text: 'Große Bühne mit allem, Lichtshow, VIP-Tribüne, Bars, Eingang mit Kassen.', lots: ['ost'], items: FEST_PRESET },
+  mega: { name: 'Mega-Festival', text: 'Beide Höfe: zwei große Bühnen, Restaurant, viele Bars, VIP und Effekte.', lots: ['ost', 'west'], items: [...FEST_PRESET, ...WEST] },
+};
+export const PRESET_ORDER = ['hinterhof', 'club', 'stadtfest', 'mega'];
+export function presetCost(id = 'stadtfest') { return (FEST_PRESETS[id]?.items ?? FEST_PRESET).reduce((a, p) => a + itemCost({ k: p.k, parts: p.parts }), 0); }
+/** Vorschau einer Anlage: Zuschauer, Showqualität, Bars – auf einer Kopie gebaut */
+export function presetStats(s, id) {
+  const P = FEST_PRESETS[id]; if (!P) return null;
+  const t = { ...s, cash: 1e15, today: { income: {}, exp: {}, invest: {} }, fest: { ...festOf(s), lots: [...new Set([...festOf(s).lots, ...P.lots])], items: [], undo: [], nid: 0 } };
+  for (const p of [...P.items].sort((a, b) => (FEST_ITEMS[b.k].floor ? 1 : 0) - (FEST_ITEMS[a.k].floor ? 1 : 0))) placeItem(t, p.k, p.x, p.z, p.r, p);
+  return { ...festStats(t), n: t.fest.items.length, of: P.items.length };
+}
+/** Was die jetzige Anlage beim Ersetzen zurückbringt */
+export const replaceValue = (s) => festOf(s).items.reduce((a, it) => a + Math.round(itemCost(it) * SELL_BACK), 0);
 /** Beispielanlage bauen (nur was passt und bezahlbar ist) */
-export function buildPreset(s) {
+export function buildPreset(s, id = 'stadtfest') {
+  const P = FEST_PRESETS[id] ?? FEST_PRESETS.stadtfest;
   if (!ownsLot(s, 'ost')) return { ok: false, why: 'Erst den Kesselhof kaufen.' };
+  if (P.lots.includes('west') && !ownsLot(s, 'west')) return { ok: false, why: `${P.name} braucht auch den Webereihof.` };
+  const F = festOf(s), back = replaceValue(s);   // steht schon etwas, wird es ersetzt (Rücknahme wie beim Verkaufen)
+  if (s.cash + back < presetCost(id)) return { ok: false, why: `Zu wenig Geld (${presetCost(id).toLocaleString('de-DE')} DH).` };
+  if (F.items.length) { F.items = []; if (back) gain(s, back, 'sonstiges'); bump(F); }
   let n = 0, c = 0;
-  const order = [...FEST_PRESET].sort((a, b) => (FEST_ITEMS[b.k].floor ? 1 : 0) - (FEST_ITEMS[a.k].floor ? 1 : 0));
+  const order = [...P.items].sort((a, b) => (FEST_ITEMS[b.k].floor ? 1 : 0) - (FEST_ITEMS[a.k].floor ? 1 : 0));
   for (const p of order) { const r = placeItem(s, p.k, p.x, p.z, p.r, p); if (r.ok) { n++; c += itemCost(r.it); } }
   festOf(s).undo = [];
   return n ? { ok: true, n, cost: c } : { ok: false, why: 'Kein Platz oder zu wenig Geld.' };

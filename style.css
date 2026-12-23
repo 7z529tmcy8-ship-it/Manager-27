@@ -758,7 +758,8 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 /* Festival-Baumodus: kompakte Leiste unten, Karte bleibt bedienbar */
 #festbuild { position: absolute; left: 8px; right: 8px; bottom: calc(var(--nav) + 8px); z-index: 22; background: rgba(12, 18, 32, .94); border: 1px solid var(--line); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 7px; max-width: 760px; margin: 0 auto; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
 #festbuild.hidden { display: none; }
-.fb-head { display: flex; align-items: center; gap: 8px; } .fb-head b { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 14px; } .fb-head > span { color: var(--muted); font-size: 12.5px; }
+.fb-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .fb-head b { flex: 1 1 auto; display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; } .fb-head > span { color: var(--muted); font-size: 12.5px; white-space: nowrap; } .fb-head button { white-space: nowrap; }
+.fb-presets button.armed { outline: 2px solid var(--accent); } .fb-note { margin: 2px 0 6px; font-size: 12px; color: var(--muted); }
 .fb-head button, .fb-btns button { background: var(--card2); border-radius: 10px; padding: 7px 11px; font-weight: 600; font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
 .fb-head button:disabled, .fb-btns button:disabled { opacity: .4; }
 .fb-btns { display: flex; gap: 6px; flex-wrap: wrap; } .fb-btns .go { background: var(--accent); color: #fff; flex: 1; justify-content: center; } .fb-btns .bad { color: var(--bad); }

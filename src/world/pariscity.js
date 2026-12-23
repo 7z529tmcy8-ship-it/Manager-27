@@ -2,6 +2,7 @@
 // und die ruhige Stadtkulisse für die späteren Phasen. Meter-Boxen (boxM), y = Unterkante.
 // Gebäude: Erdgeschoss 4 m mit Läden oder Toreinfahrt, Obergeschosse 3,2 m, Gesims, Mansarde 2,8 m aus grauem Zink
 // mit Dachgauben, Schornsteine auf den Brandwänden, schmiedeeiserne Balkone im 2. und obersten Geschoss.
+import { buildCourts } from './pariscourts.js';
 import * as M from './models.js';
 import { PY, RIVER, BRIDGES, STREETS, WALK, QUARTER, CONCERT, PARIS_FILL, PARIS_COURTS, parisStreet, parisCityHouses, parisBlocks, PARIS_PLOTS, PARIS_LANDMARKS, FOOTBRIDGE, LAMP_POS } from './paris.js';
 import { buildStreetDetails, buildFootbridge } from './parisstreets.js';
@@ -364,14 +365,8 @@ function cityBlocks({ chunkOf, mark, tileTop }) {
     hausLite(chunkOf(x, z), x0, z0, x1, z1, h.fronts, h.floors, h.seed, Math.max(y0, PY) === PY ? PY : y0, h.shop);
     mark(x, z, Math.max(x1 - x0, z1 - z0) / 2);
   }
-  // Innenhöfe: zwei Platanen, wo der Hof groß genug und eben ist
-  for (const B of parisBlocks()) {
-    const [x0, z0, x1, z1] = B.r; if (x1 - x0 < 50 || z1 - z0 < 50 || (x0 >= QUARTER[0] && x1 <= QUARTER[2] && z0 >= QUARTER[1] && z1 <= QUARTER[3])) continue;
-    for (const [tx, tz] of [[x0 + (x1 - x0) * 0.38, (z0 + z1) / 2], [x0 + (x1 - x0) * 0.62, (z0 + z1) / 2 + 4]]) {
-      if (busy.some((r) => tx > r[0] - 3 && tx < r[2] + 3 && tz > r[1] - 3 && tz < r[3] + 3) || list.some((h) => tx > h.r[0] - 3 && tx < h.r[2] + 3 && tz > h.r[1] - 3 && tz < h.r[3] + 3) || Math.abs(tileTop(tx, tz) - PY) > 0.2) continue;
-      planeTree(chunkOf(tx, tz), tx, tz, 0.8);
-    }
-  }
+  // Innenhöfe im Pariser Stil (Jardin, Cour pavée, Atelierhof) mit Bäumen, Alltag und Leuten
+  buildCourts({ chunkOf, tileTop }, parisBlocks(), list, busy, (B) => B.r[0] >= QUARTER[0] && B.r[2] <= QUARTER[2] && B.r[1] >= QUARTER[1] && B.r[3] <= QUARTER[3]);
   return list.length;
 }
 /** Flächen, die die Kulisse frei lässt: Außengelände, Versandzentrum, Butte (später Kirche) */

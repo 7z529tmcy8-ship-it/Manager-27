@@ -91,3 +91,18 @@ test('Festival: zu teuer und ohne Werbung → Verlust möglich; Marke erscheint'
   assert.ok(FV.forecast(s, P).profit < 0, 'Verlust');
   FV.setBrand(s, { name: 'Nuit Rouge', c1: 0 }); assert.equal(FV.brandOf(s).name, 'NUIT ROUGE');
 });
+
+test('Fertige Festival-Anlagen in vier Preisklassen passen komplett aufs Gelände', async () => {
+  const F = await import('../src/sim/festival.js'), E = await import('../src/sim/economy.js'), I = await import('../src/sim/immo.js');
+  let last = -1;
+  for (const id of F.PRESET_ORDER) {
+    const s = I.startImmo(Object.assign(E.newGame(3), { world: I.IMMO_WORLD, map: 'paris' })); s.cash = 1e10;
+    F.buyLot(s, 'ost'); if (F.FEST_PRESETS[id].lots.includes('west')) F.buyLot(s, 'west');
+    const c = F.presetCost(id); assert.ok(c > last, `${id} teurer als die vorige`); last = c;
+    const st = F.presetStats(s, id); assert.equal(st.n, st.of, `${id}: alles passt`);
+    const r = F.buildPreset(s, id); assert.ok(r.ok && r.n === F.FEST_PRESETS[id].items.length, `${id}: ${r.why ?? r.n}`);
+  }
+  const s = I.startImmo(Object.assign(E.newGame(3), { world: I.IMMO_WORLD, map: 'paris' })); s.cash = 1e10; F.buyLot(s, 'ost');
+  assert.equal(F.buildPreset(s, 'mega').ok, false, 'Mega braucht beide Höfe');
+  assert.ok(F.presetCost('hinterhof') < 3e6, 'Einstieg günstig');
+});

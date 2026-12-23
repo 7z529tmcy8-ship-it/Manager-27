@@ -105,3 +105,13 @@ test('Ältere Spielstände: Häuser ohne Plan laden unverändert, neue Umbauten 
   assert.equal(I.setUse(s, B.id, 'hotel').ok, false, 'Nutzung des ganzen Hauses nur ohne eigene Planung');
   assert.ok(PL.resetPlan(s, B.id).ok); assert.ok(!o.plan);
 });
+
+test('Welt 12 Neustart: frisches Startgeld, keine Häuser, Firma bleibt', async () => {
+  const E = await import('../src/sim/economy.js'); const IM = await import('../src/sim/immo.js');
+  const s = E.newGame(); s.world = IM.IMMO_WORLD; IM.startImmo(s); s.company = 'Testfirma'; s.archive = [{ world: 9 }];
+  s.cash = 9e9; IM.immoOf(s).b.x = { use: 'wohnen', level: 3 }; s.playSec = 100;
+  const r = E.restartImmo(s); assert.ok(r.ok);
+  assert.equal(r.next.cash, IM.IMMO_START); assert.equal(Object.keys(IM.immoOf(r.next).b).length, 0);
+  assert.equal(r.next.company, 'Testfirma'); assert.equal(r.next.archive.length, 1); assert.equal(r.next.world, IM.IMMO_WORLD);
+  const t = E.newGame(); t.world = 9; assert.equal(E.restartImmo(t).ok, false);
+});

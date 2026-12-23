@@ -149,6 +149,11 @@ const api = {
     setMaxWorld(r.next.world); s = r.next; speed = 0;
     try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return r;
   },
+  restartImmo: () => {
+    const r = E.restartImmo(s); if (!r.ok) return r;
+    if (!save(r.next)) return { ok: false, why: 'Speichern hat nicht geklappt. Es bleibt alles wie vorher.' };
+    s = r.next; speed = 0; location.reload(); return r;
+  },
   visitWorld: (w) => { if (w === (s.world ?? 0)) return; const t = loadSlot(w); if (!t) return; stash(s); s = t; speed = 0; save(s); location.reload(); },
   photo: (on) => setPhoto(on),
   maxWorld: () => Math.max(maxWorld(), s.world ?? 0),

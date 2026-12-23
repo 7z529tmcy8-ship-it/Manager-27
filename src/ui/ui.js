@@ -303,7 +303,7 @@ export function createUI(api) {
     else if (a === 'ibuy') r = IM.buyBuilding(s, arg);
     else if (a === 'iblock') r = IM.buyBlock(s, +arg);
     else if (a === 'flot') r = FE.buyLot(s, arg);
-    else if (a === 'fpreset') r = FE.buildPreset(s);
+    else if (a === 'fpreset') r = FE.buildPreset(s, arg || 'stadtfest');
     else if (a === 'fbuild') { api.openFestBuild?.(); return; }
     else if (a === 'fapp') { api.openFestApp?.(); return; }
     else if (a === 'icx') { const [id, k] = arg.split(':'); r = IM.buildComplex(s, id, k); }
@@ -852,14 +852,22 @@ export function createUI(api) {
     return `<div class="item" data-act="ifly" data-arg="${B.id}"><div class="ic">${icon(o ? useIcon[o.use] : 'house', 26)}</div><div class="grow"><div class="t">${esc(B.street)} ${B.nr}</div><div class="s">${sub}</div></div>${o ? dots(IM.levelOf(o), 5) : ''}</div>`;
   }
   function renderWeltImmo(s) {
+    const sure = Date.now() - reset12At < 5000;
     setHead(s.company || 'A New Life', 'welt');
     body.innerHTML = `${worldCardHTML(s)}
       <p class="muted" style="margin:0 0 10px">Die Plantage ist Geschichte. In Saint-Valéry baust du dir ein Immobilien-Imperium auf: Häuser kaufen, umbauen (bis zum Penthouse), vermieten – und ganze Blocks zu Luxusvierteln machen. Ein Spieltag ist ein Monat.</p>
       <div class="places">${[['Firmensitz', -15, -92], ['Festival', 232, 257], ['Boulevard', -40, 50], ['Sternplatz', 93, -34], ['Markthalle', 222, -163], ['Basilika', 190, -238], ['Turm', 245, 191], ['Park', -115, 191], ['Square', 49, 79]].map(([n, x, z]) => `<button data-flyxz="${x},${z}">${n}</button>`).join('')}</div>
       <div class="kpis">${ikpi('house', 'Häuser', 'n')}${ikpi('personal', 'Wohnungen', 'units')}${ikpi('herz', 'Vermietet', 'occ', 'occW')}${ikpi('star', 'Wohnqualität', 'q', 'qW')}${ikpi('geld', 'Ergebnis/Monat', 'profit')}${ikpi('gear', 'Baustellen', 'work')}</div>
       <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Neueste Nachrichten <button class="btn ghost small" data-open="news">Alle</button></div>
-      <div class="feed card">${feedHTML(s, s.log.slice(0, 4))}</div>`;
+      <div class="feed card">${feedHTML(s, s.log.slice(0, 4))}</div>
+      <div class="sec">Neu anfangen</div>
+      <div class="item"><div class="ic">${icon('gear', 26)}</div><div class="grow"><div class="t">Welt 12 von vorn</div><div class="s">Alle Häuser, Geld und das Festival weg, Start wieder mit ${short(IM.IMMO_START)}. Firma, Name und die früheren Welten bleiben.</div></div>${sure ? '<button class="btn small" data-reset12>Sicher? Nochmal tippen</button>' : '<button class="btn small ghost" data-reset12>Neustart</button>'}</div>`;
+    body.querySelector('[data-reset12]').onclick = () => {
+      if (Date.now() - reset12At > 5000) { reset12At = Date.now(); render(); return; }
+      reset12At = 0; const r = api.restartImmo(); if (r && !r.ok) toast(r.why, 'bad');
+    };
   }
+  let reset12At = 0;
   let mgr = null;
   const immoMgr = () => (mgr ??= createImmoManager({ api, icon, dh, short, pct, esc, toast, rerender: () => render() }));
   function renderImmo12(s) {
@@ -941,7 +949,7 @@ export function createUI(api) {
         <div class="impact"><div><span>Bars & Essen</span><b>${st.bars}</b></div><div><span>VIP-Plätze</span><b>${st.vip}</b></div><div><span>Toiletten (Besucher)</span><b>${fmt(st.wc)}</b></div><div><span>Einlass pro Stunde</span><b>${fmt(st.entry)}</b></div></div>
         <button class="btn wide" style="margin-top:10px" data-act="fapp">Konzerte planen</button>
         <button class="btn ghost wide" style="margin-top:8px" data-act="fbuild">Baumodus öffnen</button>
-        ${!F.items.length ? `<button class="btn ghost wide" style="margin-top:8px" data-act="fpreset" data-cost="${FE.presetCost()}">Beispielanlage bauen (${short(FE.presetCost())} DH)</button>` : ''}
+        <details class="im-det" style="margin-top:8px" ${F.items.length ? '' : 'open'}><summary>Fertige Anlagen</summary><div class="list">${FE.PRESET_ORDER.map((pid) => { const P = FE.FEST_PRESETS[pid], c = FE.presetCost(pid), ps = FE.presetStats(s, pid), need = P.lots.some((k) => !F.lots.includes(k)); return `<div class="item" title="${esc(P.text)}"><div class="grow"><div class="t">${P.name}</div><div class="s">${fmt(ps.cap)} Zuschauer · Show ${ps.show}${need ? ' · <span class="warnc">braucht Webereihof</span>' : ''}</div></div><button class="btn small" data-act="fpreset" data-arg="${pid}" data-cost="${c}" ${need ? 'disabled' : ''}>${short(c)}</button></div>`; }).join('')}</div><p class="small muted">${F.items.length ? `Ersetzt deine jetzige Anlage, du bekommst ${short(FE.replaceValue(s))} DH dafür zurück. ` : ''}Danach kannst du alles einzeln verschieben, drehen oder verkaufen.</p></details>
         <p class="small muted">So wirkt das Gelände auf die Konzerte: freie Fläche = Zuschauerplätze, Technik = Showqualität, Tore und Kassen = Einlass, Bars und VIP = Zusatzumsatz, Toiletten = Zufriedenheit.</p>`;
     }
     body.innerHTML = h; bind();
