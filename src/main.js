@@ -288,7 +288,7 @@ const camRot = isImmo(s) ? (() => {
 const ptrs = new Map();
 let gesture = null, downAt = 0, moved = 0;
 canvas.addEventListener('pointerdown', (e) => {
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* egal */ }
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button });
   if (ptrs.size === 1) { downAt = performance.now(); moved = 0; }
   gesture = null;
