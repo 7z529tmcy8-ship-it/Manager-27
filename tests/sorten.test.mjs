@@ -44,3 +44,15 @@ test('Sortenbuch: Favoriten und ausgeblendete Basissorten', () => {
   const r = LAB.setHidden(s, ['beldia', 'skunk1'], true); assert.equal(r.n, 1, 'gepflanzte Sorte wird nicht ausgeblendet'); assert.deepEqual(s.hidden, ['skunk1']);
   assert.ok(s.strains.includes('skunk1'), 'Besitz bleibt'); LAB.setHidden(s, ['skunk1'], false); assert.deepEqual(s.hidden, []);
 });
+
+test('Alle Gewächshäuser auf einmal eine Stufe hoch', async () => {
+  const E2 = await import('../src/sim/economy.js');
+  const s = E2.newGame(3); s.world = 9; s.cash = 1e12;
+  while (s.fields.length < 6) { const r = E2.buyField?.(s) ?? { ok: false }; if (!r.ok) break; }
+  const n = s.fields.length, P = E2.ghAllPlan(s);
+  assert.equal(P.list.length, n);
+  const r = E2.upgradeAllGreenhouses(s);
+  assert.ok(r.ok && r.n === n, JSON.stringify(r));
+  assert.ok(s.fields.every((f) => f.gh === 1));
+  s.cash = 0; assert.equal(E2.upgradeAllGreenhouses(s).ok, false);
+});

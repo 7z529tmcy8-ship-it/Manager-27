@@ -552,6 +552,24 @@ export function buildGreenhouse(s, i) {
   return { ok: true };
 }
 
+/** Alle Gewächshäuser eine Stufe hoch: was eine Stufe gehen darf, Kosten zusammen */
+export function ghAllPlan(s) {
+  const list = []; let cost = 0, min = Infinity;
+  s.fields.forEach((f, i) => { const lv = (f.gh ?? 0) + 1, next = GREENHOUSE[lv]; if (!next || gate(s, GH_BASE, lv)) return; list.push(i); cost += next.cost; min = Math.min(min, next.cost); });
+  return { list, cost, min };
+}
+export function upgradeAllGreenhouses(s) {
+  const { list } = ghAllPlan(s);
+  if (!list.length) return { ok: false, why: 'Alle Gewächshäuser sind auf der höchsten Stufe, die diese Welt erlaubt.' };
+  // billigste zuerst, so weit das Geld reicht
+  list.sort((a, b) => (s.fields[a].gh ?? 0) - (s.fields[b].gh ?? 0));
+  let n = 0, paid = 0;
+  for (const i of list) { const f = s.fields[i], next = GREENHOUSE[(f.gh ?? 0) + 1]; if (freeCash(s) < next.cost) break; pay(s, next.cost, 'kaeufe'); f.gh = (f.gh ?? 0) + 1; n++; paid += next.cost; }
+  if (!n) return { ok: false, why: 'Zu wenig freies Geld für das nächste Gewächshaus.' };
+  note(s, `${n} ${n === 1 ? 'Gewächshaus' : 'Gewächshäuser'} ausgebaut für ${Math.round(paid).toLocaleString('de-DE')} DH${n < list.length ? ` (${list.length - n} warten noch auf Geld)` : ''}.`, 'good');
+  return { ok: true, n };
+}
+
 export function unlockStrain(s, id) {
   const st = STRAINS.find((x) => x.id === id);
   if (!st || s.strains.includes(id)) return { ok: false };

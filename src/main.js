@@ -61,6 +61,7 @@ const SUN_DIR = new THREE.Vector3(-0.55, 1, 0.42).normalize();
 // Tag und Nacht: tagsüber exakt das bisherige Licht, abends warm, nachts dunkelblau – Lampen und Neon leuchten dann
 const DEVW = devWorld(); if (DEVW != null) setNoSave(true);
 setTheme(DEVW != null ? WORLDS[DEVW].theme : load()?.map ?? 'gruen'); setTreeTheme(THEME); setColorMap(themeColorMap(THEME));
+if (THEME === 'terra') sun.shadow.mapSize.set(1024, 1024);   // Terra: riesige Karte, kleinere Schattenkarte spart viel
 if (THEME === 'thai') sun.shadow.radius = 5;
 const WARM = THEME === 'thai';   // Koh Sawan: warmes Tageslicht, weichere Schatten
 const DAY = { sky: new THREE.Color(THEME_SKY[THEME] ?? 0x9fd4ec), hemi: new THREE.Color(WARM ? 0xf4ecd6 : 0xcfeefb), sun: new THREE.Color(WARM ? 0xffe4b8 : 0xfff0d0) };

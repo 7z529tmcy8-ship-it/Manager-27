@@ -297,6 +297,7 @@ export function createUI(api) {
     else if (a === 'unlock') r = E.unlockStrain(s, arg);
     else if (a === 'land') r = E.buyLand(s, arg);
     else if (a === 'gh') r = E.buildGreenhouse(s, +arg);
+    else if (a === 'ghall') r = E.upgradeAllGreenhouses(s);
     else if (a === 'plant') { const [i, id] = arg.split(':'); r = E.plantStrain(s, i === 'all' ? 'all' : +i, id); }
     else if (a === 'ibuy') r = IM.buyBuilding(s, arg);
     else if (a === 'iblock') r = IM.buyBlock(s, +arg);
@@ -314,7 +315,7 @@ export function createUI(api) {
     if (r && !r.ok && r.why) toast(r.why, 'bad');
     if (r?.ok && (a === 'hacbuild' || a === 'hacpart')) api.showBuild('hacienda');
     if (r?.ok && a === 'gpbuild') api.showBuild('gp:' + arg);
-    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'vz') api.showBuild('vz'); if (a === 'brand' || a === 'flot' || a === 'fpreset') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); api.goalCheck(); }
+    if (r?.ok) { api.changed(); const last = s.log[0]; if (last) toast(last.text, last.kind === 'good' ? 'good' : 'info'); if (a === 'up') api.showBuild(arg); if (a === 'ext') api.buildSound?.(); if (a === 'plot' || a === 'pbuild') api.showBuild('plot:' + arg.split(':')[0]); if (['resbuy', 'respart', 'car', 'resstyle'].includes(a)) api.buildSound?.(); if (a === 'clubbuild' || a === 'clubpool') api.showBuild('club'); if (a === 'marina') api.showBuild('marina'); if (a === 'hashline') api.showBuild('presse'); if (a === 'fleet') api.showBuild('fleet'); if (a === 'port') api.showBuild('port'); if (a === 'canopy') api.showBuild('canopy'); if (a === 'garden') api.showBuild('garden'); if (a === 'vz') api.showBuild('vz'); if (a === 'brand' || a === 'flot' || a === 'fpreset') api.buildSound?.(); if (a === 'field') api.showBuild('feld'); if (a === 'land') api.showBuild(arg); if (a === 'gh') api.showBuild('feld:' + arg); if (a === 'ghall') api.buildSound?.(); api.goalCheck(); }
     render(); updateTop();
   }
 
@@ -385,7 +386,7 @@ export function createUI(api) {
       h += `<div class="sec">Felder</div><div class="list">
         <div class="item"><div class="ic">${icon('plantage', 24)}</div><div class="grow"><div class="t">Parzellen <span class="small muted">${n} / ${mx}</span></div><div class="s">${n < mx ? '+1 Feld, braucht 2 Leute' : 'Alles bepflanzt – kaufe mehr Land'}</div></div>
           ${n < mx ? `<button class="btn" data-act="field" data-cost="${fc}">${dh(fc)}</button>` : ''}</div>
-        <div class="item"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Gewächshäuser <span class="small muted">${gh} / ${n}</span></div><div class="s">Feld antippen → Gewächshaus bauen. Schneller, mehr Ertrag, wetterfest.</div></div></div>
+        <div class="item"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">Gewächshäuser <span class="small muted">${gh} / ${n}</span></div><div class="s">Feld antippen → Gewächshaus bauen. Schneller, mehr Ertrag, wetterfest.</div></div>${(() => { const P = E.ghAllPlan(s); return P.list.length ? `<button class="btn" data-act="ghall" data-cost="${P.min}">Alle +1 · ${dh(P.cost)}</button>` : ''; })()}</div>
       </div>
       <div class="sec">Land dazukaufen</div><div class="list">${LAND_ORDER.map((k) => { const L = LAND[k], own = (s.land ?? []).includes(k);
         return `<div class="item" data-landfly="${k}"><div class="ic">${icon('welt', 24)}</div><div class="grow"><div class="t">${L.name} <span class="small muted">· ${L.rects.length} Felder</span></div><div class="s ell">${L.text}</div></div>${own ? '<span class="small good">gekauft</span>' : `<button class="btn small" data-act="land" data-arg="${k}" data-cost="${L.cost}">${dh(L.cost)}</button>`}</div>`; }).join('')}</div>
@@ -985,6 +986,7 @@ export function createUI(api) {
           <div class="sec">Gewächshaus</div>
           <div class="item"><div class="ic">${icon('gem', 24)}</div><div class="grow"><div class="t">${GREENHOUSE[f.gh ?? 0].name} ${dots(f.gh ?? 0, GREENHOUSE.length - 1)}</div><div class="s">${(f.gh ?? 0) ? `+${Math.round(GREENHOUSE[f.gh].grow * 100)} % Wachstum, +${Math.round(GREENHOUSE[f.gh].yield * 100)} % Ertrag, wetterfest` : 'Unter freiem Himmel – Hitze und Mehltau treffen dieses Feld.'}</div></div>
             ${GREENHOUSE[(f.gh ?? 0) + 1] ? `<button class="btn small" data-act="gh" data-arg="${d.idx}" data-cost="${GREENHOUSE[(f.gh ?? 0) + 1].cost}">${GREENHOUSE[(f.gh ?? 0) + 1].name} · ${dh(GREENHOUSE[(f.gh ?? 0) + 1].cost)}</button>` : '<span class="small muted">max.</span>'}</div>
+          ${(() => { const P = E.ghAllPlan(s); return P.list.length > 1 ? `<button class="btn wide" style="margin-top:8px" data-act="ghall" data-cost="${P.min}">Alle Gewächshäuser +1 Stufe (${P.list.length} Felder) · ${dh(P.cost)}</button>` : ''; })()}
           <p class="small muted">Umpflanzen startet das Wachstum von vorn. Weitere Sorten gibt es im Sortenbuch.</p>`;
       }
     } else if (d.kind === 'worlds') {
