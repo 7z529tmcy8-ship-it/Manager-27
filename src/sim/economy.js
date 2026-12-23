@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, CONCERT_LEVELS } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, CONCERT_LEVELS, gpIncome } from './data.js';
 import { isImmo, immoValue, immoHour, startImmo, IMMO_WORLD, IMMO_START } from './immo.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -499,7 +499,8 @@ export function estimate(s, sl = s.sliders) {
   const price = priceBase * (s.inventory > productionKg ? s.invMult : mixMult);
   const salesKg = Math.min(salesCap, productionKg + Math.max(0, s.inventory - productionKg) * 0.25 * (1 + lvl(s, 'fuhrpark').cap));
   const propIncome = PROPERTIES.reduce((a, p) => a + (s.properties[p.id] ? propertyIncome(s, p) : 0), 0);
-  const income = salesKg * price + propIncome + clubIncome(s) + plotSum(s, 'ranch', (L) => L.income);
+  const tourIncome = gpTourism(s);
+  const income = salesKg * price + propIncome + clubIncome(s) + plotSum(s, 'ranch', (L) => L.income) + tourIncome;
 
   // Ziele, auf die sich der Zustand zubewegt
   const crowd = Math.max(0, W - beds(s)) * 6;
@@ -638,6 +639,8 @@ export function pay(s, amount, cat = 'ereignisse') {
   if (cat === 'shop') s.today.exp[cat] = (s.today.exp[cat] ?? 0) + amount;
   else if (cat in s.today.exp) s.today.exp[cat] += amount; else s.today.invest[cat] = (s.today.invest[cat] ?? 0) + amount;
 }
+/** Touristen-Einnahmen aller Großprojekte dieser Welt pro Tag */
+export function gpTourism(s) { let sum = 0; for (const [id, L] of Object.entries(s.gp ?? {})) if (L && (GP[id]?.world ?? TERRA_WORLD) === (s.world ?? 0)) sum += gpIncome(id, L); return sum; }
 export function gain(s, amount, cat = 'sonstiges') { s.cash += amount; s.today.income[cat] = (s.today.income[cat] ?? 0) + amount; }
 
 export function hireWorker(s, free = false) {
@@ -794,6 +797,8 @@ export function tickHour(s) {
         else { const val = kg * e.priceBase * s.invMult * L.price; A.kg += kg; A.dh += val; gain(s, val, 'export'); s.today.soldKg += kg; s.attention = clamp(s.attention + kg * 0.0005); out.push(note(s, `Frachtmaschine gestartet: ${Math.round(kg).toLocaleString('de-DE')} kg per Luftfracht ins Ausland, +${Math.round(val).toLocaleString('de-DE')} DH.`, 'good')); }
       }
     } }
+  // Großprojekte: Touristen zahlen jede Stunde Eintritt (Freizeitpark, Safari, Resort …)
+  { const sum = gpTourism(s); if (sum) gain(s, sum / HOURS, 'tourismus'); }
   // Rinderfarmen: sauberes Geld aus Fleisch, stündlich
   { const meat = plotSum(s, 'ranch', (L) => L.income); if (meat) gain(s, meat / HOURS, 'fleisch'); }
   // Außenfarmen liefern einmal am Tag

@@ -842,4 +842,7 @@ export const GP_COLORS = {
   pool: [['Türkis', 0x43b9bd], ['Blau', 0x2f7fc8], ['Lagune', 0x7fd8e0]],
 };
 export const gpLevel = (s, id) => s?.gp?.[id] ?? 0;
+/** Touristen-Einnahmen eines Großprojekts pro Spieltag: jede Stufe hat sich nach etwa 40 Tagen abbezahlt (Flughafen verdient über Luftfracht) */
+export const GP_PAYBACK = 40;
+export const gpIncome = (id, L) => { const P = GP[id]; if (!P || P.cargo || !L) return 0; return P.levels.slice(0, L).reduce((a, l) => a + l.cost, 0) / GP_PAYBACK; };
 export const gpPrestige = (s) => [...GP_ORDER, ...GP_THAI].reduce((a, id) => a + GP[id].levels.slice(0, gpLevel(s, id)).reduce((b, l) => b + l.p, 0), 0);

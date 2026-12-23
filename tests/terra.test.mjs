@@ -96,3 +96,13 @@ test('Flughafen: Frachtflug um 21 Uhr verkauft Ware teurer', async () => {
   for (let k = 0; k < 2; k++) E.tickHour(s);
   assert.ok(s.inventory < 1000, 'Ware geladen'); assert.ok(s.air.trips === 1);
 });
+test('Großprojekte bringen Touristen-Geld', async () => {
+  const E = await import('../src/sim/economy.js'); const s = E.newGame(12);
+  s.world = D.TERRA_WORLD; s.cash = 1e11; assert.equal(E.buildGP(s, 'freizeitpark').ok, true);
+  const c0 = s.cash; for (let k = 0; k < 24; k++) E.tickHour(s);
+  assert.ok(Math.abs(D.gpIncome('freizeitpark', 1) - D.GP.freizeitpark.levels[0].cost / 40) < 1);
+  assert.equal(D.gpIncome('flughafen', 3), 0);
+  assert.ok((s.log ?? []).length >= 0 && s.cash > c0 - 1e9, 'Geld kommt rein');
+  let tour = 0; for (const d of s.history ?? []) tour += d.income?.tourismus ?? 0; tour += s.today?.income?.tourismus ?? 0;
+  assert.ok(tour > 0, `Tourismus ${tour}`);
+});

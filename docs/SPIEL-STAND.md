@@ -208,7 +208,7 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
   - Prestige-Wert.
 - **Nachtclub** in der Stadt (5 Stufen bis Mega-Club, Dachpool, Neonfarben): Einnahmen nachts.
 - **Privat-Marina** (4 Stufen, ab Welt 3): Speedboot → Superyacht → Yachthafen.
-- **Großprojekte in Terra Grande** (nur Welt 10, Menü Immobilien → Großprojekte, nur Prestige): jedes wächst über seine Stufen mit neuen Flügeln und Anlagen (`src/world/gp_*.js`, Daten `GP` in `data.js`, Zustand `s.gp`).
+- **Großprojekte in Terra Grande** (nur Welt 10, Menü Immobilien → Großprojekte; Prestige und Touristen-Einnahmen: jede Stufe zahlt sich in etwa 40 Spieltagen ab, `gpIncome`, Kategorie „Tourismus“; der Flughafen verdient über Luftfracht – jeden Abend ein Flug, ab 250 Mio, Stufe 1–2 ohne Zoll): jedes wächst über seine Stufen mit neuen Flügeln und Anlagen (`src/world/gp_*.js`, Daten `GP` in `data.js`, Zustand `s.gp`).
   - Private Luxusinsel (6 Stufen, Farben für Fassade/Dach/Pool): Palast mit Kuppel und Ehrenhof, Parterre-Garten, Poollandschaft, Gästevillen, Yachthafen, Golfplatz, Orangerie, Helipad, Autogalerie, Sammlergarten.
   - Safari-Reservat (5): Camp, Lodge am Hang, Rundhütten auf Stelzen, zwei Wasserlöcher, Jeeps, Löwenfelsen, Ballon.
   - Freizeitpark (5): Karussell, Riesenrad am See, Westernstadt mit Wildwasserbahn, Holzachterbahn mit Zug, Tempelbereich und Freifallturm.
