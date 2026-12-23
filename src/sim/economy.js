@@ -94,8 +94,10 @@ export const notInCity = (s, what) => ((s.world ?? 0) === MEX_WORLD ? { ok: fals
   : (s.world ?? 0) === PARIS_WORLD && what !== 'Den Nachtclub' ? { ok: false, why: `${what} gibt es in Saint-Valéry nicht – hier gibt es das Dachkonzert.` } : null);
 export function needWorld(s, w) { return (s.world ?? 0) >= w ? null : { ok: false, locked: true, why: `Erst in ${worldLabel(w)}.` }; }
 /** In die nächste Welt ziehen: kostet viel Geld, neue Farm mit 10 % vom Vermögen als Startgeld */
-export function advanceWorld(s) {
-  const w = (s.world ?? 0) + 1, W = WORLDS[w];
+/** Welt 11 (Saint-Valéry) ist ein Bonus: aus Terra Grande kann man direkt nach Welt 12 springen */
+export const canSkipTo = (s, w) => (s.world ?? 0) === TERRA_WORLD && w === IMMO_WORLD;
+export function advanceWorld(s, target) {
+  const w = target != null && canSkipTo(s, target) ? target : (s.world ?? 0) + 1, W = WORLDS[w];
   if (!W) return { ok: false, why: 'Das ist schon die letzte Welt.' };
   if (freeCash(s) < W.cost) return { ok: false, why: `Zu wenig freies Geld (${W.cost.toLocaleString('de-DE')} DH).` };
   pay(s, W.cost, 'kaeufe');

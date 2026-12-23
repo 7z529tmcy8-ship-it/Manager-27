@@ -106,3 +106,10 @@ test('Großprojekte bringen Touristen-Geld', async () => {
   let tour = 0; for (const d of s.history ?? []) tour += d.income?.tourismus ?? 0; tour += s.today?.income?.tourismus ?? 0;
   assert.ok(tour > 0, `Tourismus ${tour}`);
 });
+test('Aus Terra Grande direkt nach Welt 12 (Welt 11 überspringen)', async () => {
+  const E = await import('../src/sim/economy.js'); const s = E.newGame(13);
+  s.world = D.TERRA_WORLD; s.cash = 1e12;
+  assert.equal(E.canSkipTo(s, 11), true); assert.equal(E.canSkipTo(s, 10), false);
+  const r = E.advanceWorld(s, 11); assert.ok(r.ok); assert.equal(r.next.world, 11);
+  const s2 = E.newGame(14); s2.world = 5; s2.cash = 1e12; assert.equal(E.advanceWorld(s2, 11).next.world, 6, 'sonst nur eine Welt weiter');
+});
