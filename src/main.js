@@ -142,7 +142,13 @@ const api = {
   fly: (k) => { if (k === 'plantage') return flyFarm(); const p = PLACES[k]; if (p) flyTo(p.x, p.z, 110); },
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
-  advanceWorld: (target) => { const r = E.advanceWorld(s, target); if (!r.ok) return r; stash(s); setMaxWorld(r.next.world); s = r.next; speed = 0; save(s); try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return r; },
+  advanceWorld: (target) => {
+    const before = JSON.stringify(s), r = E.advanceWorld(s, target); if (!r.ok) return r;
+    // Erst alles sicher speichern, dann neu laden – klappt das Speichern nicht, bleibt alles wie vorher (kein stiller Rücksprung)
+    if (!stash(s) || !save(r.next)) { s = JSON.parse(before); save(s); return { ok: false, why: 'Speichern hat nicht geklappt (Browser-Speicher voll?). Es wurde nichts bezahlt.' }; }
+    setMaxWorld(r.next.world); s = r.next; speed = 0;
+    try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return r;
+  },
   visitWorld: (w) => { if (w === (s.world ?? 0)) return; const t = loadSlot(w); if (!t) return; stash(s); s = t; speed = 0; save(s); location.reload(); },
   photo: (on) => setPhoto(on),
   maxWorld: () => Math.max(maxWorld(), s.world ?? 0),

@@ -1002,9 +1002,9 @@ export function createUI(api) {
       setHead('Welten', 'welt');
       let h = `<p class="muted" style="margin:0 0 10px">Jede Welt hat eine Grenze, wie weit du ausbauen kannst. Für die nächste Welt zahlst du viel Geld und fängst dort mit einer neuen Farm an – mit 10 % deines Vermögens als Startgeld. Alte Welten bleiben gespeichert und du kannst sie besuchen.</p><div class="list">`;
       WORLDS.forEach((W, i) => {
-        const here = i === cur, have = i <= max && (api.hasWorld?.(i) ?? false), next = i === max + 1 && cur === max, skip = cur === max && i === max + 2 && E.canSkipTo(s, i);
+        const here = i === cur, have = i <= max && (api.hasWorld?.(i) ?? false), next = i === max + 1 && cur === max, skip = !have && !next && i > max && E.canSkipTo(s, i);   // Welt 12 direkt aus Terra Grande, auch wenn Welt 11 schon einmal besucht wurde
         h += `<div class="item wrow w-${W.theme} ${here ? 'here' : ''}"><div class="ic"><span class="wdot"></span></div><div class="grow"><div class="t">${i + 1}. ${W.name} <span class="small muted">· bis Stufe ${W.cap}</span></div><div class="s">${W.text}</div></div>
-          ${here ? '<span class="small good">du bist hier</span>' : have ? `<button class="btn small ghost" data-visit="${i}">Besuchen</button>` : next ? `<button class="btn small" data-advance="${i}">${dh(W.cost)}</button>` : skip ? `<button class="btn small" data-advance="${i}" title="Welt ${i} überspringen" style="white-space:normal;line-height:1.25;max-width:160px">Direkt hin<br><span style="white-space:nowrap">${dh(W.cost)}</span></button>` : `<span class="small muted">${dh(W.cost)}</span>`}</div>`;
+          ${here ? '<span class="small good">du bist hier</span>' : have ? `<button class="btn small ghost" data-visit="${i}">Besuchen</button>` : next ? `<button class="btn small" data-advance="${i}">${dh(W.cost)}</button>` : skip ? `<button class="btn small ${E.freeCash(s) < W.cost ? 'ghost' : ''}" data-advance="${i}" title="Welt ${i} überspringen" style="white-space:normal;line-height:1.25;max-width:160px">Direkt hin<br><span style="white-space:nowrap">${E.freeCash(s) < W.cost ? `fehlen ${short(W.cost - E.freeCash(s))}` : dh(W.cost)}</span></button>` : `<span class="small muted">${dh(W.cost)}</span>`}</div>`;
       });
       h += '</div>';
       if ((s.archive ?? []).length) h += `<div class="sec">Deine Reise</div><div class="impact">${s.archive.map((a) => `<div class="full"><span>${WORLDS[a.world].name}</span><b>${dh(a.worth)} nach ${a.day} Tagen</b></div>`).join('')}</div>`;
@@ -1012,7 +1012,7 @@ export function createUI(api) {
       body.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => { if (confirm(`Zu ${WORLDS[+b.dataset.visit].name} wechseln? Diese Welt wird gespeichert.`)) api.visitWorld(+b.dataset.visit); }));
       body.querySelectorAll('[data-advance]').forEach((btn) => btn.addEventListener('click', () => {
         const to = +btn.dataset.advance, N = WORLDS[to], skipped = to > cur + 1;
-        if (E.freeCash(s) < N.cost) { toast(`Du brauchst ${dh(N.cost)} freies Geld.`, 'bad'); return; }
+        if (E.freeCash(s) < N.cost) { toast(`Für ${N.name} brauchst du ${dh(N.cost)} freies Geld. Frei sind gerade ${dh(E.freeCash(s))}${E.reserveAmount(s) > 0 ? ` (Reserve ${dh(E.reserveAmount(s))} ist gesperrt – Regler „Reserve“ senken)` : ''}.`, 'bad', undefined, 6000); return; }
         const start = Math.max(30000, Math.round((E.netWorth(s) - N.cost) * 0.1));
         if (!confirm(`Nach ${N.name} ziehen?${skipped ? `\n\nDu überspringst ${WORLDS[cur + 1].name}.` : ''}\n\nDu zahlst ${dh(N.cost)} und fängst dort neu an.\nStartgeld: ${to === 11 ? 'fest 40 Mio DH' : `etwa ${dh(start)} (10 % deines Vermögens)`}.\nDeine jetzige Farm bleibt gespeichert.`)) return;
         const r = api.advanceWorld(to); if (r && !r.ok && r.why) toast(r.why, 'bad');
