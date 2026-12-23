@@ -16,9 +16,32 @@ const hash = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5
 const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
 export const P = {
   stone: [0xe9dfc8, 0xe3d6bb, 0xeee6d2, 0xdfd2b6, 0xe6dcc4], trim: 0xf3ecdc, base: 0xcfc2a6, zinc: 0x8a9298, zinc2: 0x7c848a, slate: 0x5e666e,
-  iron: 0x1f2428, glass: 0x2c3a46, door: [0x2f4a3a, 0x3a2a24, 0x1f2f4a, 0x5a2a2a], chimney: 0xb07a5a, pot: 0xa0603e,
-  awning: [0xa8323a, 0x2f5a3a, 0x24406a, 0x8a2a4a, 0xc0803a], shop: [0x2f4a3a, 0x5a2a2a, 0x1f2f4a, 0x3a3a3a, 0x6a4a2a],
+  iron: 0x1f2428, glass: 0x2c3a46, door: [0x2f4a3a, 0x3a2a24, 0x1f2f4a, 0x5a2a2a, 0x6a1f2a, 0x1f3f8a, 0x1a1a1e, 0x2a5a3a], chimney: 0xb07a5a, pot: 0xa0603e,
+  awning: [0xa8323a, 0x2f5a3a, 0x24406a, 0x8a2a4a, 0xc0803a, 0x1f3f8a, 0x6a2a5a, 0x3a6a6a, 0xd8a03a, 0x2a2a2a], shop: [0x2f4a3a, 0x5a2a2a, 0x1f2f4a, 0x3a3a3a, 0x6a4a2a],
 };
+// Viertel mit eigenem Grundton: klassisch (Creme), warm (Sand, Ocker, Honig), Künstlerviertel (Rosé, Pfirsich), kühl (Hellgrau, Salbei)
+const DISTRICT = [
+  [0xe9dfc8, 0xe3d6bb, 0xeee6d2, 0xdfd2b6, 0xf0e8d6],
+  [0xe8d2a6, 0xdcc08a, 0xe6c898, 0xd8b884, 0xecd8ac],
+  [0xecd0c0, 0xe8c4b0, 0xf0dccc, 0xe4bca4, 0xeed8c4],
+  [0xdcdad2, 0xd2d6cc, 0xe2e0d8, 0xc8cebe, 0xd8dccf],
+];
+/** Fassadenfarbe: Grundton des Viertels (Kacheln à 90 m), dazu selten ein Ausreißer aus einem anderen Viertel */
+export function parisStone(x, z, seed) {
+  const dk = Math.floor(hash(Math.floor(x / 90) * 7.3, Math.floor(z / 90) * 3.1) * DISTRICT.length), r = hash(seed, 41);
+  const pal = r < 0.18 ? DISTRICT[Math.floor(hash(seed, 43) * DISTRICT.length)] : DISTRICT[dk];
+  return pick(pal, hash(seed, 1));
+}
+// Dächer: Zink hell/dunkel, Schiefer blaugrau und anthrazit, selten Ziegel, an Eckhäusern ab und zu Kupfer mit Patina
+const ROOFS = [[0x8a9298, 0x7c848a], [0x9aa2a8, 0x8a9298], [0x6e7a86, 0x5e6a76], [0x585e66, 0x4a5058]];
+export function parisRoof(seed, corner) {
+  const r = hash(seed, 51);
+  if (corner && r < 0.1) return [0x5a9a88, 0x7c848a, 0x4a8a78];      // Kupfer mit Patina (nur die Schrägen, flaches Dach bleibt Zink)
+  if (r > 0.94) return [0xa0583c, 0x7c848a, 0x8a4a32];               // Ziegel
+  return ROOFS[Math.floor(hash(seed, 53) * ROOFS.length)];
+}
+const SHUTTER = [0x8a9298, 0x7a8e7a, 0x4a6a8a, 0x5e7a6a];
+const FLOWER = [0xd83a3a, 0xe86a9a, 0xc82a4a];
 const EG = 4, OG = 3.2, MS = 2.8, TILT = 0.36;
 
 // ---------- Französische Details: Trikolore, Straßenschilder, typische Läden ----------
@@ -56,15 +79,15 @@ function shopFront(b, kind, at, box, y0, w, seed) {
 function streetPlate(box, t, y) { box(t, 0.04, y, 1.25, 0.5, 0.06, 0xf4f4f0); box(t, 0.07, y + 0.06, 1.13, 0.38, 0.04, 0x24508a); box(t, 0.09, y + 0.18, 0.8, 0.1, 0.02, 0xf4f4f0); }
 
 /** Mansarde rundum: geneigte Zinkflächen, oben flaches Dach; gauben = Gauben an Straßenseiten */
-export function mansard(b, x, z, w, d, y, sides, seed, flatTop = true) {
-  const ins = MS * Math.sin(TILT);
+export function mansard(b, x, z, w, d, y, sides, seed, flatTop = true, roofCol = null) {
+  const ins = MS * Math.sin(TILT), RZ = roofCol?.[0] ?? P.zinc, RZ2 = roofCol?.[1] ?? P.zinc2, RG = roofCol?.[2] ?? RZ2;   // RG: Dächer der Gauben
   b.boxM(x, y + MS - 0.05, z, w - 2 * ins, 0.12, d - 2 * ins, P.slate);
-  if (flatTop) b.boxM(x, y + MS + 0.05, z, w - 2 * ins - 0.6, 0.08, d - 2 * ins - 0.6, P.zinc2);
+  if (flatTop) b.boxM(x, y + MS + 0.05, z, w - 2 * ins - 0.6, 0.08, d - 2 * ins - 0.6, RZ2);
   // vier Schrägen (tilt kippt die Platte nach innen)
-  b.boxM(x, y, z + d / 2 - 0.15, w, MS / Math.cos(TILT), 0.3, P.zinc, 'm', { tilt: -TILT });
-  b.boxM(x, y, z - d / 2 + 0.15, w, MS / Math.cos(TILT), 0.3, P.zinc, 'm', { tilt: TILT });
-  b.boxM(x + w / 2 - 0.15, y, z, d, MS / Math.cos(TILT), 0.3, P.zinc, 'm', { tilt: -TILT, yaw: Math.PI / 2 });
-  b.boxM(x - w / 2 + 0.15, y, z, d, MS / Math.cos(TILT), 0.3, P.zinc, 'm', { tilt: TILT, yaw: Math.PI / 2 });
+  b.boxM(x, y, z + d / 2 - 0.15, w, MS / Math.cos(TILT), 0.3, RZ, 'm', { tilt: -TILT });
+  b.boxM(x, y, z - d / 2 + 0.15, w, MS / Math.cos(TILT), 0.3, RZ, 'm', { tilt: TILT });
+  b.boxM(x + w / 2 - 0.15, y, z, d, MS / Math.cos(TILT), 0.3, RZ, 'm', { tilt: -TILT, yaw: Math.PI / 2 });
+  b.boxM(x - w / 2 + 0.15, y, z, d, MS / Math.cos(TILT), 0.3, RZ, 'm', { tilt: TILT, yaw: Math.PI / 2 });
   // Gauben (Dachfenster mit kleinem Dach) auf den Straßenseiten
   for (const sd of sides) {
     const along = sd === 'n' || sd === 's', len = along ? w : d, n = Math.max(1, Math.floor((len - 2) / 3.2));
@@ -73,7 +96,7 @@ export function mansard(b, x, z, w, d, y, sides, seed, flatTop = true) {
       const px = along ? x + t : x + nx * (w / 2 - 0.55), pz = along ? z + nz * (d / 2 - 0.55) : z + t;
       b.boxM(px, y + 0.3, pz, along ? 1.3 : 1.1, 1.7, along ? 1.1 : 1.3, P.trim);
       b.boxM(px + nx * 0.56, y + 0.55, pz + nz * 0.56, along ? 0.8 : 0.06, 1.1, along ? 0.06 : 0.8, P.glass, 'w');
-      b.boxM(px, y + 2.0, pz, along ? 1.5 : 1.3, 0.35, along ? 1.3 : 1.5, P.zinc2);
+      b.boxM(px, y + 2.0, pz, along ? 1.5 : 1.3, 0.35, along ? 1.3 : 1.5, RG);
     }
   }
   // Schornsteine auf den Brandwänden (Ost/West)
@@ -84,7 +107,7 @@ export function mansard(b, x, z, w, d, y, sides, seed, flatTop = true) {
 /** Pariser Stadthaus. fronts: Straßenseiten ('n','s','e','w'). floors = Obergeschosse (1–3). opts.shop: Läden im EG */
 export function hausmann(b, x0, z0, x1, z1, fronts, floors, seed, opts = {}) {
   const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2, y0 = opts.y ?? PY;
-  const col = opts.col ?? pick(P.stone, hash(seed, 1)), H = EG + floors * OG;
+  const col = opts.col ?? parisStone(x, z, seed), H = EG + floors * OG;
   b.boxM(x, y0, z, w, H, d, col);
   b.boxM(x, y0, z, w + 0.06, 0.6, d + 0.06, P.base);                                    // Sockel
   b.boxM(x, y0 + EG - 0.35, z, w + 0.2, 0.35, d + 0.2, P.trim);                          // Gurtgesims über dem EG
@@ -135,7 +158,7 @@ export function hausmann(b, x0, z0, x1, z1, fronts, floors, seed, opts = {}) {
       }
     }
   }
-  if (!opts.noRoof) mansard(b, x, z, w, d, y0 + H, fronts, seed);
+  if (!opts.noRoof) mansard(b, x, z, w, d, y0 + H, fronts, seed, true, parisRoof(seed, fronts.length > 1));
   return y0 + H;
 }
 const darkerC = (c, f = 0.86) => M.darker(c, f);
@@ -288,7 +311,8 @@ export const parisObstacles = () => ALL_RECTS.map((r) => footprint(r, ALL_RECTS)
 
 /** Leichtes Haussmann-Haus für die Stadt (gleiche Gliederung, weniger Teile): Läden, Fensterachsen, Balkone, Mansarde */
 export function hausLite(b, x0, z0, x1, z1, fronts, floors, seed, y0, shop) {
-  const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2, col = pick(P.stone, hash(seed, 1)), H = EG + floors * OG;
+  const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2, col = parisStone(x, z, seed), H = EG + floors * OG;
+  const shut = hash(seed, 61) < 0.3 ? pick(SHUTTER, hash(seed, 62)) : 0, flowers = hash(seed, 63) < 0.4 ? pick(FLOWER, hash(seed, 64)) : 0;
   b.boxM(x, y0 - 1.5, z, w, H + 1.5, d, col);
   b.boxM(x, y0, z, w + 0.06, 0.6, d + 0.06, P.base);
   b.boxM(x, y0 + EG - 0.35, z, w + 0.2, 0.35, d + 0.2, P.trim);
@@ -317,7 +341,9 @@ export function hausLite(b, x0, z0, x1, z1, fronts, floors, seed, y0, shop) {
     for (let f = 0; f < floors; f++) {
       const wy = y0 + EG + f * OG + 0.55;
       b.boxM(fx(0, 0.04), y0 + EG + f * OG - 0.1, fz(0, 0.04), along ? len : 0.05, 0.14, along ? 0.05 : len, P.trim);
-      for (let k = 0; k < n; k++) { const t = -len / 2 + 0.7 + (k + 0.5) * step; b.boxM(fx(t), wy, fz(t), along ? 1.1 : 0.06, 2.1, along ? 0.06 : 1.1, P.glass, 'w'); }
+      for (let k = 0; k < n; k++) { const t = -len / 2 + 0.7 + (k + 0.5) * step; b.boxM(fx(t), wy, fz(t), along ? 1.1 : 0.06, 2.1, along ? 0.06 : 1.1, P.glass, 'w');
+        if (shut && f !== 1 && f !== floors - 1) for (const sgn of [-1, 1]) b.boxM(fx(t + sgn * 0.85, 0.06), wy, fz(t + sgn * 0.85, 0.06), along ? 0.55 : 0.06, 2.1, along ? 0.06 : 0.55, shut); }   // Fensterläden
+      if (flowers && f === 1) for (let k = 0; k < n; k++) { const t = -len / 2 + 0.7 + (k + 0.5) * step; b.boxM(fx(t, 0.75), wy - 0.02, fz(t, 0.75), along ? 0.9 : 0.35, 0.3, along ? 0.35 : 0.9, flowers); }   // Geranien auf dem Balkon
       if (f === 1 || f === floors - 1) {   // durchgehender Balkon (Etage noble und oberstes Geschoss)
         b.boxM(fx(0, 0.5), wy - 0.18, fz(0, 0.5), along ? len - 0.8 : 1, 0.16, along ? 1 : len - 0.8, P.trim);
         for (const ry of [0.05, 0.5, 0.9]) b.boxM(fx(0, 0.98), wy - 0.02 + ry, fz(0, 0.98), along ? len - 0.8 : 0.06, 0.07, along ? 0.06 : len - 0.8, P.iron);   // Geländer aus drei Stäben (Fenster bleiben sichtbar)
@@ -325,7 +351,7 @@ export function hausLite(b, x0, z0, x1, z1, fronts, floors, seed, y0, shop) {
       }
     }
   }
-  mansard(b, x, z, w, d, y0 + H, fronts, seed);
+  mansard(b, x, z, w, d, y0 + H, fronts, seed, true, parisRoof(seed, fronts.length > 1));
   return y0 + H;
 }
 
