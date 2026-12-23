@@ -1,7 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, CONCERT_LEVELS, gpIncome } from './data.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, CONCERT_LEVELS, gpIncome, upFor, plotTypesFor } from './data.js';
 import { isImmo, immoValue, immoHour, startImmo, IMMO_WORLD, IMMO_START } from './immo.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -144,7 +144,7 @@ export function buildPlot(s, id, type) {
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe');
   o.type = type ?? o.type; o.level++;
-  note(s, `${PLOTS[id].name}: ${T.name} ${o.level > 1 ? `auf Stufe ${o.level} ausgebaut` : 'gebaut'}.`, 'good');
+  note(s, `${PLOTS[id].name}: ${plotTypesFor(s)[o.type].name} ${o.level > 1 ? `auf Stufe ${o.level} ausgebaut` : 'gebaut'}.`, 'good');
   return { ok: true };
 }
 // ---------- Residenz ----------
@@ -688,7 +688,7 @@ export function buyUpgrade(s, key) {
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe');
   s.upgrades[key]++;
-  note(s, `${u.name} auf Stufe ${s.upgrades[key]} ausgebaut.`, 'good');
+  note(s, `${upFor(s, key).name} auf Stufe ${s.upgrades[key]} ausgebaut.`, 'good');
   return { ok: true };
 }
 

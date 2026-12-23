@@ -113,3 +113,11 @@ test('Aus Terra Grande direkt nach Welt 12 (Welt 11 überspringen)', async () =>
   const r = E.advanceWorld(s, 11); assert.ok(r.ok); assert.equal(r.next.world, 11);
   const s2 = E.newGame(14); s2.world = 5; s2.cash = 1e12; assert.equal(E.advanceWorld(s2, 11).next.world, 6, 'sonst nur eine Welt weiter');
 });
+test('Saint-Valéry: Ausbauten mit Pariser Namen (kein Hangar, keine Weide)', () => {
+  const s = { world: D.PARIS_WORLD }, txt = [];
+  for (const k of Object.keys(D.UPGRADES)) { const u = D.upFor(s, k); txt.push(u.name, ...u.levels.map((l) => `${l.name ?? ''} ${l.look ?? ''}`)); }
+  for (const T of Object.values(D.plotTypesFor(s))) txt.push(T.name, T.text, ...T.levels.map((l) => l.look ?? ''), T.effect(T.levels[0]));
+  const all = txt.join(' | ');
+  for (const bad of ['Hangar', 'Flughafen', 'Frachtjet', 'Traktor', 'Mähdrescher', 'Festung', 'Zitadelle', 'Rinder', 'Weide', 'Lotusbecken', 'Teakholz', 'Esel']) assert.ok(!all.includes(bad), bad);
+  assert.equal(D.upFor({ world: 0 }, 'fuhrpark').name, 'Fuhrpark');
+});

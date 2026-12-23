@@ -846,3 +846,49 @@ export const gpLevel = (s, id) => s?.gp?.[id] ?? 0;
 export const GP_PAYBACK = 40;
 export const gpIncome = (id, L) => { const P = GP[id]; if (!P || P.cargo || !L) return 0; return P.levels.slice(0, L).reduce((a, l) => a + l.cost, 0) / GP_PAYBACK; };
 export const gpPrestige = (s) => [...GP_ORDER, ...GP_THAI].reduce((a, id) => a + GP[id].levels.slice(0, gpLevel(s, id)).reduce((b, l) => b + l.p, 0), 0);
+
+// ---------- Saint-Valéry (Welt 11): Ausbauten passend zur Stadt ----------
+// Die Betriebe sind Pariser Häuser: kein Hangar, kein Traktor, keine Festungsmauer. Gleiche Werte, eigene Namen und Aussehen-Texte.
+const P_FLOORS = { 7: 'Zweites Obergeschoss', 10: 'Frisch gestrichene, helle Fassade', 16: 'Drittes Obergeschoss' };
+const PARIS_UP = {
+  lager: { name: 'Entrepôt (Lager)', text: 'Lagerhaus mit grünen Toren im Hinterhof. Was nicht ins Lager passt, verdirbt nach der Ernte.', look: { 8: 'Dritte Toreinfahrt und Lastenaufzug', 20: 'Vierte Einfahrt und Glashalle auf dem Dach', 28: 'Lastenturm aus Zink' } },
+  trockner: { name: 'Trockenboden', text: 'Unterm Dach wird getrocknet: Lamellenläden und Lüftungslaternen.', look: { 8: 'Zweite Lüftungslaterne', 20: 'Gläserner Trockensaal auf dem Dach', 24: 'Vierte Lüftungslaterne' } },
+  presse: { name: 'Manufaktur (Presse)', look: { 12: 'Höherer Ziegelschornstein', 20: 'Kupferkessel auf dem Dach' } },
+  brunnen: { name: 'Brunnenhaus', text: 'Brunnenhaus mit Wandbrunnen und Wasserturm auf dem Dach. Schützt die Dachfelder vor Hitze.', look: { 10: 'Hoher Wasserturm auf dem Dach', 20: 'Großer Wasserturm mit Kupferpatina' } },
+  bewaesserung: { name: 'Dachbewässerung', text: 'Kupferrohre an der Fassade und Zisternen auf dem Dach versorgen alle Dachfelder.', look: { 10: 'Zweite Zisterne', 20: 'Dritte Zisterne und Wasserbecken aus Glas' } },
+  werkstatt: { name: 'Atelier & Werkstatt', look: { 6: 'Sheddach-Atelier auf dem Dach', 16: 'Goldenes Werkstattschild', 22: 'Weitere Atelier-Dächer' } },
+  unterkunft: { name: 'Wohnungen fürs Team', text: 'Ein Wohnhaus für deine Leute, mit Balkonen und Dachgarten.', look: { 10: 'Dachgarten mit Pergola', 20: 'Bäumchen in Kübeln auf dem Dach' } },
+  solar: { name: 'Solardach', text: 'Solarpaneele auf den Zinkdächern senken die Betriebskosten.', look: { 4: 'Zweite Paneelreihe', 12: 'Ganzes Dach mit Paneelen', 25: 'Batteriespeicher auf dem Dach' }, noFloors: true },
+  fuhrpark: { name: 'Kurierdienst & Garage', text: 'Lieferwagen und Kuriere aus der eigenen Garage. Mehr Ware kommt pro Tag zu den Abnehmern.', look: { 10: 'Glashalle auf dem Dach', 20: 'Hubschrauber-Landeplatz auf dem Dach' },
+    names: [[0, 'Lastenfahrrad'], [1, 'Zwei Lieferwagen'], [2, 'Transporter-Flotte'], [3, 'Große Flotte mit Ladestation'], [4, 'Garage mit Einfahrt'], [6, 'Zweite Garage'], [10, 'Garage mit Glashalle'], [15, 'Kurierzentrale'], [20, 'Garage mit Hubschrauber-Landeplatz'], [30, 'Stadt-Logistikzentrum']] },
+  ernte: { names: [[0, 'Handkorb'], [1, 'Erntewagen'], [2, 'Lastenaufzug'], [3, 'Dachkran'], [4, 'Großer Dachkran'], [5, 'Drohnen-Ernte'], [6, 'Ernte-Roboter'], [7, 'Schwarm-Ernte']] },
+  sicherung: { name: 'Concierge & Sicherheit', text: 'Concierge, Kameras und Wachdienst halten neugierige Blicke von deinen Dächern fern.', look: { 3: 'Concierge in der Loge', 6: 'Kameras an den Fassaden', 9: 'Wachdienst auf den Dächern', 12: 'Gesicherte Hoftore', 15: 'Sicherheitszentrale', 17: 'Dachkameras mit Scheinwerfern', 20: 'Rundum gesichertes Viertel' }, noFloors: true },
+  anwesen: { name: 'Dein Stadtpalais', names: [[0, 'Stadtwohnung'], [1, 'Stadtpalais'], [2, 'Palais mit Dachterrasse und Pool'], [3, 'Palais mit Eckkuppel und Fahnen']] },
+};
+const parisCache = new Map();
+/** Ausbau für die aktuelle Welt: in Saint-Valéry mit Pariser Namen und Aussehen, sonst unverändert */
+export function upFor(s, key) {
+  const u = UPGRADES[key];
+  if (!u || (s?.world ?? 0) !== PARIS_WORLD || !PARIS_UP[key]) return u;
+  if (parisCache.has(key)) return parisCache.get(key);
+  const X = PARIS_UP[key], look = X.look ? { ...(X.noFloors ? {} : P_FLOORS), ...X.look } : null;
+  const nameAt = (i, l) => { if (!X.names) return l.name; let n = l.name; for (const [k, v] of X.names) if (i >= k) n = v; return n; };
+  const v = { ...u, name: X.name ?? u.name, text: X.text ?? u.text, levels: u.levels.map((l, i) => ({ ...l, name: nameAt(i, l), look: look ? look[i] : l.look })) };
+  parisCache.set(key, v); return v;
+}
+// Zukauf-Häuser in Saint-Valéry: Dachgarten, Entrepôt, Kurierdienst, Brasserie (statt Feld, Halle, Lkw-Hof, Weide)
+const PARIS_PLOTS = {
+  farm: { name: 'Dachgarten-Farm', text: 'Hochbeete auf dem Dach mit Pächter-Crew. Liefert jeden Tag Ware ins Lager.', looks: [null, null, null, 'Glasdächer über den Beeten', 'Kühlhaus auf dem Dach', 'Leuchtstreifen in Markenfarbe'] },
+  lager: { name: 'Entrepôt', text: 'Lagerhaus mit Toren und Lastenaufzug. Mehr Platz, weniger verdirbt.', looks: [null, null, 'Glasdach im Hof', 'Schild über der Einfahrt', 'Drittes Obergeschoss', null] },
+  logistik: { name: 'Kurierdienst', text: 'Garagentore, Lieferwagen und Kuriere. Mehr Absatz, bessere Preise.', looks: [null, 'Kurier-Leuchtschild', null, null, 'Glashalle auf dem Dach', null] },
+  ranch: { name: 'Brasserie & Boucherie', text: 'Legales Tarngeschäft: Restaurant mit Metzgerei, sauberes Geld. Lässt die Aufmerksamkeit schneller sinken.',
+    looks: ['Brasserie mit roter Markise', 'Terrasse auf dem Gehweg', 'Dach-Restaurant mit Sonnenschirmen', 'Räucherschornstein', 'Edle Boucherie', 'Goldenes Schild'],
+    effect: (l) => `${l.income.toLocaleString('de-DE')} DH/Tag · Aufmerksamkeit sinkt ${Math.round(l.cover * 100)} % schneller` },
+};
+let parisPlotCache = null;
+/** Grundstücks-Typen für die aktuelle Welt */
+export function plotTypesFor(s) {
+  if ((s?.world ?? 0) !== PARIS_WORLD) return PLOT_TYPES;
+  parisPlotCache ??= Object.fromEntries(Object.entries(PLOT_TYPES).map(([k, T]) => { const X = PARIS_PLOTS[k]; if (!X) return [k, T]; return [k, { ...T, name: X.name, text: X.text, effect: X.effect ?? T.effect, levels: T.levels.map((l, i) => ({ ...l, look: X.looks?.[i] ?? undefined })) }]; }));
+  return parisPlotCache;
+}

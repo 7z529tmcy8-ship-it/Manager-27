@@ -743,6 +743,15 @@ function setupParis() {
   // Hof: keine freie Hoffläche mehr – je vier Dachfelder in zwei Häuserblocks, die Betriebsgebäude sind Stadthäuser (parisfarm.js)
   LAND.hof.rects.forEach((r, i) => { r.x = HOF_FIELDS[i][0]; r.z = HOF_FIELDS[i][1]; });
   LAND.west.name = 'Häuser Rue des Ateliers'; LAND.sued.name = 'Häuser am Boulevard'; LAND.fluss.name = "Häuser Rue de l'Est"; LAND.nord.name = 'Dachgärten Nord';
+  LAND.west.text = 'Sechs Dachfelder auf den Häusern jenseits der Rue des Ateliers.'; LAND.sued.text = 'Sechs Dachfelder hinter dem Boulevard, viel Sonne auf den Zinkdächern.';
+  LAND.fluss.text = "Dachfelder in der Rue de l'Est, nah am Fluss. Pflanzen hier wachsen 10 % schneller."; LAND.nord.text = 'Hohe Dachgärten im Norden. Die Höhenlage macht die Ernte 12 % wertvoller.';
+  // Zukauf-Häuser: Pariser Adressen statt Wiesen, Hänge und Pisten (Boni bleiben gleich)
+  const PN = { kueste: ['Rue des Lilas 4', 'Eckhaus an der Rue des Lilas, gleich beim Hof.', 'Direkt am Hof: Logistikzentrum +20 %'], ost: ['Rue Haute 12', 'Hohes Haus an der Rue Haute mit kühlem Keller.', 'Kühler Keller: Lager +30 %'],
+    tal: ['Quai de l\'Argent 7', 'Haus am Quai mit Blick auf den Fluss.', 'Flusswasser: Außenfarm +15 % Ertrag'], nord: ['Impasse du Moulin 3', 'Ruhiges Haus in einer Sackgasse, kaum einsehbar.', 'Versteckt in der Sackgasse: Außenfarm fällt nur halb so auf'],
+    hafen: ['Boulevard Saint-Valéry 21', 'Haus am Boulevard zwischen Cafés und Läden.', 'Gute Lage am Boulevard: +4 % Preis'], westhang: ['Rue des Ateliers 9', 'Altes Atelierhaus mit großem Dach.', '+10 % Ertrag, fällt weniger auf'],
+    feigenhof: ['Rue du Marché 5', 'Haus an der Marktstraße, Feigenbaum im Hinterhof.', 'Alter Feigenhof: +3 % Preis'], weinberg: ['Rue de la Ferme 14', 'Breites Haus mit dem größten Dach im Viertel.', 'Größtes Dach: Außenfarm +20 % Ertrag'],
+    palmen: ['Passage des Arts 2', 'Haus an der Passage, mit Hof für Lieferungen.', 'Lager +20 %, Logistik +15 %'], steinfeld: ["Rue de l'Est 30", 'Haus an der Ausfallstraße Richtung Osten.', 'Schnell aus der Stadt: Logistik +25 %'] };
+  for (const [id, [name, text, perk]] of Object.entries(PN)) if (PLOTS[id]) Object.assign(PLOTS[id], { name, text, perk });
   // Flaches Stadtgelände: jedes Feld liegt auf dem Dach eines Hauses mit 2–4 Geschossen
   for (const k of ['hof', ...LAND_ORDER]) LAND[k].rects.forEach((r, i) => { r.ground = PARIS_Y; r.y = PARIS_Y + PARIS_ROOF[(((i + Math.round(r.x / 7) + Math.round(r.z / 5)) % PARIS_ROOF.length) + PARIS_ROOF.length) % PARIS_ROOF.length]; });
   for (const r of ALL_RECTS) { const src = LAND[r.parcel].rects[+r.key.split(':')[1]]; r.x = src.x; r.z = src.z; r.ground = src.ground; r.y = src.y; }
