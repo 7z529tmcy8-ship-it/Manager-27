@@ -11,9 +11,25 @@ test('Neue Sorten: natürliche Wuchs- und Blütenform, Effektfarben von Mutation
   const s = setup(), made = mixN(s, 25);
   assert.ok(made.length >= 20);
   for (const st of made) {
-    assert.equal(st.nat, 1); assert.ok([0, 1, 2].includes(st.form)); assert.ok(LAB.BUD_SHAPES.includes(st.budShape));
+    assert.equal(st.nat, 1); assert.ok([0, 1, 2, 3, 4].includes(st.form)); assert.ok(LAB.LEAF_SHAPES.includes(st.leaf)); assert.ok(LAB.BUD_SHAPES.includes(st.budShape));
     const M = LAB.MUTATIONS[st.mutation]; if (M?.bud) assert.deepEqual(st.bud, M.bud, 'Mutationsfarbe bleibt');
   }
+});
+test('Mischkessel: mehr Vielfalt – Vererbung, Aromen, Aussehen, Namen', () => {
+  const s = setup(), made = mixN(s, 24);
+  assert.ok(made.every((st) => st.aroma?.length === 2 && st.aroma.every((a) => LAB.AROMAS[a]) && st.aroma[0] !== st.aroma[1]), 'zwei Aromen');
+  assert.ok(new Set(made.map((st) => st.aroma[0])).size >= 4, 'verschiedene Hauptaromen');
+  assert.ok(new Set(made.map((st) => st.leaf)).size >= 3, 'verschiedene Blattformen');
+  assert.ok(new Set(made.map((st) => st.form)).size >= 4, 'verschiedene Wuchsformen');
+  const first = made.map((st) => st.name.split(' ')[0]), last = made.map((st) => st.name.split(' ').at(-1));
+  assert.ok(new Set(first).size >= 12 && new Set(last).size >= 10, `Namen vielfältig: ${made.slice(0, 8).map((x) => x.name).join(', ')}`);
+  assert.equal(new Set(made.map((st) => st.name)).size, made.length, 'Namen eindeutig');
+  // Vererbung: zwei gleiche Eltern ergeben nicht immer dasselbe
+  const y = made.map((st) => st.yield), mean = y.reduce((a, b) => a + b, 0) / y.length, sd = Math.sqrt(y.reduce((a, b) => a + (b - mean) ** 2, 0) / y.length);
+  assert.ok(sd > 0.06, `Ertrag streut (${sd.toFixed(3)})`);
+  assert.ok(made.every((st) => /^Aroma: /.test(st.text)));
+  const tropic = []; for (let k = 0; k < 12; k++) { s.lab.mixReady = 0; const r = LAB.mixStrains(s, [s.strains[0], 'it:kokos', 'it:sternfrucht']); if (r.strain) tropic.push(r.strain); }
+  assert.ok(tropic.length >= 8 && tropic.filter((st) => st.aroma.includes('tropisch')).length >= tropic.length * 0.6, `Zutaten schieben das Aroma (${tropic.length})`);
 });
 test('Sortenbuch: mehrere eigene Sorten löschen gibt Plätze frei, gepflanzte bleiben', () => {
   const s = setup(), made = mixN(s, 6); s.fields[0].strain = made[0].id;

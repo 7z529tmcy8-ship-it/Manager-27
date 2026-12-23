@@ -463,18 +463,20 @@ function plantEffects(b, st, k, bw, H, locked, mul) {
 }
 /** Natürliche Pflanze (neue Sorten aus dem Mischkessel): Wuchsform, Fächerblätter in zwei Grüntönen, Blütenform */
 function natPlant(b, st, stage, locked, g, mul) {
-  const form = st.form ?? 1, H = g * st.h * (form === 0 ? 0.86 : form === 2 ? 1.16 : 1), W = (0.55 + g * 0.55) * st.w * (form === 0 ? 1.14 : form === 2 ? 0.8 : 1);
+  const form = st.form ?? 1, H = g * st.h * ([0.86, 1, 1.16, 0.76, 1.3][form] ?? 1), W = (0.55 + g * 0.55) * st.w * ([1.14, 1, 0.8, 1.32, 0.72][form] ?? 1);
+  const lf = st.leaf ?? 'normal', bwF = lf === 'schmal' ? 0.045 : lf === 'breit' ? 0.12 : 0.07, blF = lf === 'schmal' ? 1.15 : lf === 'breit' ? 0.85 : 1;
   const base = st.late && stage > 0.7 ? st.late : st.tint;
   const leaf = (f, alt) => (locked ? 0x1d2433 : mul(alt && st.leaf2 ? st.leaf2 : base, f)), bud = (f) => (locked ? 0x262f44 : mul(st.bud, f));
   b.box(0, 0, 0, 0.14 * W, 0.6 * H, 0.14 * W, locked ? 0x1d2433 : 0x5e6a3a);
   // Laubstockwerke: je Etage ein Blattpolster (abwechselnd zwei Grüntöne, leicht verdreht) und ein Kranz aus Fächerblättern
-  const tiers = form === 2 ? 5 : form === 0 ? 3 : 4, n = form === 0 ? 7 : 5;
+  const tiers = form === 4 ? 6 : form === 2 ? 5 : form === 0 || form === 3 ? 3 : 4, n = form === 0 || form === 3 ? 7 : 5;
   for (let t = 0; t < tiers; t++) {
     const u = t / tiers, y = (0.16 + u * 0.92) * H, r = (1 - u * 0.78) * (form === 0 ? 0.95 : 0.85) * W, th = (1.05 / tiers) * H;
     b.box(0, y, 0, r * 0.82, th * 0.9, r * 0.82, leaf(0.7 + u * 0.3, t % 2), 'm', { yaw: t % 2 ? 0.785 : 0 });
     for (let k = 0; k < n; k++) {
       const a = k * (2 * Math.PI / n) + t * 0.5;
-      for (const [d, l] of [[0, 1], [0.3, 0.7], [-0.3, 0.7]]) b.box(Math.sin(a + d) * r * 0.42 * l, y + th * 0.15, Math.cos(a + d) * r * 0.42 * l, 0.07 * W, 0.04, r * 0.62 * l, leaf(0.8 + u * 0.15, (k + t) % 2), 'm', { tilt: 0.45, yaw: a + d });
+      for (const [d, l0] of lf === 'schmal' ? [[0, 1], [0.24, 0.8], [-0.24, 0.8], [0.46, 0.55], [-0.46, 0.55]] : [[0, 1], [0.3, 0.7], [-0.3, 0.7]]) { const l = l0 * blF; b.box(Math.sin(a + d) * r * 0.42 * l, y + th * 0.15, Math.cos(a + d) * r * 0.42 * l, bwF * W, 0.04, r * 0.62 * l, leaf(0.8 + u * 0.15, (k + t) % 2), 'm', { tilt: 0.45, yaw: a + d });
+        if (lf === 'gezackt' && d === 0) for (const q of [-1, 1]) b.box(Math.sin(a + q * 0.22) * r * 0.36, y + th * 0.18, Math.cos(a + q * 0.22) * r * 0.36, 0.05 * W, 0.04, r * 0.18, leaf(0.85, 1), 'm', { tilt: 0.45, yaw: a + q * 0.9 }); }
     }
   }
   if (stage <= 0.45) return;

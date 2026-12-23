@@ -402,7 +402,7 @@ export function createUI(api) {
     const days = (CYCLE_DAYS * st.growth).toFixed(1).replace('.', ',');
     const t = (v, label) => `<span class="${v > 1.04 ? 'g' : v < 0.96 ? 'b' : ''}">${label} ${Math.round(v * 100)} %</span>`;
     const ex = LAB.MUTATIONS[st.mutation]?.exotic ? `<span class="exo-tag">Exot · ${LAB.MUTATIONS[st.mutation].name}</span>` : '';
-    return `<div class="tags">${ex}<span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span></div>`;
+    return `<div class="tags">${ex}<span>${days} Tage</span>${t(st.yield, 'Ertrag')}${t(st.price, 'Preis')}<span class="${st.attn > 1.05 ? 'b' : st.attn < 0.95 ? 'g' : ''}">Auffällig ${Math.round(st.attn * 100)} %</span><span class="${s.quality < st.care ? 'b' : ''}">Qualität ab ${st.care}</span>${st.crop !== 'koka' ? `<span>Aroma ${LAB.aromaText(st)}</span>` : ''}${st.nat && st.crop !== 'koka' ? `<span>${LAB.FORM_NAMES[st.form ?? 1] ?? 'mittel'} · Blatt ${st.leaf ?? 'normal'} · Blüte ${st.budShape ?? 'dicht'}</span>` : ''}</div>`;
   }
   // ---------- Untergrund-Labor (vereinfacht): Räume antippen, ein Knopf zum Entwerfen ----------
   const dna = { base: null, genes: {}, color: 'basis', name: '' };

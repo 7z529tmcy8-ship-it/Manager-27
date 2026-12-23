@@ -143,7 +143,7 @@ Die Farm ist ein **zusammenhängendes Anwesen** mit Mauern, Toren, einer Hauptst
 - **6 Koka-Sorten** (ab Welt 3, nur Blätter bzw. Koka-Tee): Anden-Grün, Yungas-Rot, Nebelwald, Inka-Gold, Kondorblatt, Sonnentempel. Koka wächst als Busch mit Beeren. Dazu gibt es einen Trockenplatz im Hof.
 - Jede Sorte hat Werte: Wachstum, Ertrag, Preis, Auffälligkeit, Pflegebedarf, Höhe, Farbe (Blätter, Blüten, spätes Färben).
 - **Sortenbuch** (kompakte Liste): Filter Alle · Eigene (x/40) · Favoriten, Umschalter Hanf/Koka, Stern für Favoriten (`s.favs`). „Bearbeiten“: mehrere eigene Sorten löschen (mit Rückgängig, gibt Plätze frei; Sorten auf Feldern bleiben geschützt) und ungenutzte Basissorten ausblenden (`s.hidden`, Besitz bleibt).
-- **Neue Sorten aus dem Mischkessel** haben natürliche Optik (`nat`): Blatt- und Blütenfarben aus einer natürlichen Palette, zweiter Blattton (`leaf2`), Wuchsform (`form` 0 kompakt / 1 mittel / 2 schlank), Blütenform (`budShape` dicht / lang / luftig / rund). Mutationen und Exoten behalten ihre Effektfarben und Effekte (Neon, Gold, Frost-Glitzer, Kristalle, Partikel). Ältere Sorten und entdeckte Exoten behalten ihr Aussehen.
+- **Neue Sorten aus dem Mischkessel** haben natürliche Optik (`nat`): Blatt- und Blütenfarben aus einer natürlichen Palette, zweiter Blattton (`leaf2`), Wuchsform (`form` 0 kompakt / 1 mittel / 2 schlank / 3 Busch / 4 Tannenbaum), Blattform (`leaf` normal / schmal / breit / gezackt), Blütenform (`budShape` dicht / lang / luftig / rund). Mutationen und Exoten behalten ihre Effektfarben und Effekte (Neon, Gold, Frost-Glitzer, Kristalle, Partikel). Ältere Sorten und entdeckte Exoten behalten ihr Aussehen.
 
 ### Untergrund-Labor (unter dem Hof)
 Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 3D-Ansicht im Querschnitt.
@@ -162,6 +162,7 @@ Bunker mit Aufzug → Gen-Labor → Klimakammern → Hochsicherheits-Labor. Mit 
 - **Rezeptbuch**: 17 kaufbare Rezepte (200.000 DH bis 40 Mio). Sie garantieren eine Mutation oder Mindest-Seltenheit und füllen den Kessel automatisch. Beispiele: Goldrausch, Eiszeit, Kristallnacht, Drachenei, Mythos, Koka-König, Goldregen.
 
 ---
+- **Vielfalt (Vererbung, Aromen, Namen):** Jede Eigenschaft (Ertrag, Wert, Höhe, Breite …) kommt von *einem* Elternteil statt vom Mittelwert; je 6 % Chance auf einen schwachen oder starken Ausreißer. Jede neue Sorte hat zwei Aromen (`aroma`: zitrus, beere, diesel, erde, kiefer, suess, wuerzig, tropisch) – geerbt, von Zutaten geschoben (z. B. Kokos/Sternfrucht → tropisch), selten zufällig. Das Hauptaroma gibt einen kleinen Effekt und färbt die Blüte leicht. Ältere Sorten bekommen ein festes, aus der ID abgeleitetes Aroma. Farben sind fließend (Mischfarbe + nächste Naturfarbe), mit 16 % (Blatt) bzw. 30 % (Blüte) Chance auf eine ganz andere Naturfarbe (lila, fast schwarz, rosa, weiß bereift, bernstein …). Namen entstehen aus Elternnamen, Aroma-Wörtern und typischen Endungen (Kush, Haze, Diesel, Cookies …), selten mit Zusatz wie #5, XL, Auto.
 
 ## 8. Verkauf & Export
 

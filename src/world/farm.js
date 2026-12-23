@@ -160,12 +160,18 @@ export function createFarm(mats, root) {
   for (let k = 0; k < 10; k++) { const a = k * 2.399, y = 0.38 + (k % 5) * 0.15, rr = 0.5 + 0.12 * Math.sin(y * 3) - (y > 0.9 ? 0.2 : 0); kbb.box(Math.sin(a) * rr, y, Math.cos(a) * rr, 0.15, 0.15, 0.15, 0xffffff); }
   const kokaBerryGeo = kbb.geometry();
   // Natürliche Sorten (neue Mischkessel-Sorten): Laubstockwerke mit Fächerblättern, Blütenformen dicht / lang / luftig / rund
-  const nb = new VB(); nb.at(0, 0, 0, 0, 1);
-  nb.box(0, 0, 0, 0.14, 0.6, 0.14, 0x9a9a8a);
-  for (let t = 0; t < 4; t++) { const u = t / 4, y = 0.16 + u * 0.92, r = (1 - u * 0.78) * 0.85, th = 0.26;
-    nb.box(0, y, 0, r * 0.82, th * 0.9, r * 0.82, t % 2 ? 0xb4b4b4 : 0xd0d0d0, 'm', { yaw: t % 2 ? 0.785 : 0 });
-    for (let k = 0; k < 5; k++) { const a = k * 1.2566 + t * 0.5; for (const [d, l] of [[0, 1], [0.3, 0.7], [-0.3, 0.7]]) nb.box(Math.sin(a + d) * r * 0.42 * l, y + th * 0.15, Math.cos(a + d) * r * 0.42 * l, 0.07, 0.04, r * 0.62 * l, (k + t) % 2 ? 0xc4c4c4 : 0xe4e4e4, 'm', { tilt: 0.45, yaw: a + d }); } }
-  const natGeo = nb.geometry();
+  // Blattformen: normal, schmal (lange dünne Finger), breit (kurze breite Finger), gezackt (Zacken an den Fingern)
+  const natGeoOf = (shape) => {
+    const nb = new VB(); nb.at(0, 0, 0, 0, 1);
+    nb.box(0, 0, 0, 0.14, 0.6, 0.14, 0x9a9a8a);
+    const bw = shape === 'schmal' ? 0.045 : shape === 'breit' ? 0.12 : 0.07, bl = shape === 'schmal' ? 1.15 : shape === 'breit' ? 0.85 : 1, fingers = shape === 'schmal' ? [[0, 1], [0.24, 0.8], [-0.24, 0.8], [0.46, 0.55], [-0.46, 0.55]] : [[0, 1], [0.3, 0.7], [-0.3, 0.7]];
+    for (let t = 0; t < 4; t++) { const u = t / 4, y = 0.16 + u * 0.92, r = (1 - u * 0.78) * 0.85, th = 0.26;
+      nb.box(0, y, 0, r * 0.82, th * 0.9, r * 0.82, t % 2 ? 0xb4b4b4 : 0xd0d0d0, 'm', { yaw: t % 2 ? 0.785 : 0 });
+      for (let k = 0; k < 5; k++) { const a = k * 1.2566 + t * 0.5; for (const [d, l0] of fingers) { const l = l0 * bl; nb.box(Math.sin(a + d) * r * 0.42 * l, y + th * 0.15, Math.cos(a + d) * r * 0.42 * l, bw, 0.04, r * 0.62 * l, (k + t) % 2 ? 0xc4c4c4 : 0xe4e4e4, 'm', { tilt: 0.45, yaw: a + d });
+        if (shape === 'gezackt' && d === 0) for (const q of [-1, 1]) nb.box(Math.sin(a + q * 0.22) * r * 0.36, y + th * 0.18, Math.cos(a + q * 0.22) * r * 0.36, 0.05, 0.04, r * 0.18, 0xd4d4d4, 'm', { tilt: 0.45, yaw: a + q * 0.9 }); } } }
+    return nb.geometry();
+  };
+  const natGeo = natGeoOf('normal'), natGeos = { normal: natGeo, schmal: natGeoOf('schmal'), breit: natGeoOf('breit'), gezackt: natGeoOf('gezackt') };
   const budShapeGeo = {
     lang: lo((v) => { for (let i = 0; i < 7; i++) { const w = 0.27 - i * 0.016, o = (i % 2 ? 0.05 : -0.05); v.box(o, 0.68 + i * 0.12, -o, w, 0.13, w, i % 2 ? 0xf0f0f0 : 0xffffff); } }),
     luftig: lo((v) => { for (let i = 0; i < 6; i++) { const a = i * 1.05; v.box(Math.sin(a) * 0.24, 0.72 + (i % 3) * 0.17, Math.cos(a) * 0.24, 0.14, 0.16, 0.14, 0xf0f0f0); } v.box(0, 1.05, 0, 0.16, 0.32, 0.16, 0xffffff); }),
@@ -183,8 +189,8 @@ export function createFarm(mats, root) {
   }
   const mk = (geo, mat, shadow) => { const m = new THREE.InstancedMesh(geo, mat, total); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; group.add(m); return m; };
   const plants = mk(plantGeo, plantMat, true), buds = mk(budGeo, budMat, true), hairs = mk(hairGeo, hairMat, false);
-  const natP = mk(natGeo, plantMat, true), natB = { lang: mk(budShapeGeo.lang, budMat, true), luftig: mk(budShapeGeo.luftig, budMat, true), rund: mk(budShapeGeo.rund, budMat, true) };
-  const NAT_LIST = [natP, ...Object.values(natB)];
+  const natPs = Object.fromEntries(Object.entries(natGeos).map(([k, g]) => [k, mk(g, plantMat, true)])), natP = natPs.normal, natB = { lang: mk(budShapeGeo.lang, budMat, true), luftig: mk(budShapeGeo.luftig, budMat, true), rund: mk(budShapeGeo.rund, budMat, true) };
+  const NAT_LIST = [...Object.values(natPs), ...Object.values(natB)];
   const kokas = mk(kokaGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.02 }), true), berries = mk(kokaBerryGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), false);
   // Exoten aus dem Mischkessel: eigene Zusatzformen über den Blüten
   const xb = (fn) => { const v = new VB(); v.at(0, 0, 0, 0, 1); fn(v); return v.geometry(); };
@@ -222,7 +228,7 @@ export function createFarm(mats, root) {
   /** Detailstufe der Pflanzen je nach Kameraabstand */
   function setLod(far) {
     if (far === lodFar) return; lodFar = far;
-    plants.geometry = far ? plantLo : plantGeo; buds.geometry = far ? budLo : budGeo; natP.geometry = far ? plantLo : natGeo; for (const [k, m] of Object.entries(natB)) m.geometry = far ? budLo : budShapeGeo[k]; kokas.geometry = far ? kokaLo : kokaGeo; berries.geometry = far ? berryLo : kokaBerryGeo;
+    plants.geometry = far ? plantLo : plantGeo; buds.geometry = far ? budLo : budGeo; for (const [k, m] of Object.entries(natPs)) m.geometry = far ? plantLo : natGeos[k]; for (const [k, m] of Object.entries(natB)) m.geometry = far ? budLo : budShapeGeo[k]; kokas.geometry = far ? kokaLo : kokaGeo; berries.geometry = far ? berryLo : kokaBerryGeo;
     hairs.material.visible = !far;
   }
   plants.name = 'plants'; buds.name = 'buds'; hairs.name = 'hairs'; kokas.name = 'kokas'; berries.name = 'berries'; for (const [k, m] of Object.entries(EXO)) m.name = 'exo-' + k;
@@ -281,9 +287,9 @@ export function createFarm(mats, root) {
       tmp.position.set(pts[i][0], Y + lift, pts[i][1]);
       tmp.rotation.set(0, v * 6, Math.sin(time * 1.4 + pts[i][0] * 0.4) * 0.05 * g);
       // Natürliche Sorten: eigener Körper, Wuchsform über die Skalierung, Blütenform als eigene Instanz
-      const nat = look.nat && look.crop !== 'koka', fw = nat ? (look.form === 0 ? 1.14 : look.form === 2 ? 0.8 : 1) : 1, fh = nat ? (look.form === 0 ? 0.86 : look.form === 2 ? 1.16 : 1) : 1;
+      const nat = look.nat && look.crop !== 'koka', FW = [1.14, 1, 0.8, 1.32, 0.72], FH = [0.86, 1, 1.16, 0.76, 1.3], fw = nat ? FW[look.form ?? 1] ?? 1 : 1, fh = nat ? FH[look.form ?? 1] ?? 1 : 1;
       tmp.scale.set(show ? w * fw : 0.001, show ? sy * fh : 0.001, show ? w * fw : 0.001);
-      tmp.updateMatrix(); (nat ? natP : plants).setMatrixAt(k, tmp.matrix); (nat ? plants : natP).setMatrixAt(k, ZERO);
+      tmp.updateMatrix(); const pm = nat ? natPs[look.leaf] ?? natP : plants; pm.setMatrixAt(k, tmp.matrix); for (const m of [plants, ...Object.values(natPs)]) if (m !== pm) m.setMatrixAt(k, ZERO);
       const bloom = show ? smooth(0.45, 0.95, stage) : 0;
       tmp.scale.set(bloom > 0.02 ? w * fw * (0.38 + bloom * 0.62) : 0.001, show ? sy * fh : 0.001, bloom > 0.02 ? w * fw * (0.38 + bloom * 0.62) : 0.001);
       tmp.updateMatrix();
@@ -300,7 +306,7 @@ export function createFarm(mats, root) {
       const j = 0.9 + v * 0.2, late = look.late ? smooth(0.6, 0.97, stage) : 0, yel = smooth(0.85, 1, stage) * 0.12;
       const c = look.tint, L = look.late ?? c;
       tint.setRGB((c[0] + (L[0] - c[0]) * late) * j + yel * 0.5, (c[1] + (L[1] - c[1]) * late) * j + yel * 0.3, (c[2] + (L[2] - c[2]) * late) * j).convertSRGBToLinear();
-      plants.setColorAt(k, tint); natP.setColorAt(k, tint);
+      plants.setColorAt(k, tint); for (const m of Object.values(natPs)) m.setColorAt(k, tint);
       const b = look.bud, bj = 0.92 + v * 0.16;
       tint2.setRGB(Math.min(1, b[0] * bj), Math.min(1, b[1] * bj), Math.min(1, b[2] * bj)).convertSRGBToLinear();
       buds.setColorAt(k, tint2); for (const m of Object.values(natB)) m.setColorAt(k, tint2);
