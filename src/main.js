@@ -548,7 +548,7 @@ function step(now) {
   if (!labView) atollTraffic?.update(dt, now / 1000);
   if (!labView && speed > 0) terraTraffic?.update(dt, cam);
   if (!labView) terraLife?.update(dt, now / 1000, cam, s);
-  plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000); }
+  plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000, 4); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
   farm.setLod(cam.dist > 160);
   if (farLod) {   // Stadt aus der Höhe: zusammengefasste Kopie ab ~200 m, kleine Figuren erst ab ~300 m ausblenden

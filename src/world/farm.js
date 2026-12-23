@@ -233,8 +233,7 @@ export function createFarm(mats, root) {
   }
   plants.name = 'plants'; buds.name = 'buds'; hairs.name = 'hairs'; kokas.name = 'kokas'; berries.name = 'berries'; for (const [k, m] of Object.entries(EXO)) m.name = 'exo-' + k;
   const EXO_LIST = Object.entries(EXO), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-  { const z = ZERO; for (let k = 0; k < total; k++) { kokas.setMatrixAt(k, z); berries.setMatrixAt(k, z); for (const [, m] of EXO_LIST) m.setMatrixAt(k, z); for (const m of NAT_LIST) m.setMatrixAt(k, z); } }
-  const tmp = new THREE.Object3D(), tint = new THREE.Color(), tint2 = new THREE.Color();
+  const tmp = new THREE.Object3D(), tint = new THREE.Color(), tint2 = new THREE.Color(), tint3 = new THREE.Color(), bodyM = new THREE.Matrix4(), budM = new THREE.Matrix4(), hairM = new THREE.Matrix4();
   const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // Glitzernder Frost auf reifen Blüten
@@ -248,31 +247,41 @@ export function createFarm(mats, root) {
   let lastS = null;
   /** Ein Feld zeichnen. ov = Ernte-Animation (zeigt die alte, reife Pflanze, bis die Welle sie erreicht). */
   // Feld-Index ↔ Rechteck (die Reihenfolge der Felder hängt davon ab, welches Land zuerst gekauft wurde)
-  let rmapKey = '', rToField = new Map(), fToR = [], KOFF = 0;
-  const dynOff = new Int32Array(ALL_RECTS.length).fill(-1);
+  let rmapKey = '', rToField = new Map(), fToR = [], fieldKey = '';
+  // Jedes Modell bekommt nur Plätze für die Felder, die es wirklich braucht (vorher zeichnete jedes Modell alle Pflanzen, unsichtbar skaliert)
+  const ALLM = [plants, buds, hairs, kokas, berries, ...NAT_LIST, ...EXO_LIST.map(([, m]) => m)], MID = new Map(ALLM.map((m, i) => [m, i])), EXO_KEY = new Map(EXO_LIST.map(([k, m]) => [m, k.split('_')[0]]));
+  for (const m of ALLM) { m.count = 0; m.setColorAt(0, tint.setRGB(1, 1, 1)); }
+  const slots = ALL_RECTS.map(() => new Map());
+  const meshesOf = (look, out) => {
+    if (look.crop === 'koka') { out.add(kokas); out.add(berries); return out; }
+    out.add(look.nat ? natPs[look.leaf] ?? natP : plants); out.add(look.nat ? natB[look.budShape] ?? buds : buds); out.add(hairs);
+    if (look.mutation) for (const [key, m] of EXO_LIST) if (key.split('_')[0] === look.mutation) out.add(m);
+    return out;
+  };
+  /** Gibt true zurück, wenn sich die Platzverteilung geändert hat (dann müssen alle Felder neu gezeichnet werden) */
   function maps(s) {
-    const isK = s.fields.map((f) => strainOf(f.strain).crop === 'koka');
-    const key = `${(s.land ?? []).join(',')}|${s.fields.length}|${isK.map(Number).join('')}`;
-    if (key === rmapKey) return;
-    rmapKey = key; const fr = fieldRects(s); rToField = new Map(fr.map((r, i) => [r.key, i])); fToR = fr.map((r) => ALL_RECTS.findIndex((a) => a.key === r.key));
-    // Nur bepflanzte Felder bekommen Instanzen – der Rest wird gar nicht gezeichnet
-    // Hanf-Felder zuerst, Koka-Felder dahinter: Hanf-Formen zeichnen nur den Hanf-Teil, Koka-Büsche haben einen eigenen Bereich
-    dynOff.fill(-1); let n = 0;
-    for (const want of [false, true]) for (let f = 0; f < s.fields.length; f++) { if (isK[f] !== want) continue; const ri = fToR[f]; if (ri >= 0) { dynOff[ri] = n; n += plantsPerField[ri].length; } if (!want) KOFF = n; }
-    if (!isK.some((k) => !k)) KOFF = 0;
-    for (const m of [plants, buds, hairs, ...Object.values(EXO), ...NAT_LIST]) m.count = KOFF;
-    kokas.count = berries.count = n - KOFF;
+    const lk = `${(s.land ?? []).join(',')}|${s.fields.length}`;
+    if (lk !== fieldKey) { fieldKey = lk; const fr = fieldRects(s); rToField = new Map(fr.map((r, i) => [r.key, i])); fToR = fr.map((r) => ALL_RECTS.findIndex((a) => a.key === r.key)); }
+    const sets = s.fields.map((f, fi) => { const ri = fToR[fi], set = meshesOf(strainOf(f.strain), new Set()); if (ri >= 0 && anims[ri]) meshesOf(strainOf(anims[ri].strain), set); return set; });
+    const key = lk + '|' + sets.map((set) => [...set].map((m) => MID.get(m)).join('.')).join(',');
+    if (key === rmapKey) return false;
+    rmapKey = key;
+    const cnt = new Map(ALLM.map((m) => [m, 0]));
+    for (const sl of slots) sl.clear();
+    sets.forEach((set, fi) => { const ri = fToR[fi]; if (ri < 0) return; for (const m of set) { slots[ri].set(m, cnt.get(m)); cnt.set(m, cnt.get(m) + plantsPerField[ri].length); } });
+    for (const m of ALLM) m.count = cnt.get(m);
+    return true;
   }
   const riOf = (s, f) => { maps(s); return fToR[f]; };
   function drawField(s, ri, time, ov) {
-    maps(s);
     const fi = rToField.get(ALL_RECTS[ri].key), f = fi ?? 1e9, Y = ALL_RECTS[ri].y;
     const owned = f < s.fields.length;
     goldTips[ri] = null;
-    if (!owned || dynOff[ri] < 0) return;
-    const pts = plantsPerField[ri], o = dynOff[ri], tipsHere = (goldTips[ri] = []);
+    const sl = slots[ri];
+    if (!owned || !sl.size) return;
+    const pts = plantsPerField[ri], tipsHere = (goldTips[ri] = []);
     for (let i = 0; i < pts.length; i++) {
-      const k = o + i, v = ((i * 2654435761) >>> 0) % 1000 / 1000;
+      const v = ((i * 2654435761) >>> 0) % 1000 / 1000;
       let stage = owned ? s.fields[f].stage : 0, look = strainOf(owned ? s.fields[f].strain : 'beldia'), pop = 1;
       if (ov) {
         const reach = ov.t / ov.dur * 1.15 - (pts[i][2] * 0.82 + pts[i][3] * 0.18);
@@ -289,35 +298,40 @@ export function createFarm(mats, root) {
       // Natürliche Sorten: eigener Körper, Wuchsform über die Skalierung, Blütenform als eigene Instanz
       const nat = look.nat && look.crop !== 'koka', FW = [1.14, 1, 0.8, 1.32, 0.72], FH = [0.86, 1, 1.16, 0.76, 1.3], fw = nat ? FW[look.form ?? 1] ?? 1 : 1, fh = nat ? FH[look.form ?? 1] ?? 1 : 1;
       tmp.scale.set(show ? w * fw : 0.001, show ? sy * fh : 0.001, show ? w * fw : 0.001);
-      tmp.updateMatrix(); const pm = nat ? natPs[look.leaf] ?? natP : plants; pm.setMatrixAt(k, tmp.matrix); for (const m of [plants, ...Object.values(natPs)]) if (m !== pm) m.setMatrixAt(k, ZERO);
+      tmp.updateMatrix(); const koka = look.crop === 'koka', pm = koka ? kokas : nat ? natPs[look.leaf] ?? natP : plants; bodyM.copy(tmp.matrix);
       const bloom = show ? smooth(0.45, 0.95, stage) : 0;
       tmp.scale.set(bloom > 0.02 ? w * fw * (0.38 + bloom * 0.62) : 0.001, show ? sy * fh : 0.001, bloom > 0.02 ? w * fw * (0.38 + bloom * 0.62) : 0.001);
       tmp.updateMatrix();
-      const bm = nat ? natB[look.budShape] ?? buds : buds;
-      buds.setMatrixAt(k, bm === buds ? tmp.matrix : ZERO); for (const m of Object.values(natB)) m.setMatrixAt(k, m === bm ? tmp.matrix : ZERO);
-      // Exoten: Zusatzform mit der Blüte mitwachsen lassen
-      for (const [key, m] of EXO_LIST) m.setMatrixAt(k, key.split('_')[0] === look.mutation && bloom > 0.25 && look.crop !== 'koka' ? tmp.matrix : ZERO);
+      const bm = koka ? berries : nat ? natB[look.budShape] ?? buds : buds;
+      budM.copy(tmp.matrix);
       if (look.mutation === 'goldregen' && bloom > 0.5 && i % 2 === 0) tipsHere.push(pts[i][0], Y + lift + sy * 1.5, pts[i][1]);
-      if (look.mutation === 'neonpuls') EXO.neonpuls.setColorAt(k, tint.setRGB(look.bud[0], look.bud[1], look.bud[2]));
-      if (look.mutation === 'kristall') EXO.kristall.setColorAt(k, tint.setRGB(0.85, 0.95, 1));
       if (bloom < 0.55) tmp.scale.set(0.001, 0.001, 0.001);
-      tmp.updateMatrix(); hairs.setMatrixAt(k, tmp.matrix);
+      tmp.updateMatrix(); hairM.copy(tmp.matrix);
       // Farbe: Blätter färben sich zur Ernte hin (z. B. lila), Blüten in Sortenfarbe
       const j = 0.9 + v * 0.2, late = look.late ? smooth(0.6, 0.97, stage) : 0, yel = smooth(0.85, 1, stage) * 0.12;
       const c = look.tint, L = look.late ?? c;
       tint.setRGB((c[0] + (L[0] - c[0]) * late) * j + yel * 0.5, (c[1] + (L[1] - c[1]) * late) * j + yel * 0.3, (c[2] + (L[2] - c[2]) * late) * j).convertSRGBToLinear();
-      plants.setColorAt(k, tint); for (const m of Object.values(natPs)) m.setColorAt(k, tint);
       const b = look.bud, bj = 0.92 + v * 0.16;
       tint2.setRGB(Math.min(1, b[0] * bj), Math.min(1, b[1] * bj), Math.min(1, b[2] * bj)).convertSRGBToLinear();
-      buds.setColorAt(k, tint2); for (const m of Object.values(natB)) m.setColorAt(k, tint2);
-      // Koka: Strauch statt Hanf – Hanf-Teile verstecken, Busch und Beeren zeigen
-      if (look.crop === 'koka') {
+      // Koka: Strauch statt Hanf (eigene Modelle für Busch und Beeren)
+      if (koka) {
         tmp.position.set(pts[i][0], Y + lift, pts[i][1]); tmp.rotation.set(0, v * 6, Math.sin(time * 1.1 + pts[i][0] * 0.4) * 0.03 * g);
         const kw = show ? (0.6 + g * 0.5) * look.w : 0.001, kh = show ? Math.min(sy, 1.9) * 1.05 + 0.05 : 0.001;
-        tmp.scale.set(kw, kh, kw); tmp.updateMatrix(); kokas.setMatrixAt(k - KOFF, tmp.matrix);
-        tmp.scale.set(bloom > 0.05 ? kw : 0.001, bloom > 0.05 ? kh : 0.001, bloom > 0.05 ? kw : 0.001); tmp.updateMatrix(); berries.setMatrixAt(k - KOFF, tmp.matrix);
-        kokas.setColorAt(k - KOFF, tint); berries.setColorAt(k - KOFF, tint2.setRGB(look.bud[0] * (0.4 + bloom * 0.6), look.bud[1] * (0.4 + bloom * 0.6) + (1 - bloom) * 0.3, look.bud[2] * (0.4 + bloom * 0.6)).convertSRGBToLinear());
-        tmp.scale.set(0.001, 0.001, 0.001); tmp.updateMatrix(); plants.setMatrixAt(k, tmp.matrix); buds.setMatrixAt(k, tmp.matrix); hairs.setMatrixAt(k, tmp.matrix); for (const m of NAT_LIST) m.setMatrixAt(k, ZERO);
+        tmp.scale.set(kw, kh, kw); tmp.updateMatrix(); bodyM.copy(tmp.matrix);
+        tmp.scale.set(bloom > 0.05 ? kw : 0.001, bloom > 0.05 ? kh : 0.001, bloom > 0.05 ? kw : 0.001); tmp.updateMatrix(); budM.copy(tmp.matrix);
+        tint2.setRGB(look.bud[0] * (0.4 + bloom * 0.6), look.bud[1] * (0.4 + bloom * 0.6) + (1 - bloom) * 0.3, look.bud[2] * (0.4 + bloom * 0.6)).convertSRGBToLinear();
+      }
+      // In die eigenen Plätze schreiben: das passende Modell zeigt die Pflanze, die anderen Plätze dieses Felds bleiben leer
+      for (const [m, o] of sl) {
+        const k = o + i;
+        if (m === pm) { m.setMatrixAt(k, bodyM); m.setColorAt(k, tint); }
+        else if (m === bm) { m.setMatrixAt(k, budM); m.setColorAt(k, tint2); }
+        else if (m === hairs) m.setMatrixAt(k, koka ? ZERO : hairM);
+        else if (EXO_KEY.has(m)) {
+          m.setMatrixAt(k, EXO_KEY.get(m) === look.mutation && bloom > 0.25 && !koka ? budM : ZERO);
+          if (m === EXO.neonpuls && look.mutation === 'neonpuls') m.setColorAt(k, tint3.setRGB(look.bud[0], look.bud[1], look.bud[2]));
+          if (m === EXO.kristall && look.mutation === 'kristall') m.setColorAt(k, tint3.setRGB(0.85, 0.95, 1));
+        } else m.setMatrixAt(k, ZERO);
       }
     }
   }
@@ -344,7 +358,9 @@ export function createFarm(mats, root) {
     }
     for (const m of [P.p, P.b, P.h]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  function updatePlants(s, time = 0) {
+  let rr = 0;
+  /** parts > 1: pro Aufruf nur jedes n-te Feld neu zeichnen (verteilt die Arbeit, sonst Ruckler alle 0,25 s) */
+  function updatePlants(s, time = 0, parts = 1) {
     lastS = s;
     // Nur Zusatzformen zeichnen, die gerade gebraucht werden (spart sonst Millionen leere Dreiecke)
     { const used = new Set(), koka = s.fields.some((f) => strainOf(f.strain).crop === 'koka'), hanf = s.fields.some((f) => strainOf(f.strain).crop !== 'koka');
@@ -352,7 +368,8 @@ export function createFarm(mats, root) {
       kokas.visible = berries.visible = koka; plants.visible = buds.visible = hairs.visible = hanf || !s.fields.length;
       for (const [key, m] of EXO_LIST) m.visible = used.has(key.split('_')[0]); }
     updatePlotPlants(s, time);
-    for (let ri = 0; ri < ALL_RECTS.length; ri++) if (!anims[ri]) drawField(s, ri, time);
+    const full = maps(s) || parts <= 1; rr = (rr + 1) % Math.max(1, parts);
+    for (let ri = 0; ri < ALL_RECTS.length; ri++) if (!anims[ri] && (full || ri % parts === rr)) drawField(s, ri, time);
     flush();
     // Frost: zufällige Funkelpunkte über reifen Blüten
     let n = 0;
@@ -451,6 +468,7 @@ export function createFarm(mats, root) {
   function update(dt, time, s, hf = s.hour) {
     target = s.upgrades.trockner > 0 ? { x: SPOTS.trockner.x + 2, z: SPOTS.trockner.z } : { x: SPOTS.lager.x + 5, z: SPOTS.lager.z };
     let any = false;
+    if (anims.some(Boolean) && maps(s)) { for (let ri = 0; ri < ALL_RECTS.length; ri++) if (!anims[ri]) drawField(s, ri, time); any = true; }   // neue Platzverteilung: alles neu
     for (let ri = 0; ri < ALL_RECTS.length; ri++) {
       const a = anims[ri]; if (!a) continue;
       a.t += dt; any = true;
