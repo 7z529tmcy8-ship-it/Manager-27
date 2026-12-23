@@ -550,7 +550,7 @@ function step(now) {
   if (!labView) terraLife?.update(dt, now / 1000, cam, s);
   plantT -= dt; if (plantT <= 0 && !labView) { plantT = 0.25; farm.updatePlants(s, now / 1000, 4); }
   const hourNow = photo.on ? photo.hour : s.hour + Math.min(0.999, acc / HOUR_SEC);
-  farm.setLod(cam.dist > 160);
+  farm.setLod(cam.dist > (s.fields.length > 60 ? 110 : 160));   // große Farmen schalten früher auf einfache Pflanzen um
   if (farLod) {   // Stadt aus der Höhe: zusammengefasste Kopie ab ~200 m, kleine Figuren erst ab ~300 m ausblenden
     const want = !labView && !photo.on && cam.dist > (farOn ? 185 : 200), figs = cam.dist < 300 || photo.on, key = (want ? 1 : 0) + (figs ? 2 : 0);
     if (want) farLod.ensure();

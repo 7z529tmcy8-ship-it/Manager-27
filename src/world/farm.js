@@ -230,6 +230,7 @@ export function createFarm(mats, root) {
     if (far === lodFar) return; lodFar = far;
     plants.geometry = far ? plantLo : plantGeo; buds.geometry = far ? budLo : budGeo; for (const [k, m] of Object.entries(natPs)) m.geometry = far ? plantLo : natGeos[k]; for (const [k, m] of Object.entries(natB)) m.geometry = far ? budLo : budShapeGeo[k]; kokas.geometry = far ? kokaLo : kokaGeo; berries.geometry = far ? berryLo : kokaBerryGeo;
     hairs.material.visible = !far;
+    for (const m of ALLM) m.castShadow = !far && SHADOW.has(m);   // aus der Höhe werfen Pflanzen keine Schatten (sieht man kaum, kostet viel)
   }
   plants.name = 'plants'; buds.name = 'buds'; hairs.name = 'hairs'; kokas.name = 'kokas'; berries.name = 'berries'; for (const [k, m] of Object.entries(EXO)) m.name = 'exo-' + k;
   const EXO_LIST = Object.entries(EXO), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -250,6 +251,7 @@ export function createFarm(mats, root) {
   let rmapKey = '', rToField = new Map(), fToR = [], fieldKey = '';
   // Jedes Modell bekommt nur Plätze für die Felder, die es wirklich braucht (vorher zeichnete jedes Modell alle Pflanzen, unsichtbar skaliert)
   const ALLM = [plants, buds, hairs, kokas, berries, ...NAT_LIST, ...EXO_LIST.map(([, m]) => m)], MID = new Map(ALLM.map((m, i) => [m, i])), EXO_KEY = new Map(EXO_LIST.map(([k, m]) => [m, k.split('_')[0]]));
+  const SHADOW = new Set(ALLM.filter((m) => m.castShadow));
   for (const m of ALLM) { m.count = 0; m.setColorAt(0, tint.setRGB(1, 1, 1)); }
   const slots = ALL_RECTS.map(() => new Map());
   const meshesOf = (look, out) => {
