@@ -7,6 +7,7 @@
 import { HOURS } from './data.js';
 import { pay, note, rand } from './economy.js';
 import { immoOf, immoById, buildingStats, hasMod } from './immo.js';
+import { planOf, allUnits, UNIT_TYPES, unitLabel, unitWeight, unitBase } from './immoplan.js';
 
 export const PORTAL_NAME = 'Logis';
 export const PORTAL_COST = 2e6;
@@ -63,6 +64,12 @@ export function setChannel(s, k, v) { const P = portalOf(s); if (P_CHANNELS[k]) 
 export function toggleTop(s, id) { const P = portalOf(s); if (!immoOf(s).b[id]) return { ok: false, why: 'Gehört dir nicht.' }; if (P.top[id]) delete P.top[id]; else P.top[id] = true; return { ok: true }; }
 export function toggleFerien(s, id) {
   const P = portalOf(s), o = immoOf(s).b[id]; if (!o) return { ok: false, why: 'Gehört dir nicht.' };
+  if (o.plan) {   // geplantes Haus: alle Wohnungen auf einmal zwischen Miete und Ferien umstellen (sofort, wie bisher)
+    const U = allUnits(o.plan).filter((u) => UNIT_TYPES[u.t]?.live), toFer = !U.some((u) => u.t === 'ferien');
+    if (!U.length) return { ok: false, why: 'In diesem Haus gibt es keine Wohnungen.' };
+    for (const l of o.plan.levels) for (const u of l.u ?? []) if (UNIT_TYPES[u.t]?.live) u.t = toFer ? 'ferien' : 'miete';
+    if (toFer) { P.ferien[id] = true; o.ffill ??= 0.5; } else delete P.ferien[id]; return { ok: true };
+  }
   if (o.use !== 'wohnen') return { ok: false, why: 'Ferienwohnungen gehen nur in Wohnhäusern.' };
   if (P.ferien[id]) delete P.ferien[id]; else P.ferien[id] = true; return { ok: true };
 }
@@ -77,7 +84,7 @@ export function setNightPrice(s, id, pf) { ferOf(s, id).pf = Math.max(50, Math.m
 /** Durchschnittliche Sterne eines Hauses (aus seinen Bewertungen) */
 export function houseRating(s, id) { const R = (s.portal?.reviews ?? []).filter((r) => r.b === id); return R.length ? { avg: R.reduce((a, r) => a + r.stars, 0) / R.length, n: R.length } : { avg: s.portal?.rating ?? 4, n: 0 }; }
 function ferienCalendar(s, id, o, B, mk) {
-  const F = ferOf(s, id), st = buildingStats(s, B, o), U = Math.max(1, st.units), want = Math.round(st.target * U);
+  const F = ferOf(s, id), st = buildingStats(s, B, o), U = Math.max(1, st.planned ? st.nF : st.units), want = Math.round((st.planned ? st.targetF : st.target) * U);
   if (F.m !== s.day || F.cal.length !== 30) {   // neuer Monat: ein Teil ist schon vorgebucht
     F.m = s.day; F.cal = Array.from({ length: 30 }, (_, n) => Math.min(U, Math.round(want * (0.3 + 0.35 * rand(s)) * (1 - n / 70))));
   }
@@ -85,7 +92,8 @@ function ferienCalendar(s, id, o, B, mk) {
     if (F.cal[n] < want && rand(s) < 0.1 + 0.1 * mk) { F.cal[n]++; s.portal.stats.book = (s.portal.stats.book ?? 0) + 1; }
     else if (F.cal[n] > want && rand(s) < 0.04) F.cal[n]--;   // Stornierung, wenn der Preis zu hoch ist
   }
-  o.fill = F.cal.reduce((a, b) => a + b, 0) / (30 * U);
+  const f = F.cal.reduce((a, b) => a + b, 0) / (30 * U);
+  if (st.planned && !st.allFer) o.ffill = f; else o.fill = f;   // gemischtes Haus: Ferienbelegung getrennt von den Mietern
 }
 export function setTitle(s, id, t) { portalOf(s).titles[id] = String(t).slice(0, 40); }
 export const titleOf = (s, B) => s.portal?.titles?.[B.id] || autoTitle(s, B);
@@ -101,8 +109,8 @@ export function acceptApp(s, appId) {
   const P = portalOf(s), i = P.apps.findIndex((a) => a.id === appId); if (i < 0) return { ok: false, why: 'Bewerbung nicht mehr da.' };
   const a = P.apps[i], o = immoOf(s).b[a.b], B = immoById(a.b); P.apps.splice(i, 1);
   if (!o || !B) return { ok: false, why: 'Haus gehört dir nicht mehr.' };
-  const st = buildingStats(s, B, o);
-  o.fill = Math.min(st.target + 0.02, (o.fill ?? st.target) + 1 / st.units);
+  const st = buildingStats(s, B, o), n = st.planned ? Math.max(1, st.nL) : st.units, tg = st.planned ? st.targetL : st.target;
+  o.fill = Math.min(tg + 0.02, (o.fill ?? tg) + 1 / n);
   P.score = P.score * 0.85 + a.score * 0.15; P.stats.moved++; P.stats.today.moved++;
   return { ok: true, a };
 }
@@ -116,24 +124,27 @@ export function portalHour(s) {
   const cost = adCost(P) + topCost(s); if (cost > 0) pay(s, cost * h, 'betrieb');
   const I = immoOf(s);
   for (const [id, o] of Object.entries(I.b)) {
-    if (o.work || P.ferien[id]) continue;
+    if ((o.work && o.work.kind !== 'plan') || (P.ferien[id] && !o.plan)) continue;
     const B = immoById(id); if (!B) continue;
-    const st = buildingStats(s, B, o), free = Math.round((st.target - st.occ) * st.units);
+    const st = buildingStats(s, B, o); if (st.planned && !st.nL) continue;
+    const nL = st.planned ? st.nL : st.units, free = Math.round(((st.planned ? st.targetL : st.target) - (st.planned ? st.occL : st.occ)) * nL);
     P.stats.views += Math.round((3 + 12 * mk) * (P.top[id] ? 2 : 1));
     if (free <= 0) continue;
     const chance = Math.min(0.9, 0.08 * free * (1 + 2.5 * mk) * (P.rating / 4) * (P.top[id] ? 1.6 : 1));
     if (P.apps.length < 40 && rand(s) < chance) {
-      // Penthouse frei? Dann bewirbt sich manchmal jemand dafür (dreifache Miete)
-      const pent = hasMod(o, 'penthouse') && rand(s) < 0.25, rent = Math.round(st.rentMonth * (pent ? 3 : 1) / 10) * 10;
+      // Bewerbung für eine bestimmte freie Einheit (Wohnung, Büro, Laden …); die Miete richtet sich nach Größe, Nutzung und Ausstattung
+      const LU = allUnits(planOf(s, B, o)).filter((u) => !UNIT_TYPES[u.t]?.ferien && !(o.work?.units ?? []).includes(u.id)), occN = Math.round((st.planned ? st.occL : st.occ) * LU.length), freeU = LU.slice(occN);
+      const pentU = freeU.filter((u) => u.kind === 'pent'), unit = (pentU.length && rand(s) < 0.25 ? pentU : freeU)[Math.floor(rand(s) * Math.max(1, (pentU.length && rand(s) < 0.25 ? pentU : freeU).length))] ?? null;
+      const pent = unit?.kind === 'pent', rent = Math.round(st.rentMonth * (unit ? (st.planned ? unitWeight(unit) : unitBase(unit)) : 1) / 10) * 10;   // ungeplant: rentMonth enthält die Nutzung schon
       // Meist melden sich Leute, die sich die Wohnung leisten könnten (Miete höchstens 1/3 vom Einkommen), aber nicht immer
       const fit = JOBS.filter(([, v]) => v >= rent * 3 && v <= rent * 8), pool = fit.length && rand(s) < 0.75 ? fit : JOBS;
       const [job, base] = pool[Math.floor(rand(s) * pool.length)], income = Math.round(base * (0.85 + rand(s) * 0.35) / 100) * 100, ok = income >= rent * 3;
       const score = Math.round(ok ? 40 + rand(s) * 58 : 15 + rand(s) * 30);
-      P.apps.unshift({ id: ++P.nid, b: id, name: `${NAMES[Math.floor(rand(s) * NAMES.length)]} ${SURN[Math.floor(rand(s) * SURN.length)]}`, job, income, rent, pent, ok, score, day: s.day, hour: s.hour, left: 24 });
+      P.apps.unshift({ id: ++P.nid, b: id, u: unit?.id ?? null, ul: unit ? `${unitLabel(o, unit)} · ${UNIT_TYPES[unit.t]?.name ?? ''}` : null, name: `${NAMES[Math.floor(rand(s) * NAMES.length)]} ${SURN[Math.floor(rand(s) * SURN.length)]}`, job, income, rent, pent, ok, score, day: s.day, hour: s.hour, left: 24 });
       P.stats.inq++; P.stats.today.inq++;
     }
   }
-  for (const id of Object.keys(P.ferien)) { const o = I.b[id], B = immoById(id); if (o && B && !o.work && o.use === 'wohnen') ferienCalendar(s, id, o, B, mk); }
+  for (const id of Object.keys(P.ferien)) { const o = I.b[id], B = immoById(id); if (o && B && (!o.work || o.work.kind === 'plan') && (o.plan || o.use === 'wohnen')) ferienCalendar(s, id, o, B, mk); }
   for (const a of [...P.apps]) { a.left--; if (P.auto && a.ok !== false && a.score >= P.autoMin && a.left < 22) acceptApp(s, a.id); else if (a.left <= 0) rejectApp(s, a.id); }
   if (s.hour === 20) {   // Ferienwohnungen: Gäste bewerten, Bewertung des Vermieters folgt allen Bewertungen
     for (const id of Object.keys(P.ferien)) {

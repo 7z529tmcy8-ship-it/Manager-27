@@ -8,6 +8,7 @@ import { ALL_RECTS, HOURS } from './data.js';
 import { note, pay, gain, emptyDay } from './economy.js';
 import { portalMods, portalHour } from './portal.js';
 import { festHour } from './festevents.js';
+import { planIncome, finishPlan, syncPlan, planApartments } from './immoplan.js';
 
 export const IMMO_WORLD = 11;
 export const isImmo = (s) => (s?.world ?? 0) === IMMO_WORLD;
@@ -146,7 +147,9 @@ export function buildingStats(s, B, o = own(s, B.id)) {
   // Ziel-Auslastung (wie viele Mieter das Haus bei dieser Miete und Qualität halten kann); die echte Belegung (fill) folgt langsam
   const nightRef0 = B.price / B.units * 0.006 * (1 + sum('rent') + (K?.rent ?? 0)) * (lux ? 1.2 : 1) / 30 * 2;   // empfohlener Übernachtungspreis je Wohnung
   const night = Math.round(nightRef0 * (M.npf ?? 100) / 100 / 10) * 10;
-  const target = M.ferien ? Math.max(0.05, Math.min(0.98, 0.85 - 0.9 * ((M.npf ?? 100) / 100 - 1) + M.occAdd + (quality - 65) / 220)) : Math.max(0.15, Math.min(1, 0.95 - (rentF > 1 ? 1.3 * (rentF - 1) * (1 - M.tol) : -0.15 * (1 - rentF)) + (quality - 60) / 250 + M.occAdd));
+  const targetF = Math.max(0.05, Math.min(0.98, 0.85 - 0.9 * ((M.npf ?? 100) / 100 - 1) + M.occAdd + (quality - 65) / 220)), targetL = Math.max(0.15, Math.min(1, 0.95 - (rentF > 1 ? 1.3 * (rentF - 1) * (1 - M.tol) : -0.15 * (1 - rentF)) + (quality - 60) / 250 + M.occAdd));
+  if (o?.plan) return planStats(s, B, o, { quality, M, nightRef0, night, targetF, targetL, rentF, lux, K, use, sum, I, mods });
+  const target = M.ferien ? targetF : targetL;
   const occ = o ? Math.min(target, o.fill ?? target) : target;
   const mix = unitMix(B, o), units = mix.units;
   const work = !!o?.work, rentUnit = B.price / B.units * 0.006;   // Monatsmiete einer normalen Wohnung (1 Spieltag = 1 Monat)
@@ -155,7 +158,20 @@ export function buildingStats(s, B, o = own(s, B.id)) {
   // Ferienwohnungen: Übernachtungspreis × 30 Nächte × Belegung aus dem Buchungskalender
   const income = work || !o ? 0 : (M.ferien ? night * 30 * mix.weight * occ : rentMonth * mix.weight * occ * M.inc) * (1 - M.loss) + extra;
   const costs = o ? buildingValue(B, o) * 0.0006 * (0.4 + 1.6 * I.care / 100) * M.cost * (mods.includes('solar') ? 0.85 : 1) : 0;
-  return { quality: Math.round(quality), occ, target, units, income, costs, profit: income - costs, lux, ferien: M.ferien, rentMonth, extra, mix, night, nightRef: Math.round(nightRef0 / 10) * 10 };
+  return { quality: Math.round(quality), occ, target, units, income, costs, profit: income - costs, lux, ferien: M.ferien, rentMonth, extra, mix, night, nightRef: Math.round(nightRef0 / 10) * 10, targetL: target, targetF: target, occL: occ, occF: occ };
+}
+/** Geplantes Haus: Einnahmen je Einheit (Nutzung, Größe, Ausstattung), gemeinsame Umbauten zählen einmal für das ganze Haus */
+function planStats(s, B, o, Y) {
+  const { quality, M, nightRef0, night, targetF, targetL, rentF, lux, K, sum, I, mods } = Y;
+  const full = !!o.work && o.work.kind !== 'plan';   // andere Baustellen legen das ganze Haus still, Umplanungen nur die betroffenen Einheiten
+  const rentUnit = B.price / B.units * 0.006, rentMonth = rentUnit * (1 + sum('rent') + (K?.rent ?? 0)) * rentF * (lux ? 1.2 : 1);
+  const X = { targetL, targetF, rentUnit, rentMonth, night, inc: M.inc, loss: M.loss, extraSum: sum('extra') };
+  const R = planIncome(s, B, o, X), income = full ? 0 : R.income;
+  const costs = buildingValue(B, o) * 0.0006 * (0.4 + 1.6 * I.care / 100) * (1 + 0.6 * R.ferShare) * (mods.includes('solar') ? 0.85 : 1);
+  const occ = R.nL + R.nF ? (R.occL * R.nL + R.occF * R.nF) / (R.nL + R.nF) : 0;
+  const mix = unitMix(B, o);
+  return { quality: Math.round(quality), occ, target: R.nL ? targetL : targetF, targetL, targetF, occL: R.occL, occF: R.occF, units: R.units, income, costs, profit: income - costs, lux, ferien: R.nF > 0, allFer: R.allFer, nL: R.nL, nF: R.nF,
+    rentMonth, extra: full ? 0 : R.extra, roofInc: R.roofInc, mix: { ...mix, units: R.units, weight: R.weight }, night, nightRef: Math.round(nightRef0 / 10) * 10, planned: true };
 }
 
 /** Übersicht über den ganzen Besitz */
@@ -213,6 +229,7 @@ export function buildMod(s, id, k) {
 const TEN = ['Camille', 'Louis', 'Léa', 'Hugo', 'Chloé', 'Jules', 'Manon', 'Arthur', 'Inès', 'Lucas', 'Sarah', 'Nathan', 'Zoé', 'Adam', 'Jade', 'Yanis', 'Lina', 'Rayan', 'Emma', 'Théo'];
 const TSN = ['Martin', 'Bernard', 'Dubois', 'Moreau', 'Laurent', 'Simon', 'Michel', 'Lefèvre', 'Garnier', 'Roux', 'Fontaine', 'Chevalier', 'Morel', 'Girard', 'Benali', 'Haddad'];
 export function apartments(s, B, o = own(s, B.id)) {
+  if (o?.plan) { const st = buildingStats(s, B, o); return planApartments(s, B, o, st, (i) => `${TEN[Math.floor(hash(B.x + i, B.z) * TEN.length)]} ${TSN[Math.floor(hash(B.z + i, B.x) * TSN.length)]}`); }
   const st = buildingStats(s, B, o), area = (B.r[2] - B.r[0]) * (B.r[3] - B.r[1]), mix = st.mix, per = mix.per, list = [], lx = hasMod(o, 'luxus');
   for (let k = 0; k < mix.normal; k++) { const fl = Math.min(1 + Math.floor(k / per), B.floors); list.push({ name: `${lx ? 'Luxusapartment ' : ''}${fl}. Etage ${String.fromCharCode(65 + (k % per))}`, size: Math.round(area * 0.78 / per * (lx ? 1.15 : 1)), rent: Math.round(st.rentMonth * (0.88 + 0.06 * fl) / 10) * 10, kind: 'normal' }); }
   for (let k = 0; k < mix.mais; k++) list.push({ name: `Maisonette ${B.floors - 1}./${B.floors}. Etage ${String.fromCharCode(65 + k)}`, size: Math.round(area * 0.78 / per * 2), rent: Math.round(st.rentMonth * 2.4 / 10) * 10, kind: 'mais' });
@@ -225,7 +242,7 @@ export function apartments(s, B, o = own(s, B.id)) {
 /** Suiten eines Luxushotels: Name, Größe, Preis pro Nacht, Gast */
 const SUITES = ['Suite Royale', 'Suite Lumière', 'Suite Opéra', 'Suite Montmartre', 'Suite Rivoli', 'Suite Valmont', 'Suite des Arts', 'Suite Jardin'];
 export function suites(s, B, o = own(s, B.id)) {
-  if (!hasMod(o, 'suiten') || o?.use !== 'hotel') return [];
+  if (o?.plan || !hasMod(o, 'suiten') || o?.use !== 'hotel') return [];
   const st = buildingStats(s, B, o), n = Math.min(SUITES.length, Math.max(3, Math.round(B.units / 2))), area = (B.r[2] - B.r[0]) * (B.r[3] - B.r[1]);
   return SUITES.slice(0, n).map((name, i) => ({ name, size: Math.round(area * (i ? 0.25 : 0.4)), night: Math.round(st.rentMonth / 30 * (i ? 2.2 : 3.5) / 10) * 10, guest: !o.work && hash(B.x + i, s.day) < st.occ ? `${TEN[Math.floor(hash(i, B.z + s.day) * TEN.length)]} ${TSN[Math.floor(hash(B.x, i + s.day) * TSN.length)]}` : null }));
 }
@@ -269,6 +286,7 @@ export function setUse(s, id, use) {
   if (o.work) return { ok: false, why: 'Hier wird schon gebaut.' };
   if (o.use === use) return { ok: false, why: 'Wird schon so genutzt.' };
   if (U.cx || IMMO_USES[o.use]?.cx) return { ok: false, why: 'Gehört zu einer Passage oder Halle – die Nutzung ist fest.' };
+  if (o.plan) return { ok: false, why: 'Die Etagen sind einzeln geplant. Ändere die Nutzung unter „Etagen & Wohnungen“ oder setze die Aufteilung zurück.' };
   const miss = U.need.filter((n) => !hasMod(o, n)); if (miss.length) return { ok: false, why: `${U.name} braucht erst: ${miss.map((n) => IMMO_MODS[n].name).join(', ')}.` };
   const c = use === 'wohnen' ? 0 : useCost(B); if (s.cash < c) return { ok: false, why: `Zu wenig Geld (${c.toLocaleString('de-DE')} DH).` };
   if (c) pay(s, c, 'kaeufe');
@@ -291,17 +309,19 @@ export function immoHour(s) {
   pay(s, e.upkeep * h, 'wartung'); if (e.zinsen) pay(s, e.zinsen * h, 'zinsen');
   // Belegung: Mieter ziehen langsam von selbst ein (Mundpropaganda), zu teure oder schlechte Häuser verlieren Mieter
   for (const [id, o] of Object.entries(I.b)) {
-    if (o.work || s.portal?.ferien?.[id]) continue;   // Ferienwohnungen: Belegung kommt aus dem Buchungskalender
+    if ((o.work && o.work.kind !== 'plan') || (s.portal?.ferien?.[id] && !o.plan)) continue;   // Ferienwohnungen: Belegung kommt aus dem Buchungskalender
     const B = immoById(id); if (!B) continue;
-    const st = buildingStats(s, B, o), f = o.fill ?? st.target;
-    o.fill = f > st.target ? f - (f - st.target) * 0.04 : f + (st.target - f) * 0.008;
+    const st = buildingStats(s, B, o); if (st.planned && !st.nL) continue;
+    const f = o.fill ?? st.targetL;
+    o.fill = f > st.targetL ? f - (f - st.targetL) * 0.04 : f + (st.targetL - f) * 0.008;
   }
   portalHour(s); festHour(s);
   for (const [id, o] of Object.entries(I.b)) {
     if (!o.work) continue;
     if (--o.work.h > 0) continue;
     const B = immoById(id), w = o.work; o.work = null;
-    if (w.kind === 'mod') { o.mods = [...(o.mods ?? []), w.to]; o.lv = levelOf(o); out.push(note(s, `${B.street} ${B.nr}: ${IMMO_MODS[w.to].name} fertig.`, 'good', 'immobilien')); }
+    if (w.kind === 'mod') { o.mods = [...(o.mods ?? []), w.to]; o.lv = levelOf(o); syncPlan(s, B, o); out.push(note(s, `${B.street} ${B.nr}: ${IMMO_MODS[w.to].name} fertig.`, 'good', 'immobilien')); }
+    else if (w.kind === 'plan') { finishPlan(s, id, o, w); out.push(note(s, `${o.pname ?? `${B.street} ${B.nr}`}: Umbau fertig – ${w.units.length} ${w.units.length === 1 ? 'Einheit' : 'Einheiten'} neu.`, 'good', 'immobilien')); }
     else if (w.kind === 'cx') { const C = I.cx[w.cid]; if (!C) continue; o.cx = w.cid; if (IMMO_CX[C.kind].use) o.use = IMMO_CX[C.kind].use; if (C.ids[0] === id) out.push(note(s, `${C.name} eröffnet (${IMMO_CX[C.kind].name} aus ${C.ids.length} Häusern).`, 'good', 'immobilien')); }
     else { o.use = w.to; out.push(note(s, `${B.street} ${B.nr}: ${IMMO_USES[o.use].name} eröffnet.`, 'good', 'immobilien')); }
   }
