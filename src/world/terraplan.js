@@ -187,7 +187,7 @@ export const STATIONS = [
   { id: 'wald', name: 'Halt Regenwald', at: [298, -90], kind: 'personen' },
 ];
 /** Eisenbahn-Rundstrecke (geschlossen) */
-export const RAIL_LOOP = [[40, 8], [-150, 8], [-300, 14], [-420, -60], [-412, -250], [-345, -378], [-200, -382], [-60, -382], [40, -382], [160, -378], [180, -358], [270, -260], [298, -100], [325, 0], [352, 56], [352, 74], [215, 74], [200, 30], [150, 22], [40, 8]];
+export const RAIL_LOOP = [[40, 8], [-150, 8], [-300, 14], [-420, -60], [-412, -250], [-345, -378], [-200, -382], [-60, -382], [40, -382], [160, -378], [180, -358], [270, -260], [298, -100], [325, 0], [352, 56], [352, 74], [215, 74], [200, 30], [150, 22], [100, 8], [40, 8]];   // vor dem Hauptbahnhof gerade (Bahnsteige liegen am Stück)
 /** Straßen: Autobahn (hw), Hauptstraße (main), Nebenstraße (side), Feldweg (dirt) */
 export const ROADS_T = [
   { t: 'hw', name: 'Autobahn West–Ost', p: [[-560, 72], [-440, 66], [-330, 48], [-150, 40], [40, 38], [150, 38], [200, 40], [360, 40], [400, 40], [560, 34]] },
