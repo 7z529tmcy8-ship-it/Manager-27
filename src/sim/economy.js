@@ -109,12 +109,16 @@ export function advanceWorld(s, target) {
   n.playPrev = (s.playPrev ?? 0) + (s.playSec ?? 0);   // Spielzeit der früheren Welten
   return { ok: true, next: n, start: n.cash };
 }
+/** Entwickler-Code: direkt in Welt 12 einsteigen (frischer Immobilien-Start, Firma und Name bleiben) */
+export function jumpToImmo(s) {
+  const n = newGame(); n.world = IMMO_WORLD; n.map = WORLDS[IMMO_WORLD].theme; startImmo(n); n.cash = IMMO_START;
+  n.company = s.company; n.player = s.player; n.archive = s.archive ?? []; n.playPrev = (s.playPrev ?? 0) + (s.playSec ?? 0);
+  return n;
+}
 /** Welt 12 von vorn: frisches Immobilienleben mit Startgeld, Firma, Name und frühere Welten bleiben */
 export function restartImmo(s) {
   if ((s.world ?? 0) !== IMMO_WORLD) return { ok: false, why: 'Neustart gibt es nur in Welt 12.' };
-  const n = newGame(); n.world = IMMO_WORLD; n.map = WORLDS[IMMO_WORLD].theme; startImmo(n); n.cash = IMMO_START;
-  n.company = s.company; n.player = s.player; n.archive = s.archive ?? []; n.playPrev = (s.playPrev ?? 0) + (s.playSec ?? 0);
-  return { ok: true, next: n };
+  return { ok: true, next: jumpToImmo(s) };
 }
 export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')) + plotSum(s, 'lager', (L, p) => L.cap * (1 + (p.bonus.lager ?? 0))));
 // ---------- Außengelände ----------

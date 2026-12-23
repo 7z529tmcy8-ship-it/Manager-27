@@ -11,6 +11,8 @@ const KEY = 'rif.dev';
 // Kein echter Schutz (der Code ist öffentlich), nur damit Spieler nicht versehentlich hineinkommen.
 const HASH = 0x03dcfb41;
 export const hashPw = (t) => { let h = 0x811c9dc5; for (const c of String(t)) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; };
+/** Code, der einen echten Spielstand direkt in Welt 12 setzt */
+export const checkJump = (t) => String(t).trim().toUpperCase() === 'NEUESLEBEN';
 export const checkPw = (t) => hashPw(t.trim()) === HASH;
 export function devWorld() { try { const v = sessionStorage.getItem(KEY); return v == null ? null : Math.max(0, Math.min(D.WORLDS.length - 1, +v)); } catch { return null; } }
 export function startDev(w) { try { sessionStorage.setItem(KEY, String(w)); } catch { /* egal */ } location.reload(); }

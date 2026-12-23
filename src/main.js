@@ -37,7 +37,7 @@ import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { fieldRects, LAND, PLOTS, CLUB } from './sim/data.js';
 import { load, save, wipe, stash, loadSlot, setMaxWorld, maxWorld, slotKey, META, setNoSave } from './sim/save.js';
-import { devWorld, devState, startDev, stopDev, checkPw } from './sim/devview.js';
+import { devWorld, devState, startDev, stopDev, checkPw, checkJump } from './sim/devview.js';
 import { PROPERTIES, strainOf, worldOf, rivalOf, localOf, WORLDS } from './sim/data.js';
 
 const HOUR_SEC = 1.25;               // Echtzeit-Sekunden pro Spielstunde bei 1×
@@ -131,7 +131,12 @@ let dirty = true;
 
 const api = {
   get s() { return s; },
-  dev: { on: DEVW != null, check: checkPw, start: startDev, stop: stopDev },
+  dev: { on: DEVW != null, check: checkPw, start: startDev, stop: stopDev, checkJump,
+    jump: () => {   // echter Spielstand: jetzige Welt bleibt gespeichert, neuer Start in Welt 12
+      if (DEVW != null) return { ok: false, why: 'Erst die Entwickler-Ansicht beenden.' };
+      const n = E.jumpToImmo(s); if (!stash(s) || !save(n)) return { ok: false, why: 'Speichern hat nicht geklappt.' };
+      setMaxWorld(n.world); s = n; speed = 0; try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return { ok: true };
+    } },
   get speed() { return pauses.size ? 0 : speed; },
   opts,
   setSpeed(v) { if (pauses.has('intro')) return; speed = v; if (v) lastSpeed = v; ui.updateTop(); },

@@ -1258,7 +1258,9 @@ export function createUI(api) {
       <input id="dv-pw" type="password" placeholder="Passwort" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #3a4a60;background:#0f1622;color:#f2ece0;font-size:16px">
       <p class="small warnc" id="dv-err" style="min-height:16px;margin:6px 0"></p>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px">${WORLDS.map((W, i) => `<button class="btn ghost" style="min-width:0;white-space:normal;font-size:13px;padding:8px 6px" data-dvw="${i}">${i + 1}. ${esc(W.name)}</button>`).join('')}</div>
-      <button class="btn wide" id="dv-x" style="margin-top:10px">Abbrechen</button>`);
+      <button class="btn wide" id="dv-jump" style="margin-top:10px">Code einlösen: direkt nach Welt 12</button>
+      <button class="btn wide ghost" id="dv-x" style="margin-top:6px">Abbrechen</button>`);
+    $('dv-jump').onclick = () => { if (!api.dev.checkJump($('dv-pw').value)) { $('dv-err').textContent = 'Falscher Code.'; return; } const r = api.dev.jump(); if (r && !r.ok) $('dv-err').textContent = r.why; };
     document.querySelectorAll('[data-dvw]').forEach((b) => b.addEventListener('click', () => { const pw = $('dv-pw').value; if (!api.dev.check(pw)) { $('dv-err').textContent = 'Falsches Passwort.'; return; } api.dev.start(+b.dataset.dvw); }));
     $('dv-x').onclick = () => { hideModal(); api.pauseFor('menu', false); };
   }
