@@ -12,6 +12,7 @@ import { parisBuilding } from './parisfarm.js';
 import { PY, PARIS_SITES, PARIS_PLOTS, parisBlocks } from './paris.js';
 import { ALL_RECTS } from '../sim/data.js';
 import { immoOf, immoById, luxuryBlock, blockHouses, workPhase, IMMO_CX } from '../sim/immo.js';
+import { UNIT_TYPES } from '../sim/immoplan.js';
 
 const EG = 4, OG = 3.2, MS = 2.8, INS = MS * Math.sin(0.36);
 const GOLD = 0xd8b04a, IRON = 0x1f2428, GREEN = 0x3f7a34, WATER = 0x43b9bd;
@@ -110,7 +111,8 @@ function upgradeHouse(b, B, o, y0, brand) {
   // Während des Gerüstabbaus ist der neue Zustand schon zu sehen
   const ph = workPhase(o), done = ph?.phase === 'abbau';
   const mods = new Set([...(o.mods ?? []), ...(done && o.work.kind === 'mod' ? [o.work.to] : [])]), m = (k) => mods.has(k);
-  const rw = w - 2 * INS - 0.8, rd = d - 2 * INS - 0.8, use = done && o.work.kind === 'use' ? o.work.to : o.use;
+  const plan = done && o.work.kind === 'plan' ? o.work.plan : o.plan;
+  const rw = w - 2 * INS - 0.8, rd = d - 2 * INS - 0.8, use = plan ? 'plan' : done && o.work.kind === 'use' ? o.work.to : o.use;
   const roofWork = (o.work?.kind === 'mod' && ROOF_MODS.includes(o.work.to)) || (o.work?.kind === 'cx' && o.work.to === 'halle');
   for (const f of B.fronts) {
     const F = face(B.r, f);
@@ -176,6 +178,7 @@ function upgradeHouse(b, B, o, y0, brand) {
       for (let k = 0; k < 5; k++) { const [px, pz] = F.at(-1 + k * 1.1, 2.4); person(b, px, y0, pz, SHIRT[(k + 3) % SHIRT.length]); }
       for (const t of [-2, 4]) { const [px, pz] = F.at(t, 1.6); b.boxM(px, y0, pz, 0.15, 0.9, 0.15, GOLD); }
     }
+    if (plan) planFacade(b, B, plan, F, f === B.fronts[0], y0, brand);
     // Baustelle in drei Abschnitten: Gerüst wächst Etage für Etage, Bauarbeiten mit Netz, Aufzug und Schuttrutsche,
     // dann wird das Gerüst von oben abgebaut und die neue Fassade kommt zum Vorschein
     if (ph) scaffold(b, F, y0, top, ph, f === B.fronts[0], roofWork);
@@ -243,6 +246,73 @@ function upgradeHouse(b, B, o, y0, brand) {
     for (const [dx, tl] of [[-vw / 2 + 0.3, -0.18], [vw / 2 - 0.3, 0.18]]) b.boxM(vx + dx, vy + 0.2, cz - vd / 2 + 0.3, 0.3, 22, 0.3, 0xbfe8ff, 'e', { tilt: tl, yaw: Math.PI / 2 });
   }
   if (use === 'hotel' || use === 'club') b.boxM(cx, roof + (pent ? 3.1 : 0.1), cz + rd / 2 - 0.6, Math.min(rw - 1, 8), 1.2, 0.2, use === 'club' ? 0xff4fd8 : brand, 'e');
+  if (plan) planRoof(b, B, plan, { cx, cz, rw, rd, roof, pent, rest, ppx, pw, pd, brand, y0 });
+}
+
+// ---------- Gemischte Häuser: jede Einheit zeigt ihre Nutzung an ihrem Fassadenabschnitt ----------
+const SHOPC = [0x1f4a3a, 0x5a2a2a, 0x1f2f4a, 0x3a2a4a, 0x6a4a2a];
+const AWN = [0xa8323a, 0x2f5a3a, 0x24406a, 0xd8a03a, 0x6a2a5a];
+/** Abschnitte einer Etage entlang der Fassade: [Einheit, Anfang, Ende] (t-Koordinaten) */
+function segments(F, l) {
+  const tot = l.u.reduce((a, u) => a + (u.kind === 'mais' ? 2 : u.kind === 'pent' ? 1 : u.n), 0) || 1; let a = -F.len / 2 + 0.4;
+  return l.u.map((u) => { const len = (F.len - 0.8) * (u.kind === 'mais' ? 2 : u.kind === 'pent' ? 1 : u.n) / tot, s = [u, a, a + len]; a += len; return s; });
+}
+function planFacade(b, B, P, F, main, y0, brand) {
+  for (const l of P.levels) {
+    if (!l.u || l.k === 'pent') continue;
+    const fl = l.k === 'eg' ? 0 : +l.k.slice(1), y = l.k === 'eg' ? y0 : y0 + EG + (fl - 1) * OG;
+    for (const [u, a, e] of segments(F, l)) {
+      const T = UNIT_TYPES[u.t] ?? {}, mid = (a + e) / 2, len = e - a, col = u.c === 2 ? GOLD : null, hs = hash(B.seed, mid);
+      if (l.k === 'eg') {
+        if (T.shop || u.t === 'restaurant' || u.t === 'buero') {   // Schaufenster, Schild über dem Eingang
+          F.box(b, mid, 0.07, y + 0.35, len - 0.5, 2.7, 0.08, 0x3a5468, 'g');
+          F.box(b, mid, 0.13, y + 0.3, len - 0.3, 0.12, 0.12, SHOPC[Math.floor(hs * SHOPC.length)]);
+          F.box(b, mid, 0.15, y + 3.15, Math.min(len - 0.6, 5), 0.5, 0.14, u.t === 'buero' ? 0x2a3340 : SHOPC[Math.floor(hs * SHOPC.length)]);
+          F.box(b, mid, 0.24, y + 3.27, Math.min(len - 1.4, 3.6), 0.26, 0.05, u.t === 'buero' ? 0xdfe6ee : 0xe8c04a, 'e');
+        }
+        if (T.terrace && main) {   // Café/Restaurant: Markise, Tische mit Stühlen, Gäste
+          F.box(b, mid, 1.1, y + 2.9, len - 0.4, 0.12, 2.2, AWN[Math.floor(hs * AWN.length)]);
+          const n = Math.max(1, Math.floor((len - 0.6) / 1.8));
+          for (let k = 0; k < n; k++) { const tt = a + (k + 0.5) * len / n - 0.3, [px, pz] = F.at(tt, 2.5); b.boxM(px, y, pz, 0.1, 0.72, 0.1, IRON); b.boxM(px, y + 0.72, pz, 0.75, 0.05, 0.75, 0xd8d0c0); if ((k + fl) % 2 === 0) { const [qx, qz] = F.at(tt + 0.55, 2.5); person(b, qx, y, qz, SHIRT[(k + B.nr) % SHIRT.length], true); } }
+          if (u.t === 'cafe') { const [ux, uz] = F.at(mid, 3.6); umbrella(b, ux, y, uz, 0xf2f2ee); }
+        }
+        if (T.hotel && main) {   // Hoteleingang: Vordach, Messingstützen, Portier und ankommende Gäste mit Koffern
+          F.box(b, mid, 1.5, y + 3.2, Math.min(len, 4.2), 0.2, 3.0, 0x1a1a1e); for (const sx of [-1.6, 1.6]) F.box(b, mid + sx, 2.9, y, 0.12, 3.2, 0.12, GOLD);
+          F.box(b, mid, 0.14, y + 3.45, Math.min(len - 0.6, 3), 0.35, 0.05, 0xfff0c0, 'e');
+          const [dx, dz] = F.at(mid + 1.9, 1.6); person(b, dx, y, dz, 0x1a1a1e);
+          for (let k = 0; k < 2; k++) { const [gx, gz] = F.at(mid - 1.2 + k * 1.1, 3.6); person(b, gx, y, gz, SHIRT[(k + B.seed) % SHIRT.length]); const [kx, kz] = F.at(mid - 0.8 + k * 1.1, 3.9); b.boxM(kx, y, kz, 0.45, 0.6, 0.25, k ? 0x2f5fa8 : 0x8a2030); }
+        }
+        if (u.t === 'club') { F.box(b, mid, 0.1, y + 0.2, len - 0.4, 3.4, 0.1, 0x1a1a24); F.box(b, mid, 0.2, y + 3.6, len - 0.6, 0.2, 0.06, 0xff4fd8, 'e'); }
+        continue;
+      }
+      // Obergeschosse: Büros mit blauem Fensterband, Hotel mit Fahnen, Luxus mit Goldrahmen, Ferien mit Blumen
+      const wy = y + 0.55;
+      if (u.t === 'buero') F.box(b, mid, 0.06, wy - 0.1, len - 0.5, 2.3, 0.05, 0x5a7a9a, 'g');
+      if (T.hotel && main && fl === 1) { F.box(b, mid, 0.6, y + OG - 0.2, 0.1, 0.1, 1.2, 0xdddddd); F.box(b, mid, 1.2, y + OG - 1.7, 0.05, 1.5, 0.9, brand); }
+      if (u.t === 'ferien') F.box(b, mid, 0.32, wy - 0.15, Math.min(len - 0.6, 1.4), 0.28, 0.36, hs > 0.5 ? 0xd83a3a : 0xe86a9a);
+      if (col) { F.box(b, mid, 0.1, wy - 0.25, len - 0.4, 0.14, 0.14, col); F.box(b, mid, 0.1, wy + 2.25, len - 0.4, 0.14, 0.14, col); for (const sx of [a + 0.25, e - 0.25]) F.box(b, sx, 0.1, wy - 0.25, 0.12, 2.6, 0.12, col); }
+      else if (u.c === 1) F.box(b, mid, 0.1, wy - 0.22, len - 0.6, 0.1, 0.16, 0xf2efe6);
+      if (u.t === 'restaurant' || u.t === 'club') F.box(b, mid, 0.05, wy + 0.2, len - 0.8, 1.6, 0.04, u.t === 'club' ? 0xb469ff : 0xffd890, 'e');
+    }
+  }
+}
+/** Dach und Keller nach Plan: Dachbar, sichtbare Tische des Dachrestaurants, Kellerclub-Eingang */
+function planRoof(b, B, P, R) {
+  const roofL = P.levels.find((l) => l.k === 'dach'), cel = P.levels.find((l) => l.k === 'keller');
+  const { cx, cz, rw, rd, roof, pent, rest, ppx, y0 } = R;
+  if (roofL?.t === 'bar' || (roofL?.t === 'restaurant' && !rest)) {   // Bar: Theke, Hocker, Lichterkette, Sonnenschirme
+    const bx = pent ? cx - rw * 0.25 : ppx, bw = Math.min(rw * 0.42, 8);
+    b.boxM(bx, roof, cz - rd / 4, bw, 1.1, 0.7, 0x6a4a30); b.boxM(bx, roof + 1.1, cz - rd / 4, bw + 0.2, 0.08, 0.9, 0xd8b04a);
+    for (let k = 0; k < 3; k++) { const ux = bx - bw / 2 + 1 + k * (bw - 2) / 2; umbrella(b, ux, roof, cz + rd / 5, k % 2 ? 0xf2f2ee : 0xa8323a); person(b, ux + 0.6, roof, cz + rd / 5, SHIRT[(k + B.nr) % SHIRT.length], true); }
+    for (let k = 0; k < 8; k++) b.boxM(bx - bw / 2 + k * bw / 7, roof + 2.4 - (k % 2) * 0.15, cz, 0.12, 0.12, 0.12, 0xffe08a, 'e');
+  }
+  if (roofL?.t === 'restaurant' && rest) {   // Dachrestaurant als eigener Betrieb: Terrassentische vor dem Pavillon
+    for (let k = 0; k < 3; k++) { const tx = cx - rw * 0.3 + k * 2.2, tz = cz + rd / 2 - 1.5; b.boxM(tx, roof, tz, 0.1, 0.72, 0.1, IRON); b.boxM(tx, roof + 0.72, tz, 0.9, 0.06, 0.9, 0xf2f2ee); umbrella(b, tx, roof, tz, 0xf2f2ee); person(b, tx + 0.7, roof, tz, SHIRT[(k + 3) % SHIRT.length], true); }
+  }
+  if (cel && cel.t !== 'garage') {   // Kellerclub / Lagerräume: Treppenabgang mit Schild an der Hauptfassade
+    const F = face(B.r, B.fronts[0]), t = F.len / 2 - 2;
+    F.box(b, t, 0.6, y0, 1.6, 0.1, 1.2, 0x2a2a2a); F.box(b, t, 0.14, y0 + 2.4, 1.8, 0.5, 0.1, cel.t === 'club' ? 0xff4fd8 : 0x24406a, 'e');
+  }
 }
 
 // ---------- Komplexe aus mehreren Nachbarhäusern ----------

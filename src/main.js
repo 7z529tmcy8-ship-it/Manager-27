@@ -270,6 +270,20 @@ function panBy(dx, dy) {
 }
 const zoomBy = (f) => { cam.tdist = Math.max(photo.on ? 6 : 28, Math.min(THEME === 'terra' ? 1100 : 650, cam.tdist * f)); };
 
+// ---------- Drehbare Kamera (nur Welt 12): Knopf am Rand schaltet „Ziehen = Drehen“, zweiter Knopf richtet wieder aus ----------
+const YAW0 = 0.7;
+let rotMode = false;
+const camRot = isImmo(s) ? (() => {
+  const wrap = document.createElement('div'); wrap.id = 'cam-rot';
+  wrap.innerHTML = `<button class="cr-turn" aria-label="Kamera drehen" title="Kamera drehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+    <button class="cr-reset hidden" aria-label="Ausrichtung zurücksetzen" title="Nach Norden ausrichten"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3l4 9h-8z" fill="#ff5a3c"/><path d="M12 21l-4-9h8z" fill="#9aa6c0"/></svg></button>`;
+  document.getElementById('app').appendChild(wrap);
+  const turn = wrap.querySelector('.cr-turn'), reset = wrap.querySelector('.cr-reset');
+  turn.addEventListener('click', () => { rotMode = !rotMode; turn.classList.toggle('on', rotMode); ui.toast(rotMode ? 'Drehen: mit einem Finger ziehen. Nochmal tippen zum Verschieben.' : 'Verschieben wie gewohnt.', 'info', undefined, 2200); });
+  reset.addEventListener('click', () => { cam.tyaw = YAW0 + Math.round((cam.tyaw - YAW0) / (Math.PI * 2)) * Math.PI * 2; });
+  return { tick() { reset.classList.toggle('hidden', Math.abs(Math.atan2(Math.sin(cam.tyaw - YAW0), Math.cos(cam.tyaw - YAW0))) < 0.05); } };
+})() : null;
+
 // ---------- Eingabe ----------
 const ptrs = new Map();
 let gesture = null, downAt = 0, moved = 0;
@@ -286,7 +300,7 @@ canvas.addEventListener('pointermove', (e) => {
     moved += Math.abs(dx) + Math.abs(dy);
     if (moved > 8 && follow >= 0 && !labView) { follow = -1; ui.toast('Gondel-Kamera beendet', 'info'); }
     if (labView) { lab3d.view.scroll -= dy * lab3d.view.unitsPerPx; }
-    else if (p.b === 2 || e.shiftKey) { cam.tyaw -= dx * 0.006; }
+    else if (p.b === 2 || e.shiftKey || rotMode) { cam.tyaw -= dx * (rotMode ? 0.009 : 0.006); }
     else panBy(dx, dy);
   } else if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()];
@@ -541,7 +555,7 @@ function step(now) {
     }
   }
   if (dirty) syncWorld();
-  keyInput(dt);
+  keyInput(dt); camRot?.tick();
   updateCamera(dt);
   world.waterMat.userData.time.value = now / 1000;
   // Im Labor ist die Welt nicht zu sehen: Leben, Pflanzen und Stadt nicht unsichtbar mitrechnen

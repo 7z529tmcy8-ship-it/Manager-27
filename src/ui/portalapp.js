@@ -2,6 +2,7 @@
 // Werbung und eigene Webseite mit Vorschau. Das Spiel läuft dabei weiter. Alles fiktiv.
 import * as PO from '../sim/portal.js';
 import * as IM from '../sim/immo.js';
+import * as PL from '../sim/immoplan.js';
 import { icon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,7 +62,7 @@ export function createPortalApp(api) {
         <button class="sa-btn" id="pa-go">Seite eröffnen</button></section>`;
   }
   function startHTML(s) {
-    const P = s.portal, e = IM.immoEstimate(s), free = owned(s).reduce((a, [B, o]) => { const st = IM.buildingStats(s, B, o); return a + Math.max(0, Math.round((st.target - st.occ) * st.units)); }, 0);
+    const P = s.portal, e = IM.immoEstimate(s), free = owned(s).reduce((a, [B, o]) => { const st = IM.buildingStats(s, B, o); return a + Math.max(0, Math.round(st.planned ? (st.targetL - st.occL) * st.nL : (st.target - st.occ) * st.units)); }, 0);
     return `<section class="sa-kpis"><div class="sa-kpi"><span>Anfragen heute</span><b>${P.stats.today.inq}</b><small>${fmt(P.stats.inq)} insgesamt</small></div><div class="sa-kpi"><span>Einzüge heute</span><b>${P.stats.today.moved}</b><small>${fmt(P.stats.moved)} insgesamt</small></div>
         <div class="sa-kpi"><span>Vermietet</span><b>${Math.round(e.occ * 100)} %</b><small>${free} Wohnungen frei</small></div><div class="sa-kpi"><span>Bewertung</span><b>${P.rating.toFixed(1).replace('.', ',')}</b><small>${stars(P.rating)}</small></div>
         <div class="sa-kpi"><span>Aufrufe</span><b>${short(P.stats.views)}</b><small>alle Inserate</small></div><div class="sa-kpi"><span>Mieter-Zuverlässigkeit</span><b>${Math.round(P.score)}</b><small>Mietausfall ${(PO.rentLoss(s) * 100).toFixed(1).replace('.', ',')} %</small></div></section>
@@ -72,16 +73,17 @@ export function createPortalApp(api) {
   function listHTML(s) {
     const P = s.portal, L = owned(s).sort((a, b) => (b[1].mods?.length ?? 0) - (a[1].mods?.length ?? 0));
     if (!L.length) return '<section class="sa-card"><p class="sa-muted">Noch keine Häuser. Kaufe in der Stadt ein Haus – es wird hier automatisch inseriert.</p></section>';
-    return L.map(([B, o]) => { const st = IM.buildingStats(s, B, o), free = Math.max(0, Math.round((st.target - st.occ) * st.units)), monthly = st.rentMonth;
+    return L.map(([B, o]) => { const st = IM.buildingStats(s, B, o), free = Math.max(0, Math.round(st.planned ? (st.targetL - st.occL) * st.nL : (st.target - st.occ) * st.units)), monthly = st.rentMonth;
       return `<section class="sa-card pa-ad">${photo(B, o)}<div class="pa-ad-in"><div class="sa-row"><b>${esc(PO.titleOf(s, B))}</b>${P.top[B.id] ? '<span class="sa-pill st-done">TOP</span>' : ''}</div>
-        <span class="sa-muted">${esc(B.street)} ${B.nr} · ${st.units} Wohnungen · ${P.ferien[B.id] ? 'Ferienwohnung' : IM.IMMO_USES[o.use].name}</span>
+        <span class="sa-muted">${esc(o.pname ?? `${B.street} ${B.nr}`)} · ${st.units} Einheiten · ${st.planned ? 'gemischt' : P.ferien[B.id] ? 'Ferienwohnung' : IM.IMMO_USES[o.use].name}</span>
+        ${st.planned ? `<div class="pa-units">${IM.apartments(s, B, o).map((a) => `<span class="pa-unit ${a.tenant ? '' : 'free'} ${a.busy ? 'busy' : ''}"><b>${esc(a.name)}</b> ${PL.UNIT_TYPES[a.t]?.short ?? ''}${a.c ? ` · ${PL.CLASSES[a.c].name}` : ''} · ${a.busy ? 'Umbau' : a.tenant ? (a.ferien ? 'gebucht' : 'vermietet') : 'frei'} · ${short(a.rent)}${a.ferien ? ' (Monat)' : ''}</span>`).join('')}</div>` : ''}
         <div class="pa-feat">${PO.features(o).map((f) => `<i>${f}</i>`).join('')}</div>
         <div class="sa-row"><span class="sa-muted">${o.work ? 'Baustelle – noch nicht buchbar' : `${Math.round(st.occ * 100)} % vermietet · ${free} frei`}</span><b>${short(monthly)} DH/Monat je Wohnung</b></div>
         <div class="sa-chips"><button data-top="${B.id}">${P.top[B.id] ? 'Top beenden' : `Top-Inserat · ${short(B.price * PO.TOP_FEE)}/Tag`}</button><button data-ren="${B.id}">Titel ändern</button><button data-fly="${B.id}">Auf Karte</button></div></div></section>`; }).join('');
   }
   function appRow(s, a) {
     const B = IM.immoById(a.b), c = a.score >= 70 ? 'st-done' : a.score >= 45 ? 'st-wait' : 'st-new';
-    return `<div class="sa-order"><div class="sa-thumb">${icon('personal', 26)}</div><div class="sa-grow"><b>${esc(a.name)}</b><span>${esc(a.job)} · verdient ${short(a.income)} DH/Monat · ${a.pent ? 'Penthouse' : 'Wohnung'} in ${esc(B?.street ?? '')} ${B?.nr ?? ''}${a.rent ? ` · Miete ${short(a.rent)} DH` : ''}</span>${a.ok === false ? '<span style="color:#c0392b;font-weight:600">Miete mehr als ein Drittel vom Einkommen – riskant</span>' : a.rent ? '<span style="color:#2e8b57;font-weight:600">Kann sich die Miete leisten</span>' : ''}</div>
+    return `<div class="sa-order"><div class="sa-thumb">${icon('personal', 26)}</div><div class="sa-grow"><b>${esc(a.name)}</b><span>${esc(a.job)} · verdient ${short(a.income)} DH/Monat · ${a.ul ? esc(a.ul) : a.pent ? 'Penthouse' : 'Wohnung'} in ${esc(IM.immoOf(s).b[a.b]?.pname ?? `${B?.street ?? ''} ${B?.nr ?? ''}`)}${a.rent ? ` · Miete ${short(a.rent)} DH` : ''}</span>${a.ok === false ? '<span style="color:#c0392b;font-weight:600">Miete mehr als ein Drittel vom Einkommen – riskant</span>' : a.rent ? '<span style="color:#2e8b57;font-weight:600">Kann sich die Miete leisten</span>' : ''}</div>
       <div class="sa-right"><span class="sa-pill ${c}">Zuverlässig ${a.score}</span><div class="sa-chips"><button data-acc="${a.id}">Annehmen</button><button data-rej="${a.id}">Absagen</button></div></div></div>`;
   }
   function appsHTML(s) {
@@ -94,7 +96,7 @@ export function createPortalApp(api) {
   function reviewRow(r) { const B = IM.immoById(r.b); return `<div class="sa-review"><div class="sa-row"><b>${esc(r.name)}</b>${stars(r.stars)}</div><span>„${esc(r.text)}“ · ${esc(B?.street ?? '')} · Tag ${r.day}</span></div>`; }
   /** Buchungskalender: 30 Nächte des laufenden Monats, Farbe = Anteil gebuchter Wohnungen */
   function calHTML(s, B, o, mini = false) {
-    const F = PO.ferOf(s, B.id), U = Math.max(1, IM.buildingStats(s, B, o).units), cur = PO.curNight(s);
+    const F = PO.ferOf(s, B.id), st0 = IM.buildingStats(s, B, o), U = Math.max(1, st0.planned ? st0.nF : st0.units), cur = PO.curNight(s);
     const cells = Array.from({ length: 30 }, (_, n) => { const v = (F.cal[n] ?? 0) / U, full = v >= 0.999; return `<i class="${n < cur ? 'past' : ''} ${n === cur ? 'now' : ''} ${full ? 'full' : ''}" style="--v:${v.toFixed(2)}" title="${n + 1}. ${PO.monthName(s)}: ${F.cal[n] ?? 0} von ${U} gebucht">${mini ? '' : n + 1}</i>`; }).join('');
     return `<div class="pa-cal ${mini ? 'mini' : ''}">${cells}</div>`;
   }

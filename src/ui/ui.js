@@ -2,6 +2,7 @@
 
 import * as FE from '../sim/festival.js';
 import * as IM from '../sim/immo.js';
+import { createImmoManager } from './immomanage.js';
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
 import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, TRUCK_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzLevels, vzCost , localOf, TERRA_WORLD, GP, GP_ORDER, GP_THAI, GP_COLORS, gpLevel, THAI_WORLD, PARIS_WORLD, CONCERT_LEVELS, gpIncome, upFor, plotTypesFor } from '../sim/data.js';
@@ -125,7 +126,7 @@ export function createUI(api) {
   function setHead(title, ic) { $('sheet-h').textContent = title; $('sheet-icon').innerHTML = icon(ic, 24); }
 
   function render() {
-    sheet.classList.toggle('tall', tab === 'labor' && labMode === 'mix' && !detail);
+    sheet.classList.toggle('tall', (tab === 'labor' && labMode === 'mix' && !detail) || (tab === 'plantage' && !detail && IM.isImmo(api.s) && (sub.immo12 ?? 'besitz') === 'besitz' && !!(mgr?.state.edit || mgr?.state.bulk)));
     if (!(tab === 'plantage' && sub.plantage === 'sorten' && book && book !== 'lab')) stopPv?.();
     const s = api.s;
     if (detail) { syncNav(s); return renderDetail(s); }
@@ -859,10 +860,12 @@ export function createUI(api) {
       <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Neueste Nachrichten <button class="btn ghost small" data-open="news">Alle</button></div>
       <div class="feed card">${feedHTML(s, s.log.slice(0, 4))}</div>`;
   }
+  let mgr = null;
+  const immoMgr = () => (mgr ??= createImmoManager({ api, icon, dh, short, pct, esc, toast, rerender: () => render() }));
   function renderImmo12(s) {
     setHead('Häuser', 'house');
     const I = IM.immoOf(s), owned = Object.entries(I.b).map(([id, o]) => [IM.immoById(id), o]).filter(([B]) => B);
-    let h = seg('immo12', [['besitz', 'Besitz'], ['markt', 'Kaufen'], ['regler', 'Regler']]);
+    let h = seg('immo12', [['besitz', 'Verwaltung'], ['markt', 'Kaufen'], ['regler', 'Regler']]);
     sub.immo12 ??= 'besitz';
     if (sub.immo12 === 'regler') {
       h += `<div class="impact"><div><span>Mieteinnahmen/Monat</span><b data-iv="income"></b></div><div><span>Kosten/Monat</span><b data-iv="costs"></b></div><div class="full"><span>Ergebnis/Monat</span><b data-iv="profit"></b></div><div><span>Vermietet</span><b data-iv="occ"></b></div><div><span>Wohnqualität</span><b data-iv="q"></b></div></div>
@@ -878,9 +881,10 @@ export function createUI(api) {
         <div class="sec">Günstig zum Einstieg</div><div class="list">${cheap.map((B) => houseRow(s, B, null)).join('')}</div>
         ${blocks.length ? `<div class="sec">Blocks vervollständigen (10 % Rabatt)</div><div class="list">${blocks.map(([k, H]) => { const n = H.filter((B) => I.b[B.id]).length; return `<div class="item"><div class="ic">${icon('house', 26)}</div><div class="grow"><div class="t">Block an der ${esc(H[0].street)}</div><div class="s">${n} von ${H.length} Häusern gehören dir</div></div><button class="btn small" data-act="iblock" data-arg="${k}" data-cost="${IM.blockPrice(s, k)}">Rest ${short(IM.blockPrice(s, k))}</button></div>`; }).join('')}</div>` : ''}`;
     } else {
-      h += `<div class="kpis">${ikpi('house', 'Häuser', 'n')}${ikpi('personal', 'Wohnungen', 'units')}${ikpi('herz', 'Vermietet', 'occ', 'occW')}${ikpi('star', 'Wohnqualität', 'q', 'qW')}</div>
-        <div class="impact"><div><span>Einnahmen/Monat</span><b data-iv="income"></b></div><div><span>Kosten/Monat</span><b data-iv="costs"></b></div><div class="full"><span>Wert aller Häuser</span><b data-iv="value"></b></div></div>
-        ${owned.length ? `<div class="list">${owned.sort((a, b) => b[1].mods.length - a[1].mods.length).map(([B, o]) => houseRow(s, B, o)).join('')}</div>` : '<p class="muted">Noch kein Haus. Unter „Kaufen“ oder direkt auf der Karte ein Haus antippen.</p>'}`;
+      const M = immoMgr();
+      if (!M.state.edit && !M.state.bulk) h += `<div class="impact"><div><span>Ergebnis/Monat</span><b data-iv="profit"></b></div><div><span>Vermietet</span><b data-iv="occ"></b></div></div>`;
+      h += M.render(s);
+      body.innerHTML = h; M.bind(body); return;
     }
     body.innerHTML = h;
   }
@@ -916,12 +920,14 @@ export function createUI(api) {
         ${suites.length ? `<div class="sec">Suiten</div><div class="list">${suites.map((x) => `<div class="item"><div class="ic">${icon('star', 22)}</div><div class="grow"><div class="t">${x.name} · ${x.size} m²</div><div class="s">${x.guest ? `Gast: ${esc(x.guest)}` : '<span class="warnc">frei</span>'}</div></div><b class="small">${short(x.night)} DH/Nacht</b></div>`).join('')}</div>` : ''}
         ${apts.length ? '<div class="sec">Wohnungen</div>' : ''}<div class="list">${shown.map((a) => `<div class="item"><div class="ic">${icon(a.kind === 'pent' ? 'star' : a.kind === 'mais' ? 'immobilien' : 'house', 22)}</div><div class="grow"><div class="t">${a.name} · ${a.size} m²</div><div class="s">${a.tenant ? `Mieter: ${esc(a.tenant)}` : '<span class="warnc">frei</span>'}</div></div><b class="small">${short(a.rent)} DH/Monat</b></div>`).join('')}</div>
         ${apts.length > 6 && sub.aptAll !== id ? `<button class="btn ghost wide" data-aptall="${id}">Alle ${apts.length} Wohnungen zeigen</button>` : ''}`;
+      h += `<button class="btn wide" style="margin:10px 0 4px" data-imedit="${id}">Etagen & Wohnungen gestalten</button>${o.plan ? '<p class="small muted">Dieses Haus ist einzeln aufgeteilt – die Nutzung stellst du je Etage und Wohnung ein.</p>' : ''}`;
       h += `<div class="sec">Nutzung</div><div class="list">${Object.entries(IM.IMMO_USES).filter(([k, U]) => !U.cx || o.use === k).map(([k, U]) => `<div class="item"><div class="ic">${icon(useIcon[k], 22)}</div><div class="grow"><div class="t">${U.name}${o.use === k ? ' <span class="small good">aktiv</span>' : ''}</div><div class="s">${U.text} Miete ×${U.mult.toFixed(2).replace('.', ',')}${U.need.length ? ` · braucht ${U.need.map((n) => IM.IMMO_MODS[n].name).join(', ')}` : ''}</div></div>${o.use === k ? '' : `<button class="btn small ${U.need.some((n) => !o.mods.includes(n)) ? 'ghost' : ''}" data-act="iuse" data-arg="${id}:${k}" ${U.need.some((n) => !o.mods.includes(n)) || o.work ? 'disabled' : ''}>${k === 'wohnen' ? 'Zurück' : dh(IM.useCost(B))}</button>`}</div>`).join('')}</div>
         <p class="small muted">Block: ${mine} von ${H.length} Häusern gehören dir. Ganzer Block im Besitz und im Schnitt 4 Umbauten pro Haus → Luxusviertel (+20 % Miete, Garten im Innenhof).</p>
         ${mine < H.length ? `<button class="btn ghost wide" data-act="iblock" data-arg="${B.block}" data-cost="${IM.blockPrice(s, B.block)}">Restlichen Block kaufen: ${short(IM.blockPrice(s, B.block))} DH</button>` : ''}
         <button class="btn ghost wide" style="margin-top:8px" data-act="isell" data-arg="${id}">Verkaufen für ${dh(IM.buildingValue(B, o) * IM.SELL)}</button>`;
     }
     body.innerHTML = h; bind(); refresh();
+    body.querySelector('[data-imedit]')?.addEventListener('click', () => { immoMgr().open(id); sub.immo12 = 'besitz'; openTab('plantage'); });
   }
   function renderFestDetail(s) {
     const F = FE.festOf(s), st = FE.festStats(s);

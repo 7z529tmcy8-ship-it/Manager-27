@@ -823,3 +823,67 @@ button, .chip-s, .kessel-wrap, .mix-chips, .hold, #kessel { -webkit-touch-callou
 .fw-conf i { position: absolute; top: -10px; left: var(--x); width: 7px; height: 11px; background: var(--c); animation: fconf 2.2s var(--d) ease-in forwards; }
 @keyframes fconf { to { transform: translateY(340px) rotate(540deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fw-conf, #fest-live i.on { animation: none; } .fw-card { animation: none; } }
+
+/* ---------- Welt 12: Immobilienverwaltung ---------- */
+.im-tools { display: grid; gap: 6px; margin-bottom: 8px; }
+.im-q, .im-name { width: 100%; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 10px; font: inherit; min-width: 0; }
+.im-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.im-row select, .im-role select { height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 0 6px; font: inherit; font-size: 12.5px; min-width: 0; }
+.im-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.im-chips button { height: 30px; padding: 0 10px; border-radius: 9px; background: var(--card); color: var(--muted); font-size: 12.5px; }
+.im-chips button.on { background: var(--card2); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+.im-list .item { gap: 8px; }
+.im-it.on { box-shadow: inset 0 0 0 1px var(--accent); }
+.im-ck { width: 24px; height: 24px; flex: none; border-radius: 7px; border: 2px solid var(--line); background: var(--bg); position: relative; }
+.im-ck.on { background: var(--accent); border-color: var(--accent); }
+.im-ck.on::after { content: ''; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.im-map { width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--card2); display: grid; place-items: center; }
+.im-selbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-top: 8px; border-radius: 12px; background: var(--card2); box-shadow: 0 -6px 16px rgba(0,0,0,0.35); z-index: 2; }
+.im-selbar span { flex: 1; font-size: 13px; font-weight: 600; }
+.im-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.im-head .im-name { flex: 1; }
+.im-head b { flex: 1; }
+.im-sum { margin-top: 0; }
+.im-stack { display: grid; gap: 3px; background: var(--card); border-radius: 12px; padding: 8px; }
+.im-fl { display: flex; gap: 6px; align-items: stretch; border-radius: 9px; }
+.im-fl.on { background: rgba(255, 90, 60, 0.08); }
+.im-lv { width: 44px; flex: none; border-radius: 8px; background: var(--card2); font-size: 11.5px; font-weight: 650; color: var(--muted); min-height: 32px; }
+.im-cells { flex: 1; display: flex; gap: 3px; min-width: 0; }
+.im-u { flex: 1 1 0; min-width: 0; min-height: 32px; border-radius: 7px; font-size: 11px; font-weight: 600; color: #10151f; padding: 2px 3px; position: relative; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: #9aa6c0; }
+.im-u.on { outline: 2.5px solid #fff; outline-offset: -2px; }
+.im-u.free { box-shadow: inset 0 0 0 2px var(--good); }
+.im-u.busy { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,0.25) 0 6px, transparent 6px 12px); opacity: 0.75; }
+.im-u .im-cls { position: absolute; right: 2px; top: 1px; font-style: normal; font-size: 9px; padding: 0 3px; border-radius: 4px; background: rgba(0,0,0,0.35); color: #fff; }
+.im-u .im-cls.c2 { background: #d8a030; color: #1d2433; }
+.im-area { background: #3a4660; color: var(--text); }
+.t-miete { background: #8fb7e8; } .t-ferien { background: #f2b84a; } .t-buero { background: #b8c2d6; } .t-laden { background: #e88a6a; } .t-cafe { background: #e8b07a; }
+.t-restaurant { background: #e8746a; } .t-hotel { background: #b58ae8; } .t-suite { background: #d8a0f0; } .t-club { background: #e85aa8; }
+.im-legend { margin: 6px 0 8px; }
+.im-tool { background: var(--card); border-radius: 12px; padding: 4px 10px 10px; margin-bottom: 10px; }
+.im-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px; }
+.im-opts button { min-height: 40px; border-radius: 9px; background: var(--card2); color: var(--text); font-size: 12px; font-weight: 600; padding: 4px; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.im-opts button small { font-weight: 400; font-size: 10px; color: var(--muted); margin-top: 1px; }
+.im-opts button[class*="t-"] { border-left: 4px solid; border-left-color: inherit; }
+.im-opts button.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.im-opts button:disabled { opacity: 0.45; }
+.im-opts button[class*="t-"] { background: var(--card2); }
+.im-opts .t-miete { border-left-color: #8fb7e8; } .im-opts .t-ferien { border-left-color: #f2b84a; } .im-opts .t-buero { border-left-color: #b8c2d6; } .im-opts .t-laden { border-left-color: #e88a6a; } .im-opts .t-cafe { border-left-color: #e8b07a; }
+.im-opts .t-restaurant { border-left-color: #e8746a; } .im-opts .t-hotel { border-left-color: #b58ae8; } .im-opts .t-suite { border-left-color: #d8a0f0; } .im-opts .t-club { border-left-color: #e85aa8; }
+.im-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.im-acts .btn:not(.small) { flex: 1; }
+.im-pv .im-acts { justify-content: flex-end; }
+.im-foot { margin-top: 4px; }
+.im-roles { display: grid; gap: 6px; background: var(--card); border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; }
+.im-role { display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; gap: 6px; align-items: center; font-size: 12.5px; }
+.im-role span { color: var(--muted); }
+.im-role select:only-of-type { grid-column: span 2; }
+/* Drehbare Kamera (Welt 12) */
+#cam-rot { position: absolute; right: 10px; top: calc(var(--tb) + 120px); display: grid; gap: 8px; z-index: 6; }
+#cam-rot button { width: 44px; height: 44px; border-radius: 14px; background: rgba(12,18,32,0.86); color: var(--text); display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.35); }
+#cam-rot .cr-turn.on { background: var(--accent); color: #fff; }
+#cam-rot .hidden { display: none; }
+#app.sheet-open #cam-rot { opacity: 0.85; }
+.pa-units { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.pa-unit { font-size: 11px; padding: 3px 6px; border-radius: 7px; background: rgba(0,0,0,0.06); }
+.pa-unit.free { box-shadow: inset 0 0 0 1.5px #3a9a5a; }
+.pa-unit.busy { opacity: 0.6; }
