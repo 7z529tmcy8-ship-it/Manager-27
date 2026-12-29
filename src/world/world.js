@@ -6,7 +6,7 @@ import { VB, VOX, setShift } from './voxel.js';
 import * as M from './models.js';
 import { buildCity } from './city.js';
 import { TILE, N, HALF, CX, CZ, heightAt, waterAt, groundColor, roadAt, riverX, riverHalf, coastZ, ROADS, inPort, inCanopy, C, inRect, inFarm, FIELD_RECTS,
-  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, FARM, roadGrade, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI, PADS } from './map.js';
+  GREEN_FIELDS, OLIVE_GROVES, PLAZAS, rnd, fbm, volcanoInfo, FARM, roadGrade, inParcel, inPad, nearPlotRoad, THEME, THEME_FAR, islandDist, isCity, sideColor, karstDist, THAI, terraceLevel, protDist, forestAt, paddyAt, PADS_THAI, PADS } from './map.js';
 import { buildKarstGroup } from './karst.js';
 import { terraWaterY, terraDepth, terraRegion, terraSite, terraDeckY, terraIslandD } from './terra.js';
 import { buildTerraInfra, terraVegetation } from './terrainfra.js';
@@ -299,7 +299,7 @@ export function buildWorld(mats, scene) {
 
   }
   // ---------- Dorfplätze: Bänke, Laternen, Pflanzkübel; Brunnen je Welt ----------
-  const FOUNT = { gruen: [0x2f8a8a, 0xe8e0c8], wueste: [0xc89a5a, 0xd8b880], lagune: [0xf2f2f2, 0x3a8a8a], russland: [0x8a8a88, 0xd8e0e8], tropen: [0xe8d8b8, 0x2f9a8a], atoll: [0xf28c8c, 0x3fe0d0], dschungel: [0x6a5a40, 0x4a8a3a] }[THEME] ?? [0x2f8a8a, 0xe8e0c8];
+  const FOUNT = { gruen: [0x2f8a8a, 0xe8e0c8], wueste: [0xc89a5a, 0xd8b880], lagune: [0xf2f2f2, 0x3a8a8a], russland: [0x8a8a88, 0xd8e0e8], tropen: [0xe8d8b8, 0x2f9a8a], atoll: [0xf28c8c, 0x3fe0d0], dschungel: [0x6a5a40, 0x4a8a3a], napoli: [0xe8e0d0, 0x3a7ab0] }[THEME] ?? [0x2f8a8a, 0xe8e0c8];
   function bench(b, x, z, yaw) { b.at(x, tileTop(x, z), z, yaw, 1); b.box(0, 0.4, 0, 1.6, 0.12, 0.5, 0x8a6a44); b.box(0, 0.5, -0.22, 1.6, 0.5, 0.1, 0x8a6a44); for (const s of [-0.7, 0.7]) b.box(s, 0, 0, 0.12, 0.42, 0.45, 0x3a3a3a); b.at(0, 0, 0, 0); }
   function lamp(b, x, z, h = 3.6) { const y = tileTop(x, z); b.boxM(x, y, z, 0.18, h, 0.18, 0x2a2a2a); b.boxM(x, y + h, z, 0.42, 0.42, 0.42, 0xffe2a0, 'e'); b.boxM(x, y + h + 0.42, z, 0.55, 0.12, 0.55, 0x2a2a2a); }
   function planterTree(b, x, z) { const y = tileTop(x, z); b.boxM(x, y, z, 1.4, 0.7, 1.4, FOUNT[1]); b.boxM(x, y + 0.7, z, 1.2, 0.1, 1.2, 0x4a3a2a); b.at(x, y + 0.7, z, 0); if (THEME === 'russland') M.spruce(b, 12, 3); else if (THEME === 'gruen') M.oliveTree(b, 3, 0.55); else M.palm(b, 12, 3); b.at(0, 0, 0, 0); }
@@ -458,6 +458,16 @@ export function buildWorld(mats, scene) {
       else if (dr < 9 && r < 0.4) { b.at(jx, y, jz, rot); if (r < 0.2) M.banana(b, r * 77); else M.mangrove(b, r * 99); trees++; }
       else if (r < rain) { const th = 26 + Math.floor(rnd(jz, 3) * 16); b.at(jx, y, jz, rot, BIG); M.jungleTree(b, th, r * 99); trees++; if (r < 0.16) canopy.push({ x: jx, z: jz, top: y + (th * 0.95 + 3) * BIG }); }
       else if (r < rain + 0.18) { b.at(jx, y, jz, rot); if (r < rain + 0.08) M.fern(b, r * 9); else if (r < rain + 0.13) M.banana(b, r * 77); else M.bush(b, r * 77); }
+      continue;
+    }
+    if (THEME === 'napoli') {   // Porto Vesta: Schirmpinien, Zypressen, Zitronen- und Olivenbäume, am Vulkan nur Ginster und Felsen
+      const v = volcanoInfo(jx, jz);
+      if (v.ash > 0.55) { if (r < 0.08) { b.at(jx, y, jz, rot); M.rock(b, r * 99); } else if (r < 0.14 && v.ash < 0.8) { b.at(jx, y, jz, rot); M.shrub(b, r * 77); } continue; }
+      if (dc < 30 && dc > 4 && r < 0.1) { b.at(jx, y, jz, rot); M.stonePine(b, 26 + Math.floor(rnd(jx, 1) * 10), Math.floor(r * 999)); trees++; }
+      else if (r < 0.05 + Math.max(0, fbm(jx / 30, jz / 30)) * 0.16) { b.at(jx, y, jz, rot); if (rnd(jz, 5) > 0.55) M.stonePine(b, 26 + Math.floor(rnd(jx, 2) * 12), r * 99); else M.cypress(b, 26 + Math.floor(rnd(jx, 2) * 12), r * 99); trees++; }
+      else if (r < 0.2 && y < 14) { b.at(jx, y, jz, rot); if (r < 0.15) M.lemonTree(b, r * 99); else M.oliveTree(b, r, 1.1); trees++; }
+      else if (r < 0.32) { b.at(jx, y, jz, rot); M.bush(b, r * 77); }
+      else if (y > 8 && r > 0.93) { b.at(jx, y, jz, rot); M.rock(b, r * 99); }
       continue;
     }
     if (THEME === 'tropen') {

@@ -4,7 +4,7 @@
 // Kartenstil: 'gruen' (Rif-Gebirge) oder 'wueste' (Wüste) – gleiche Orte und Wege, andere Natur
 export let THEME = 'gruen';
 export function setTheme(t) {
-  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'thai', 'terra', 'paris'].includes(t) ? t : 'gruen';
+  THEME = ['wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'thai', 'terra', 'paris', 'napoli'].includes(t) ? t : 'gruen';
   if (THEME === 'terra') { N = 560; HALF = 560; CX = TERRA_OFF.x; CZ = TERRA_OFF.z; } else { N = 280; HALF = 280; CX = 0; CZ = 0; }
   const P = PALETTES[THEME]; if (P) Object.assign(C, P);
   // San Delgado: Felder liegen als Dachgärten auf Häusern verschiedener Höhe; Residenz- und Clubfläche werden Stadt
@@ -94,6 +94,10 @@ const PALETTES = {
   thai: { grass: 0x8baa54, redGrass: 0x8baa54, olive: 0x638c42, field: [0x7fa64e, 0x86ac52, 0x79a04a, 0x8cb258, 0x74a04a], redSoil: 0x7a5534, plaza: 0xd8c8a4,
     sand: [0xe1d2af, 0xe1d2af], coastSand: 0xd2c29c, dirt: [0xb08d64, 0xb08d64], mud: 0xa58460, ocean: 0x468f82, shallow: 0x7bc6ae, river: 0x7bc6ae,
     adobe: [0xeee4cc, 0xe8dcc0, 0xd8c8a4, 0xf2ead6, 0xe4d6b8, 0xf6f0e0] },
+  // Porto Vesta (Neapel-Stil): trockenes Mittelmeer-Grün, dunkler Lavastein auf den Wegen, Pastellfassaden
+  napoli: { grass: 0x8fa04e, redGrass: 0x9a9658, olive: 0x5f7a3a, field: [0x5f8f36, 0x67963a, 0x6f9c3e, 0x5a8834, 0x77a242], redSoil: 0x8a5234, plaza: 0xd6c6a2,
+    sand: [0xd9c6a0, 0xd2be98], coastSand: 0x9a8f80, dirt: [0x6c6762, 0x66615c], mud: 0x8a7e6a, ocean: 0x1d6ea6, shallow: 0x3aa6c4, river: 0x4a9ab0,
+    adobe: [0xe8b85a, 0xd9785a, 0xf0d9a8, 0xe9a3a0, 0xc8604a, 0xf2e2b8, 0xe6c26e, 0xb9c69a, 0xd98a5c, 0xefc9a2, 0xc87a52, 0xf4ead0, 0xe0a070] },
   tropen: { grass: 0x4ab83a, redGrass: 0x5aa83a, olive: 0x2a8a3a, field: [0x3faa2e, 0x47b033, 0x4fb836, 0x57bc3a, 0x5fc23e], redSoil: 0x7a4a2a, plaza: 0xe8d8b8,
     sand: [0xf6ecc8, 0xf8f0d0], coastSand: 0xe8d8a8, dirt: [0xa86a3c, 0xa06236], mud: 0x7a5234, ocean: 0x10a0c0, shallow: 0x40e0d0, river: 0x30b0b0,
     adobe: [0xf4e4c4, 0xe8a868, 0x88c8b8, 0xf0d070, 0xe89090, 0xd8e8f0] },
@@ -107,8 +111,8 @@ export function themeColorMap(t) {
   return m;
 }
 /** Farbe der Weite hinter dem Kartenrand und Himmel je Welt */
-export const THEME_SKY = { paris: 0xb4d2e6, terra: 0xa4d6ee, gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec, thai: 0xa6dcef };
-export const THEME_FAR = { paris: 0x9aa0a4, terra: 0x8a9a6a, gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a, thai: 0x468f82 };
+export const THEME_SKY = { napoli: 0x9ccbe8, paris: 0xb4d2e6, terra: 0xa4d6ee, gruen: 0x9fd4ec, wueste: 0xc4dde8, lagune: 0xa8dcf0, russland: 0xc8d4e0, tropen: 0x8ad8f8, atoll: 0x7fd0f8, dschungel: 0xa8cab8, mexiko: 0x9fd4ec, thai: 0xa6dcef };
+export const THEME_FAR = { napoli: 0x6f7f5a, paris: 0x9aa0a4, terra: 0x8a9a6a, gruen: 0x7da84a, wueste: 0xd8b880, lagune: 0x5f8f3a, russland: 0xe6ecf0, tropen: 0x3a9a3a, atoll: 0x0f7fb8, dschungel: 0x1f5a26, mexiko: 0xb88a5a, thai: 0x468f82 };
 export const TILE = 2;            // Meter pro Bodenkachel
 export let N = 280;               // Kacheln je Seite → 560 m (Terra Grande: 560 → 1.120 m)
 export let HALF = (N * TILE) / 2;
@@ -312,6 +316,7 @@ function rawHeightAt(x, z) {
   h += 4 * Math.max(0, fbm(x / 34, z / 34, 2)) * Math.min(1, Math.max(0, -z - 150) / 60);
   if (THEME === 'lagune') h = 1.2 + (h - 1.2) * 0.45;
   if (THEME === 'tropen') h += 26 * Math.exp(-((x + 30) ** 2 + (z + 235) ** 2) / (2 * 34 * 34));
+  if (THEME === 'napoli') h += napoliRelief(x, z);
   // Wüste: Dünen abseits von Fluss und Küste
   if (THEME === 'wueste') { const dr = Math.abs(x - riverX(z)) - riverHalf(z), dc = coastZ(x) - z; const w = smooth(14, 40, dr) * smooth(25, 60, dc); h += w * (1.6 * Math.abs(Math.sin(x / 13 + fbm(x / 40, z / 40) * 3)) + 1.2 * Math.max(0, fbm(x / 28, z / 28, 2))); }
   // Dschungel: flacher Regenwald, im Norden ein Tafelberg, von dem der Fluss als Wasserfall stürzt
@@ -345,6 +350,18 @@ function rawHeightAt(x, z) {
   // Autobahn-Fahrbahn knapp unter der Fahrbahnhöhe (die glatte Fahrbahn liegt darüber); Täler und Berge bleiben (Brücke/Tunnel)
   if (THEME === 'mexiko' && Math.abs(z - CITY.hwZ) < CITY.hwW / 2 && h > hwY(x) - 1.5 && h < hwY(x) + 12) return Math.floor(hwY(x) * 2) / 2;
   return Math.max(0.5, Math.round(h * 2) / 2);
+}
+
+// ---------- Welt 12 Porto Vesta: Vulkan Monte Vesta im Nordosten, steilere Hänge hinter der Stadt ----------
+export const VESTA = { x: 175, z: -205, r: 95, h: 52, crater: 16 };
+/** Lage zum Vulkan: ash = 0 (Fuß) … 1 (Gipfel), crater = im Krater */
+export function volcanoInfo(x, z) { const d = Math.hypot(x - VESTA.x, z - VESTA.z), q = Math.max(0, 1 - d / VESTA.r); return { d, ash: Math.min(1, q * 1.4), crater: d < VESTA.crater }; }
+function napoliRelief(x, z) {
+  const v = volcanoInfo(x, z), q = Math.min(1, Math.max(0, 1 - v.d / VESTA.r) / (1 - (VESTA.crater + 4) / VESTA.r));
+  let h = VESTA.h * (q ** 1.6) * (1 + 0.06 * fbm(x / 14, z / 14, 2));   // Kegel mit leichten Rinnen, oben flacher Rand
+  h -= 14 * (1 - smooth(VESTA.crater - 6, VESTA.crater + 3, v.d));   // Krater
+  h += 3.5 * Math.max(0, fbm(x / 40 + 3, z / 40 - 5, 2)) * smooth(-40, -140, z);   // hügeliges Hinterland
+  return h;
 }
 
 // ---------- Welt 8 San Delgado: Stadt im Raster, Viertel, Autobahn ----------
@@ -457,8 +474,9 @@ export function groundColor(x, z, h) {
   const dr = Math.abs(x - riverX(z));
   if (dr < riverHalf(z) + 2.5) return C.coastSand;
   const n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;   // gezackte, natürliche Übergänge
+  if (THEME === 'napoli' && h > 9) { const v = volcanoInfo(x, z); if (v.ash > 0.5) return v.crater ? 0x4a403c : rnd(Math.floor(x / 2), Math.floor(z / 2)) < 0.5 ? 0x6a5e56 : 0x5e534c; if (v.ash > 0.25) return n > 0 ? 0x7a6a58 : 0x6f7a48; }
   if (THEME === 'dschungel' && h > 6) return h < TEPUI.y - 0.5 ? (rnd(Math.floor(x / 2), Math.floor(z / 2)) < 0.5 ? 0x7a6a58 : 0x6a5a4a) : n > 0.1 ? 0x3a8a3a : n < -0.2 ? 0x8a7a62 : 0x4a9a42;
-  if (h > 7 && n < 0.05) return C.redSoil;
+  if (h > 7 && n < 0.05) return THEME === 'napoli' ? (n < -0.15 ? 0xa89a5e : 0x9a9a56) : C.redSoil;   // Porto Vesta: Macchia statt roter Erde
   if (n > 0.28) return C.olive;
   if (n < -0.3) return C.redGrass;
   return C.grass;

@@ -533,6 +533,7 @@ export const WORLDS = [
   { id: 'thai', name: 'Thailand – Koh Sawan', theme: 'thai', cap: 30, cost: 3e9, town: 'Koh Sawan', text: 'Sechs Inseln im jadegrünen Meer zwischen hohen Kalkfelsen: Hauptinsel, Dorf, Reisterrassen, Hafen, Tempel und eine Luxusinsel für den Jade Palace. Gebäude bis Stufe 30.' },
   { id: 'terra', name: 'Terra Grande', theme: 'terra', cap: 35, cost: 1e10, town: 'Terra Grande', text: 'Die letzte und größte Welt: doppelt so groß, alle Landschaften auf einer Karte – Schneegebirge, Wüste, Savanne, Regenwald, Mangroven, Küstenstadt und Inseln. Autobahn, Eisenbahn und Platz für die Mega-Farm.' },
   { id: 'paris', name: 'Saint-Valéry (Bonus)', theme: 'paris', cap: 35, cost: 1.5e10, town: 'Saint-Valéry', text: 'Bonuswelt: eine Stadt nach Pariser Vorbild – cremefarbene Steinfassaden, graue Mansarddächer, Boulevards mit Cafés, ein Fluss mit Steinbrücken. Deine Farm liegt auf den Dachterrassen ganzer Häuserblocks, dazu ein eigenes Dachkonzert.' },
+  { id: 'napoli', name: 'Italien – Porto Vesta', theme: 'napoli', cap: 35, cost: 3e10, town: 'Porto Vesta', text: 'Welt 12: eine Hafenstadt am Golf, bunte Häuser übereinander am Hang, Wäsche über den Gassen, Fischerboote und Fähren, dahinter der Vulkan Monte Vesta. Hier regiert der Clan Vitale.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 // Ortsnamen je Welt (Texte, Sprungziele, Kunden-Städte). Alles erfunden bzw. nur grobe Regionen.
@@ -548,6 +549,7 @@ export const LOCAL = {
   terra:     { village: 'Terra Grande', port: 'Frachthafen Terra Grande', grove: 'Olivenhügel', region: 'Terra Grande', bank: 'Banco Grande', press: 'der Hauptstadt', cities: ['Puerto Alto', 'Villa Norte', 'San Ramón', 'Costa Real', 'Monte Claro', 'Río Verde', 'Bahía Grande', 'Sierra Blanca'] },
   paris:     { village: 'Saint-Valéry', port: 'Quai Saint-Valéry', grove: 'Dachgärten', region: 'Stadt', bank: 'Banque de la Rive', press: 'Saint-Valéry', cities: ['Lyon-sur-Rive', 'Marbourg', 'Port-Lune', 'Belleroche', 'Valmont', 'Saint-Aubin', 'Rocheval', 'Clairmont'] },
   mexiko:    { village: 'San Delgado', port: 'Hafen San Delgado', grove: 'Agavenfelder', region: 'Küste', bank: 'Banco del Pacífico', press: 'Guadalajara', cities: ['Guadalajara', 'Monterrey', 'Puebla', 'Oaxaca', 'Mazatlán', 'Acapulco', 'Mérida', 'Tijuana'] },
+  napoli:    { village: 'Porto Vesta', port: 'Porto Vesta', grove: 'Zitronenhaine', region: 'Golf', bank: 'Banca del Golfo', press: 'Porto Vesta', cities: ['Napoli', 'Roma', 'Salerno', 'Bari', 'Palermo', 'Milano', 'Genova', 'Marseille'] },
 };
 export const localOf = (s) => LOCAL[worldOf(s).id] ?? LOCAL.gruen;
 /** Höchste erlaubte Stufe in der aktuellen Welt für etwas mit len Stufen */
@@ -558,6 +560,7 @@ export const RIVALS = [
   { family: 'Familie Ayri', leader: 'Samir Ayri', first: 'Samir', place: 'Anwesen Ayri', acc: 'das Anwesen Ayri', men: 'Männer der Familie Ayri' },
   { family: 'die Varelas', leader: 'Ramón Varela', first: 'Ramón', place: 'Villa Varela', acc: 'die Villa Varela', men: 'Leute der Varelas' },
   { family: 'Familie Kittisak', leader: 'Anan Kittisak', first: 'Anan', place: 'Anwesen Kittisak', acc: 'das Anwesen Kittisak', men: 'Leute der Kittisaks' },
+  { family: 'der Clan Vitale', leader: 'Don Salvo Vitale', first: 'Salvo', place: 'Villa Vitale', acc: 'die Villa Vitale', men: 'Männer des Clans Vitale' },
 ];
 /** Welt 8 (Index 7): Stadtwelt San Delgado – keine Residenz, kein Club, keine Marina */
 export const MEX_WORLD = 7;
@@ -567,8 +570,10 @@ export const TERRA_WORLD = 9;
 export const THAI_WORLD = 8;
 /** Welt 11 (Index 10): Bonuswelt Saint-Valéry – Pariser Dächer, Dachfarm wie in San Delgado, Dachkonzert statt Nachtclub */
 export const PARIS_WORLD = 10;
+/** Welt 12 (Index 11): Hafenstadt Porto Vesta im Neapel-Stil */
+export const NAPOLI_WORLD = 11;
 /** Dachkonzert in Saint-Valéry: gleiche Kosten und Einnahmen wie der Nachtclub, eigene Stufen */
-export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world === 10 ? 3 : s.world >= 8 ? 4 : 2];
+export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world === 10 ? 3 : s.world === NAPOLI_WORLD ? 5 : s.world >= 8 ? 4 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */
 export const worldFor = (len, lvl) => (lvl > 30 ? WORLDS.findIndex((w) => w.cap >= 35) : lvl > 25 ? WORLDS.findIndex((w) => w.cap >= 30) : lvl > 20 ? WORLDS.findIndex((w) => w.cap >= 25) : lvl > len ? WORLDS.findIndex((w) => w.cap >= 20) : Math.max(0, WORLDS.findIndex((w) => Math.ceil(len * w.cap / 15 - 1e-9) >= lvl)));

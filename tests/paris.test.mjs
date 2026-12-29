@@ -7,15 +7,14 @@ import { STREETS, BLOCKS, CONCERT, RIVER } from '../src/world/paris.js';
 
 M.setTheme('paris');
 
-test('Saint-Valéry: Bonuswelt nach Terra Grande, eigene Ortsnamen, letzte Welt, ohne Residenz und Nachtclub', () => {
+test('Saint-Valéry: Bonuswelt nach Terra Grande, eigene Ortsnamen, ohne Residenz und Nachtclub', () => {
   const W = D.WORLDS[D.PARIS_WORLD];
   assert.equal(W.theme, 'paris'); assert.equal(W.cap, 35); assert.ok(W.cost > D.WORLDS[D.TERRA_WORLD].cost);
   assert.equal(D.LOCAL.paris.village, 'Saint-Valéry');
   const s = E.newGame(); s.world = D.PARIS_WORLD; s.map = 'paris'; s.cash = 1e12;
   assert.equal(E.buyResidenz(s).ok, false, 'keine Residenz');
   assert.equal(E.buildClub(s).ok, false, 'kein Nachtclub, kein Dachkonzert');
-  assert.equal(D.WORLDS.length, D.PARIS_WORLD + 1, 'Saint-Valéry ist die letzte Welt');
-  assert.equal(E.advanceWorld(s).ok, false, 'keine Welt danach');
+  assert.equal(D.WORLDS[D.PARIS_WORLD + 1].theme, 'napoli', 'danach Porto Vesta');
 });
 
 test('Saint-Valéry: Felder liegen auf Hausdächern (2–4 Geschosse) und nie auf Straßen oder im Fluss', () => {

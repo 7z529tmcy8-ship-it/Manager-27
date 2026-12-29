@@ -133,7 +133,7 @@ test('Versandzentrum: jede Welt, Preis je Welt, mehr Pack-Kapazität', async () 
   const early = D.vzCost({ world: 0 }, 7), late = D.vzCost({ world: 7 }, 7); assert.ok(late > early * 10, 'späte Welten teurer');
   // Gelände liegt am Kartenrand und auf jeder Karte frei
   const M = await import('../src/world/map.js');
-  for (const th of ['gruen', 'wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko']) {
+  for (const th of ['gruen', 'wueste', 'lagune', 'russland', 'tropen', 'atoll', 'dschungel', 'mexiko', 'napoli']) {
     M.setTheme(th); const V = M.VZSITE;
     assert.ok(Math.max(Math.abs(V.x0), Math.abs(V.x1), Math.abs(V.z0), Math.abs(V.z1)) > M.HALF - 40, `${th}: am Rand`);
     assert.ok(!M.inFarm((V.x0 + V.x1) / 2, (V.z0 + V.z1) / 2, 10), `${th}: nicht auf dem Hof`);
@@ -143,7 +143,7 @@ test('Versandzentrum: jede Welt, Preis je Welt, mehr Pack-Kapazität', async () 
 
 test('Keine Felder oder Grundstücke im Wasser (alle Welten)', async () => {
   const M = await import('../src/world/map.js');
-  for (const th of ['gruen', 'wueste', 'lagune', 'russland', 'tropen', 'dschungel']) {
+  for (const th of ['gruen', 'wueste', 'lagune', 'russland', 'tropen', 'dschungel', 'napoli']) {
     M.setTheme(th);
     const wet = (x0, x1, z0, z1) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) if (M.waterAt(x, z)) return true; return false; };
     for (const [k, p] of Object.entries(D.PLOTS)) assert.ok(!wet(p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2), `${th}: Grundstück ${k} im Wasser`);

@@ -1,6 +1,7 @@
 // Spielstand im Browser (localStorage). Fehler beim Speichern brechen das Spiel nie ab.
 import { newGame } from './economy.js';
-import { setCustom, WORLDS } from './data.js';
+import { setCustom, WORLDS, PARIS_WORLD } from './data.js';
+const OLD_W12 = 11;   // frühere Welt 12 „A New Life“ (Paris-Karte)
 
 export const KEY = 'rif-empire-v1';
 
@@ -17,12 +18,13 @@ export function load(storage = globalThis.localStorage, key = KEY) {
     // Spielstände von vor dem Welten-System: als Sicherung ablegen, dann neu anfangen
     if (!s.wv) { try { if (!storage.getItem(BACKUP)) storage.setItem(BACKUP, raw); } catch { /* egal */ } return null; }
     // Welt 12 „A New Life“ (Immobilien, Festival) wurde entfernt: zurück nach Saint-Valéry, das Geld kommt mit
-    if ((s.world ?? 0) >= WORLDS.length) {
-      const last = WORLDS.length - 1, cash = Math.max(0, Math.round((s.cash ?? 0) - (s.loan ?? 0) - (s.debt ?? 0)));
+    if ((s.world ?? 0) >= WORLDS.length || s.immo || ((s.world ?? 0) === OLD_W12 && s.map === 'paris')) {
+      const last = PARIS_WORLD, cash = Math.max(0, Math.round((s.cash ?? 0) - (s.loan ?? 0) - (s.debt ?? 0)));
       let n = key === slotKey(last) ? null : load(storage, slotKey(last));
+      if (key !== slotKey(s.world ?? 0)) try { storage.removeItem(slotKey(s.world ?? 0)); } catch { /* egal */ }
       if (!n) { n = newGame(); n.world = last; n.map = WORLDS[last].theme; n.company = s.company; n.player = s.player; n.archive = s.archive ?? []; n.playPrev = s.playPrev ?? 0; }
       n.cash += cash; n.flags = { ...(n.flags ?? {}), w12weg: true };
-      try { storage.removeItem(slotKey(s.world)); storage.setItem(key, JSON.stringify(n)); const m = JSON.parse(storage.getItem(META) ?? '{}'); if ((m.max ?? 0) > last) storage.setItem(META, JSON.stringify({ ...m, max: last })); } catch { /* egal */ }
+      try { storage.setItem(key, JSON.stringify(n)); const m = JSON.parse(storage.getItem(META) ?? '{}'); if ((m.max ?? 0) > last) storage.setItem(META, JSON.stringify({ ...m, max: last })); } catch { /* egal */ }
       return load(storage, key) ?? n;
     }
     // Fehlende Felder aus neueren Versionen ergänzen

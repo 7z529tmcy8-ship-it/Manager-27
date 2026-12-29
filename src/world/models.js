@@ -15,6 +15,7 @@ const R = (seed, k) => { const x = Math.sin(seed * 127.1 + k * 311.7) * 43758.54
 /** Lehmhaus: w/d in Voxeln, floors 1–3, Front = +z */
 export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
   if (TREE_THEME === 'thai') return thaiHouse(b, w, d, floors, color, seed, o);
+  if (TREE_THEME === 'napoli') return napoliHouse(b, w, d, floors, color, seed, o);
   if (TREE_THEME === 'lagune' || TREE_THEME === 'russland' || TREE_THEME === 'tropen' || TREE_THEME === 'atoll' || TREE_THEME === 'dschungel') return styledHouse(b, w, d, floors, color, seed, o);
   const H = floors * 12, dk = darker(color, 0.86);
   b.box(0, 0, 0, w + 1, 2, d + 1, dk);
@@ -51,6 +52,71 @@ export function adobeHouse(b, w, d, floors, color, seed = 1, o = {}) {
     for (let i = 0; i < 4; i++) b.box(-w / 2 + 5 + i * 3, H + 1.6, 0, 2, 1.4, 0.2, [0xd8584a, 0xeee8dc, 0x4a8ac0, 0xe8c04a][i]);
   }
   if (o.awning) { b.box(0, 9, d / 2 + 2, w - 2, 0.5, 4, o.awning, 'm', { tilt: -0.2 }); }
+}
+
+/** Porto Vesta (Neapel-Stil): schmale, hohe Stadthäuser in Pastell, grüne Fensterläden, kleine Eisenbalkone,
+ *  Wäscheleinen, Gesims je Etage, oben Dachterrasse mit Brüstung oder flaches Ziegeldach. Front = +z */
+export function napoliHouse(b, w, d, floors, color, seed = 1, o = {}) {
+  const F = Math.min(5, floors + 1 + (R(seed, 21) > 0.5 ? 1 : 0)), FH = 11, H = F * FH, dk = darker(color, 0.8), trim = 0xf2ead8;
+  const shut = [0x3f6a3a, 0x2f5a52, 0x4a6a3a, 0x6a4a32][Math.floor(R(seed, 22) * 4)], iron = 0x2a2a2c;
+  b.box(0, 0, 0, w + 0.6, 3, d + 0.6, darker(color, 0.62));   // Sockel aus Lavastein
+  b.box(0, 0, 0, w, H, d, color);
+  for (let f = 1; f < F; f++) b.box(0, f * FH - 0.6, 0, w + 0.5, 0.6, d + 0.5, trim);   // Gesims je Etage
+  b.box(0, H - 0.2, 0, w + 1, 1, d + 1, trim);
+  // Tür (Bogen angedeutet) und Laden im Erdgeschoss
+  const dx = (R(seed, 2) - 0.5) * (w - 8), shop = R(seed, 23) > 0.55 && w >= 14;
+  b.box(dx, 0, d / 2 + 0.15, 4, 7.5, 0.4, [0x3a4a3a, 0x5a3a26, 0x2f4a5a][Math.floor(R(seed, 1) * 3)]); b.box(dx, 7.5, d / 2 + 0.2, 5, 1.2, 0.5, trim);
+  if (shop) { const sx = dx > 0 ? dx - 8 : dx + 8; b.box(sx, 1, d / 2 + 0.15, 6, 6, 0.3, winCol(seed, 5), 'w'); b.box(sx, 7.2, d / 2 + 1.6, 7, 0.4, 3, [0xc0392b, 0x2f7a4a, 0xe8c04a, 0x2f5a8a][Math.floor(R(seed, 24) * 4)], 'm', { tilt: -0.25 }); }
+  const cols = []; for (let x = -w / 2 + 3.5; x <= w / 2 - 3.5; x += 6) cols.push(x);
+  for (let f = 0; f < F; f++) {
+    const y = f * FH + (f === 0 ? 4 : 3);
+    const balc = f > 0 && R(seed, f * 5 + 31) > 0.45;
+    for (const x of cols) {
+      if (f === 0 && (Math.abs(x - dx) < 4 || (shop && Math.abs(x - (dx > 0 ? dx - 8 : dx + 8)) < 5))) continue;
+      b.box(x, y, d / 2 + 0.15, 2.2, 4.6, 0.3, winCol(seed, x * 3 + f), 'w');
+      b.box(x, y - 0.4, d / 2 + 0.3, 3, 0.4, 0.6, trim);   // Fensterbank
+      if (R(seed, x + f * 13) > 0.25) { b.box(x - 1.8, y, d / 2 + 0.35, 1.2, 4.6, 0.3, shut); b.box(x + 1.8, y, d / 2 + 0.35, 1.2, 4.6, 0.3, shut); }   // Fensterläden
+      if (balc) {
+        b.box(x, y - 0.6, d / 2 + 1.1, 3.6, 0.5, 2, trim);
+        b.box(x, y - 0.1, d / 2 + 2.05, 3.6, 2.2, 0.15, iron); b.box(x - 1.75, y - 0.1, d / 2 + 1.1, 0.15, 2.2, 2, iron); b.box(x + 1.75, y - 0.1, d / 2 + 1.1, 0.15, 2.2, 2, iron);
+        if (R(seed, x * 7 + f) > 0.6) { b.box(x - 1, y, d / 2 + 1.5, 0.9, 0.9, 0.9, 0xb85a3a); b.box(x - 1, y + 0.9, d / 2 + 1.5, 1.1, 0.7, 1.1, 0x4f8a3a); b.box(x - 1, y + 1.6, d / 2 + 1.5, 0.5, 0.4, 0.5, 0xd83a4a); }
+      }
+    }
+    // Wäscheleine quer über die Fassade
+    if (f > 0 && cols.length > 1 && R(seed, f * 7 + 41) > 0.55) {
+      const ly = y + 4.4; b.box(0, ly, d / 2 + 1.4, w - 4, 0.12, 0.12, 0xe8e4d8);
+      for (let x = -w / 2 + 3; x < w / 2 - 3; x += 2.2) if (R(seed, x + f * 3) > 0.35) b.box(x, ly - 1.6, d / 2 + 1.4, 1.6, 1.6, 0.15, [0xf2f2ec, 0xd8584a, 0x4a8ac0, 0xe8c04a, 0xe890b0, 0x6ab06a][Math.floor(R(seed, x * 5 + f) * 6)]);
+    }
+    for (let z = -d / 2 + 4; z <= d / 2 - 4; z += 7) {
+      if (R(seed, z + 50 + f) < 0.35) continue;
+      for (const s of [1, -1]) { b.box(s * (w / 2 + 0.15), y, z, 0.3, 4.6, 2.2, winCol(seed, z * s + y), 'w'); if (R(seed, z * s + f) > 0.3) { b.box(s * (w / 2 + 0.35), y, z - 1.8, 0.3, 4.6, 1.2, shut); b.box(s * (w / 2 + 0.35), y, z + 1.8, 0.3, 4.6, 1.2, shut); } }
+    }
+  }
+  // Dach: Terrasse mit Brüstung (Wassertank, Pflanzen, Antenne) oder flaches Ziegeldach
+  if (R(seed, 7) > 0.35) {
+    b.box(0, H + 0.8, d / 2 - 0.5, w, 2, 1, color); b.box(0, H + 0.8, -d / 2 + 0.5, w, 2, 1, color);
+    b.box(w / 2 - 0.5, H + 0.8, 0, 1, 2, d - 2, color); b.box(-w / 2 + 0.5, H + 0.8, 0, 1, 2, d - 2, color);
+    b.box(0, H + 0.8, 0, w - 2, 0.2, d - 2, 0xc8a890);
+    if (R(seed, 8) > 0.4) { b.box(w / 2 - 4, H + 1, -d / 2 + 4, 3, 1, 3, K.dark); b.box(w / 2 - 4, H + 2, -d / 2 + 4, 3, 3, 3, K.tank, 'c'); }
+    if (R(seed, 25) > 0.5) { b.box(-w / 2 + 3, H + 1, d / 2 - 3, 1.4, 1.4, 1.4, 0xb85a3a); b.box(-w / 2 + 3, H + 2.4, d / 2 - 3, 2.2, 2.2, 2.2, 0x4f8a3a); }
+    if (R(seed, 26) > 0.6 && w >= 14) { b.box(-w / 2 + 6, H + 0.8, -d / 2 + 5, 7, 7, 7, darker(color, 0.92)); b.box(-w / 2 + 6, H + 2.5, -d / 2 + 8.6, 2, 4.5, 0.3, K.door); }   // Treppenhaus-Aufbau
+    if (R(seed, 9) > 0.5) { b.box(0, H + 4, 0, w - 6, 0.15, 0.15, 0xe8e4d8); for (let i = 0; i < 4; i++) b.box(-w / 2 + 5 + i * 3, H + 2.6, 0, 2, 1.4, 0.15, [0xf2f2ec, 0xd8584a, 0x4a8ac0, 0xe8c04a][i]); }
+  } else {
+    const g = gable(b, w, d, H + 0.8, 0.28, [0xb85a3a, 0xa84e34, 0xc0643e][Math.floor(R(seed, 6) * 3)], 1.5); gableEnds(b, w, d, H + 0.8, g.rise, dk);
+  }
+  if (o.awning) b.box(0, 8, d / 2 + 2, w - 2, 0.5, 4, o.awning, 'm', { tilt: -0.2 });
+}
+/** Schirmpinie: hoher, leicht schräger Stamm mit flacher, breiter Krone */
+export function stonePine(b, h = 30, seed = 1) {
+  let x = 0, z = 0; const lean = (R(seed, 1) - 0.5) * 0.5, dir = R(seed, 2) * Math.PI * 2;
+  for (let y = 0; y < h; y += 2) { x += Math.sin(dir) * lean; z += Math.cos(dir) * lean; b.box(x, y, z, 1.6, 2.05, 1.6, (y / 2) & 1 ? 0x8a5a3e : 0x7a4e34); }
+  for (const [ox, oy, oz, s] of [[0, 0, 0, 15], [-3, 1.5, 2, 10], [3, 1.2, -2, 11], [1, 2.6, 1, 9]]) b.box(x + ox, h + oy, z + oz, s, 3, s * 0.9, oy > 2 ? 0x4f7a3a : 0x3f6a32);
+}
+/** Zitronenbaum: kurzer Stamm, runde Krone mit gelben Früchten */
+export function lemonTree(b, seed = 1) {
+  b.box(0, 0, 0, 1.4, 4, 1.4, 0x6a5240);
+  b.box(0, 4, 0, 7, 5, 7, 0x3f7a34); b.box(0, 8.5, 0, 5, 2, 5, 0x4a8a3a);
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + seed; b.box(Math.sin(a) * 3.4, 5 + (i % 3) * 1.3, Math.cos(a) * 3.4, 0.9, 0.9, 0.9, 0xf2d03a); }
 }
 
 // In Russland werden Zier-Palmen zu Fichten und Birken, Agaven zu Schneebüschen
@@ -183,6 +249,7 @@ function styledHouse(b, w, d, floors, color, seed, o) {
 }
 export function palm(b, h = 22, seed = 1) {
   if (TREE_THEME === 'russland') return R(seed, 8) > 0.4 ? spruce(b, h + 2, seed) : birch(b, h, seed);
+  if (TREE_THEME === 'napoli') return R(seed, 8) > 0.35 ? stonePine(b, h + 6, seed) : cypress(b, h + 6, seed);
   if (TREE_THEME === 'paris') {   // Saint-Valéry: Linden und Platanen statt Palmen
     b.box(0, 0, 0, 1.8, h * 0.6, 1.8, 0x8a7a62);
     for (const [x, y, z, w] of [[0, h * 0.55, 0, 13], [-3, h * 0.7, 2, 9], [3, h * 0.72, -2, 9], [0, h * 0.85, 0, 8]]) b.box(x, y, z, w, 6, w, y > h * 0.8 ? 0x5f8f3e : 0x4f7f36);
