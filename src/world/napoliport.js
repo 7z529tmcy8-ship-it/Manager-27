@@ -153,7 +153,7 @@ export function buildNapoliPort(ctx) {
     for (let z = z1 + 8; z < P.z1 - 1; z += 4) b.boxM(cx, Q + 0.01, z, 0.3, 0.02, 2, 0xf2f2ee);
     // Gangway zur großen Fähre
     b.boxM(P.x1 + 1.2, Q + 6, 150, 2.6, 0.4, 2, STEEL, 'c'); b.boxM(P.x1 - 0.4, Q, 150, 0.6, 6, 0.6, STEEL, 'c');
-    const f1 = chunkOf(179, 150); f1.at(179, SEA, 150, 0, 1); ferry(f1, 58, 14, 0x1f4a8a, 1);
+    // die große Fähre am Ostkai fährt (napolilife.js): legt an, läuft aus, kommt zurück
     const f2 = chunkOf(134, 146); f2.at(134, SEA, 146, 0, 1); ferry(f2, 40, 11, 0x2a7a6a, 2);
     const h = chunkOf(cx, P.z1 + 4); h.at(cx, SEA + 0.4, P.z1 + 4.6, Math.PI / 2, 1); hydrofoil(h);
     mark(cx, 146, 12);

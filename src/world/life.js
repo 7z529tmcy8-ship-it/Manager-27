@@ -3,6 +3,7 @@ import { ALL_RECTS } from '../sim/data.js';
 // Leben in der Welt: Arbeiter auf der Plantage, Leute im Dorf und am Hafen, Fahrzeuge auf den Straßen,
 // Boote, Polizei-Streife (bei hoher Aufmerksamkeit), Traktor (bei Automatisierung), Staub und Pollen.
 
+import * as NM from './napolimodels.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { VB } from './voxel.js';
 import * as M from './models.js';
@@ -218,12 +219,13 @@ export function createLife(mats, scene, world) {
     const b = new VB(); draw(b); const g = b.build(mats); g.scale.setScalar(1); g.name = 'fz:dorf'; root.add(g);
     return { g, route, seg: 0, t: Math.random(), dir: 1, speed, lane, pause: 0 };
   }
+  const NAPV = THEME === 'napoli';   // Porto Vesta: Kleinwagen, Dreirad und Roller statt Pickups und Eselskarren
   const vehicles = [
-    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0x2f6fd8) : M.pickup(b, 0xe8e4da)), [...ROADS[0].p, ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1)], 8),
+    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0x2f6fd8) : NAPV ? NM.cityCar(b, 0xe8e4da) : M.pickup(b, 0xe8e4da)), [...ROADS[0].p, ...ROADS[8].p.slice(3), ...ROADS[1].p.slice(1)], 8),
     vehicle((b) => M.truck(b, 0xd8a040), [...ROADS[6].p], 6.5),
-    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0x3aa84a) : M.pickup(b, 0x3a6ab0)), [...ROADS[2].p], 7),
-    vehicle((b) => (THEME === 'mexiko' ? M.pickup(b, 0x58a99e) : M.donkeyCart(b)), [...ROADS[4].p].reverse(), THEME === 'mexiko' ? 7 : 1.6),
-    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0xe86a9a) : M.pickup(b, 0xb8392b)), [...ROADS[3].p].reverse(), 9),
+    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0x3aa84a) : NAPV ? NM.triVan(b, 0x3a6ab0) : M.pickup(b, 0x3a6ab0)), [...ROADS[2].p], 7),
+    vehicle((b) => (THEME === 'mexiko' ? M.pickup(b, 0x58a99e) : NAPV ? NM.scooter(b, 0xc0392b, true) : M.donkeyCart(b)), [...ROADS[4].p].reverse(), THEME === 'mexiko' || NAPV ? 7 : 1.6),
+    vehicle((b) => (THEME === 'thai' ? M.tuktuk(b, 0xe86a9a) : NAPV ? NM.cityCar(b, 0xb8392b) : M.pickup(b, 0xb8392b)), [...ROADS[3].p].reverse(), 9),
     vehicle((b) => M.truck(b, 0x3a7a8a, 0xe8e4da), [[100, 70], ...ROADS[1].p.slice().reverse(), ...ROADS[8].p.slice(0, 6).reverse()], 6),
   ];
   // Fahrzeuge auf weggefallenen Feldwegen (Terra Grande) gibt es nicht

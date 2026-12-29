@@ -23,6 +23,7 @@ import { createPreview } from './world/preview.js';
 import { createLab3d } from './world/lab3d.js';
 import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
 import { createVesta } from './world/vulkan.js';
+import { createNapoliLife } from './world/napolilife.js';
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
@@ -101,7 +102,8 @@ const terraLife = THEME === 'terra' ? createTerraLife(mats, scene) : THEME === '
 const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
 const vesta = THEME === 'napoli' ? createVesta(mats, scene, world) : null;   // Porto Vesta: Monte Vesta als Naturereignis
 const VOLC = { sky: new THREE.Color(0x6a3a2a), night: new THREE.Color(0x3a120a), hemi: new THREE.Color(0xff8a50) };
-let vShake = 0;
+let vShake = 0, vState = null;
+const napLife = THEME === 'napoli' ? createNapoliLife(mats, scene, world) : null;   // Roller, Autos, Passanten, Fähren
 const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);
 const lab3d = createLab3d(mats);
@@ -506,8 +508,9 @@ function step(now) {
   updateMarker();
   applyDayNight(hourNow);
   if (cityLife && !labView) cityLife.update(dt, now / 1000, hourNow, cam);
+  if (napLife && !labView) napLife.update(dt, cam, hourNow, vState);
   if (vesta && !labView) {   // Rauch, Glut und Asche färben Himmel und Licht
-    const v = vesta.update(dt, s, hourNow, cam, soundVol()); vShake = v.shake;
+    const v = vesta.update(dt, s, hourNow, cam, soundVol()); vShake = v.shake; vState = v;
     if (v.red > 0.01 || v.dark > 0.01) {
       scene.background.lerp(nightLevel > 0.5 ? VOLC.night : VOLC.sky, Math.min(0.85, v.dark * 0.9 + v.red * 0.4 * nightLevel)); scene.fog.color.copy(scene.background);
       hemi.color.lerp(VOLC.hemi, v.red * 0.6); hemi.intensity *= 1 - 0.3 * v.dark; sun.intensity *= 1 - 0.6 * v.dark; sun.color.lerp(VOLC.hemi, v.red * 0.5);
@@ -551,4 +554,4 @@ else ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, world, cam, photo, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, world, cam, photo, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, napLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };

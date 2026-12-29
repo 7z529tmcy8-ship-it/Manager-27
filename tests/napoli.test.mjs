@@ -94,3 +94,21 @@ test('Monte Vesta: Lavaströme bleiben am Berg (nicht in Stadt, Weilern, Wasser)
     }
   }
 });
+
+test('Stadtleben: Fahrspuren nur auf Straßen, nicht über Grundstücke, Club, Versandzentrum oder Wasser; Gassen zwischen Häusern', async () => {
+  M.setTheme('napoli');
+  const N = await import('../src/world/napolinet.js');
+  const lanes = N.streetLanes(); assert.ok(lanes.length >= 15, `${lanes.length} Spuren`);
+  const total = lanes.reduce((a, L) => a + N.lineLen(L), 0); assert.ok(total > 2500, `${total | 0} m Fahrbahn`);
+  const rects = [M.VZSITE, D.CLUB];
+  for (const L of lanes) for (const [x, z] of L) {
+    assert.ok(N.drivable(x, z), `nicht befahrbar ${x},${z}`);
+    assert.ok(!M.waterAt(x, z));
+    for (const r of rects) assert.ok(!(x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1), `Spur auf Grundstück bei ${x},${z}`);
+    for (const p of Object.values(D.PLOTS)) assert.ok(!(Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2), `Spur auf Zukauf-Grundstück bei ${x},${z}`);
+    assert.ok(!(x > M.FARM.x0 && x < M.FARM.x1 && z > M.FARM.z0 && z < M.FARM.z1), 'Spur auf der Farm');
+  }
+  const P = NPm.LANDMARKS.piazza;
+  for (const W of N.walkLines()) for (const [x, z] of W) { assert.ok(!M.waterAt(x, z), `Fußweg im Wasser ${x},${z}`); }
+  for (const W of N.walkLines().filter((w) => w.length === 2 && w[0][0] === w[1][0])) for (let z = W[0][1]; z <= W[1][1]; z++) assert.ok(!(W[0][0] > P.x0 && W[0][0] < P.x1 && z > P.z0 && z < P.z1), 'Gasse über die Piazza');
+});

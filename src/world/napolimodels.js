@@ -79,3 +79,41 @@ export function lavaChapel(b, seed = 1) {
   b.box(0, 14, 14.4, 4, 4, 0.5, 0x3a5a8a, 'w');
   if (h1(seed) < 0.6) for (const s of [-1, 1]) b.box(s * 7, 0, 18, 1.2, 0.6, 1.2, 0xb85a3a);
 }
+
+/** Passantin/Passant (1,7 m), Füße bei y = 0. kind: 0 Hemd, 1 Kleid, 2 Nonna in Schwarz mit Tasche, 3 Kind, 4 Mann mit Mütze und Zeitung */
+export function pedestrian(b, kind = 0, shirt = 0xe8e4da, pants = 0x2a3040, skin = 0xd8a888) {
+  const kid = kind === 3, s = kid ? 0.72 : 1, B = (x, y, z, w, h, d, c, m) => b.box(x * s, y * s, z * s, w * s, h * s, d * s, c, m);
+  if (kind === 1 || kind === 2) { B(0, 0, 0, 1.9, 3.6, 1.3, kind === 2 ? 0x1e1e22 : shirt); B(-0.45, 0, 0, 0.6, 0.6, 0.8, skin); B(0.45, 0, 0, 0.6, 0.6, 0.8, skin); }
+  else { B(-0.45, 0, 0, 0.8, 3, 0.9, pants); B(0.45, 0, 0, 0.8, 3, 0.9, pants); }
+  B(0, 3, 0, 2, 2.7, 1.2, kind === 2 ? 0x1e1e22 : shirt);
+  for (const x of [-1.3, 1.3]) B(x, 3.3, 0, 0.6, 2.3, 0.6, kind === 2 ? 0x1e1e22 : skin);
+  B(0, 5.7, 0, 1.3, 1.3, 1.3, skin);
+  B(0, 6.9, -0.1, 1.4, kind === 1 ? 0.9 : 0.4, 1.4, kind === 2 ? 0xc8c8c8 : kind === 4 ? 0x4a4a52 : pick([0x2a2018, 0x4a3020, 0x1a1a1a], h1(shirt)));   // Haare / Mütze
+  if (kind === 2) B(1.5, 1.6, 0.2, 0.9, 1.2, 1.4, pick([0x8a3a2a, 0x3a5a8a, 0x5a6a3a], h1(shirt, 2)));   // Einkaufstasche
+  if (kind === 4) B(-1.4, 3.6, 0.6, 0.3, 1.4, 1.1, 0xf2efe6);                                          // Zeitung
+}
+
+/** Autofähre (28 m) mit Brücke, Schornstein und Rampe; Maße in Metern (b.at(..., unit = 1) setzen) */
+export function ferry(b, col = 0x2a5a9a) {
+  b.box(0, -1.2, 0, 7, 2.8, 26, 0xf2f2ee); b.box(0, -1.2, 13.4, 5, 2.8, 1.2, 0xf2f2ee);
+  b.box(0, 0.6, 0, 7.1, 0.5, 26.2, col);                                    // Zierstreifen
+  b.box(0, -1.25, 0, 7.05, 0.5, 26.1, 0x8a2a22);                            // Wasserlinie
+  b.box(0, 1.6, -2, 6.4, 2.4, 16, 0xe8e8e2);                                // Aufbau
+  for (let i = 0; i < 8; i++) for (const sx of [-3.21, 3.21]) b.box(sx, 2.3, -9 + i * 2, 0.05, 0.8, 1.2, 0x22303f, 'w');
+  b.box(0, 4, 3.5, 5.6, 1.8, 3.6, 0xf2f2ee); b.box(0, 4.6, 5.35, 5.2, 0.9, 0.1, 0x22303f, 'g');   // Brücke
+  b.box(0, 4, -6, 1.6, 3.4, 2, col); b.box(0, 7.4, -6, 1.7, 0.6, 2.1, 0x1e1e22);                  // Schornstein
+  b.box(0, 5.8, 3.5, 0.15, 2.2, 0.15, 0xc8ccd0, 'c'); b.box(0, 8, 3.5, 0.3, 0.3, 0.3, 0xfff2c0, 'e');
+  b.box(-3.6, 1.2, 4, 0.2, 0.2, 0.2, 0xd02020, 'e'); b.box(3.6, 1.2, 4, 0.2, 0.2, 0.2, 0x20c040, 'e');
+  b.box(0, 0.9, -12.6, 6, 0.3, 1.6, 0x6a6a6a);                              // Heckrampe
+  for (const z of [8, -10]) b.box(0, 1.9, z, 6.2, 0.15, 0.15, 0xc8ccd0, 'c');   // Reling
+}
+
+/** Tragflügelboot (14 m) für die schnelle Linie zu den Inseln; Maße in Metern */
+export function hydrofoil(b) {
+  b.box(0, -0.8, 0, 4, 1.8, 13, 0xf2f2ee); b.box(0, -0.8, 6.8, 2.4, 1.6, 1.2, 0xf2f2ee, 'm', { tilt: 0.3 });
+  b.box(0, 0.2, 0, 4.05, 0.35, 13.05, 0xd02020);
+  b.box(0, 1, -0.5, 3.6, 1.6, 9, 0xeeeeea);
+  for (let i = 0; i < 6; i++) for (const sx of [-1.81, 1.81]) b.box(sx, 1.4, -4 + i * 1.5, 0.05, 0.7, 1, 0x22303f, 'w');
+  b.box(0, 2.6, 3, 3, 0.9, 2.4, 0xf2f2ee); b.box(0, 2.9, 4.2, 2.8, 0.6, 0.1, 0x22303f, 'g');
+  for (const z of [4, -4]) b.box(0, -1.9, z, 5, 0.25, 0.8, 0x6a6a6a);       // Tragflügel
+}
