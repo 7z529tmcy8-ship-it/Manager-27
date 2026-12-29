@@ -133,13 +133,15 @@ const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // ---------- Großformen ----------
-export const coastZ = (x) => 118 + 10 * Math.sin(x / 45) + 6 * Math.sin(x / 19 + 1) - 22 * Math.exp(-(((x - 100) / 28) ** 2));
+const coastBase = (x) => 118 + 10 * Math.sin(x / 45) + 6 * Math.sin(x / 19 + 1) - 22 * Math.exp(-(((x - 100) / 28) ** 2));
+export const coastZ = (x) => (THEME === 'napoli' ? NP.napCoast(x, coastBase(x)) : coastBase(x));
 export const riverX = (z) => 12 + 18 * Math.sin(z / 60) + 7 * Math.sin(z / 23 + 0.5);
 export const riverHalf = (z) => (3.6 + Math.max(0, z + 60) / 180 * 2.6) * (THEME === 'dschungel' ? 2.8 : 1);   // Dschungel: breiter Amazonas
 
 // Plantage (Spieler): 8 Parzellen in zwei Spalten, Hof im Osten
 import { LAND, LAND_ORDER, PLOTS, RES, CLUB, ALL_RECTS, HAC, RAIL, GARDEN, MEGA_LANDS } from '../sim/data.js';
 import { TERRA_OFF, terraInit, terraHeight, terraWater, terraColor, terraRoadAt, terraRailAt } from './terra.js';
+import * as NP from './napoli.js';
 import { parisHeight, parisWater, parisColor, parisRoadAt, PARIS_ROOF, PY as PARIS_Y, CONCERT, HOF_FIELDS, PARIS_PLOTS } from './paris.js';
 /** Dachhöhen der Feld-Häuser in San Delgado (Meter über Boden: 1–3 Stockwerke) */
 export const ROOF_H = [6.5, 4, 9, 6.5, 4, 6.5, 9, 4];
@@ -188,6 +190,8 @@ const FLATS = [
   ...Object.values(PLOTS).map((p) => [p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, p.y, 12]),
 ];
 
+// Porto Vesta: Hafenort auf Kaihöhe, Dorf und Gehöft ohne weichen Rand (sonst Rampen in den Terrassen)
+Object.assign(FLATS[1], { nap: 1.5, napFe: 1 }); Object.assign(FLATS[2], { nap: 1.5, napFe: 2 }); Object.assign(FLATS[4], { nap: 'lvl', napFe: 1 });
 // Straßen: Punkte in Metern, Typ dirt (rot) oder mud (Lehm)
 export const ROADS = [
   { t: 'dirt', p: [[-30, -4], [-14, -6], [2, -8], [16, -10], [28, -18], [38, -24]] },
@@ -255,8 +259,9 @@ export function waterAt(x, z) {
     const d = islandDist(x, z); if (d < 0) return null;
     return Math.hypot(x - ATOLL.x, z - ATOLL.z) > ATOLL.r + 10 ? 'meer' : d > 34 ? 'meer' : 'flach';
   }
+  if (THEME === 'napoli' && (NP.inQuay(x, z) || NP.inDiga(x, z) || NP.isleDist(x, z) < 0)) return null;
   const d = coastZ(x) - z;
-  if (d < 0) return d > -16 ? 'flach' : 'meer';
+  if (d < 0) return d > (THEME === 'napoli' && x > 16 ? -3 : -16) ? 'flach' : 'meer';
   if (Math.abs(x - riverX(z)) < riverHalf(z) && z > -186) return 'fluss';
   return null;
 }
@@ -307,6 +312,8 @@ function rawHeightAt(x, z) {
     if (inPort(x, z, 0.01)) return PORT.y;
     return Number.isFinite(h) ? Math.max(0.5, Math.round(h * 2) / 2) : 0.5;
   }
+  if (THEME === 'napoli') { const q = NP.QUAYS.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); if (q) return q.y; if (NP.inDiga(x, z)) return NP.DIGA.y;
+    const di = NP.isleDist(x, z); if (di < 0) return Math.round((2 + Math.min(6, -di * 0.45) + Math.max(0, fbm(x / 6, z / 6)) * 2) * 2) / 2; }
   let h = 1.4 + 2.0 * fbm(x / 70, z / 70, 3);
   h += Math.max(0, -z - 30) / 150 * 10;
   h += 4 * Math.exp(-((x + 160) ** 2 + (z - 10) ** 2) / (2 * 28 * 28));
@@ -340,9 +347,16 @@ function rawHeightAt(x, z) {
   if (edge > 0 && !hwEnd && !(THEME === 'dschungel' && tepuiMask(x, z) > 0.5)) h = lerp(h, 1.5, Math.min(1, edge / 36));
   const d = coastZ(x) - z;
   h = lerp(0.5, h, smooth(4, 48, d));
+  // Porto Vesta: Altstadt-Ebene und Terrassen am Hang ersetzen das Gelände östlich vom Fluss
+  if (THEME === 'napoli') {
+    const m = NP.cityMask(x, z, riverX(z) + riverHalf(z)); if (m > 0) h = lerp(h, NP.cityLevel(x, z), m);
+    const v = NP.vorMask(x, z); if (v > 0 && m < 0.5) h = lerp(h, Math.round(h / NP.VOR_STEP) * NP.VOR_STEP + 0.01, v);   // Vorstadt-Absätze
+  }
   const dr = Math.abs(x - riverX(z));
   if (!(THEME === 'dschungel' && z < -188)) h = lerp(0.5, h, smooth(riverHalf(z) + 1, riverHalf(z) + 14, dr));
-  for (const [x0, z0, x1, z1, fh, fe = 14] of FLATS) {
+  for (const f of FLATS) {
+    const [x0, z0, x1, z1] = f; let [, , , , fh, fe = 14] = f;
+    if (THEME === 'napoli' && f.nap != null) { fh = f.nap === 'lvl' ? NP.cityLevel((x0 + x1) / 2, (z0 + z1) / 2) : f.nap; fe = f.napFe ?? fe; }
     const ex = Math.max(x0 - x, 0, x - x1), ez = Math.max(z0 - z, 0, z - z1);
     const w = 1 - smooth(0, fe, Math.hypot(ex, ez));
     if (w > 0) h = lerp(h, fh, w);
@@ -447,6 +461,7 @@ export function groundColor(x, z, h) {
   if (THEME === 'terra') return terraColor(x, z, h, farmGround);
   if (THEME === 'paris') return parisColor(x, z, h);
   if (THEME === 'thai') return thaiColor(x, z, h);
+  if (THEME === 'napoli') { const c = napColor(x, z, h); if (c != null) return c; }
   if (THEME === 'wueste') return desertColor(x, z, h);
   if (THEME === 'mexiko') return mexColor(x, z, h);
   if (THEME === 'atoll') {
@@ -482,6 +497,36 @@ export function groundColor(x, z, h) {
   return C.grass;
 }
 
+// Porto Vesta: Pflaster aus dunklem Basalt, helle Promenade, Kais aus Stein, Terminal aus Asphalt
+function napColor(x, z, h) {
+  const ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1;
+  if (NP.inDiga(x, z)) return ck ? 0x8a8780 : 0x7e7b74;
+  if (NP.vorMask(x, z) > 0.6) {   // Vorstadt: Gassen aus Tuffpflaster, dazwischen Gärten
+    const r = rnd(Math.floor(x / 2), Math.floor(z / 2)), lane = Math.abs(((x + 7) % 23) - 11.5) < 1 || Math.abs(((z + 160) % 13) - 6.5) < 0.9;
+    if (lane) return ck ? 0xb8a88c : 0xae9e82;
+    return r < 0.35 ? 0x6a7a3e : r < 0.6 ? 0x758448 : r < 0.8 ? 0xa89a7c : 0x7f8a4a;
+  }
+  if (NP.isleDist(x, z) < 0) return h > 3.5 ? (rnd(Math.floor(x / 2), Math.floor(z / 2)) < 0.5 ? 0xb59f70 : 0xa8935f) : 0x8f8a7e;
+  for (const q of NP.QUAYS) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) {
+    if (q.id !== 'container') return x - q.x0 < 2 || q.x1 - x < 2 || q.z1 - z < 2 ? 0x8a847a : ck ? 0xb2aa9a : 0xaaa292;
+    if (q.z1 - z < 3) return 0x8a847a;
+    if (Math.abs(((x - q.x0) % 20) - 10) < 0.6 && z > q.z0 + 8) return 0xe8d24a;   // Fahrspuren
+    return ck ? 0x606164 : 0x5a5b5e;
+  }
+  const m = NP.cityMask(x, z, riverX(z) + riverHalf(z)); if (m < 0.5) return null;
+  if (roadAt(x, z)) return ck ? 0x4c4b4a : 0x484746;
+  for (const p of PLAZAS) if (inRect(x, z, p)) return ck ? 0xcdbf9e : 0xc6b896;
+  const L = NP.LANDMARKS;
+  if (x > L.piazza.x0 && x < L.piazza.x1 && z > L.piazza.z0 && z < L.piazza.z1) return ck ? 0xd6ccb4 : 0xcfc5ac;
+  if (x > L.lungo.x0 && x < L.lungo.x1 && z > L.lungo.z0 && z < coastZ(x)) return z > coastZ(x) - 2 ? 0x9a948a : ck ? 0xddd1b6 : 0xd5c9ae;
+  const s = NP.streetAt(x, z);
+  if (s === 'st') return ck ? 0x5a5753 : 0x53504c;
+  if (s === 'vic') return 0x4a4744;
+  if (s === 'stair') return 0x9a9284;
+  if (x > L.porto.x0 && z > L.porto.z0) return ck ? 0x8e8a82 : 0x88847c;
+  if (z > coastZ(x) - 3) return 0x8a847a;
+  return 0x8f8470;
+}
 const MX = { asphalt: [0x48494b, 0x4c4d4f], walk: [0x99978c, 0xa3a196], tile: [0xc46b45, 0xbc6440], earth: [0xb77b4c, 0xae7346], dry: 0xc89a62, olive: 0x84934a, rock: 0xa8684a, yard: [0xc98a62, 0xc2835c], pave: [0xc9ae86, 0xc2a67e] };
 function mexColor(x, z, h) {
   const ck = (Math.floor(x / 2) + Math.floor(z / 2)) & 1, n = fbm(x / 26, z / 26, 2) + (rnd(Math.floor(x / 2) * 7, Math.floor(z / 2) * 3) - 0.5) * 0.09;
@@ -652,6 +697,12 @@ export function channelAt(x, z, pad = 1.5) {
 }
 /** Farbe der Kachel-Seitenwände: Klippen und Terrassenmauern aus Kalkstein */
 export function sideColor(x, z, h, base) {
+  if (THEME === 'napoli') {
+    if (NP.inQuay(x, z, 1) || NP.inDiga(x, z, 1) || (x > 24 && Math.abs(z - coastZ(x)) < 3)) return (Math.floor(h * 2) & 1) ? 0x5e5a54 : 0x56524c;   // Kaimauer aus Lavastein
+    if (NP.isleDist(x, z) < 1) return (Math.floor(h) & 1) ? 0xb39c6a : 0xa58f5e;
+    if (NP.cityMask(x, z, riverX(z) + riverHalf(z)) > 0.4 || NP.vorMask(x, z) > 0.5) return (Math.floor(h / 1.5) & 1) ? 0xc8b07a : 0xbca46e;   // Tuffstein der Terrassen
+    return base;
+  }
   if (THEME !== 'thai') return base;
   if (paddyAt(x, z)) return 0x8a7a58;                                                         // Lehmdämme der Reisfelder
   if (x > THAI.terrace[0] - 4 && z < THAI.terrace[3] + 4 && h > 2.5) return TH_C.wall;

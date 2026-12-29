@@ -247,6 +247,8 @@ function styledHouse(b, w, d, floors, color, seed, o) {
   if (T === 'dschungel') { b.box(0, H + g.rise - 0.6, 0, w + 7, 1.4, 2, darker(roofCol, 0.75)); for (let x = -w / 2; x <= w / 2; x += 3) b.box(x, H - 1.2, d / 2 + 3.3, 0.5, 1.4, 0.4, darker(roofCol, 0.7)); }
   if (o.awning) b.box(0, 9, d / 2 + 2, w - 2, 0.5, 4, o.awning, 'm', { tilt: -0.2 });
 }
+/** Echte Palme, auch in Welten, die Palmen sonst ersetzen (Porto Vesta: Promenade) */
+export function palmReal(b, h = 22, seed = 1) { const t = TREE_THEME; TREE_THEME = 'gruen'; palm(b, h, seed); TREE_THEME = t; }
 export function palm(b, h = 22, seed = 1) {
   if (TREE_THEME === 'russland') return R(seed, 8) > 0.4 ? spruce(b, h + 2, seed) : birch(b, h, seed);
   if (TREE_THEME === 'napoli') return R(seed, 8) > 0.35 ? stonePine(b, h + 6, seed) : cypress(b, h + 6, seed);

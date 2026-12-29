@@ -249,7 +249,8 @@ export function createLife(mats, scene, world) {
   });
   for (let i = 0; i < 3; i++) {
     const b = new VB(); M.fishBoat(b, [0x2a6fc0, 0x3a8ac0, 0xe8e4da][i], i + 20); const g = b.build(mats); root.add(g);
-    boats.push({ g, moving: true, cx: [60, 150, -60][i], cz: [150, 145, 150][i], rx: [40, 20, 50][i], rz: [14, 10, 12][i], a: Math.random() * 6, sp: rr(0.05, 0.09) * (i % 2 ? 1 : -1), ph: 0 });
+    const NAPB = THEME === 'napoli';
+    boats.push({ g, moving: true, cx: (NAPB ? [60, 100, -60] : [60, 150, -60])[i], cz: (NAPB ? [205, 212, 160] : [150, 145, 150])[i], rx: (NAPB ? [60, 40, 50] : [40, 20, 50])[i], rz: (NAPB ? [10, 8, 12] : [14, 10, 12])[i], a: Math.random() * 6, sp: rr(0.05, 0.09) * (i % 2 ? 1 : -1), ph: 0 });
   }
 
   // Fischerboote auf Rundkurs: nur Ellipsen, die ganz im Wasser liegen (sonst kleiner/verschoben, notfalls weglassen)

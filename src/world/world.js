@@ -15,6 +15,9 @@ import { buildThaiHarbor } from './thaiharbor.js';
 import { buildTerraBackdrop } from './terrabackdrop.js';
 import { buildTerraNature } from './terranature.js';
 import { buildParisCity } from './pariscity.js';
+import { buildNapoliCity } from './napolicity.js';
+import { buildNapoliPort } from './napoliport.js';
+import * as NP from './napoli.js';
 import { parisProps } from './parisprops.js';
 import { parisDeckY } from './paris.js';
 
@@ -24,7 +27,7 @@ const inRegion2 = (x, z, r, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > 
 const BED = -1.4;          // Grund unter Wasser
 
 export function buildWorld(mats, scene) {
-  const t0 = performance.now(), TERRA = THEME === 'terra', PARIS = THEME === 'paris', NOV = TERRA || PARIS;   // NOV: keine Dorf-, Hafen- und Feldweg-Kulisse
+  const t0 = performance.now(), TERRA = THEME === 'terra', PARIS = THEME === 'paris', NOV = TERRA || PARIS, NAP = THEME === 'napoli';   // NOV: keine Dorf-, Hafen- und Feldweg-Kulisse
   // ---------- Kachel-Raster ----------
   const H = new Float32Array(N * N), W = new Uint8Array(N * N), occ = new Uint8Array(N * N);
   const wx = (i) => CX - HALF + i * TILE + TILE / 2, wz = (j) => CZ - HALF + j * TILE + TILE / 2, ti = (x) => Math.floor((x - CX + HALF) / TILE), tj = (z) => Math.floor((z - CZ + HALF) / TILE);
@@ -96,7 +99,7 @@ export function buildWorld(mats, scene) {
   // ---------- Statische Objekte, nach Stücken gesammelt ----------
   const chunks = new Map();
   const smallChunks = new Map();
-  const CK = THEME === 'mexiko' || TERRA || PARIS ? 100 : 60;   // Stadt: größere Stücke, weniger Zeichenaufrufe
+  const CK = THEME === 'mexiko' || TERRA || PARIS || NAP ? 100 : 60;   // Stadt: größere Stücke, weniger Zeichenaufrufe
   const smallOf = (x, z) => { const key = `${Math.floor((x - CX + HALF) / CK)}:${Math.floor((z - CZ + HALF) / CK)}`; let b = smallChunks.get(key); if (!b) smallChunks.set(key, (b = new VB())); return b; };
   const chunkOf = (x, z) => { const key = `${Math.floor((x - CX + HALF) / CK)}:${Math.floor((z - CZ + HALF) / CK)}`; let b = chunks.get(key); if (!b) chunks.set(key, (b = new VB())); return b; };
   const mark = (x, z, r) => { for (let j = tj(z - r); j <= tj(z + r); j++) for (let i = ti(x - r); i <= ti(x + r); i++) if (i >= 0 && j >= 0 && i < N && j < N) occ[j * N + i] = 1; };
@@ -284,7 +287,7 @@ export function buildWorld(mats, scene) {
   }
   const MEX = THEME === 'mexiko';
   let city = null;
-  if (!MEX && !NOV) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }
+  if (!MEX && !NOV && !NAP) { cluster(46, -26, 36, 28, 11, true, 3); cluster(100, 74, 26, 14, 23, true, 2); }
 
   if (!NOV) {   // Dorf, Hafen und Nachbargut gibt es in Terra Grande nicht
   // Souk: Marktstände um den Platz
@@ -344,7 +347,13 @@ export function buildWorld(mats, scene) {
 
   // Hafen: Stege, Mole mit Leuchtfeuer, Boote, Fischhalle
   const harborBoats = [];
-  if (!NOV) {
+  // Porto Vesta: Großhafen und Altstadt statt Dorfhafen und Häusergruppen
+  if (NAP) {
+    const riverEdge = (z) => riverX(z) + riverHalf(z);
+    buildNapoliPort({ chunkOf, smallOf, mark, tileTop, harborBoats, free });
+    console.info(`Porto Vesta: ${buildNapoliCity({ chunkOf, smallOf, free, mark, tileTop, houses, riverEdge })} Häuser`);
+  }
+  if (!NOV && !NAP) {
   for (const px of [86, 100, 114]) {
     const z0 = coastZ(px) - 3, b = chunkOf(px, z0 + 10);
     b.at(px, 0, z0, 0); M.pier(b, 92);
@@ -368,7 +377,9 @@ export function buildWorld(mats, scene) {
   // ---------- Vegetation ----------
   let trees = 0;
   const canopy = [];   // Baumkronen im Dschungel (für Affen und Vögel)
+  const napCity = (x, z) => NAP && (NP.inQuay(x, z, 2) || NP.inDiga(x, z, 3) || NP.isleDist(x, z) < 2 || (NP.cityMask(x, z, riverX(z) + riverHalf(z)) > 0.4 && z > NP.hillZ(x) - (NP.TOP_K + 1) * NP.STEP));
   if (!MEX) for (const g of OLIVE_GROVES) {
+    if (napCity(g.x, g.z)) continue;
     for (let x = g.x - g.w / 2 + 3; x < g.x + g.w / 2; x += 6) for (let z = g.z - g.d / 2 + 3; z < g.z + g.d / 2; z += 6) {
       const jx = x + (rnd(x, z) - 0.5) * 1.5, jz = z + (rnd(z, x) - 0.5) * 1.5;
       if (!free(jx, jz, 1)) continue;
@@ -376,6 +387,7 @@ export function buildWorld(mats, scene) {
     }
   }
   if (!MEX) for (const g of GREEN_FIELDS) {
+    if (napCity(g.x, g.z)) continue;
     const b = chunkOf(g.x, g.z), y = tileTop(g.x, g.z);
     for (let z = g.z - g.d / 2 + 1; z < g.z + g.d / 2; z += 1.6) b.boxM(g.x, y, z, g.w - 2, 0.55 + rnd(g.x, z) * 0.15, 0.8, C.field[Math.floor(rnd(z, g.x) * 5)]);
     // Feldrand
@@ -401,6 +413,7 @@ export function buildWorld(mats, scene) {
     const jx = x + (rnd(x, z) - 0.5) * 4, jz = z + (rnd(z, x) - 0.5) * 4;
     if (!free(jx, jz, 1.2)) continue;
     if (GREEN_FIELDS.some((g) => inRect(jx, jz, g, 1)) || OLIVE_GROVES.some((g) => inRect(jx, jz, g, 1)) || PLAZAS.some((p) => inRect(jx, jz, p, 2))) continue;
+    if (napCity(jx, jz)) continue;
     if (houses.some((h) => Math.hypot(h.x - jx, h.z - jz) < h.r + 1.5)) continue;
     const y = tileTop(jx, jz), r = rnd(jx * 1.3, jz * 0.7);
     const dr = Math.abs(jx - riverX(jz)) - riverHalf(jz), dc = coastZ(jx) - jz;

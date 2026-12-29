@@ -13,7 +13,7 @@ const rr = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; r
 const contCol = (a, b) => CONT[Math.floor(rr(a, b) * CONT.length)];
 
 /** Ein Container in Metern: len entlang lokal x */
-function container(b, x, y, z, len, col, alongZ = false) {
+export function container(b, x, y, z, len, col, alongZ = false) {
   const w = alongZ ? 2.5 : len, d = alongZ ? len : 2.5;
   b.box(x, y, z, w, 2.55, d, col);
   // Türende und Rippen etwas dunkler
@@ -23,8 +23,8 @@ function container(b, x, y, z, len, col, alongZ = false) {
 }
 
 /** Containerbrücke (Ship-to-Shore). Lokal: Schienen bei z = -3.5 / +3.5, Ausleger Richtung +z (Wasser). */
-function stsCrane(b, x, z, rot, big = false) {
-  b.at(x, Y, z, rot, 1);
+export function stsCrane(b, x, z, rot, big = false, y = Y) {
+  b.at(x, y, z, rot, 1);
   const H = big ? 24 : 20, s = big ? 1.15 : 1;
   for (const lx of [-5, 5]) for (const lz of [-3.5, 3.5]) { b.box(lx, 0, lz, 1, H, 1, CRANE); b.box(lx, 0, lz, 1.6, 0.8, 1.8, 0x3a3a3a); }
   for (const lz of [-3.5, 3.5]) { b.box(0, H * 0.55, lz, 11, 0.9, 0.9, CRANE); b.box(0, H - 0.9, lz, 11, 0.9, 0.9, CRANE); }
@@ -43,7 +43,7 @@ function stsCrane(b, x, z, rot, big = false) {
 }
 
 /** Frachter in Metern, Bug +z, Wasserlinie y = 0 */
-function freighter(b, cls, seed = 1) {
+export function freighter(b, cls, seed = 1) {
   const L = [34, 48, 60, 74][cls], B = [8, 11, 13, 15][cls], tiers = [2, 3, 4, 5][cls];
   const hull = [0x1d2a44, 0x8a2a24, 0x1d3a3a, 0x24304a][(cls + seed) % 4];
   b.box(0, -2.4, -2, B, 2.4, L - 4, 0xa8322a);                        // Unterwasser-Anstrich
@@ -73,12 +73,12 @@ function freighter(b, cls, seed = 1) {
   return L;
 }
 
-function tug(b) {
+export function tug(b) {
   b.box(0, -1, 0, 4, 2.6, 10, 0x1d2433); b.box(0, 1.6, 0, 4.1, 0.6, 10.1, 0xc0392b);
   b.box(0, 1.6, 0.5, 3, 3, 4, 0xf2f2ee); b.box(0, 3.6, 2.55, 2.6, 0.8, 0.1, 0x22303f, 'g'); b.box(0, 4.6, -1, 1, 2, 1, 0x2a2a2a);
   for (const x of [-2.1, 2.1]) b.box(x, 0, 0, 0.4, 1, 9, 0x2a2a2a);
 }
-function straddle(b, col) {
+export function straddle(b, col) {
   for (const x of [-1.8, 1.8]) for (const z of [-2.6, 2.6]) { b.box(x, 0, z, 0.5, 9, 0.5, 0xd8b030); b.box(x, 0, z, 0.8, 1, 1.2, 0x2a2a2a); }
   for (const x of [-1.8, 1.8]) b.box(x, 8.6, 0, 0.6, 0.8, 6, 0xd8b030);
   b.box(0, 9.2, 2.2, 3, 2.2, 1.8, 0xf2f2ee); b.box(0, 10, 3.12, 2.6, 0.9, 0.1, 0x22303f, 'g');
