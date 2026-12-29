@@ -12,7 +12,7 @@ export function buildVZStatic(b, L, brand = 0xc0392b) {
   const P = (u, v) => [cx + u, cz + v];   // lokale Lage: u entlang x, v entlang z
   const box = (u, y, v, w, h, d, c, m, o) => b.boxM(cx + u, Y + y, cz + v, w, h, d, c, m, o);
   // Grundplatte (im Atoll als Kaimauer bis unter Wasser)
-  b.boxM(cx, Y - (S.bridge ? 3 : 0.6), cz, W, S.bridge ? 3.02 : 0.62, D, L ? CONC : 0x8a7a64);
+  b.boxM(cx, Y - (S.bridge ? 3 : 0.6), cz, W, S.bridge ? 3.02 : 0.62, D, L ? CONC : THEME === 'napoli' ? 0x5a5a5c : 0x8a7a64);
   if (S.bridge) { b.boxM(cx, Y - 0.3, z0 - 0.4, W + 0.8, 0.6, 0.8, 0x7a7870); b.boxM(cx, Y - 0.3, z1 + 0.4, W + 0.8, 0.6, 0.8, 0x7a7870); b.boxM(x1 + 0.4, Y - 0.3, cz, 0.8, 0.6, D, 0x7a7870); }
   if (S.bridge) for (const [ax, az, bx, bz] of S.bridge) {   // Holzbrücke (gerade Stücke entlang x oder z)
     const alongX = az === bz, len = Math.hypot(bx - ax, bz - az) + 4.4, mx = (ax + bx) / 2, mz = (az + bz) / 2, w = alongX ? len : 4.4, d = alongX ? 4.4 : len;
@@ -21,6 +21,12 @@ export function buildVZStatic(b, L, brand = 0xc0392b) {
     for (let q = 0; q <= len - 4.4; q += 3) for (const s of [-1.8, 1.8]) b.boxM(alongX ? Math.min(ax, bx) + q : mx + s, -1.5, alongX ? mz + s : Math.min(az, bz) + q, 0.5, 2.5, 0.5, 0x5a3e24);
   }
   if (!L) {   // Bauplatz
+    if (THEME === 'napoli') {   // Porto Vesta: stillgelegter Hafenhof – alte Stellplätze, Paletten, rostiger Container, Unkraut
+      for (let u = -W / 2 + 4; u < W / 2 - 4; u += 4.5) for (const v of [-D / 2 + 5, D / 2 - 5]) box(u, 0.03, v, 0.15, 0.02, 4, 0xb8b4aa);
+      for (let k = 0; k < 4; k++) for (let q = 0; q < 2 + (k % 2); q++) box(-W / 2 + 5 + k * 1.6, q * 0.18, -D / 2 + 3, 1.2, 0.16, 1, 0xa88a5a);
+      box(W / 2 - 5, 0, -D / 2 + 4, 6, 2.6, 2.4, 0x8a4a2a); box(W / 2 - 5, 2.6, -D / 2 + 4, 6.1, 0.1, 2.5, 0x6a3a22);
+      for (let k = 0; k < 14; k++) box(Math.sin(k * 7.3) * W * 0.45, 0.02, Math.cos(k * 3.1) * D * 0.42, 1 + (k % 3) * 0.5, 0.2, 0.8, k % 2 ? 0x6a7a42 : 0x5a6a3a);
+    }
     for (const [u, v] of [[-W / 2 + 1, -D / 2 + 1], [W / 2 - 1, -D / 2 + 1], [-W / 2 + 1, D / 2 - 1], [W / 2 - 1, D / 2 - 1]]) { box(u, 0, v, 0.25, 1.4, 0.25, 0xeeeeee); box(u, 1, v, 0.3, 0.3, 0.3, 0xd02020); }
     box(0, 0, 0, 0.3, 3, 0.3, 0x7a5a3a); box(0, 2, 0, 5, 1.6, 0.15, 0xff5a3c); box(0, 2.6, 0.09, 3.6, 0.3, 0.04, 0xffffff);
     return;

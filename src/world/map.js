@@ -354,6 +354,7 @@ function rawHeightAt(x, z) {
   }
   const dr = Math.abs(x - riverX(z));
   if (!(THEME === 'dschungel' && z < -188)) h = lerp(0.5, h, smooth(riverHalf(z) + 1, riverHalf(z) + 14, dr));
+  if (THEME === 'napoli') for (const [vx, vz, vy] of NP.VILLEN) { const ex = Math.max(Math.abs(x - vx) - 13, 0), ez = Math.max(Math.abs(z - vz - 3) - 16, 0), w = 1 - smooth(0, 9, Math.hypot(ex, ez)); if (w > 0) h = lerp(h, vy, w); }   // Porto Vesta: Villengrundstücke
   for (const f of FLATS) {
     const [x0, z0, x1, z1] = f; let [, , , , fh, fe = 14] = f;
     if (THEME === 'napoli' && f.nap != null) { fh = f.nap === 'lvl' ? NP.cityLevel((x0 + x1) / 2, (z0 + z1) / 2) : f.nap; fe = f.napFe ?? fe; }

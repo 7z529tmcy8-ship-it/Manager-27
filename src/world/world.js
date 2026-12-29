@@ -15,7 +15,8 @@ import { buildThaiHarbor } from './thaiharbor.js';
 import { buildTerraBackdrop } from './terrabackdrop.js';
 import { buildTerraNature } from './terranature.js';
 import { buildParisCity } from './pariscity.js';
-import { buildNapoliCity, buildVillaVitale } from './napolicity.js';
+import { buildNapoliCity, buildVillaVitale, buildVillen, NAP_PROPS } from './napolicity.js';
+import * as NM from './napolimodels.js';
 import { buildNapoliPort } from './napoliport.js';
 import * as NP from './napoli.js';
 import { parisProps } from './parisprops.js';
@@ -241,8 +242,10 @@ export function buildWorld(mats, scene) {
   // Kaufbare Immobilien zuerst (feste Plätze)
   // Terra Grande: die Immobilien stehen in der Hauptstadt (Plan-Koordinaten + Versatz)
   const PROP_T = TERRA_PROPS;
+  const PROP_ROT = { dorfhaus: Math.PI, werkstatt_dorf: -Math.PI / 2, olivenhain: Math.PI, cafe: Math.PI / 2, gaestehaus: Math.PI };
   function propGroup(id, x, z, draw, signDx = 4, signDz = 4) {
     const T = TERRA && PROP_T[id]; if (T) { setShift(T[0] - x, T[1] - z); }
+    if (NAP && NAP_PROPS[id]) { const nd = NAP_PROPS[id], keep = draw; draw = (b, y) => { keep({ at: () => {}, box: () => {}, boxM: () => {} }, y); b.at(x, y, z, PROP_ROT[id] ?? 0); nd(b); }; }   // Porto Vesta: Platz und Sperrfläche bleiben, nur das Aussehen ist neu
     const b = new VB(); const y = tileTop(T ? T[0] : x, T ? T[1] : z);
     draw(b, y); setShift(0, 0);
     if (T) { x = T[0]; z = T[1]; }
@@ -295,7 +298,7 @@ export function buildWorld(mats, scene) {
   for (let i = 0; i < 9; i++) {
     const x = 42 + (i % 3) * 7 - 1, z = -31 + Math.floor(i / 3) * 6;
     if (Math.hypot(x - 38, z + 30) < 5) continue;
-    const b = chunkOf(x, z); b.at(x, tileTop(x, z), z, (i % 2) * 0.1); M.stall(b, awn[i % 6], i);
+    const b = chunkOf(x, z); b.at(x, tileTop(x, z), z, (i % 2) * 0.1); if (NAP) NM.marketStall(b, i * 7 + 1); else M.stall(b, awn[i % 6], i);
   }
   // Brunnen auf dem Dorfplatz
   { const b = chunkOf(52, -22), y = tileTop(52, -22); b.at(52, y, -22, 0); b.box(0, 0, 0, 12, 3, 12, 0xbd9a62); b.box(0, 3, 0, 10, 0.4, 10, 0x3fb6bf, 'g'); b.box(0, 0, 0, 2, 8, 2, 0xd8c59a); b.box(0, 8, 0, 4, 1, 4, 0x2f5fa8); }
@@ -319,7 +322,7 @@ export function buildWorld(mats, scene) {
   // Parkplatz neben dem Dorfplatz mit abgestellten Autos
   { const px = 46, pz = -8, y = tileTop(px, pz);
     if (free(px, pz, 5)) { const b = chunkOf(px, pz); b.boxM(px, y + 0.02, pz, 14, 0.05, 7, 0x4a4a4e); for (let k = 0; k < 5; k++) b.boxM(px - 6 + k * 3, y + 0.07, pz, 0.15, 0.02, 6, 0xf2f2ee);
-      for (const [k, c] of [[0, 0xc0392b], [2, 0xe8e4da], [3, 0x2f5fa8]]) { b.at(px - 4.5 + k * 3, y, pz, 0); M.pickup(b, c); } b.at(0, 0, 0, 0); mark(px, pz, 7); } }
+      for (const [k, c] of [[0, 0xc0392b], [2, 0xe8e4da], [3, 0x2f5fa8]]) { b.at(px - 4.5 + k * 3, y, pz, 0); if (NAP) NM.cityCar(b, [0xd8a040, 0xe8e4da, 0x6a9a7a][k % 3]); else M.pickup(b, c); } b.at(0, 0, 0, 0); mark(px, pz, 7); } }
   }
   // Straßenlaternen an den Dorf- und Hafenstraßen (nur in Ortsnähe, nicht auf Brücken)
   if (!NOV) for (const r of ROADS) for (let k = 0; k < r.p.length - 1; k++) {
@@ -333,7 +336,7 @@ export function buildWorld(mats, scene) {
   }
 
   // Gut El Mansouri (Rivale): große Mauer, Villa, Palmen
-  if (NAP) buildVillaVitale({ chunkOf, smallOf, mark, tileTop, houses });   // Porto Vesta: Villa des Clans Vitale
+  if (NAP) { buildVillaVitale({ chunkOf, smallOf, mark, tileTop, houses }); console.info(`Porto Vesta: ${buildVillen({ chunkOf, smallOf, free, mark, tileTop, houses })} Villen`); }   // Porto Vesta: Villa des Clans Vitale und Villenviertel
   else if (!NOV) {
     const cx = -122, cz = -122, b = chunkOf(cx, cz), y = tileTop(cx, cz);
     b.at(cx, y, cz, 0);

@@ -98,3 +98,5 @@ export const LANDMARKS = {
   porto: { x0: 126, z0: 58, x1: 274, z1: 116 },       // Hafengelände hinter den Kais
 };
 export const CHURCHES = [[58, 24, 0], [96, -32, 1], [182, 22, 2], [228, -14, 0], [62, -108, 1], [112, -153, 2]];
+/** Villenviertel auf den Hügeln westlich vom Fluss: Mitte (x, z) und Höhe des eingeebneten Grundstücks */
+export const VILLEN = [[-200, -190, 22], [-155, -207, 26], [-100, -214, 27.5], [-55, -205, 26], [-236, -160, 20], [-28, -176, 17]];
