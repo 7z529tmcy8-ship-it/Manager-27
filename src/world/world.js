@@ -15,7 +15,7 @@ import { buildThaiHarbor } from './thaiharbor.js';
 import { buildTerraBackdrop } from './terrabackdrop.js';
 import { buildTerraNature } from './terranature.js';
 import { buildParisCity } from './pariscity.js';
-import { buildNapoliCity } from './napolicity.js';
+import { buildNapoliCity, buildVillaVitale } from './napolicity.js';
 import { buildNapoliPort } from './napoliport.js';
 import * as NP from './napoli.js';
 import { parisProps } from './parisprops.js';
@@ -333,7 +333,8 @@ export function buildWorld(mats, scene) {
   }
 
   // Gut El Mansouri (Rivale): große Mauer, Villa, Palmen
-  if (!NOV) {
+  if (NAP) buildVillaVitale({ chunkOf, smallOf, mark, tileTop, houses });   // Porto Vesta: Villa des Clans Vitale
+  else if (!NOV) {
     const cx = -122, cz = -122, b = chunkOf(cx, cz), y = tileTop(cx, cz);
     b.at(cx, y, cz, 0);
     for (const [x, z, w, d] of [[0, -84, 180, 3], [0, 84, 180, 3], [-90, 0, 3, 168], [90, 0, 3, 168]]) b.box(x, 0, z, w, 9, d, 0xc8a878);

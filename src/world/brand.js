@@ -1,6 +1,7 @@
 // Eigene Marke: Logo-Formen (100×100) für SVG im Menü und Canvas-Texturen in der Welt.
 import * as THREE from '../../vendor/three.module.min.js';
-import { BRAND_COLORS } from '../sim/data.js';
+import { BRAND_COLORS, LOCAL } from '../sim/data.js';
+import { THEME } from './map.js';
 
 function star(n, ro, ri, cx = 50, cy = 50, rot = -Math.PI / 2) {
   let d = '';
@@ -42,7 +43,7 @@ export function signTexture(b, name) {
   while (g.measureText(txt).width > 228 && fs > 18) { fs -= 2; g.font = `900 ${fs}px system-ui, sans-serif`; }
   g.fillText(txt, 370, 112);
   g.fillStyle = col; g.fillRect(270, 150, 200, 6);
-  g.font = '700 26px system-ui, sans-serif'; g.fillText('MARSA TAZIRI', 370, 186);
+  g.font = '700 26px system-ui, sans-serif'; g.fillText(THEME === 'gruen' ? 'MARSA TAZIRI' : (LOCAL[THEME]?.village ?? 'Marsa Taziri').toUpperCase(), 370, 186);   // Ort der jeweiligen Welt
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }

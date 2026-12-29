@@ -633,9 +633,20 @@ export const TRUCK_LEVELS = [
   { name: 'Großterminal', cost: 1.9e9, cap: 37000, price: 2.6, every: 1, ships: 6, text: 'Torhaus mit Waage, Parkreihen für Sattelzüge und Containerfahrzeuge, zwei Ausfahrtsspuren.' },
   { name: 'Logistikterminal Koh Sawan', cost: 3e9, cap: 48000, price: 2.9, every: 1, ships: 8, text: 'Die ganze Insel ist Terminal: weiße Hallen mit gestuften Dächern, Gärten, ein Lotusbecken am Torhaus und lange Sattelzug-Kolonnen.' },
 ];
+// ---------- Schmuggel-Terminal (nur Porto Vesta): eigener Block im Containerterminal, dein Frachter am Kai ----------
+export const VESTA_PORT_LEVELS = [
+  { name: 'Gemieteter Container', cost: 6e8, cap: 6000, price: 1.8, every: 4, ships: 1, text: 'Ein einziger Container in deiner Farbe zwischen tausend anderen. Alle 4 Tage nimmt ihn ein kleiner Feeder mit.' },
+  { name: 'Eigene Containerreihe', cost: 1.3e9, cap: 9500, price: 1.9, every: 4, ships: 1, text: 'Ein ganzer Block mit gelber Markierung, zwei Container hoch. Keiner fragt, was drin ist.' },
+  { name: 'Lagerhalle am Kai', cost: 2.6e9, cap: 14000, price: 2.05, every: 3, ships: 1, text: 'Eine Halle mit Sheddach, Rolltoren und deinem Schild. Der Block wächst auf drei Lagen. Alle 3 Tage.' },
+  { name: 'Eigener Portalkran', cost: 4.6e9, cap: 20000, price: 2.2, every: 3, ships: 1, text: 'Ein gelber Portalkran über deinem Block, die Querträger in deiner Farbe.' },
+  { name: 'Nachtschicht', cost: 8e9, cap: 27000, price: 2.4, every: 2, ships: 1, text: 'Flutlichtmasten über dem Block. Nachts flitzen Schnellboote aus der Darsena hinaus aufs Meer. Alle 2 Tage.' },
+  { name: 'Eigener Liegeplatz', cost: 1.35e10, cap: 36000, price: 2.6, every: 2, ships: 1, text: 'Dein Frachter mit Streifen in deiner Farbe legt am großen Kai an. Fahnen am Kai, Dach in deiner Farbe.' },
+  { name: 'Großer Frachter', cost: 2.2e10, cap: 48000, price: 2.85, every: 1, ships: 1, text: 'Ein Panamax-Frachter und drei Schnellboote. Jeden Tag legt dein Schiff ab.' },
+  { name: 'Terminal Vesta', cost: 3.5e10, cap: 64000, price: 3.1, every: 1, ships: 1, text: 'Der ganze Containerhafen tanzt nach deiner Pfeife: alle Kranhäuser in deiner Farbe, der Clan Vitale schaut nur noch zu.' },
+];
 /** Hafen-Stufen der aktuellen Welt (Frachthafen im Atoll, Flusshafen im Amazonas, Güterbahnhof in San Delgado) */
-export const portLevels = (s) => ((s?.world ?? 0) === TRUCK_WORLD ? TRUCK_LEVELS : (s?.world ?? 0) === RAIL_WORLD ? RAIL_LEVELS : (s?.world ?? 0) === RIVER_WORLD ? RIVER_LEVELS : PORT_LEVELS);
-export const portName = (s) => ((s?.world ?? 0) === TRUCK_WORLD ? 'Lkw-Terminal' : (s?.world ?? 0) === RAIL_WORLD ? 'Güterbahnhof' : (s?.world ?? 0) === RIVER_WORLD ? 'Flusshafen' : 'Frachthafen');
+export const portLevels = (s) => ((s?.world ?? 0) === NAPOLI_WORLD ? VESTA_PORT_LEVELS : (s?.world ?? 0) === TRUCK_WORLD ? TRUCK_LEVELS : (s?.world ?? 0) === RAIL_WORLD ? RAIL_LEVELS : (s?.world ?? 0) === RIVER_WORLD ? RIVER_LEVELS : PORT_LEVELS);
+export const portName = (s) => ((s?.world ?? 0) === NAPOLI_WORLD ? 'Schmuggel-Terminal' : (s?.world ?? 0) === TRUCK_WORLD ? 'Lkw-Terminal' : (s?.world ?? 0) === RAIL_WORLD ? 'Güterbahnhof' : (s?.world ?? 0) === RIVER_WORLD ? 'Flusshafen' : 'Frachthafen');
 export const FLEET_LEVELS = [
   { name: 'Umgebautes Fischerboot', cost: 250000, cap: 60, price: 1.3, risk: 0.1, boats: 1, text: 'Ein alter Kutter mit doppeltem Boden. Langsam, aber unauffällig.' },
   { name: 'Zwei Schnellboote', cost: 900000, cap: 150, price: 1.4, risk: 0.08, boats: 2, text: 'Zwei flache Motorboote, die nachts ohne Licht fahren.' },

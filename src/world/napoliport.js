@@ -6,7 +6,9 @@ import * as M from './models.js';
 import { VOX } from './voxel.js';
 import * as NP from './napoli.js';
 import { yacht } from './marina.js';
-import { container, stsCrane, freighter, tug, straddle } from './port.js';
+import { container, stsCrane, straddle } from './port.js';
+/** Stapelblöcke, die für dein Schmuggel-Terminal frei bleiben (eigene Container, Halle) */
+export const VESTA_FREE = [[243, 120], [256, 120], [256, 136]];
 
 const SEA = 0.15, Q = 1.5, WHITE = 0xf4f4f0, GLASS = 0x22303f, STEEL = 0x8a8e92, TUF = 0xb8a477, TUF2 = 0xa8955f;
 const CONT = [0xc0392b, 0x2f6fc0, 0x2a8a5a, 0xe07a2a, 0x8a8a8a, 0xe8e4da, 0x1f8a9a, 0x6a3a8a, 0xd8b030, 0x3a4a6a, 0x9a3a2a, 0x2a5a8a];
@@ -162,12 +164,11 @@ export function buildNapoliPort(ctx) {
     for (const x of [206, 226, 246, 264]) stsCrane(b, x, C.z1 - 6, 0, true, Q);
     b.at(0, 0, 0, 0, 1);
     for (const lz of [C.z1 - 9.5, C.z1 - 2.5]) b.boxM((C.x0 + C.x1) / 2, Q + 0.01, lz, C.x1 - C.x0 - 2, 0.12, 0.3, 0x5a5a5a, 'c');
-    const ship = chunkOf(234, 207); ship.at(234, SEA, C.z1 + 9.5, Math.PI / 2, 1); freighter(ship, 3, 7);
-    const tg = chunkOf(187, 192); tg.at(187, SEA, 191, 0, 1); tug(tg);
+    // Frachter und Schlepper am Liegeplatz sind bewegt (vesta.js): an Abfahrtstagen legt dort dein eigenes Schiff an
     // Stapel: Blöcke aus vier Reihen, bis zu vier hoch (Stück wird mit Schiff und Kränen geteilt: Ursprung neu setzen)
     s.at(0, 0, 0, 0, 1);
     for (const zb of [120, 136, 152, 168]) for (const x of [204, 217, 230, 243, 256]) for (let r = 0; r < 4; r++) {
-      const z = zb + r * 2.6, hgt = Math.floor(hash(x + r, zb) * 4.6); if ((x === 243 && zb === 152) || hgt === 0) continue;
+      const z = zb + r * 2.6, hgt = Math.floor(hash(x + r, zb) * 4.6); if (VESTA_FREE.some(([fx, fz]) => fx === x && fz === zb) || hgt === 0) continue;
       for (let t = 0; t < hgt; t++) container(s, x, Q + t * 2.6, z, 12.2, pick(CONT, hash(x * 3 + t, z)));
     }
     // Portalkräne über zwei Blöcken

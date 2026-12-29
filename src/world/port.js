@@ -182,6 +182,31 @@ const floods = (L) => { const { x0, z0, x1, z1 } = PORT; return [[x0 + 3, z1 - 3
 export const craneXs = (L) => (L >= 7 ? [206, 224, 242, 260] : L >= 3 ? [220, 246] : []);
 export const shipClass = (L) => (L >= 7 ? 3 : L >= 5 ? 2 : L >= 3 ? 1 : 0);
 
+const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const bez = (p0, p1, p2, t) => lerp2(lerp2(p0, p1, t), lerp2(p1, p2, t), t);
+const add = (p, v, k) => [p[0] + v[0] * k, p[1] + v[1] * k];
+/** Lage des Schiffs: {p, yaw, move: -1 rückwärts / 0 / 1 vorwärts, vis} */
+export function shipPose(S, hf, sailing) {
+  const B = [S.x, S.z], n = S.nose, sd = S.side, yawN = Math.atan2(n[0], n[1]);
+  const h = hf - (S.delay ?? 0);
+  if (!sailing || h < 3 || h >= 21.5) return { vis: false };
+  if (h < 7) {     // Anfahrt in weitem Bogen, bremst ab
+    const u = (h - 3) / 4, e = 1 - (1 - u) * (1 - u);
+    const S0 = add(add(B, n, -320), sd, 170), C = add(B, n, -150);
+    const p = bez(S0, C, B, e), q = bez(S0, C, B, Math.min(1, e + 0.01));
+    return { vis: true, p, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]) || yawN, move: u < 0.97 ? 1 - u * 0.7 : 0, tug: u > 0.75 };
+  }
+  if (h < 18) return { vis: true, p: B, yaw: yawN, move: 0, docked: true, tug: h > 17.5 };
+  const u = (h - 18) / 3.5;
+  const Q = add(B, n, -95);
+  if (u < 0.3) { const e = u / 0.3, ee = e * e * (3 - 2 * e); return { vis: true, p: lerp2(B, Q, ee), yaw: yawN, move: -1, tug: true }; }
+  if (u < 0.5) { const e = (u - 0.3) / 0.2, ee = e * e * (3 - 2 * e), sideYaw = Math.atan2(sd[0], sd[1]); let d = sideYaw - yawN; d = Math.atan2(Math.sin(d), Math.cos(d)); return { vis: true, p: Q, yaw: yawN + d * 2 * ee, move: 0, tug: true }; }
+  const e = (u - 0.5) / 0.5, ee = e * e;
+  const P1 = add(Q, n, -110), P2 = add(add(Q, n, -260), sd, 160);
+  const p = bez(Q, P1, P2, ee), q = bez(Q, P1, P2, Math.min(1, ee + 0.01));
+  return { vis: true, p, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]), move: 0.4 + e, tug: e < 0.15 };
+}
+
 /** Bewegte Teile. tick(time, hf, sailing): sailing = heute ist Abfahrtstag */
 export function buildPortDynamic(L, mats) {
   const group = new THREE.Group();
@@ -204,31 +229,6 @@ export function buildPortDynamic(L, mats) {
     const tugs = [0, 1].map(() => { const t = tv.build(mats); group.add(t); return t; });
     group.add(g); return { ...B, g, wake, len, tugs };
   });
-  const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const bez = (p0, p1, p2, t) => lerp2(lerp2(p0, p1, t), lerp2(p1, p2, t), t);
-  const add = (p, v, k) => [p[0] + v[0] * k, p[1] + v[1] * k];
-  /** Lage des Schiffs: {p, yaw, move: -1 rückwärts / 0 / 1 vorwärts, vis} */
-  function shipPose(S, hf, sailing) {
-    const B = [S.x, S.z], n = S.nose, sd = S.side, yawN = Math.atan2(n[0], n[1]);
-    const h = hf - (S.delay ?? 0);
-    if (!sailing || h < 3 || h >= 21.5) return { vis: false };
-    if (h < 7) {     // Anfahrt in weitem Bogen, bremst ab
-      const u = (h - 3) / 4, e = 1 - (1 - u) * (1 - u);
-      const S0 = add(add(B, n, -320), sd, 170), C = add(B, n, -150);
-      const p = bez(S0, C, B, e), q = bez(S0, C, B, Math.min(1, e + 0.01));
-      return { vis: true, p, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]) || yawN, move: u < 0.97 ? 1 - u * 0.7 : 0, tug: u > 0.75 };
-    }
-    if (h < 18) return { vis: true, p: B, yaw: yawN, move: 0, docked: true, tug: h > 17.5 };
-    const u = (h - 18) / 3.5;
-    const Q = add(B, n, -95);
-    if (u < 0.3) { const e = u / 0.3, ee = e * e * (3 - 2 * e); return { vis: true, p: lerp2(B, Q, ee), yaw: yawN, move: -1, tug: true }; }
-    if (u < 0.5) { const e = (u - 0.3) / 0.2, ee = e * e * (3 - 2 * e), sideYaw = Math.atan2(sd[0], sd[1]); let d = sideYaw - yawN; d = Math.atan2(Math.sin(d), Math.cos(d)); return { vis: true, p: Q, yaw: yawN + d * 2 * ee, move: 0, tug: true }; }
-    const e = (u - 0.5) / 0.5, ee = e * e;
-    const P1 = add(Q, n, -110), P2 = add(add(Q, n, -260), sd, 160);
-    const p = bez(Q, P1, P2, ee), q = bez(Q, P1, P2, Math.min(1, ee + 0.01));
-    return { vis: true, p, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]), move: 0.4 + e, tug: e < 0.15 };
-  }
-
   // Krankatzen: fahren zwischen Kai und Schiff, Container hängt mal dran, mal nicht
   const trolleys = [];
   const addTrolleys = (xs, zq, rot, sIdx, big) => xs.forEach((cx, k) => {

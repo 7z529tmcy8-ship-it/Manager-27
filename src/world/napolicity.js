@@ -375,3 +375,52 @@ function buildVorstadt(ctx, houses) {
   }
   return n;
 }
+
+// ---------- Villa Vitale: Sitz des Clans auf dem Plateau westlich vom Fluss ----------
+// Tuffmauer mit Eisentor, Zypressen-Allee, rosa Villa mit Säulen-Loggia, Pool, Schirmpinien, schwarze Limousinen.
+export function buildVillaVitale({ chunkOf, smallOf, mark, tileTop, houses }) {
+  const cx = -122, cz = -122, y = tileTop(cx, cz), b = chunkOf(cx, cz), s = smallOf(cx, cz + 10);
+  b.at(0, 0, 0, 0, 1);
+  const WALL = 0xc8b07a, CAP = 0xe8dcc0, R = 22;
+  // Mauer mit Abdeckung, Tor im Süden
+  for (const [x, z, w, d] of [[cx, cz - R, 2 * R, 0.8], [cx - R, cz, 0.8, 2 * R], [cx + R, cz, 0.8, 2 * R], [cx - 12.5, cz + R, 19, 0.8], [cx + 12.5, cz + R, 19, 0.8]]) {
+    b.boxM(x, y, z, w, 3.2, d, WALL); b.boxM(x, y + 3.2, z, w + 0.3, 0.3, d + 0.3, CAP);
+  }
+  for (const dx of [-3.2, 3.2]) { b.boxM(cx + dx, y, cz + R, 1.4, 4.6, 1.4, CAP); b.boxM(cx + dx, y + 4.6, cz + R, 1, 0.8, 1, 0xd8d0b8); }
+  for (let k = -2.6; k <= 2.6; k += 0.5) b.boxM(cx + k, y, cz + R, 0.08, 3.6 - Math.abs(k) * 0.12, 0.08, IRON);   // Eisentor
+  b.boxM(cx, y + 2.9, cz + R, 5.4, 0.12, 0.12, IRON); b.boxM(cx, y + 1.2, cz + R, 5.4, 0.12, 0.12, IRON);
+  // Allee aus Kies mit Zypressen
+  b.boxM(cx, y + 0.02, cz + 9, 5, 0.06, 26, 0xd8ccb0);
+  for (let z = cz + 2; z <= cz + R - 3; z += 4) for (const dx of [-4, 4]) { s.at(cx + dx, y, z, 0, VOX); M.cypress(s, 26, z + dx); }
+  // Villa: drei Geschosse, Säulen-Loggia vorn, Balustrade auf dem Dach
+  const vx = cx, vz = cz - 8, W = 24, D = 13, PINK = 0xe0a596;
+  b.boxM(vx, y, vz, W + 1, 0.8, D + 1, 0x8a8270);
+  b.boxM(vx, y + 0.8, vz, W, 11.4, D, PINK);
+  for (const h of [4.4, 8.2]) b.boxM(vx, y + 0.8 + h, vz, W + 0.4, 0.4, D + 0.4, TRIM);
+  b.boxM(vx, y + 12.2, vz, W + 0.8, 0.6, D + 0.8, TRIM);
+  for (let x = -W / 2 + 1; x <= W / 2 - 1; x += 1.2) b.boxM(vx + x, y + 12.8, vz + D / 2 + 0.2, 0.3, 0.9, 0.3, TRIM);   // Balustrade
+  b.boxM(vx, y + 13.7, vz + D / 2 + 0.2, W + 0.8, 0.25, 0.5, TRIM);
+  for (let fl = 0; fl < 3; fl++) for (let x = -W / 2 + 2; x <= W / 2 - 2; x += 2.6) {
+    if (fl === 0 && Math.abs(x) < 4) continue;
+    const yy = y + 2 + fl * 3.8, lit = hash(x, fl) < 0.5;
+    b.boxM(vx + x, yy - 0.15, vz + D / 2 + 0.05, 1.3, 2.4, 0.12, TRIM);
+    b.boxM(vx + x, yy, vz + D / 2 + 0.1, 1, 2.1, 0.1, lit ? 0xffd27a : 0x1a2028, lit ? 'w' : 'g');
+    b.boxM(vx + x - 0.95, yy, vz + D / 2 + 0.12, 0.5, 2.1, 0.08, 0x3f6a3a); b.boxM(vx + x + 0.95, yy, vz + D / 2 + 0.12, 0.5, 2.1, 0.08, 0x3f6a3a);
+  }
+  // Loggia: vier Säulen, Dreiecksgiebel
+  for (const x of [-3.6, -1.2, 1.2, 3.6]) { b.boxM(vx + x, y + 0.8, vz + D / 2 + 2.4, 0.7, 7.4, 0.7, 0xf4eee0); b.boxM(vx + x, y + 8.2, vz + D / 2 + 2.4, 0.95, 0.4, 0.95, TRIM); }
+  b.boxM(vx, y + 8.6, vz + D / 2 + 1.3, 9.2, 0.6, 3, TRIM);
+  for (let k = 0; k < 4; k++) b.boxM(vx, y + 9.2 + k * 0.45, vz + D / 2 + 2.6, 9 - k * 2.2, 0.45, 0.5, PINK);
+  b.boxM(vx, y + 0.8, vz + D / 2 + 0.06, 2.2, 3.4, 0.1, 0x5a3a26);
+  b.boxM(vx, y + 0.8, vz + D / 2 + 1.3, 9.2, 0.25, 3, 0xe8e0d0);
+  for (let k = 0; k < 3; k++) b.boxM(vx, y + k * 0.27, vz + D / 2 + 3.4 + k * 0.5, 6 - k * 0.4, 0.27, 1, 0xe8e0d0);   // Freitreppe
+  // Pool mit Liegen, Schirmpinien, Brunnen
+  b.boxM(cx + 13, y, cz + 8, 9, 0.5, 14, 0xe8e0d0); b.boxM(cx + 13, y + 0.02, cz + 8, 7, 0.52, 12, 0x3fb6bf, 'g');
+  for (let k = 0; k < 3; k++) b.boxM(cx + 8.2, y + 0.5, cz + 3 + k * 4, 1, 0.4, 2.2, 0xf4f2ea);
+  b.boxM(cx - 13, y, cz + 8, 3.4, 0.7, 3.4, 0xe8e0d0); b.boxM(cx - 13, y + 0.7, cz + 8, 0.7, 1.8, 0.7, 0xe8e0d0); b.boxM(cx - 13, y + 0.05, cz + 8, 2.8, 0.7, 2.8, 0x4aa8c8, 'g');
+  for (const [x, z, h] of [[cx - 16, cz - 16, 36], [cx + 16, cz - 15, 32], [cx - 17, cz + 15, 30], [cx + 17, cz + 17, 34]]) { s.at(x, y, z, x, VOX); M.stonePine(s, h, x + z); }
+  for (let k = 0; k < 5; k++) { const x = cx - 18 + k * 2.5; s.at(x, y, cz - 2, 0, VOX); M.lemonTree(s, k + 40); }
+  // schwarze Limousinen vor dem Haus
+  for (const [x, rot] of [[cx - 7, 0.2], [cx + 6.5, -0.15]]) { s.at(x, y, cz + 3, rot, VOX); M.sportsCar(s, 0x15171c); }
+  mark(cx, cz, R + 1); houses.push({ x: cx, z: cz, r: R });
+}

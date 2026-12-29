@@ -9,6 +9,7 @@ import { buildClubModel, buildClubLot } from './club.js';
 import { buildMarina } from './marina.js';
 import { buildFleetStatic, buildFleetBoats } from './fleet.js';
 import { buildPortStatic, buildPortDynamic } from './port.js';
+import { buildVestaStatic, buildVestaDynamic, VESTA_AREA } from './vesta.js';
 import { buildRiverStatic, buildRiverDynamic, RIVERPORT } from './riverport.js';
 import { buildRailStatic, buildRailDynamic } from './railyard.js';
 import { buildTruckStatic, buildTruckDynamic } from './truckyard.js';
@@ -687,6 +688,16 @@ export function createFarm(mats, root) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(PORT.x1 - PORT.x0, 1, PORT.z1 - PORT.z0), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.set((PORT.x0 + PORT.x1) / 2, PORT.y + 0.4, (PORT.z0 + PORT.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
       portDyn = buildPortDynamic(L, mats); built.add(portDyn.group);
+    }
+    // Schmuggel-Terminal im Großhafen (nur Porto Vesta): eigener Block, Halle, Schiff am Containerkai
+    if (THEME === 'napoli') {
+      const b = new VB(), L = s.port?.level ?? 0, col = BRAND_COLORS[s.brand?.col ?? 0];
+      buildVestaStatic(b, L, col);
+      const g = pickGroup(b, { kind: 'port' }), A = VESTA_AREA;
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(A.x1 - A.x0, 6, A.z1 - A.z0), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.set((A.x0 + A.x1) / 2, 4.5, (A.z0 + A.z1) / 2); hit.userData.pick = { kind: 'port' }; g.add(hit);
+      portDyn = buildVestaDynamic(L, mats, col); built.add(portDyn.group);
+      if (L >= 3) built.add(brandSign(s, mats, 256.25, 1.5 + 9.6, 146.4, 0, 2.2));
     }
     // Lkw-Terminal auf der Hafeninsel (nur Koh Sawan)
     if (THEME === 'thai') {
