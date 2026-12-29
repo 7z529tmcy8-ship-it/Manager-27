@@ -533,7 +533,6 @@ export const WORLDS = [
   { id: 'thai', name: 'Thailand – Koh Sawan', theme: 'thai', cap: 30, cost: 3e9, town: 'Koh Sawan', text: 'Sechs Inseln im jadegrünen Meer zwischen hohen Kalkfelsen: Hauptinsel, Dorf, Reisterrassen, Hafen, Tempel und eine Luxusinsel für den Jade Palace. Gebäude bis Stufe 30.' },
   { id: 'terra', name: 'Terra Grande', theme: 'terra', cap: 35, cost: 1e10, town: 'Terra Grande', text: 'Die letzte und größte Welt: doppelt so groß, alle Landschaften auf einer Karte – Schneegebirge, Wüste, Savanne, Regenwald, Mangroven, Küstenstadt und Inseln. Autobahn, Eisenbahn und Platz für die Mega-Farm.' },
   { id: 'paris', name: 'Saint-Valéry (Bonus)', theme: 'paris', cap: 35, cost: 1.5e10, town: 'Saint-Valéry', text: 'Bonuswelt: eine Stadt nach Pariser Vorbild – cremefarbene Steinfassaden, graue Mansarddächer, Boulevards mit Cafés, ein Fluss mit Steinbrücken. Deine Farm liegt auf den Dachterrassen ganzer Häuserblocks, dazu ein eigenes Dachkonzert.' },
-  { id: 'immo', name: 'A New Life', theme: 'paris', cap: 35, cost: 3e10, town: 'Saint-Valéry', text: 'Welt 12: Schluss mit der Plantage. Ein neues Leben als Immobilienunternehmer in Saint-Valéry – Häuser kaufen, renovieren, vermieten, ganze Blocks zu Luxusvierteln machen, Hotels, Restaurants und Clubs eröffnen.' },
 ];
 export const worldOf = (s) => WORLDS[s?.world ?? 0] ?? WORLDS[0];
 // Ortsnamen je Welt (Texte, Sprungziele, Kunden-Städte). Alles erfunden bzw. nur grobe Regionen.
@@ -569,13 +568,6 @@ export const THAI_WORLD = 8;
 /** Welt 11 (Index 10): Bonuswelt Saint-Valéry – Pariser Dächer, Dachfarm wie in San Delgado, Dachkonzert statt Nachtclub */
 export const PARIS_WORLD = 10;
 /** Dachkonzert in Saint-Valéry: gleiche Kosten und Einnahmen wie der Nachtclub, eigene Stufen */
-export const CONCERT_LEVELS = [
-  { name: 'Dach-Session', text: 'Kleine Holzbühne auf dem Eckhaus, Lichterketten, ein DJ-Pult und die ersten Gäste.' },
-  { name: 'Open-Air-Bühne', text: 'Größere Bühne mit Traverse und Scheinwerfern, der Rapper „MC Valéro“ tritt auf, Bar am Rand.' },
-  { name: 'VIP-Dachterrasse', text: 'Gläserne VIP-Lounge mit Sofas und Blick über die Dächer, Absperrungen und Türsteher.' },
-  { name: 'Lichtshow über den Dächern', text: 'LED-Wand hinter der Bühne, Moving Heads, Nebel und eine zweite Tribüne auf dem Nachbardach.' },
-  { name: 'Rooftop-Festival', text: 'Riesige LED-Wand, Laser und Suchscheinwerfer über der ganzen Stadt, Feuerwerk um Mitternacht.' },
-];
 export const rivalOf = (s) => RIVALS[(s?.world ?? 0) <= 2 ? 0 : s.world === 3 ? 1 : s.world === 7 ? 3 : s.world === 10 ? 3 : s.world >= 8 ? 4 : 2];
 export const allowedLevel = (s, len) => (worldOf(s).cap >= 20 ? Infinity : Math.ceil(len * worldOf(s).cap / 15 - 1e-9));
 /** Ab welcher Welt (Index) ist Stufe lvl von len erlaubt? */

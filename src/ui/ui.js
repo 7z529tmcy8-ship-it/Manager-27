@@ -1,11 +1,8 @@
 // Bedienoberfläche: Topbar, Status, Meldungen, Navigation, Bottom-Sheets mit Reglern, Ereigniskarten, Menü.
 
-import * as FE from '../sim/festival.js';
-import * as IM from '../sim/immo.js';
-import { createImmoManager } from './immomanage.js';
 import { icon, plantIcon, strainIcon } from './icons.js';
 import * as E from '../sim/economy.js';
-import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, TRUCK_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzLevels, vzCost , localOf, TERRA_WORLD, GP, GP_ORDER, GP_THAI, GP_COLORS, gpLevel, THAI_WORLD, PARIS_WORLD, CONCERT_LEVELS, gpIncome, upFor, plotTypesFor } from '../sim/data.js';
+import { MEX_WORLD, RIVER_WORLD, RAIL_WORLD, TRUCK_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS, hacPrestige, UPGRADES, PROPERTIES, SLIDERS, FIELD_SLOTS, fieldCost, STRAINS, strainOf, CYCLE_DAYS, allStrains, RARITY, LAND, LAND_ORDER, GREENHOUSE, GH_BASE, maxFields, fieldRects, EXTRAS, ARMS, GUARD, guardMax, loadout, protection, armsAttn, PLOTS, PLOT_TYPES, PLOT_ORDER, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, FLEET_LEVELS, HASH_LINES, HASH_ORDER, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, KOKA_WORLD, WORLDS, worldOf, worldFor, allowedLevel, worldLabel, rivalOf, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzLevels, vzCost , localOf, TERRA_WORLD, GP, GP_ORDER, GP_THAI, GP_COLORS, gpLevel, THAI_WORLD, PARIS_WORLD, gpIncome, upFor, plotTypesFor } from '../sim/data.js';
 const CLUB_LV = CLUB_LEVELS;
 import { logoSVG, LOGO_PATHS } from '../world/brand.js';
 import { GOALS, currentGoal } from '../sim/goals.js';
@@ -55,11 +52,11 @@ export function createUI(api) {
   sheet.addEventListener('touchend', () => { sy = null; });
 
   function updateTop() {
-    const s = api.s, e = E.estimate(s); syncNav(s);
+    const s = api.s, e = E.estimate(s);
     $('tb-cash').textContent = `${short(s.cash - s.debt)} DH`;
     const last = s.history.at(-1);
-    const p = last ? last.profit : IM.isImmo(s) ? IM.immoEstimate(s).profit : e.profit;
-    const pe = $('tb-profit'); pe.textContent = `${p >= 0 ? "+" : "−"}${short(Math.abs(p))} DH/${IM.isImmo(s) ? "Monat" : "Tag"}`; pe.className = p >= 0 ? 'pos' : 'neg';
+    const p = last ? last.profit : e.profit;
+    const pe = $('tb-profit'); pe.textContent = `${p >= 0 ? "+" : "−"}${short(Math.abs(p))} DH/Tag`; pe.className = p >= 0 ? 'pos' : 'neg';
     $('tb-daynum').textContent = `Tag ${s.day}`;
     $('tb-time').textContent = `${String(s.hour).padStart(2, '0')}:00`;
     document.querySelectorAll('.tb-speed button').forEach((b) => b.classList.toggle('on', +b.dataset.speed === api.speed));
@@ -126,13 +123,11 @@ export function createUI(api) {
   function setHead(title, ic) { $('sheet-h').textContent = title; $('sheet-icon').innerHTML = icon(ic, 24); }
 
   function render() {
-    sheet.classList.toggle('tall', (tab === 'labor' && labMode === 'mix' && !detail) || (tab === 'plantage' && !detail && IM.isImmo(api.s) && (sub.immo12 ?? 'besitz') === 'besitz' && !!(mgr?.state.edit || mgr?.state.bulk || mgr?.state.sel.length || mgr?.state.tpl)));
+    sheet.classList.toggle('tall', (tab === 'labor' && labMode === 'mix' && !detail));
     if (!(tab === 'plantage' && sub.plantage === 'sorten' && book && book !== 'lab')) stopPv?.();
     const s = api.s;
-    if (detail) { syncNav(s); return renderDetail(s); }
-    syncNav(s);
-    const W12 = IM.isImmo(s);
-    const T = { welt: W12 ? renderWeltImmo : renderWelt, plantage: W12 ? renderImmo12 : renderPlantage, finanzen: W12 ? renderFinImmo : renderFinanzen, immobilien: renderImmo, personal: renderPersonal, news: renderNews, labor: renderLab }[tab];
+    if (detail) return renderDetail(s);
+    const T = { welt: renderWelt, plantage: renderPlantage, finanzen: renderFinanzen, immobilien: renderImmo, personal: renderPersonal, news: renderNews, labor: renderLab }[tab];
     if (T) { const top = body.scrollTop; T(s); body.scrollTop = top; bind(); refresh(); }
   }
 
@@ -144,7 +139,6 @@ export function createUI(api) {
     body.querySelectorAll('[data-v]').forEach((el) => { const v = V[el.dataset.v]; if (v != null && el.innerHTML !== String(v)) el.innerHTML = v; });
     body.querySelectorAll('[data-w]').forEach((el) => { const v = V[el.dataset.w]; if (v != null) el.style.width = `${Math.max(0, Math.min(100, v))}%`; });
     body.querySelectorAll('[data-cost]').forEach((el) => { el.disabled = E.freeCash(s) < +el.dataset.cost || (el.dataset.rep && s.reputation < +el.dataset.rep); });
-    if (IM.isImmo(s)) refreshImmo();
   }
 
   function trendArrow(now, target) {
@@ -235,15 +229,10 @@ export function createUI(api) {
       });
       inp.addEventListener('change', () => api.save());
     });
-    body.querySelectorAll('[data-islider]').forEach((inp) => {
-      inp.addEventListener('input', () => { const k = inp.dataset.islider; if (k === 'rent') IM.setRent(api.s, +inp.value); else IM.setCare(api.s, +inp.value); inp.style.setProperty('--p', `${(inp.value - inp.min) / (inp.max - inp.min) * 100}%`); body.querySelector(`[data-isv="${k}"]`).textContent = `${inp.value} %`; refreshImmo(); updateTop(); });
-      inp.addEventListener('change', () => api.save());
-    });
     body.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => { const [n, k] = b.dataset.sub.split(':'); sub[n] = k; body.scrollTop = 0; render(); }));
     body.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (ev) => { ev.stopPropagation(); act(b.dataset.act, b.dataset.arg); }));
     body.querySelectorAll('[data-fly]').forEach((b) => b.addEventListener('click', () => api.fly(b.dataset.fly)));
     body.querySelectorAll('[data-flyxz]').forEach((b) => b.addEventListener('click', () => { const [x, z] = b.dataset.flyxz.split(',').map(Number); api.flyXZ?.(x, z); }));
-    body.querySelectorAll('[data-aptall]').forEach((b) => b.addEventListener('click', () => { sub.aptAll = b.dataset.aptall; renderImmoDetail(api.s, b.dataset.aptall); }));
     body.querySelector('[data-worlds]')?.addEventListener('click', () => api.select({ kind: 'worlds' }, false));
     body.querySelector('[data-brandopen]')?.addEventListener('click', () => api.select({ kind: 'brand' }, true));
     body.querySelector('[data-fleetopen]')?.addEventListener('click', () => api.select({ kind: 'fleet' }, true));
@@ -300,17 +289,6 @@ export function createUI(api) {
     else if (a === 'gh') r = E.buildGreenhouse(s, +arg);
     else if (a === 'ghall') r = E.upgradeAllGreenhouses(s);
     else if (a === 'plant') { const [i, id] = arg.split(':'); r = E.plantStrain(s, i === 'all' ? 'all' : +i, id); }
-    else if (a === 'ibuy') r = IM.buyBuilding(s, arg);
-    else if (a === 'iblock') r = IM.buyBlock(s, +arg);
-    else if (a === 'flot') r = FE.buyLot(s, arg);
-    else if (a === 'fpreset') r = FE.buildPreset(s, arg || 'stadtfest');
-    else if (a === 'fbuild') { api.openFestBuild?.(); return; }
-    else if (a === 'fapp') { api.openFestApp?.(); return; }
-    else if (a === 'icx') { const [id, k] = arg.split(':'); r = IM.buildComplex(s, id, k); }
-    else if (a === 'imod') { const [id, k] = arg.split(':'); r = IM.buildMod(s, id, k); }
-    else if (a === 'iuse') { const [id, u] = arg.split(':'); r = IM.setUse(s, id, u); }
-    else if (a === 'isell') { if (!confirm('Haus wirklich verkaufen? Du bekommst 85 % des Werts.')) return; r = IM.sellBuilding(s, arg); }
-    else if (a === 'ifly') { api.select({ kind: 'immo', id: arg }, true); return; }
     else if (a === 'loan') r = E.takeLoan(s, +arg);
     else if (a === 'repay') r = E.repayLoan(s, arg === 'all' ? Infinity : +arg);
     if (r && !r.ok && r.why) toast(r.why, 'bad');
@@ -778,7 +756,7 @@ export function createUI(api) {
     const CB = s.club;
     const city = (s.world ?? 0) === MEX_WORLD;
     const terra = (s.world ?? 0) === TERRA_WORLD, thai = (s.world ?? 0) === THAI_WORLD;
-    body.innerHTML = prefix + `${terra || thai ? `<div class="sec">${thai ? 'Jade Palace' : 'Großprojekte'}</div>${(thai ? GP_THAI : GP_ORDER).map((id) => { const P = GP[id], L = gpLevel(s, id); return `<div class="item" data-gpopen="${id}"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${P.name}${L ? ` · ${P.levels[L - 1].name} ${dots(L, P.levels.length)}` : ''}</div><div class="s">${L ? `Stufe ${L} von ${P.levels.length}${gpIncome(id, L) ? ` · +${dh(gpIncome(id, L))} pro Tag` : ''}` : `ab ${dh(P.levels[0].cost)} – ${P.short}`}</div></div><span class="small muted">›</span></div>`; }).join('')}` : ''}${city ? '' : `<div class="sec">Nachtclub</div>
+    body.innerHTML = prefix + `${terra || thai ? `<div class="sec">${thai ? 'Jade Palace' : 'Großprojekte'}</div>${(thai ? GP_THAI : GP_ORDER).map((id) => { const P = GP[id], L = gpLevel(s, id); return `<div class="item" data-gpopen="${id}"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${P.name}${L ? ` · ${P.levels[L - 1].name} ${dots(L, P.levels.length)}` : ''}</div><div class="s">${L ? `Stufe ${L} von ${P.levels.length}${gpIncome(id, L) ? ` · +${dh(gpIncome(id, L))} pro Tag` : ''}` : `ab ${dh(P.levels[0].cost)} – ${P.short}`}</div></div><span class="small muted">›</span></div>`; }).join('')}` : ''}${city || (s.world ?? 0) === PARIS_WORLD ? '' : `<div class="sec">Nachtclub</div>
       <div class="item" data-clubopen="1"><div class="ic">${icon('cafe', 26)}</div><div class="grow"><div class="t">${CB?.owned ? esc(CB.name) : `Grundstück in ${localOf(s).village}`}</div><div class="s">${CB?.owned ? `${CLUB_LEVELS[CB.level - 1].name} · ${dh(E.clubIncome(s))} pro Nacht` : `ab ${dh(CLUB_LEVELS[0].cost)} – Neon, DJ, VIP-Lounge, Dachterrasse`}</div></div><span class="small muted">›</span></div>`}
       ${(s.world ?? 0) === CANOPY_WORLD ? `<div class="sec">Baumhausimperium</div><div class="item" data-canopyopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.canopy?.level ?? 0) ? `${CANOPY_LEVELS[s.canopy.level - 1].name} ${dots(s.canopy.level, CANOPY_LEVELS.length)}` : 'Riesenbäume am Wasserfall'}</div><div class="s">${(s.canopy?.level ?? 0) ? `Stufe ${s.canopy.level} von ${CANOPY_LEVELS.length} · Prestige ${Math.round(prestige(s))}` : `ab ${dh(CANOPY_LEVELS[0].cost)} – Luxus in den Baumkronen unter dem Tafelberg`}</div></div><span class="small muted">›</span></div>` : ''}
       ${city ? `<div class="sec">Hacienda del Sol</div><div class="item" data-hacopen="1"><div class="ic">${icon('hotel', 26)}</div><div class="grow"><div class="t">${(s.hacienda?.level ?? 0) ? `${HAC_LEVELS[s.hacienda.level - 1].name} ${dots(s.hacienda.level, HAC_LEVELS.length)}` : 'Berggrundstück über der Stadt'}</div><div class="s">${(s.hacienda?.level ?? 0) ? `${(s.hacienda.parts ?? []).length} von ${Object.keys(HAC_PARTS).length} Bauteilen · Prestige ${Math.round(hacPrestige(s))}` : `ab ${dh(HAC_LEVELS[0].cost)} – Landhaus bis Imperio del Sol, Pools, Pferde, Sport`}</div></div><span class="small muted">›</span></div>` : ''}
@@ -824,153 +802,8 @@ export function createUI(api) {
 
   // ---------- Detail (angetipptes Gebäude) ----------
 
-  // ---------- Welt 12: A New Life (Immobilien) ----------
-  function syncNav(s) {
-    const W12 = IM.isImmo(s), nb = document.querySelector('#nav button[data-tab="plantage"]'), pb = document.querySelector('#nav button[data-tab="personal"]');
-    if (!nb || nb.dataset.im === String(W12)) return;
-    nb.dataset.im = String(W12); nb.querySelector('[data-icon]').innerHTML = icon(W12 ? 'house' : 'plantage', 26); nb.lastChild.textContent = W12 ? 'Häuser' : 'Plantage';
-    pb?.classList.toggle('hidden', W12); $('chip-heat')?.classList.toggle('hidden', W12); { const cs = $('chip-shop'); if (cs) { cs.querySelector('[data-icon]').innerHTML = icon(W12 ? 'house' : 'cart', 20); cs.setAttribute('aria-label', W12 ? 'Vermietung online' : 'Online-Shop'); } }
-    const fb = $('farm-btn'); if (fb) { fb.querySelector('[data-icon]').innerHTML = icon(W12 ? 'house' : 'plantage', 20); fb.lastChild.textContent = W12 ? 'Firmensitz' : 'Zur Farm'; }
-  }
-  const islider = (k, name, v, min, max, low, high) => `<div class="slider"><div class="head"><span>${name}</span><b data-isv="${k}">${v} %</b></div><input type="range" min="${min}" max="${max}" step="1" value="${v}" data-islider="${k}" style="--p:${(v - min) / (max - min) * 100}%" aria-label="${name}"><div class="ends"><span>${low}</span><span>${high}</span></div></div>`;
-  function immoVals(s) {
-    const e = IM.immoEstimate(s);
-    return { income: `+${short(e.income)} DH`, costs: `−${short(e.costs)} DH`, profit: `<span class="${e.profit >= 0 ? 'good' : 'bad'}">${e.profit >= 0 ? '+' : '−'}${short(Math.abs(e.profit))} DH</span>`, occ: pct(e.occ * 100), q: `${e.quality}`, n: `${e.n}`, units: fmt(e.units), value: `${short(e.value)} DH`, work: `${e.working}`, occW: e.occ * 100, qW: e.quality };
-  }
-  function refreshImmo() {
-    const V = immoVals(api.s);
-    body.querySelectorAll('[data-iv]').forEach((el) => { const v = V[el.dataset.iv]; if (v != null) el.innerHTML = v; });
-    body.querySelectorAll('[data-iw]').forEach((el) => { const v = V[el.dataset.iw]; if (v != null) el.style.width = `${Math.max(0, Math.min(100, v))}%`; });
-  }
-  const ikpi = (ic, label, key, wkey) => `<div class="kpi"><div class="top">${icon(ic, 16)}${label}</div><b data-iv="${key}"></b>${wkey ? `<div class="bar"><i data-iw="${wkey}"></i></div>` : ''}</div>`;
-  const useIcon = { wohnen: 'house', gewerbe: 'stand', restaurant: 'cafe', hotel: 'hotel', club: 'star', passage: 'stand', halle: 'star' };
-  const CX_ICON = { komplex: 'immobilien', passage: 'stand', halle: 'star' };
-  const MOD_ICON = { luxus: 'gem', maisonette: 'immobilien', wellness: 'herz', garage: 'garage', dachrest: 'cafe', suiten: 'hotel', vip: 'star',  fassade: 'house', balkone: 'immobilien', aufzug: 'gear', dach: 'leaf', penthouse: 'star', pool: 'drop', lobby: 'personal', hof: 'brunnen', licht: 'gem', solar: 'solar' };
-  function houseRow(s, B, o) {
-    const st = IM.buildingStats(s, B, o);
-    const sub = o ? `${IM.IMMO_USES[o.use].name} · ${o.mods.length} Umbauten${o.cx ? ` · ${esc(IM.cxOf(s, o)?.name ?? '')}` : ''}${o.work ? ' · Baustelle' : ` · ${pct(st.occ * 100)} vermietet · ${sign(st.profit)} DH/Monat`}` : `${B.units} Wohnungen · ${dh(B.price)} · Miete ca. ${short(st.rentMonth)} DH`;
-    return `<div class="item" data-act="ifly" data-arg="${B.id}"><div class="ic">${icon(o ? useIcon[o.use] : 'house', 26)}</div><div class="grow"><div class="t">${esc(B.street)} ${B.nr}</div><div class="s">${sub}</div></div>${o ? dots(IM.levelOf(o), 5) : ''}</div>`;
-  }
-  function renderWeltImmo(s) {
-    const sure = Date.now() - reset12At < 5000;
-    setHead(s.company || 'A New Life', 'welt');
-    body.innerHTML = `${worldCardHTML(s)}
-      <p class="muted" style="margin:0 0 10px">Die Plantage ist Geschichte. In Saint-Valéry baust du dir ein Immobilien-Imperium auf: Häuser kaufen, umbauen (bis zum Penthouse), vermieten – und ganze Blocks zu Luxusvierteln machen. Ein Spieltag ist ein Monat.</p>
-      <div class="places">${[['Firmensitz', -15, -92], ['Festival', 232, 257], ['Boulevard', -40, 50], ['Sternplatz', 93, -34], ['Markthalle', 222, -163], ['Basilika', 190, -238], ['Turm', 245, 191], ['Park', -115, 191], ['Square', 49, 79]].map(([n, x, z]) => `<button data-flyxz="${x},${z}">${n}</button>`).join('')}</div>
-      <div class="kpis">${ikpi('house', 'Häuser', 'n')}${ikpi('personal', 'Wohnungen', 'units')}${ikpi('herz', 'Vermietet', 'occ', 'occW')}${ikpi('star', 'Wohnqualität', 'q', 'qW')}${ikpi('geld', 'Ergebnis/Monat', 'profit')}${ikpi('gear', 'Baustellen', 'work')}</div>
-      <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Neueste Nachrichten <button class="btn ghost small" data-open="news">Alle</button></div>
-      <div class="feed card">${feedHTML(s, s.log.slice(0, 4))}</div>
-      <div class="sec">Neu anfangen</div>
-      <div class="item"><div class="ic">${icon('gear', 26)}</div><div class="grow"><div class="t">Welt 12 von vorn</div><div class="s">Alle Häuser, Geld und das Festival weg, Start wieder mit ${short(IM.IMMO_START)}. Firma, Name und die früheren Welten bleiben.</div></div>${sure ? '<button class="btn small" data-reset12>Sicher? Nochmal tippen</button>' : '<button class="btn small ghost" data-reset12>Neustart</button>'}</div>`;
-    body.querySelector('[data-reset12]').onclick = () => {
-      if (Date.now() - reset12At > 5000) { reset12At = Date.now(); render(); return; }
-      reset12At = 0; const r = api.restartImmo(); if (r && !r.ok) toast(r.why, 'bad');
-    };
-  }
-  let reset12At = 0;
-  let mgr = null;
-  const immoMgr = () => (mgr ??= createImmoManager({ api, icon, dh, short, pct, esc, toast, rerender: () => render() }));
-  function renderImmo12(s) {
-    setHead('Häuser', 'house');
-    const I = IM.immoOf(s), owned = Object.entries(I.b).map(([id, o]) => [IM.immoById(id), o]).filter(([B]) => B);
-    let h = seg('immo12', [['besitz', 'Verwaltung'], ['markt', 'Kaufen'], ['regler', 'Regler']]);
-    sub.immo12 ??= 'besitz';
-    if (sub.immo12 === 'regler') {
-      h += `<div class="impact"><div><span>Mieteinnahmen/Monat</span><b data-iv="income"></b></div><div><span>Kosten/Monat</span><b data-iv="costs"></b></div><div class="full"><span>Ergebnis/Monat</span><b data-iv="profit"></b></div><div><span>Vermietet</span><b data-iv="occ"></b></div><div><span>Wohnqualität</span><b data-iv="q"></b></div></div>
-        ${islider('rent', 'Miethöhe', I.rent, 60, 160, 'günstig, alle wollen rein', 'teuer, mehr Leerstand')}
-        ${islider('care', 'Instandhaltung', I.care, 0, 100, 'sparen, Häuser verfallen', 'top gepflegt, teurer')}
-        <p class="small muted">Beide Regler gelten für alle Häuser. Hohe Miete bringt mehr pro Wohnung, aber weniger Mieter. Instandhaltung kostet, hebt aber über die nächsten Tage die Wohnqualität – und gute Häuser sind voller.</p>`;
-    } else if (sub.immo12 === 'markt') {
-      const free = IM.immoBuildings().filter((B) => !I.b[B.id]);
-      const best = [...free].sort((a, b) => b.loc - a.loc || a.price - b.price).slice(0, 6), cheap = [...free].sort((a, b) => a.price - b.price).slice(0, 6);
-      const blocks = [...new Set(owned.map(([B]) => B.block))].map((k) => [k, IM.blockHouses(k)]).filter(([, H]) => H.some((B) => !I.b[B.id]));
-      h += `<p class="small muted" style="margin:0 0 8px">Tippe auf der Karte auf ein beliebiges Haus, um Preis und Lage zu sehen. Hier eine Auswahl:</p>
-        <div class="sec">Beste Lagen</div><div class="list">${best.map((B) => houseRow(s, B, null)).join('')}</div>
-        <div class="sec">Günstig zum Einstieg</div><div class="list">${cheap.map((B) => houseRow(s, B, null)).join('')}</div>
-        ${blocks.length ? `<div class="sec">Blocks vervollständigen (10 % Rabatt)</div><div class="list">${blocks.map(([k, H]) => { const n = H.filter((B) => I.b[B.id]).length; return `<div class="item"><div class="ic">${icon('house', 26)}</div><div class="grow"><div class="t">Block an der ${esc(H[0].street)}</div><div class="s">${n} von ${H.length} Häusern gehören dir</div></div><button class="btn small" data-act="iblock" data-arg="${k}" data-cost="${IM.blockPrice(s, k)}">Rest ${short(IM.blockPrice(s, k))}</button></div>`; }).join('')}</div>` : ''}`;
-    } else {
-      const M = immoMgr();
-      if (!M.state.edit && !M.state.bulk) h += `<div class="im-kpi im-kpi-all"><span><b data-iv="profit"></b>/Monat</span><span><b data-iv="occ"></b> belegt</span><span><b data-iv="units"></b> Einh.</span><span>Wert <b data-iv="value"></b></span></div>`;
-      h += M.render(s);
-      body.innerHTML = h; M.bind(body); return;
-    }
-    body.innerHTML = h;
-  }
-  function renderImmoDetail(s, id) {
-    const B = IM.immoById(id); if (!B) { body.innerHTML = ''; return; }
-    const o = IM.immoOf(s).b[id], st = IM.buildingStats(s, B, o), L = IM.IMMO_LEVELS;
-    setHead(`${B.street} ${B.nr}`, o ? useIcon[o.use] : 'house');
-    const H = IM.blockHouses(B.block), mine = H.filter((x) => IM.immoOf(s).b[x.id]).length;
-    const kz = (n) => { const a = Math.abs(n); return a >= 1e9 ? `${(a / 1e9).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mrd` : a >= 1e6 ? `${(a / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Mio` : a >= 1e4 ? `${Math.round(a / 1e3)} Tsd` : fmt(a); };
-    const lage = B.loc >= 1.5 ? 'Top-Lage' : B.loc >= 1.2 ? 'Gute Lage' : 'Normale Lage';
-    sub.idet ??= {};
-    const sec = (k, title, info, inner, open0 = false) => `<details class="im-det" data-idet="${k}" ${(sub.idet[k] ?? open0) ? 'open' : ''}><summary>${title}${info ? `<small>${info}</small>` : ''}</summary>${inner}</details>`;
-    let h = '<div class="im-detail">';
-    if (!o) {
-      const preview = IM.buildingStats(s, B, { lv: 0, mods: [], use: 'wohnen' });
-      h += `<div class="im-kpi"><span><b>${short(B.price)}</b> DH</span><span><b>${st.units}</b> Whg.</span><span><b>${B.floors + 2}</b> Etagen</span><span>${lage}</span></div>
-        <div class="im-kpi"><span>Miete <b>${kz(preview.rentMonth)}</b>/Whg.</span><span>netto <b class="good">+${kz(preview.profit)}</b>/Monat</span><span>Block <b>${mine}/${H.length}</b></span></div>
-        ${sec('info', 'Mehr Infos', '', `<p class="small muted">${B.shop ? 'Haus mit Läden im Erdgeschoss.' : 'Wohnhaus.'} Das Haus hat sich nach etwa ${Math.round(B.price / Math.max(1, preview.profit) / 12)} Jahren bezahlt gemacht. 1 Spieltag = 1 Monat: Die Miete kommt jeden Tag.</p>`)}
-        <div class="im-dock"><div class="im-dbtn">${mine < H.length ? `<button class="btn small ghost" data-act="iblock" data-arg="${B.block}" data-cost="${IM.blockPrice(s, B.block)}">Block (${H.length - mine}) · ${short(IM.blockPrice(s, B.block))}</button>` : ''}<button class="btn" data-act="ibuy" data-arg="${id}" data-cost="${B.price}">Kaufen · ${short(B.price)} DH</button></div></div>`;
-    } else {
-      h += `<div class="im-kpi"><span><b class="good">+${kz(st.income)}</b>/Monat</span><span>Kosten <b>${kz(st.costs)}</b></span><span><b>${pct(st.occ * 100)}</b> belegt</span><span>Q <b>${st.quality}</b></span>${st.lux ? '<span class="good">Luxusviertel +20 %</span>' : ''}</div>
-        <div class="im-kpi"><span>Wert <b>${short(IM.buildingValue(B, o))}</b></span><span><b>${st.units}</b> Einh.</span><span><b>${B.floors + 2}</b> Etagen</span><span>${lage}</span></div>`;
-      if (o.work) { const ph = IM.workPhase(o); h += `<div class="im-work"><i style="width:${Math.round(ph.p * 100)}%"></i><span>${o.work.kind === 'mod' ? IM.IMMO_MODS[o.work.to].name : o.work.kind === 'cx' ? IM.IMMO_CX[o.work.to].name : o.work.kind === 'plan' ? `Umbau ${o.work.units.length} Einheiten` : IM.IMMO_USES[o.work.to].name} · ${ph.name} · noch ${(o.work.h / 24).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tage</span></div>`; }
-      const lvl = IM.levelOf(o), apts = IM.IMMO_USES[o.use]?.cx ? [] : IM.apartments(s, B, o), shown = sub.aptAll === id ? apts : apts.slice(0, 6);
-      const C = IM.cxOf(s, o), grp = o.cx || o.work ? [] : IM.cxGroup(s, id), suites = IM.suites(s, B, o);
-      h += `<div class="im-more-row" style="margin-bottom:6px"><button class="btn" style="flex:1" data-imedit="${id}">Etagen & Wohnungen gestalten</button></div>${o.plan ? '<p class="small muted" style="margin:-2px 0 6px">Einzeln aufgeteilt – Nutzung je Etage und Wohnung im Editor.</p>' : ''}`;
-      if (C) h += `<div class="cp-next"><small>${IM.IMMO_CX[C.kind].name} · ${C.ids.length} Häuser</small><b>${esc(C.name)}</b><div class="list">${C.ids.map((k) => IM.immoById(k)).filter(Boolean).map((X) => `<div class="item" data-act="ifly" data-arg="${X.id}"><div class="ic">${icon('house', 20)}</div><div class="grow"><div class="t">${esc(X.street)} ${X.nr}</div></div></div>`).join('')}</div></div>`;
-      const modRow = (k) => { const M = IM.IMMO_MODS[k], has = o.mods.includes(k), busy = o.work?.kind === 'mod' && o.work.to === k, why = IM.modBlock(B, o, k), c = IM.modCost(B, k);
-          const eff = M.units ? `+${M.units} Whg., 3× Miete` : k === 'maisonette' ? 'größere Wohnungen' : M.extra ? `+${Math.round(M.rent * 100)} %, Stellplätze +${short(B.price * M.extra)}` : M.save ? `−${Math.round(M.save * 100)} % Nebenkosten` : `+${Math.round(M.rent * 100)} % Miete`;
-          return `<div class="item" title="${esc(M.text)}"><div class="ic">${icon(MOD_ICON[k], 20)}</div><div class="grow"><div class="t">${M.name}${has ? ' <span class="small good">fertig</span>' : busy ? ' <span class="small warnc">im Bau</span>' : ''}</div><div class="s">${eff} · ${M.days} Tage${!has && why ? ` · <span class="warnc">${why}</span>` : ''}</div></div>${has || busy ? '' : `<button class="btn small ${why ? 'ghost' : ''}" data-act="imod" data-arg="${id}:${k}" data-cost="${c}" ${why || o.work ? 'disabled' : ''}>${short(c)}</button>`}</div>`; };
-      const nB = IM.BASE_MODS.filter((k) => o.mods.includes(k)).length, nG = IM.BIG_MODS.filter((k) => o.mods.includes(k)).length;
-      h += sec('mods', `Umbauten ${dots(lvl, 5)}`, `${nB}/${IM.BASE_MODS.length} fertig`, `<p class="small muted" style="margin:0 0 4px">${L[lvl].name}. Während der Bauzeit steht ein Gerüst, es gibt keine Miete.</p><div class="list">${IM.BASE_MODS.map(modRow).join('')}</div>`, true);
-      h += sec('big', 'Große Ausbauten', `${nG}/${IM.BIG_MODS.length} fertig`, `<div class="list">${IM.BIG_MODS.map(modRow).join('')}</div>`);
-      h += sec('use', 'Nutzung des Hauses', o.plan ? 'einzeln geplant' : IM.IMMO_USES[o.use].name, `<div class="list">${Object.entries(IM.IMMO_USES).filter(([k, U]) => !U.cx || o.use === k).map(([k, U]) => `<div class="item" title="${esc(U.text)}"><div class="ic">${icon(useIcon[k], 20)}</div><div class="grow"><div class="t">${U.name}${o.use === k ? ' <span class="small good">aktiv</span>' : ''}</div><div class="s">Miete ×${U.mult.toFixed(2).replace('.', ',')}${U.need.length ? ` · braucht ${U.need.map((n) => IM.IMMO_MODS[n].name).join(', ')}` : ''}</div></div>${o.use === k ? '' : `<button class="btn small ${U.need.some((n) => !o.mods.includes(n)) ? 'ghost' : ''}" data-act="iuse" data-arg="${id}:${k}" ${U.need.some((n) => !o.mods.includes(n)) || o.work ? 'disabled' : ''}>${k === 'wohnen' ? 'Zurück' : short(IM.useCost(B))}</button>`}</div>`).join('')}</div>`);
-      if (apts.length) h += sec('apts', 'Wohnungen', `${apts.filter((a) => a.tenant).length}/${apts.length} belegt`, `<div class="list">${shown.map((a) => `<div class="item"><div class="ic">${icon(a.kind === 'pent' ? 'star' : a.kind === 'mais' ? 'immobilien' : 'house', 20)}</div><div class="grow"><div class="t">${esc(a.name)} · ${a.size} m²</div><div class="s">${a.tenant ? esc(a.tenant) : '<span class="warnc">frei</span>'}</div></div><b class="small">${short(a.rent)}</b></div>`).join('')}</div>
-        ${apts.length > 6 && sub.aptAll !== id ? `<button class="btn ghost wide" data-aptall="${id}">Alle ${apts.length} zeigen</button>` : ''}`);
-      if (suites.length) h += sec('suites', 'Suiten', `${suites.length}`, `<div class="list">${suites.map((x) => `<div class="item"><div class="ic">${icon('star', 20)}</div><div class="grow"><div class="t">${x.name} · ${x.size} m²</div><div class="s">${x.guest ? `Gast: ${esc(x.guest)}` : '<span class="warnc">frei</span>'}</div></div><b class="small">${short(x.night)}/Nacht</b></div>`).join('')}</div>`);
-      if (!C) h += sec('cx', 'Zusammenlegen', grp.length >= 2 ? `${grp.length} Häuser möglich` : 'Nachbarhaus fehlt', `<p class="small muted" style="margin:0 0 4px">${grp.length >= 2 ? `Dir gehören ${grp.length} Häuser Wand an Wand (höchstens ${IM.CX_MAX}).` : 'Kauf ein Nachbarhaus (Wand an Wand), dann lassen sich die Häuser verbinden.'}</p><div class="list">${Object.entries(IM.IMMO_CX).map(([k, K]) => { const c = grp.length >= 2 ? IM.cxCost(grp, k) : 0; return `<div class="item" title="${esc(K.text)}"><div class="ic">${icon(CX_ICON[k], 20)}</div><div class="grow"><div class="t">${K.name}</div><div class="s">${K.days} Tage</div></div>${grp.length >= 2 ? `<button class="btn small" data-act="icx" data-arg="${id}:${k}" data-cost="${c}">${short(c)}</button>` : ''}</div>`; }).join('')}</div>`);
-      h += sec('block', 'Block & Verkauf', `${mine}/${H.length} Häuser`, `<p class="small muted" style="margin:0 0 6px">Ganzer Block im Besitz und im Schnitt 4 Umbauten pro Haus → Luxusviertel (+20 % Miete, Garten im Innenhof).</p>
-        <div class="im-more-row">${mine < H.length ? `<button class="btn small ghost" data-act="iblock" data-arg="${B.block}" data-cost="${IM.blockPrice(s, B.block)}">Restlichen Block · ${short(IM.blockPrice(s, B.block))}</button>` : ''}<button class="btn small ghost" data-act="isell" data-arg="${id}">Verkaufen · ${short(IM.buildingValue(B, o) * IM.SELL)}</button></div>`);
-    }
-    h += '</div>';
-    body.innerHTML = h; bind(); refresh();
-    body.querySelector('[data-imedit]')?.addEventListener('click', () => { immoMgr().open(id); sub.immo12 = 'besitz'; openTab('plantage'); });
-    body.querySelectorAll('[data-idet] > summary').forEach((sm) => sm.addEventListener('click', () => { const d = sm.parentElement; sub.idet[d.dataset.idet] = !d.open; }));
-  }
-  function renderFestDetail(s) {
-    const F = FE.festOf(s), st = FE.festStats(s);
-    setHead('Festivalgelände', 'star');
-    let h = `<p class="muted" style="margin:0 0 10px">Altes Fabrikgelände am Südrand: Backsteinhallen, Stahlvordach, viel Platz. Hier baust du deine eigene Open-Air-Location – Bühnen, Bars, VIP-Bereiche, alles frei platzierbar.</p>`;
-    h += `<div class="list">${Object.entries(FE.FEST_LOTS).map(([k, L]) => { const own = F.lots.includes(k); return `<div class="item"><div class="ic">${icon('welt', 24)}</div><div class="grow"><div class="t">${L.name}${own ? ' <span class="small good">gehört dir</span>' : ''}</div><div class="s">${L.text}</div></div>${own ? '' : `<button class="btn small" data-act="flot" data-arg="${k}" data-cost="${L.price}" ${L.need && !F.lots.includes(L.need) ? 'disabled' : ''}>${short(L.price)}</button>`}</div>`; }).join('')}</div>`;
-    if (F.lots.length) {
-      h += `<div class="split" style="margin-top:10px"><div class="stat"><span>Bühnen</span><b>${st.stages}</b></div><div class="stat"><span>Zuschauer möglich</span><b>${fmt(st.cap)}</b></div><div class="stat"><span>Showqualität</span><b>${st.show}</b></div><div class="stat"><span>Wert der Anlage</span><b>${short(st.value)}</b></div></div>
-        <div class="impact"><div><span>Bars & Essen</span><b>${st.bars}</b></div><div><span>VIP-Plätze</span><b>${st.vip}</b></div><div><span>Toiletten (Besucher)</span><b>${fmt(st.wc)}</b></div><div><span>Einlass pro Stunde</span><b>${fmt(st.entry)}</b></div></div>
-        <button class="btn wide" style="margin-top:10px" data-act="fapp">Konzerte planen</button>
-        <button class="btn ghost wide" style="margin-top:8px" data-act="fbuild">Baumodus öffnen</button>
-        <details class="im-det" style="margin-top:8px" ${F.items.length ? '' : 'open'}><summary>Fertige Anlagen</summary><div class="list">${FE.PRESET_ORDER.map((pid) => { const P = FE.FEST_PRESETS[pid], c = FE.presetCost(pid), ps = FE.presetStats(s, pid), need = P.lots.some((k) => !F.lots.includes(k)); return `<div class="item" title="${esc(P.text)}"><div class="grow"><div class="t">${P.name}</div><div class="s">${fmt(ps.cap)} Zuschauer · Show ${ps.show}${need ? ' · <span class="warnc">braucht Webereihof</span>' : ''}</div></div><button class="btn small" data-act="fpreset" data-arg="${pid}" data-cost="${c}" ${need ? 'disabled' : ''}>${short(c)}</button></div>`; }).join('')}</div><p class="small muted">${F.items.length ? `Ersetzt deine jetzige Anlage, du bekommst ${short(FE.replaceValue(s))} DH dafür zurück. ` : ''}Danach kannst du alles einzeln verschieben, drehen oder verkaufen.</p></details>
-        <p class="small muted">So wirkt das Gelände auf die Konzerte: freie Fläche = Zuschauerplätze, Technik = Showqualität, Tore und Kassen = Einlass, Bars und VIP = Zusatzumsatz, Toiletten = Zufriedenheit.</p>`;
-    }
-    body.innerHTML = h; bind();
-  }
-  function renderFinImmo(s) {
-    setHead('Geld', 'finanzen');
-    sub.finImmo ??= 'uebersicht';
-    let h = seg('finImmo', [['uebersicht', 'Übersicht'], ['kredit', 'Bank']]);
-    if (sub.finImmo === 'kredit') { sub.finanzen = 'kredit'; renderFinanzen(s); body.innerHTML = h + body.innerHTML.replace(/^<div class="seg">[\s\S]*?<\/div>/, ''); return; }
-    const last = s.history.at(-1);
-    h += `<div class="split"><div class="stat"><span>Kontostand</span><b data-v="cash"></b></div><div class="stat"><span>Vermögen (netto)</span><b data-v="worth"></b></div></div>
-      <div class="impact"><div><span>Mieteinnahmen/Monat</span><b data-iv="income"></b></div><div><span>Kosten/Monat</span><b data-iv="costs"></b></div><div class="full"><span>Ergebnis/Monat</span><b data-iv="profit"></b></div><div class="full"><span>Wert aller Häuser</span><b data-iv="value"></b></div></div>
-      <div class="sec">Gewinn der letzten Tage</div><canvas class="chart" id="chart"></canvas>
-      ${last ? `<p class="small muted">Gestern (Tag ${last.day}): ${sign(last.profit)} DH</p>` : ''}`;
-    body.innerHTML = h; setTimeout(() => drawChart(s), 0);
-  }
-
   function renderDetail(s) {
     const d = detail;
-    if (d.kind === 'immo') return renderImmoDetail(s, d.id);
-    if (d.kind === 'fest') return renderFestDetail(s);
     if (d.kind === 'property') {
       const p = PROPERTIES.find((q) => q.id === d.id), o = s.properties[p.id];
       setHead(p.name, PROP_ICON[p.id]);
@@ -1010,9 +843,9 @@ export function createUI(api) {
       setHead('Welten', 'welt');
       let h = `<p class="muted" style="margin:0 0 10px">Jede Welt hat eine Grenze, wie weit du ausbauen kannst. Für die nächste Welt zahlst du viel Geld und fängst dort mit einer neuen Farm an – mit 10 % deines Vermögens als Startgeld. Alte Welten bleiben gespeichert und du kannst sie besuchen.</p><div class="list">`;
       WORLDS.forEach((W, i) => {
-        const here = i === cur, have = i <= max && (api.hasWorld?.(i) ?? false), next = i === max + 1 && cur === max, skip = !have && !next && i > max && E.canSkipTo(s, i);   // Welt 12 direkt aus Terra Grande, auch wenn Welt 11 schon einmal besucht wurde
+        const here = i === cur, have = i <= max && (api.hasWorld?.(i) ?? false), next = i === max + 1 && cur === max;
         h += `<div class="item wrow w-${W.theme} ${here ? 'here' : ''}"><div class="ic"><span class="wdot"></span></div><div class="grow"><div class="t">${i + 1}. ${W.name} <span class="small muted">· bis Stufe ${W.cap}</span></div><div class="s">${W.text}</div></div>
-          ${here ? '<span class="small good">du bist hier</span>' : have ? `<button class="btn small ghost" data-visit="${i}">Besuchen</button>` : next ? `<button class="btn small" data-advance="${i}">${dh(W.cost)}</button>` : skip ? `<button class="btn small ${E.freeCash(s) < W.cost ? 'ghost' : ''}" data-advance="${i}" title="Welt ${i} überspringen" style="white-space:normal;line-height:1.25;max-width:160px">Direkt hin<br><span style="white-space:nowrap">${E.freeCash(s) < W.cost ? `fehlen ${short(W.cost - E.freeCash(s))}` : dh(W.cost)}</span></button>` : `<span class="small muted">${dh(W.cost)}</span>`}</div>`;
+          ${here ? '<span class="small good">du bist hier</span>' : have ? `<button class="btn small ghost" data-visit="${i}">Besuchen</button>` : next ? `<button class="btn small" data-advance="${i}">${dh(W.cost)}</button>` : `<span class="small muted">${dh(W.cost)}</span>`}</div>`;
       });
       h += '</div>';
       if ((s.archive ?? []).length) h += `<div class="sec">Deine Reise</div><div class="impact">${s.archive.map((a) => `<div class="full"><span>${WORLDS[a.world].name}</span><b>${dh(a.worth)} nach ${a.day} Tagen</b></div>`).join('')}</div>`;
@@ -1022,7 +855,7 @@ export function createUI(api) {
         const to = +btn.dataset.advance, N = WORLDS[to], skipped = to > cur + 1;
         if (E.freeCash(s) < N.cost) { toast(`Für ${N.name} brauchst du ${dh(N.cost)} freies Geld. Frei sind gerade ${dh(E.freeCash(s))}${E.reserveAmount(s) > 0 ? ` (Reserve ${dh(E.reserveAmount(s))} ist gesperrt – Regler „Reserve“ senken)` : ''}.`, 'bad', undefined, 6000); return; }
         const start = Math.max(30000, Math.round((E.netWorth(s) - N.cost) * 0.1));
-        if (!confirm(`Nach ${N.name} ziehen?${skipped ? `\n\nDu überspringst ${WORLDS[cur + 1].name}.` : ''}\n\nDu zahlst ${dh(N.cost)} und fängst dort neu an.\nStartgeld: ${to === 11 ? 'fest 40 Mio DH' : `etwa ${dh(start)} (10 % deines Vermögens)`}.\nDeine jetzige Farm bleibt gespeichert.`)) return;
+        if (!confirm(`Nach ${N.name} ziehen?${skipped ? `\n\nDu überspringst ${WORLDS[cur + 1].name}.` : ''}\n\nDu zahlst ${dh(N.cost)} und fängst dort neu an.\nStartgeld: etwa ${dh(start)} (10 % deines Vermögens).\nDeine jetzige Farm bleibt gespeichert.`)) return;
         const r = api.advanceWorld(to); if (r && !r.ok && r.why) toast(r.why, 'bad');
       }));
     } else if (d.kind === 'fleet') {
@@ -1118,14 +951,13 @@ export function createUI(api) {
       h += `<div class="list">${MARINA_LEVELS.map((l, i) => `<div class="item"><div class="grow"><div class="t">${i + 1}. ${l.name} <span class="small muted">· +${l.p} Prestige</span></div><div class="s">${l.text}</div></div>${i < lv ? '<span class="small good">gebaut</span>' : i === lv && s.res?.owned ? `<button class="btn small" data-act="marina" data-cost="${l.cost}">${dh(l.cost)}</button>` : `<span class="small muted">${dh(l.cost)}</span>`}</div>`).join('')}</div>`;
       body.innerHTML = h;
     } else if (d.kind === 'club') {
-      const c = s.club ?? { owned: false, level: 0 }, PAR = (s.world ?? 0) === PARIS_WORLD;
-      const CLUB_LEVELS = PAR ? CLUB_LV.map((l, i) => ({ ...l, ...CONCERT_LEVELS[i] })) : CLUB_LV;   // Saint-Valéry: Dachkonzert
-      setHead(c.owned ? c.name : PAR ? 'Dachkonzert' : 'Nachtclub', 'cafe');
+      const c = s.club ?? { owned: false, level: 0 }, CLUB_LEVELS = CLUB_LV;
+      setHead(c.owned ? c.name : 'Nachtclub', 'cafe');
       let h = '';
       const hex = (v) => `#${v.toString(16).padStart(6, '0')}`;
-      if (!c.owned) h = PAR ? `<p class="muted" style="margin:0 0 10px">Die Dachterrasse des Eckhauses am Boulevard Saint-Valéry, mit Blick über die Dächer bis zum Fluss. Hier entsteht dein Dachkonzert – von der kleinen Dach-Session bis zum Rooftop-Festival mit LED-Wand und Lasern.</p>` : `<p class="muted" style="margin:0 0 10px">Freies Grundstück am Rand von ${worldOf(s).town}, nur ein paar Schritte vom Ortskern. Hier entsteht dein Club – von der Bar bis zum Mega-Club mit LED-Wand und Lasern.</p>`; if (!c.owned) h += `
+      if (!c.owned) h = `<p class="muted" style="margin:0 0 10px">Freies Grundstück am Rand von ${worldOf(s).town}, nur ein paar Schritte vom Ortskern. Hier entsteht dein Club – von der Bar bis zum Mega-Club mit LED-Wand und Lasern.</p>`; if (!c.owned) h += `
         <div class="impact"><div class="full"><span>Einnahmen</span><b>nur nachts, 20–4 Uhr</b></div><div class="full"><span>Erste Stufe</span><b>${CLUB_LEVELS[0].name} · ${dh(CLUB_LEVELS[0].income)}/Nacht</b></div></div>
-        <button class="btn wide" data-act="clubbuild" data-cost="${CLUB_LEVELS[0].cost}">${PAR ? 'Dachkonzert starten' : 'Club eröffnen'} · ${dh(CLUB_LEVELS[0].cost)}</button>`;
+        <button class="btn wide" data-act="clubbuild" data-cost="${CLUB_LEVELS[0].cost}">Club eröffnen · ${dh(CLUB_LEVELS[0].cost)}</button>`;
       else {
         h = `<div class="split"><div class="stat"><span>Stufe</span><b>${c.level} / ${CLUB_LEVELS.length}</b></div><div class="stat"><span>Pro Nacht</span><b class="good">${dh(E.clubIncome(s))}</b></div></div>`;
         h += seg('club', [['ausbau', 'Ausbau'], ['look', 'Gestaltung']]);
@@ -1258,9 +1090,7 @@ export function createUI(api) {
       <input id="dv-pw" type="password" placeholder="Passwort" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #3a4a60;background:#0f1622;color:#f2ece0;font-size:16px">
       <p class="small warnc" id="dv-err" style="min-height:16px;margin:6px 0"></p>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px">${WORLDS.map((W, i) => `<button class="btn ghost" style="min-width:0;white-space:normal;font-size:13px;padding:8px 6px" data-dvw="${i}">${i + 1}. ${esc(W.name)}</button>`).join('')}</div>
-      <button class="btn wide" id="dv-jump" style="margin-top:10px">Code einlösen: direkt nach Welt 12</button>
-      <button class="btn wide ghost" id="dv-x" style="margin-top:6px">Abbrechen</button>`);
-    $('dv-jump').onclick = () => { if (!api.dev.checkJump($('dv-pw').value)) { $('dv-err').textContent = 'Falscher Code.'; return; } const r = api.dev.jump(); if (r && !r.ok) $('dv-err').textContent = r.why; };
+      <button class="btn wide ghost" id="dv-x" style="margin-top:10px">Abbrechen</button>`);
     document.querySelectorAll('[data-dvw]').forEach((b) => b.addEventListener('click', () => { const pw = $('dv-pw').value; if (!api.dev.check(pw)) { $('dv-err').textContent = 'Falsches Passwort.'; return; } api.dev.start(+b.dataset.dvw); }));
     $('dv-x').onclick = () => { hideModal(); api.pauseFor('menu', false); };
   }

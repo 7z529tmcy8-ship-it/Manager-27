@@ -24,20 +24,11 @@ import { createLab3d } from './world/lab3d.js';
 import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
-import { isImmo, immoBuildings, immoById } from './sim/immo.js';
-import { createFestival } from './world/festrender.js';
-import { createFestBuild } from './ui/festbuild.js';
-import { createFestApp } from './ui/festapp.js';
-import { createFestLive } from './world/festlive.js';
-import { createFestAudio } from './ui/festaudio.js';
-import { liveEvent } from './sim/festevents.js';
-import { inFest, PY as PARIS_PY } from './world/paris.js';
-import { createPortalApp } from './ui/portalapp.js';
 import { checkGoals } from './sim/goals.js';
 import { SPOTS } from './world/farm.js';
 import { fieldRects, LAND, PLOTS, CLUB } from './sim/data.js';
 import { load, save, wipe, stash, loadSlot, setMaxWorld, maxWorld, slotKey, META, setNoSave } from './sim/save.js';
-import { devWorld, devState, startDev, stopDev, checkPw, checkJump } from './sim/devview.js';
+import { devWorld, devState, startDev, stopDev, checkPw } from './sim/devview.js';
 import { PROPERTIES, strainOf, worldOf, rivalOf, localOf, WORLDS } from './sim/data.js';
 
 const HOUR_SEC = 1.25;               // Echtzeit-Sekunden pro Spielstunde bei 1×
@@ -131,12 +122,7 @@ let dirty = true;
 
 const api = {
   get s() { return s; },
-  dev: { on: DEVW != null, check: checkPw, start: startDev, stop: stopDev, checkJump,
-    jump: () => {   // echter Spielstand: jetzige Welt bleibt gespeichert, neuer Start in Welt 12
-      if (DEVW != null) return { ok: false, why: 'Erst die Entwickler-Ansicht beenden.' };
-      const n = E.jumpToImmo(s); if (!stash(s) || !save(n)) return { ok: false, why: 'Speichern hat nicht geklappt.' };
-      setMaxWorld(n.world); s = n; speed = 0; try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return { ok: true };
-    } },
+  dev: { on: DEVW != null, check: checkPw, start: startDev, stop: stopDev },
   get speed() { return pauses.size ? 0 : speed; },
   opts,
   setSpeed(v) { if (pauses.has('intro')) return; speed = v; if (v) lastSpeed = v; ui.updateTop(); },
@@ -147,17 +133,12 @@ const api = {
   fly: (k) => { if (k === 'plantage') return flyFarm(); const p = PLACES[k]; if (p) flyTo(p.x, p.z, 110); },
   select: (pick, fly) => selectPick(pick, fly),
   clearSelection: () => { selected = null; },
-  advanceWorld: (target) => {
-    const before = JSON.stringify(s), r = E.advanceWorld(s, target); if (!r.ok) return r;
+  advanceWorld: () => {
+    const before = JSON.stringify(s), r = E.advanceWorld(s); if (!r.ok) return r;
     // Erst alles sicher speichern, dann neu laden – klappt das Speichern nicht, bleibt alles wie vorher (kein stiller Rücksprung)
     if (!stash(s) || !save(r.next)) { s = JSON.parse(before); save(s); return { ok: false, why: 'Speichern hat nicht geklappt (Browser-Speicher voll?). Es wurde nichts bezahlt.' }; }
     setMaxWorld(r.next.world); s = r.next; speed = 0;
     try { sessionStorage.setItem('rif.arrive', '1'); } catch { /* egal */ } location.reload(); return r;
-  },
-  restartImmo: () => {
-    const r = E.restartImmo(s); if (!r.ok) return r;
-    if (!save(r.next)) return { ok: false, why: 'Speichern hat nicht geklappt. Es bleibt alles wie vorher.' };
-    s = r.next; speed = 0; location.reload(); return r;
   },
   visitWorld: (w) => { if (w === (s.world ?? 0)) return; const t = loadSlot(w); if (!t) return; stash(s); s = t; speed = 0; save(s); location.reload(); },
   photo: (on) => setPhoto(on),
@@ -173,63 +154,10 @@ const api = {
   applyOpts,
 };
 const ui = createUI(api);
+if (s.flags?.w12weg) { delete s.flags.w12weg; save(s); setTimeout(() => ui.toast('Welt 12 gibt es nicht mehr. Du bist zurück in Saint-Valéry, dein Geld ist mitgekommen.', 'info', undefined, 6000), 3500); }
 const shopApp = createShopApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, showBuild: (id) => api.showBuild(id) });
 shopApp.init(s);
-// Welt 12: Vermietungs-App statt Shop; Fotos der Häuser aus der 3D-Stadt für die Inserate
-let photoBudget = 2;
-const photoRT = new THREE.WebGLRenderTarget(320, 200), photoCam = new THREE.PerspectiveCamera(42, 1.6, 1, 900), photoCache = new Map(), photoBuf = new Uint8Array(320 * 200 * 4);
-function housePhoto(B, o) {
-  const key = `${B.id}:${o?.lv ?? 0}:${o?.use ?? ''}:${o?.work ? 1 : 0}`; if (photoCache.has(key)) return photoCache.get(key);
-  if (photoCache.size > 160) photoCache.clear();
-  if (photoBudget <= 0) return null; photoBudget--;   // höchstens zwei neue Fotos pro Bild, der Rest folgt beim nächsten Neuzeichnen
-  const f = B.fronts[0], nx = f === 'e' ? 1 : f === 'w' ? -1 : 0, nz = f === 's' ? 1 : f === 'n' ? -1 : 0, h = 4 + B.floors * 3.2;
-  // Kamera schräg von oben über der Straße (nie in einem Nachbarhaus), Blick auf die Fassade
-  const fx = B.x + nx * (B.r[2] - B.r[0]) / 2, fz = B.z + nz * (B.r[3] - B.r[1]) / 2;
-  photoCam.position.set(fx + nx * 22 + nz * 5, 2 + h + 16, fz + nz * 22 + nx * 5); photoCam.lookAt(fx, 2 + h * 0.45, fz); photoCam.updateMatrixWorld();
-  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(photoRT); renderer.render(scene, photoCam); renderer.readRenderTargetPixels(photoRT, 0, 0, 320, 200, photoBuf); renderer.setRenderTarget(prev);
-  const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'), img = g.createImageData(320, 200);
-  for (let y = 0; y < 200; y++) img.data.set(photoBuf.subarray((199 - y) * 1280, (200 - y) * 1280), y * 1280);
-  g.putImageData(img, 0, 0); const url = c.toDataURL('image/jpeg', 0.8); photoCache.set(key, url); return url;
-}
-const portalApp = createPortalApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, select: (p, fly) => api.select(p, fly), housePhoto });
-const fest = createFestival(mats, world.root);
-const groundRay = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -PARIS_PY), groundHit = new THREE.Vector3();
-/** Punkt auf Straßenhöhe unter dem Finger (für den Baumodus) */
-function groundAt(cx, cy) { groundRay.setFromCamera(new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1), camera); return groundRay.ray.intersectPlane(groundPlane, groundHit) ? { x: groundHit.x, z: groundHit.z } : null; }
-const festBuild = createFestBuild({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, flyXZ: (x, z, d) => flyTo(x, z, d ?? 120), fest, groundAt, openApp: () => api.openFestApp?.() });
-api.openFestBuild = () => { ui.closeSheet(); festBuild.open(); };
-const festApp = createFestApp({ get s() { return s; }, changed: () => api.changed(), toast: (t, k) => ui.toast(t, k), buildSound, openBuild: () => api.openFestBuild(), focusStage: () => api.focusStage() });
-const festLive = createFestLive(world.root), festAudio = createFestAudio();
-let festL = null;
-/** Kamera auf die Bühne des laufenden Konzerts */
-function focusStage() {
-  const L = isImmo(s) ? liveEvent(s) : null, F = s.fest; if (!F) return;
-  const id = L?.ev.acts[0]?.stage, it = F.items.find((o) => o.id === id) ?? F.items.find((o) => o.k.startsWith('stage_'));
-  if (!it) { flyTo(232, 257, 120); return; }
-  const fr = [[0, -1], [1, 0], [0, 1], [-1, 0]][it.r % 4]; cam.tyaw = Math.atan2(fr[0], fr[1]); flyTo(it.x + fr[0] * 14, it.z + fr[1] * 14, 62);
-}
-api.focusStage = focusStage;
-/** Konzerte in Echtzeit erleben: während Einlass bis Abbau läuft die Zeit langsamer, wenn die Kamera beim Gelände ist */
-const festSlow = () => { if (!isImmo(s) || !s.fest?.events?.length) return 1; let on = true; try { on = localStorage.getItem('rif.festSlow') !== '0'; } catch { /* egal */ } if (!on) return 1; const L = liveEvent(s); if (!L || !['einlass', 'live', 'finale', 'abbau'].includes(L.phase)) return 1; return Math.hypot(cam.x - 232, cam.z - 257) < 260 ? 4 : 1; };
-const liveChip = document.createElement('button'); liveChip.id = 'fest-live'; liveChip.className = 'hidden'; document.getElementById('app').appendChild(liveChip);
-liveChip.addEventListener('click', () => { ui.closeSheet(); focusStage(); });
-const winBox = document.createElement('div'); winBox.id = 'festwin'; winBox.className = 'hidden'; document.getElementById('app').appendChild(winBox);
-winBox.addEventListener('click', () => winBox.classList.add('hidden'));
-function festUi() {
-  const F = s.fest; if (!isImmo(s) || !F) { liveChip.classList.add('hidden'); return; }
-  const L = festL && festL.phase !== 'geplant' ? festL : null;
-  liveChip.classList.toggle('hidden', !L);
-  if (L) liveChip.innerHTML = `<i class="${L.phase === 'live' || L.phase === 'finale' ? 'on' : ''}"></i><b>${L.phase === 'live' || L.phase === 'finale' ? 'LIVE' : L.label}</b><span>${L.ev.title}</span>`;
-  if (F.last && F.shown !== F.last.id) {
-    F.shown = F.last.id; const h = F.history.find((x) => x.id === F.last.id);
-    if (h && F.last.sold) {   // Belohnung: ausverkauft (Antippen schließt, nach 5 s von selbst)
-      winBox.innerHTML = `<div class="fw-card"><div class="fw-conf">${Array.from({ length: 28 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${(k % 7) * 0.12}s;--c:${['#e0662a', '#1f8a8a', '#f2c23a', '#e84a8a', '#fff'][k % 5]}"></i>`).join('')}</div><small>${h.title}</small><h1>AUSVERKAUFT!</h1><p><b>${h.visitors.toLocaleString('de-DE')}</b> Besucher · ${'★'.repeat(Math.round(h.stars))}</p><p class="${h.profit >= 0 ? 'good' : 'bad'}">${h.profit >= 0 ? '+' : '−'}${Math.abs(Math.round(h.profit)).toLocaleString('de-DE')} DH</p><em>Tippen zum Schließen</em></div>`;
-      winBox.classList.remove('hidden'); buildSound(); try { navigator.vibrate?.([30, 60, 30]); } catch { /* egal */ } setTimeout(() => winBox.classList.add('hidden'), 5000);
-    }
-  }
-}
-api.openFestApp = (t) => { ui.closeSheet(); festBuild.close(); festApp.open(t); };
-document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); if (isImmo(s)) portalApp.open(); else shopApp.open(); });
+document.getElementById('chip-shop').addEventListener('click', () => { ui.closeSheet(); shopApp.open(); });
 
 function applyOpts() {
   try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch { /* egal */ }
@@ -250,7 +178,7 @@ function farmCenter() {
 const farmDist = () => Math.min(220, 70 + farmCenter().span * 0.45 + s.fields.length * 3 + Object.values(s.upgrades).reduce((a, b) => a + b, 0) * 1.5);
 const C0 = farmCenter();
 const cam = { x: C0.x, z: C0.z, dist: farmDist(), yaw: 0.7, tx: C0.x, tz: C0.z, tdist: farmDist(), tyaw: 0.7 };
-function flyFarm() { if (isImmo(s)) { flyTo(-15, -92, 120); return; } const c = farmCenter(); flyTo(c.x, c.z, farmDist()); }
+function flyFarm() { const c = farmCenter(); flyTo(c.x, c.z, farmDist()); }
 let hintUntil = 0;
 const farmBtn = document.getElementById('farm-btn');
 farmBtn.addEventListener('click', () => { ui.closeSheet(); flyFarm(); });
@@ -286,20 +214,6 @@ function panBy(dx, dy) {
 }
 const zoomBy = (f) => { cam.tdist = Math.max(photo.on ? 6 : 28, Math.min(THEME === 'terra' ? 1100 : 650, cam.tdist * f)); };
 
-// ---------- Drehbare Kamera (nur Welt 12): Knopf am Rand schaltet „Ziehen = Drehen“, zweiter Knopf richtet wieder aus ----------
-const YAW0 = 0.7;
-let rotMode = false;
-const camRot = isImmo(s) ? (() => {
-  const wrap = document.createElement('div'); wrap.id = 'cam-rot';
-  wrap.innerHTML = `<button class="cr-turn" aria-label="Kamera drehen" title="Kamera drehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
-    <button class="cr-reset hidden" aria-label="Ausrichtung zurücksetzen" title="Nach Norden ausrichten"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3l4 9h-8z" fill="#ff5a3c"/><path d="M12 21l-4-9h8z" fill="#9aa6c0"/></svg></button>`;
-  document.getElementById('app').appendChild(wrap);
-  const turn = wrap.querySelector('.cr-turn'), reset = wrap.querySelector('.cr-reset');
-  turn.addEventListener('click', () => { rotMode = !rotMode; turn.classList.toggle('on', rotMode); ui.toast(rotMode ? 'Drehen: mit einem Finger ziehen. Nochmal tippen zum Verschieben.' : 'Verschieben wie gewohnt.', 'info', undefined, 2200); });
-  reset.addEventListener('click', () => { cam.tyaw = YAW0 + Math.round((cam.tyaw - YAW0) / (Math.PI * 2)) * Math.PI * 2; });
-  return { tick() { reset.classList.toggle('hidden', Math.abs(Math.atan2(Math.sin(cam.tyaw - YAW0), Math.cos(cam.tyaw - YAW0))) < 0.05); } };
-})() : null;
-
 // ---------- Eingabe ----------
 const ptrs = new Map();
 let gesture = null, downAt = 0, moved = 0;
@@ -316,7 +230,7 @@ canvas.addEventListener('pointermove', (e) => {
     moved += Math.abs(dx) + Math.abs(dy);
     if (moved > 8 && follow >= 0 && !labView) { follow = -1; ui.toast('Gondel-Kamera beendet', 'info'); }
     if (labView) { lab3d.view.scroll -= dy * lab3d.view.unitsPerPx; }
-    else if (p.b === 2 || e.shiftKey || rotMode) { cam.tyaw -= dx * (rotMode ? 0.009 : 0.006); }
+    else if (p.b === 2 || e.shiftKey) { cam.tyaw -= dx * 0.006; }
     else panBy(dx, dy);
   } else if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()];
@@ -335,7 +249,7 @@ canvas.addEventListener('pointermove', (e) => {
 function endPtr(e) {
   const p = ptrs.get(e.pointerId); if (!p) return;
   ptrs.delete(e.pointerId);
-  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) { if (labView) { const r = lab3d.pick(e.clientX, e.clientY, innerWidth, innerHeight); if (r) ui.labRoom(r); } else if (festBuild.on) festBuild.tap(e.clientX, e.clientY); else if (!photo.on) pickAt(e.clientX, e.clientY); }
+  if (ptrs.size === 0 && moved < 8 && performance.now() - downAt < 450 && p.b !== 2) { if (labView) { const r = lab3d.pick(e.clientX, e.clientY, innerWidth, innerHeight); if (r) ui.labRoom(r); } else if (!photo.on) pickAt(e.clientX, e.clientY); }
 }
 canvas.addEventListener('pointerup', endPtr);
 canvas.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
@@ -373,19 +287,12 @@ function pickAt(x, y) {
   if (cityLife) { const g = cityLife.gondolaAt(ray.ray), h0 = ray.intersectObjects([...world.pickables, ...farm.pickables], true).find((h) => h.object.userData.pick); if (g >= 0 && (!h0 || h0.distance > ray.ray.origin.distanceTo(cityLife.gondolaPos(g)) - 2)) { if (ui.detail) ui.closeSheet(); follow = g; cam.tdist = Math.min(cam.tdist, 55); selected = null; ui.toast('Kamera fährt mit der Gondel – Karte ziehen zum Beenden', 'info'); return; } }
   const hits = ray.intersectObjects([...world.pickables, ...farm.pickables], true);
   const hit = hits.find((h) => h.object.userData.pick);
-  if (isImmo(s) && !hit) {   // Welt 12: jedes Stadthaus ist antippbar (Treffpunkt → Haus)
-    const any = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && h.object.visible);
-    if (any && inFest(any.point.x, any.point.z)) { selectPick({ kind: 'fest' }, false); return; }
-    if (any) { const p = any.point, B = immoBuildings().find((b) => p.x > b.r[0] - 0.8 && p.x < b.r[2] + 0.8 && p.z > b.r[1] - 0.8 && p.z < b.r[3] + 0.8); if (B) { selectPick({ kind: 'immo', id: B.id }, false); return; } }
-  }
   if (hit) selectPick(hit.object.userData.pick, false, hit.object);
   else if (ui.detail) ui.closeSheet();
 }
 function selectPick(pick, fly, obj) {
   if (pick.kind === 'building' && pick.id === 'labor') { ui.openTab('labor'); return; }
   if (pick.kind === 'shop') { ui.closeSheet(); shopApp.open(); return; }
-  if (pick.kind === 'fest') { selected = new THREE.Vector3(238, 18, 256); ui.openDetail(pick); return; }
-  if (pick.kind === 'immo') { const B = immoById(pick.id); if (B) { selected = new THREE.Vector3(B.x, 4 + B.floors * 3.2 + 6, B.z); if (fly) flyTo(B.x, B.z, Math.min(cam.tdist, 110)); } ui.openDetail(pick); return; }
   let target = obj;
   if (!target) target = [...world.pickables, ...farm.pickables].find((g) => { const p = g.userData.pick; return p && p.kind === pick.kind && p.id === pick.id && p.idx === pick.idx; });
   let top = null;
@@ -544,12 +451,11 @@ function shootPhoto() {
 // ---------- Spieltakt ----------
 let shopT = 0, acc = 0, uiT = 0, plantT = 0, saveDay = s.day, last = performance.now();
 function step(now) {
-  photoBudget = 2;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!document.hidden) s.playSec = (s.playSec ?? 0) + dt;   // echte Spielzeit (nur solange das Spiel sichtbar ist)
   const sp = api.speed;
   if (!s.bankrupt && sp > 0) {
-    acc += dt * sp / festSlow();
+    acc += dt * sp;
     while (acc >= HOUR_SEC) {
       acc -= HOUR_SEC;
       const notes = simHour(s);
@@ -571,7 +477,7 @@ function step(now) {
     }
   }
   if (dirty) syncWorld();
-  keyInput(dt); camRot?.tick();
+  keyInput(dt);
   updateCamera(dt);
   world.waterMat.userData.time.value = now / 1000;
   // Im Labor ist die Welt nicht zu sehen: Leben, Pflanzen und Stadt nicht unsichtbar mitrechnen
@@ -591,9 +497,8 @@ function step(now) {
   const arrived = labView ? 0 : farm.update(dt, now / 1000, s, hourNow);
   if (arrived && nearFarm() && Math.random() < 0.5) tickSound(soundVol());
   updateLabels(dt);
-  uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = isImmo(s) ? (s.portal?.apps?.length ?? 0) : shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
-  if (isImmo(s)) { fest.update(s, dt); festL = festLive.update(s, dt, now / 1000, camera, hourNow, sp / (HOUR_SEC * festSlow()), nightLevel, festAudio); }
-  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); if (portalApp.isOpen) portalApp.render(); festApp.tick(); festUi(); }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.25; if (labView) labBox = { sheet: (document.getElementById('app').classList.contains('sheet-open') && innerWidth < 760 ? document.getElementById('sheet').offsetHeight : 0) + document.getElementById('nav').offsetHeight, top: document.getElementById('topbar').offsetHeight + 46, side: document.getElementById('app').classList.contains('sheet-open') && innerWidth >= 760 ? document.getElementById('sheet').offsetWidth + 12 : 0 }; if (photo.on) photo.syncDist(); ui.updateTop(); ui.refresh(); const nn = shopApp.newOrders(s), el = document.getElementById('shop-new'); el.textContent = nn > 9 ? '9+' : nn; el.classList.toggle('hidden', !nn); }
+  shopT -= dt; if (shopT <= 0) { shopT = 1; if (shopApp.isOpen()) shopApp.render(); }
   updateMarker();
   applyDayNight(hourNow);
   if (cityLife && !labView) cityLife.update(dt, now / 1000, hourNow, cam);
@@ -634,4 +539,4 @@ else ui.showIntro(hadSave,
   () => { pauses.delete('intro'); if (!s.company || !s.player) ui.showCreator(true); else if (s.bankrupt) ui.showBankrupt(s); });
 requestAnimationFrame((t) => { last = t; step(t); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__rif = { festBuild, festLive, get night() { return nightLevel; }, get s() { return s; }, E, world, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };
+window.__rif = { get night() { return nightLevel; }, get s() { return s; }, E, world, cam, flyTo, api, ui, renderer, scene, camera, life, farm, atoll: atollTraffic, cityLife, get follow() { return follow; }, setSpeed: (v) => api.setSpeed(v), tick: (h) => { for (let i = 0; i < h; i++) simHour(s); dirty = true; } };

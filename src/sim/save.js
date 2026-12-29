@@ -1,6 +1,6 @@
 // Spielstand im Browser (localStorage). Fehler beim Speichern brechen das Spiel nie ab.
 import { newGame } from './economy.js';
-import { setCustom } from './data.js';
+import { setCustom, WORLDS } from './data.js';
 
 export const KEY = 'rif-empire-v1';
 
@@ -16,6 +16,15 @@ export function load(storage = globalThis.localStorage, key = KEY) {
     if (s?.v !== 1) return null;
     // Spielstände von vor dem Welten-System: als Sicherung ablegen, dann neu anfangen
     if (!s.wv) { try { if (!storage.getItem(BACKUP)) storage.setItem(BACKUP, raw); } catch { /* egal */ } return null; }
+    // Welt 12 „A New Life“ (Immobilien, Festival) wurde entfernt: zurück nach Saint-Valéry, das Geld kommt mit
+    if ((s.world ?? 0) >= WORLDS.length) {
+      const last = WORLDS.length - 1, cash = Math.max(0, Math.round((s.cash ?? 0) - (s.loan ?? 0) - (s.debt ?? 0)));
+      let n = key === slotKey(last) ? null : load(storage, slotKey(last));
+      if (!n) { n = newGame(); n.world = last; n.map = WORLDS[last].theme; n.company = s.company; n.player = s.player; n.archive = s.archive ?? []; n.playPrev = s.playPrev ?? 0; }
+      n.cash += cash; n.flags = { ...(n.flags ?? {}), w12weg: true };
+      try { storage.removeItem(slotKey(s.world)); storage.setItem(key, JSON.stringify(n)); const m = JSON.parse(storage.getItem(META) ?? '{}'); if ((m.max ?? 0) > last) storage.setItem(META, JSON.stringify({ ...m, max: last })); } catch { /* egal */ }
+      return load(storage, key) ?? n;
+    }
     // Fehlende Felder aus neueren Versionen ergänzen
     const base = newGame(s.seed);
     for (const k in base) if (!(k in s)) s[k] = base[k];
@@ -29,6 +38,7 @@ export function load(storage = globalThis.localStorage, key = KEY) {
     s.custom ??= []; s.custom = s.custom.filter((c) => s.strains.includes(c.id)); setCustom(s.custom);   // Reste aus einer anderen Welt entfernen
     s.land ??= []; s.ext ??= []; s.hashLines ??= []; s.recipes ??= []; s.brand ??= { level: 0, sym: 'stern', col: 0 }; s.plots ??= {}; s.rival ??= { beaten: 0 }; s.map ??= 'gruen'; s.marina ??= { level: 0 }; s.fleet ??= { level: 0, trips: 0, caught: 0 }; s.port ??= { level: 0, trips: 0, kg: 0, dh: 0 }; s.canopy ??= { level: 0 }; s.club ??= { owned: false, level: 0, name: 'Club Taziri', wall: 0, neon: 0, pool: false }; s.res ??= { owned: false, style: 'palast', parts: [], cars: [], colors: { wall: 0, roof: 4, accent: 0, pool: 0 } }; s.sec ??= { guards: [], arms: {}, nid: 1 }; delete s.vel;
     s.lagen = s.lagen.filter((l) => l.id !== 'pruefung');
+    delete s.immo; delete s.fest; delete s.portal;   // Reste aus Welt 12
     return s;
   } catch { return null; }
 }

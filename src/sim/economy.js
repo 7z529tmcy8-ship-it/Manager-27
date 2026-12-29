@@ -1,8 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
-import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, CONCERT_LEVELS, gpIncome, upFor, plotTypesFor } from './data.js';
-import { isImmo, immoValue, immoHour, startImmo, IMMO_WORLD, IMMO_START } from './immo.js';
+import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, gpIncome, upFor, plotTypesFor } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
@@ -91,34 +90,20 @@ export function gate(s, len, lvl) {
 /** Terra Grande: Marina und Schmuggel-Bucht kommen erst mit dem Yachthafen der Luxusinsel (Phase 3) */
 export const notInTerra = (s, what) => ((s.world ?? 0) === TERRA_WORLD ? { ok: false, why: `${what} kommt in Terra Grande später an die Küste (Luxusinsel und Frachthafen).` } : null);
 export const notInCity = (s, what) => ((s.world ?? 0) === MEX_WORLD ? { ok: false, why: `${what} gibt es in San Delgado nicht.` }
-  : (s.world ?? 0) === PARIS_WORLD && what !== 'Den Nachtclub' ? { ok: false, why: `${what} gibt es in Saint-Valéry nicht – hier gibt es das Dachkonzert.` } : null);
+  : (s.world ?? 0) === PARIS_WORLD ? { ok: false, why: `${what} gibt es in Saint-Valéry nicht.` } : null);
 export function needWorld(s, w) { return (s.world ?? 0) >= w ? null : { ok: false, locked: true, why: `Erst in ${worldLabel(w)}.` }; }
 /** In die nächste Welt ziehen: kostet viel Geld, neue Farm mit 10 % vom Vermögen als Startgeld */
-/** Welt 11 (Saint-Valéry) ist ein Bonus: aus Terra Grande kann man direkt nach Welt 12 springen */
-export const canSkipTo = (s, w) => (s.world ?? 0) === TERRA_WORLD && w === IMMO_WORLD;
-export function advanceWorld(s, target) {
-  const w = target != null && canSkipTo(s, target) ? target : (s.world ?? 0) + 1, W = WORLDS[w];
+export function advanceWorld(s) {
+  const w = (s.world ?? 0) + 1, W = WORLDS[w];
   if (!W) return { ok: false, why: 'Das ist schon die letzte Welt.' };
   if (freeCash(s) < W.cost) return { ok: false, why: `Zu wenig freies Geld (${W.cost.toLocaleString('de-DE')} DH).` };
   pay(s, W.cost, 'kaeufe');
   const worth = netWorth(s), n = newGame();
   n.world = w; n.map = W.theme; n.cash = Math.max(n.cash, Math.round(worth * 0.1));
-  if (w === IMMO_WORLD) { startImmo(n); n.cash = IMMO_START; }   // Welt 12: neues Leben als Immobilienunternehmer, festes Startgeld
   n.company = s.company; n.player = s.player;   // eigene Sorten bleiben in der alten Welt – die neue fängt bei null an
   n.archive = [...(s.archive ?? []), { world: s.world ?? 0, worth, day: s.day, playSec: Math.round(s.playSec ?? 0) }];
   n.playPrev = (s.playPrev ?? 0) + (s.playSec ?? 0);   // Spielzeit der früheren Welten
   return { ok: true, next: n, start: n.cash };
-}
-/** Entwickler-Code: direkt in Welt 12 einsteigen (frischer Immobilien-Start, Firma und Name bleiben) */
-export function jumpToImmo(s) {
-  const n = newGame(); n.world = IMMO_WORLD; n.map = WORLDS[IMMO_WORLD].theme; startImmo(n); n.cash = IMMO_START;
-  n.company = s.company; n.player = s.player; n.archive = s.archive ?? []; n.playPrev = (s.playPrev ?? 0) + (s.playSec ?? 0);
-  return n;
-}
-/** Welt 12 von vorn: frisches Immobilienleben mit Startgeld, Firma, Name und frühere Welten bleiben */
-export function restartImmo(s) {
-  if ((s.world ?? 0) !== IMMO_WORLD) return { ok: false, why: 'Neustart gibt es nur in Welt 12.' };
-  return { ok: true, next: jumpToImmo(s) };
 }
 export const storageCap = (s) => Math.round(lvl(s, 'lager').cap * (1 + ext(s, 'cap')) + plotSum(s, 'lager', (L, p) => L.cap * (1 + (p.bonus.lager ?? 0))));
 // ---------- Außengelände ----------
@@ -216,7 +201,7 @@ export function buildClub(s) {
   { const g = notInCity(s, 'Den Nachtclub') ?? needWorld(s, 1) ?? gate(s, CLUB_LEVELS.length, c.level + 1); if (g) return g; }
   if (freeCash(s) < next.cost) return { ok: false, why: `Zu wenig freies Geld (${next.cost.toLocaleString('de-DE')} DH).` };
   pay(s, next.cost, 'kaeufe'); c.owned = true; c.level++;
-  note(s, (s.world ?? 0) === PARIS_WORLD ? (c.level === 1 ? `Dachkonzert „${c.name}“ eröffnet.` : `${c.name}: ${CONCERT_LEVELS[c.level - 1].name}.`) : c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
+  note(s, c.level === 1 ? `Nachtclub „${c.name}“ eröffnet.` : `${c.name}: Ausbau zum ${next.name}.`, 'good', 'luxus');
   return { ok: true };
 }
 export function buildMarina(s) {
@@ -449,8 +434,8 @@ export const propertyValue = (s) => Object.values(s.properties).reduce((a, p) =>
 export const farmValue = (s) => Math.round(28000 + s.fields.length * 7500 + upgradesValue(s) * 0.6 + (s.land ?? []).reduce((a, k) => a + LAND[k].cost * 0.8, 0) + s.fields.reduce((a, f) => a + (f.gh ? GREENHOUSE.slice(1, f.gh + 1).reduce((x, g) => x + g.cost, 0) * 0.6 : 0), 0));
 export const marinaValue = (s) => MARINA_LEVELS.slice(0, s.marina?.level ?? 0).reduce((a, l) => a + l.cost, 0) * 0.6;
 export const clubValue = (s) => (s.club?.owned ? CLUB_LEVELS.slice(0, s.club.level).reduce((a, l) => a + l.cost, 0) * 0.6 + (s.club.pool ? CLUB.pool * 0.6 : 0) : 0);
-export const netWorth = (s) => isImmo(s) ? Math.round(s.cash + immoValue(s) - s.loan - s.debt) : Math.round(s.cash + farmValue(s) + propertyValue(s) + clubValue(s) + marinaValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
-export const creditLimit = (s) => Math.round(15000 + (farmValue(s) + propertyValue(s) + immoValue(s)) * 0.4);
+export const netWorth = (s) => Math.round(s.cash + farmValue(s) + propertyValue(s) + clubValue(s) + marinaValue(s) + s.inventory * s.market.price * 0.5 - s.loan - s.debt);
+export const creditLimit = (s) => Math.round(15000 + (farmValue(s) + propertyValue(s)) * 0.4);
 
 /** Tages-Einnahmen aus Immobilien (ohne Zufall – für die Schätzung) */
 export function propertyIncome(s, p, withChance = false) {
@@ -744,7 +729,6 @@ export function repayLoan(s, amount) {
 /** Eine Spielstunde. Gibt neue Meldungen zurück. */
 export function tickHour(s) {
   if (s.bankrupt) return [];
-  if (isImmo(s)) return immoHour(s);
   const out = [];
   const e = estimate(s);
   const h = 1 / HOURS;

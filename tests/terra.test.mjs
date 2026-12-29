@@ -9,7 +9,7 @@ const G = (px, pz) => [px + TERRA_OFF.x, pz + TERRA_OFF.z];   // Plan → Spiel
 
 test('Welt 10 Daten: Terra Grande, 10 Mrd, eigene Ortsnamen', () => {
   const W = D.WORLDS[D.TERRA_WORLD];
-  assert.equal(W.theme, 'terra'); assert.equal(W.cost, 1e10); assert.equal(D.WORLDS.length, 12);
+  assert.equal(W.theme, 'terra'); assert.equal(W.cost, 1e10); assert.equal(D.WORLDS.length, 11);
   assert.equal(D.localOf({ world: D.TERRA_WORLD }).village, 'Terra Grande');
 });
 
@@ -106,12 +106,11 @@ test('Großprojekte bringen Touristen-Geld', async () => {
   let tour = 0; for (const d of s.history ?? []) tour += d.income?.tourismus ?? 0; tour += s.today?.income?.tourismus ?? 0;
   assert.ok(tour > 0, `Tourismus ${tour}`);
 });
-test('Aus Terra Grande direkt nach Welt 12 (Welt 11 überspringen)', async () => {
+test('Aus Terra Grande geht es nur nach Saint-Valéry, danach ist Schluss', async () => {
   const E = await import('../src/sim/economy.js'); const s = E.newGame(13);
   s.world = D.TERRA_WORLD; s.cash = 1e12;
-  assert.equal(E.canSkipTo(s, 11), true); assert.equal(E.canSkipTo(s, 10), false);
-  const r = E.advanceWorld(s, 11); assert.ok(r.ok); assert.equal(r.next.world, 11);
-  const s2 = E.newGame(14); s2.world = 5; s2.cash = 1e12; assert.equal(E.advanceWorld(s2, 11).next.world, 6, 'sonst nur eine Welt weiter');
+  const r = E.advanceWorld(s); assert.ok(r.ok); assert.equal(r.next.world, D.PARIS_WORLD);
+  r.next.cash = 1e15; assert.equal(E.advanceWorld(r.next).ok, false, 'letzte Welt');
 });
 test('Saint-Valéry: Ausbauten mit Pariser Namen (kein Hangar, keine Weide)', () => {
   const s = { world: D.PARIS_WORLD }, txt = [];

@@ -2,7 +2,7 @@
 //  - Backsteinmauer rundum mit Graffiti und Efeu, Haupteingang am Ende der Avenue de la Tour, Nebeneingang Rue des Arts
 //  - Alte Weberei (Backstein, hohe Sprossenfenster, Sheddach mit Nordlicht) mit Stahlvordach über der Laderampe
 //  - Kesselhaus (hoch, Bogenfenster, Feuertreppe aus Stahl)
-// Die freie Fläche dazwischen gehört dem Baukasten (sim/festival.js). Meter-Boxen, y = Unterkante.
+// Die freie Fläche dazwischen bleibt leer (früher Festival-Baukasten). Meter-Boxen, y = Unterkante.
 import { PY, FEST, LAMP_POS } from './paris.js';
 
 export const FC = { brick: 0xa55239, brick2: 0x8a4430, brick3: 0xb46248, beton: 0xaaa79d, beton2: 0x9d9a90, steel: 0x30363b, asphalt: 0x4b4c4d, wood: 0x8a6749, glass: 0x2c3a46, zinc: 0x5e666e };

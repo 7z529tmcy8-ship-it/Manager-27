@@ -7,14 +7,15 @@ import { STREETS, BLOCKS, CONCERT, RIVER } from '../src/world/paris.js';
 
 M.setTheme('paris');
 
-test('Saint-Valéry: Bonuswelt nach Terra Grande, eigene Ortsnamen, Dachkonzert statt Residenz', () => {
+test('Saint-Valéry: Bonuswelt nach Terra Grande, eigene Ortsnamen, letzte Welt, ohne Residenz und Nachtclub', () => {
   const W = D.WORLDS[D.PARIS_WORLD];
   assert.equal(W.theme, 'paris'); assert.equal(W.cap, 35); assert.ok(W.cost > D.WORLDS[D.TERRA_WORLD].cost);
   assert.equal(D.LOCAL.paris.village, 'Saint-Valéry');
   const s = E.newGame(); s.world = D.PARIS_WORLD; s.map = 'paris'; s.cash = 1e12;
   assert.equal(E.buyResidenz(s).ok, false, 'keine Residenz');
-  assert.equal(E.buildClub(s).ok, true, 'Dachkonzert Stufe 1');
-  assert.equal(D.CONCERT_LEVELS.length, D.CLUB_LEVELS.length);
+  assert.equal(E.buildClub(s).ok, false, 'kein Nachtclub, kein Dachkonzert');
+  assert.equal(D.WORLDS.length, D.PARIS_WORLD + 1, 'Saint-Valéry ist die letzte Welt');
+  assert.equal(E.advanceWorld(s).ok, false, 'keine Welt danach');
 });
 
 test('Saint-Valéry: Felder liegen auf Hausdächern (2–4 Geschosse) und nie auf Straßen oder im Fluss', () => {
@@ -29,7 +30,7 @@ test('Saint-Valéry: Felder liegen auf Hausdächern (2–4 Geschosse) und nie au
   assert.ok(D.ALL_RECTS.filter((r) => r.parcel === 'hof').every(inB), 'Hof-Felder liegen in Häuserblocks');
 });
 
-test('Saint-Valéry: Fluss mit Quais, Dachkonzert am Boulevard, flache Stadt', () => {
+test('Saint-Valéry: Fluss mit Quais, Eckhaus am Boulevard, flache Stadt', () => {
   assert.equal(M.waterAt(0, (RIVER.z0 + RIVER.z1) / 2), 'fluss');
   assert.equal(M.heightAt(-90, 38), 2);
   assert.equal(D.CLUB.x, CONCERT.x);
@@ -118,4 +119,17 @@ import { FOOTBRIDGE, BRIDGES } from '../src/world/paris.js';
 test('Saint-Valéry: Fußgängerbrücke liegt frei zwischen den Steinbrücken und Hausbooten', () => {
   for (const B of BRIDGES) assert.ok(Math.abs(B.x - FOOTBRIDGE.x) > B.w / 2 + FOOTBRIDGE.w / 2 + 10);
   for (const x of [-190, -60, 110, -150, 60, 230]) assert.ok(Math.abs(x - FOOTBRIDGE.x) > 11 + FOOTBRIDGE.w / 2 + 1, `Hausboot bei ${x}`);
+});
+
+test('Alte Spielstände aus Welt 12 landen in Saint-Valéry, das Geld kommt mit', async () => {
+  const { load, slotKey, KEY, META } = await import('../src/sim/save.js');
+  const m = new Map(), st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  const a = E.newGame(1); a.world = 11; a.map = 'paris'; a.cash = 5e9; a.immo = { b: {} }; a.fest = {};
+  const b = E.newGame(2); b.world = D.PARIS_WORLD; b.map = 'paris'; b.cash = 1e6; b.day = 77;
+  st.setItem(KEY, JSON.stringify(a)); st.setItem(slotKey(11), JSON.stringify(a)); st.setItem(slotKey(D.PARIS_WORLD), JSON.stringify(b)); st.setItem(META, JSON.stringify({ max: 11 }));
+  const s = load(st);
+  assert.equal(s.world, D.PARIS_WORLD); assert.equal(s.day, 77); assert.equal(s.cash, 1e6 + 5e9);
+  assert.equal(s.immo, undefined); assert.equal(m.has(slotKey(11)), false); assert.equal(JSON.parse(m.get(META)).max, D.PARIS_WORLD);
+  m.clear(); st.setItem(KEY, JSON.stringify(a)); const n = load(st);
+  assert.equal(n.world, D.PARIS_WORLD); assert.equal(n.company, a.company); assert.ok(n.cash >= 5e9);
 });

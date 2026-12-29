@@ -233,12 +233,9 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
     bench(b, cx - 5, cz, false); bench(b, cx + 5, cz, false);
     for (let k = 0; k < 3; k++) b.boxM(x0 + 2 + k * 1.2, PY, z1 - 1.6, 1, 1.1, 0.8, [0x2f5a3a, 0x3a3a3a, 0xe8c04a][k]);
   }
-  // ---------- Südblock: Ecke Boulevard / Rue des Ateliers, Quai-Zeile, Eckhaus mit Dachkonzert ----------
-  // Eckhaus mit Dachkonzert: vier Geschosse, Dachterrasse statt Mansarde (Bühne kommt aus concert.js)
-  { const C = CONCERT, b = chunkOf(C.x, C.z); hausmann(b, C.x0, C.z0, C.x1, C.z1, ['n', 'e', 's'], 3, 77, { shop: true, noRoof: true });
+  // ---------- Südblock: Ecke Boulevard / Rue des Ateliers, Quai-Zeile, Eckhaus ----------
+  { const C = CONCERT, b = chunkOf(C.x, C.z); hausmann(b, C.x0, C.z0, C.x1, C.z1, ['n', 'e', 's'], 3, 77, { shop: true });
     for (const x of [C.x0 + 6, C.x, C.x1 - 6]) wallFlag(b, x, PY + EG + OG + 2.4, C.z0, 0, -1);   // Trikoloren über dem Eingang
-    const top = PY + EG + 3 * OG; b.boxM(C.x, top, C.z, C.x1 - C.x0 - 0.2, 0.15, C.z1 - C.z0 - 0.2, 0x8a8478);
-    for (const [x, z, w, d] of [[C.x, C.z0 + 0.2, C.x1 - C.x0, 0.4], [C.x, C.z1 - 0.2, C.x1 - C.x0, 0.4], [C.x0 + 0.2, C.z, 0.4, C.z1 - C.z0], [C.x1 - 0.2, C.z, 0.4, C.z1 - C.z0]]) { b.boxM(x, top, z, w, 1.0, d, P.trim); b.boxM(x, top + 1.0, z, w + 0.1, 0.12, d + 0.1, P.base); }
     mark(C.x, C.z, 18); n++; }
   // Westlicher Südblock (zwischen Rue de la Fontaine und Rue des Ateliers)
   // ---------- Boulevard Saint-Valéry im Testviertel: Platanen, Laternen, Bänke, Kiosk, Metro, Café-Terrassen ----------
@@ -300,7 +297,7 @@ export function buildParisCity({ chunkOf, smallOf, mark, tileTop, free, reserved
   }
   // ---------- Ganze Stadt: Blockrand-Häuser, Sternplatz, Wahrzeichen, Grünflächen, Straßendetails, Fußgängerbrücke ----------
   n += cityBlocks({ chunkOf, mark, tileTop });
-  n += buildFestSite({ chunkOf, mark });   // altes Fabrikgelände am Südrand (Festival in Welt 12)
+  n += buildFestSite({ chunkOf, mark });   // altes Fabrikgelände am Südrand (Kulisse)
   buildEtoile({ chunkOf, mark, houses: parisCityHouses(parisObstacles()) }); n++;
   buildBasilica({ chunkOf, mark, tileTop }); buildTower({ chunkOf, mark }); buildJardin({ chunkOf, mark }); buildSquare({ chunkOf, mark }); n += 4;
   n += buildStreetDetails({ chunkOf }); buildFootbridge({ chunkOf, mark });

@@ -2,7 +2,6 @@
 // Der Spieler reagiert über Regler, Ausbau und Finanzen. Jede Lage nennt, wo man gegensteuern kann.
 // Alles fiktiv und abstrakt.
 
-import { isImmo } from './immo.js';
 import { clamp, rand, pay, gain, addMod, removeMod, note, reserveAmount, absHour, tickHour, estimate, storageCap, netWorth, ext } from './economy.js';
 import { STRAINS, UPGRADES, protection, rivalOf, localOf } from './data.js';
 import { shopHour } from './shop.js';
@@ -134,7 +133,7 @@ const MILESTONES = [50000, 100000, 250000, 500000, 1000000, 2500000];
 /** Eine Spielstunde Simulation inklusive Hintergrund-Entwicklungen. Gibt neue Nachrichten zurück. */
 export function simHour(s) {
   const out = tickHour(s);
-  if (s.bankrupt || isImmo(s)) return out;   // Welt 12: keine Lagen, kein Shop, kein Labor
+  if (s.bankrupt) return out;
   out.push(...shopHour(s));
   out.push(...labHour(s));
   const push = (r, cat, title) => { if (r) out.push(note(s, title ? `${title}: ${r.text}` : r.text, r.kind, cat)); };
