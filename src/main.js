@@ -22,6 +22,7 @@ import { createShopApp } from './ui/shopapp.js';
 import { createPreview } from './world/preview.js';
 import { createLab3d } from './world/lab3d.js';
 import { harvestSound, tickSound, coinSound, buildSound, setSound } from './ui/sound.js';
+import { createVesta } from './world/vulkan.js';
 import * as E from './sim/economy.js';
 import { simHour } from './sim/news.js';
 import { checkGoals } from './sim/goals.js';
@@ -98,6 +99,9 @@ const atollTraffic = THEME === 'atoll' ? createAtollTraffic(mats, world.root) : 
 const terraTraffic = THEME === 'terra' ? createTerraTraffic(mats, scene) : null;
 const terraLife = THEME === 'terra' ? createTerraLife(mats, scene) : THEME === 'thai' ? createThaiLife(mats, scene) : THEME === 'paris' ? createParisLife(mats, scene, world.ground) : null;
 const jungle = THEME === 'dschungel' ? createJungleLife(mats, scene, world) : null;
+const vesta = THEME === 'napoli' ? createVesta(mats, scene, world) : null;   // Porto Vesta: Monte Vesta als Naturereignis
+const VOLC = { sky: new THREE.Color(0x6a3a2a), night: new THREE.Color(0x3a120a), hemi: new THREE.Color(0xff8a50) };
+let vShake = 0;
 const cityLife = THEME === 'mexiko' ? createCityLife(mats, scene, world) : null;
 const RAIN_SKY = new THREE.Color(0x8a9a94);
 const lab3d = createLab3d(mats);
@@ -502,6 +506,14 @@ function step(now) {
   updateMarker();
   applyDayNight(hourNow);
   if (cityLife && !labView) cityLife.update(dt, now / 1000, hourNow, cam);
+  if (vesta && !labView) {   // Rauch, Glut und Asche färben Himmel und Licht
+    const v = vesta.update(dt, s, hourNow, cam, soundVol()); vShake = v.shake;
+    if (v.red > 0.01 || v.dark > 0.01) {
+      scene.background.lerp(nightLevel > 0.5 ? VOLC.night : VOLC.sky, Math.min(0.85, v.dark * 0.9 + v.red * 0.4 * nightLevel)); scene.fog.color.copy(scene.background);
+      hemi.color.lerp(VOLC.hemi, v.red * 0.6); hemi.intensity *= 1 - 0.3 * v.dark; sun.intensity *= 1 - 0.6 * v.dark; sun.color.lerp(VOLC.hemi, v.red * 0.5);
+    }
+    if (vShake > 0.001) { camera.position.x += (Math.random() - 0.5) * vShake; camera.position.y += (Math.random() - 0.5) * vShake * 0.6; camera.position.z += (Math.random() - 0.5) * vShake; }
+  }
   if (jungle && !labView) { const rn = jungle.update(dt, now / 1000, s.day, hourNow, cam, camera); if (rn > 0.01) { hemi.intensity *= 1 - 0.25 * rn; sun.intensity *= 1 - 0.55 * rn; scene.background.lerp(RAIN_SKY, 0.4 * rn); scene.fog.color.copy(scene.background); } }
   if (labView) { lab3d.rebuild(s); lab3d.update(dt, s, innerWidth, innerHeight, labBox.sheet, labBox.top, labBox.side); renderer.render(lab3d.scene, lab3d.camera); }
   else if (photo.shoot) { photo.shoot = false; shootPhoto(); }

@@ -47,3 +47,50 @@ test('Porto Vesta: Stadt und Vorstadt sind flach genug für Häuser, Vulkankegel
   assert.equal(NPm.vorMask(M.VESTA.x, M.VESTA.z + 40), 0, 'oberer Kegel bleibt Asche');
   M.setTheme('gruen');
 });
+
+test('Monte Vesta: Ausbruch alle 60–120 Tage, Phasen A–D in Reihenfolge, alte Stände bekommen den Zustand nachträglich', async () => {
+  const V = await import('../src/sim/vesta.js');
+  const s = { day: 5, hour: 0 }, seen = [];
+  V.vestaInit(s); assert.ok(s.vesta.next >= 5 + 60 && s.vesta.next <= 5 + 121);
+  let prev = 'calm', starts = [];
+  for (let h = 0; h < 24 * 420; h++) {
+    s.day = 5 + Math.floor(h / 24); s.hour = h % 24;
+    const id = V.vestaTick(s, (txt) => seen.push(txt));
+    if (id !== prev) { if (id === 'A') starts.push(s.day); prev = id; }
+  }
+  assert.ok(starts.length >= 3, 'mehrere Ausbrüche in 420 Tagen');
+  for (let i = 1; i < starts.length; i++) { const gap = starts[i] - starts[i - 1]; assert.ok(gap >= 60 && gap <= 140, `Abstand ${gap}`); }
+  assert.ok(seen.some((t) => t.includes('bricht aus')) && seen.some((t) => t.includes('wieder ruhig')));
+  // Reihenfolge innerhalb eines Ausbruchs
+  const t = { day: 1, hour: 0, vesta: { next: 10, n: 0 } }, order = [];
+  for (let h = 0; h < 24 * 30; h++) { t.day = 1 + Math.floor(h / 24); t.hour = h % 24; const p = V.vestaPhase(t).id; if (order.at(-1) !== p) order.push(p); }
+  assert.deepEqual(order.slice(0, 6), ['calm', 'A', 'B', 'C', 'D', 'calm']);
+});
+
+test('Monte Vesta: Hafen während des Ausbruchs zu, beim Aufräumen halb, Besitz bleibt heil', async () => {
+  const V = await import('../src/sim/vesta.js');
+  const s = E.newGame(4); s.world = D.NAPOLI_WORLD; s.map = 'napoli'; s.port = { level: 1, trips: 0, kg: 0, dh: 0 }; s.inventory = 5000;
+  const props = JSON.stringify([s.fields.length, s.upgrades, s.plots]);
+  s.vesta = { next: s.day + 0.25, n: 0 }; s.hour = 12;
+  assert.equal(V.vestaPortFactor(s), 0);
+  s.vesta.next = s.day - 2.5; assert.equal(V.vestaPortFactor(s), 0.5);
+  s.vesta.next = s.day - 8; assert.equal(V.vestaPortFactor(s), 1);
+  // einen ganzen Ausbruch durchlaufen: Felder, Ausbauten und Grundstücke unverändert
+  s.vesta = { next: s.day + 1, n: 0 }; s.cash = 1e9;
+  for (let h = 0; h < 24 * 16; h++) E.tickHour(s);
+  assert.ok(s.vesta.n === 1, "Ausbruch durchlaufen");
+  assert.equal(JSON.stringify([s.fields.length, s.upgrades, s.plots]), props);
+});
+
+test('Monte Vesta: Lavaströme bleiben am Berg (nicht in Stadt, Weilern, Wasser)', async () => {
+  M.setTheme('napoli');
+  const F = await import('../src/world/vestaflow.js');
+  for (let k = 0; k < 8; k++) {
+    const fl = F.flowsOf(k); assert.ok(fl.length >= 2, `Ausbruch ${k}: ${fl.length} Ströme`);
+    for (const f of fl) for (const [x, z] of f) {
+      assert.equal(NPm.cityMask(x, z, M.riverX(z) + M.riverHalf(z)), 0, `Lava in der Stadt bei ${x | 0},${z | 0}`);
+      assert.ok(NPm.vorMask(x, z) <= 0, `Lava im Weiler bei ${x | 0},${z | 0}`);
+      assert.ok(!M.waterAt(x, z));
+    }
+  }
+});

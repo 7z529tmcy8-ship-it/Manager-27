@@ -1,6 +1,7 @@
 // Wirtschafts-Simulation (rein, ohne Anzeige). Ein Schritt = eine Spielstunde.
 // Regler wirken sofort auf die Schätzung (estimate), der echte Zustand bewegt sich aber nur langsam dorthin.
 
+import { vestaTick, vestaPortFactor } from './vesta.js';
 import { HOURS, FIELD_SLOTS, CYCLE_DAYS, YIELD_PER_FIELD, BASE_PRICE, UPGRADES, PROPERTIES, FIRST_NAMES, LAST_INITIALS, ROLES, fieldCost, STRAINS, START_STRAINS, strainOf, setCustom, RARITY, LAND, LAND_ORDER, fieldRects, maxFields, GREENHOUSE, GH_BASE, EXTRAS, ARMS, GUARD, guardMax, protection, armsAttn, PLOTS, PLOT_TYPES, CLUB, CLUB_LEVELS, CLUB_WALL, CLUB_NEON, MARINA_LEVELS, WORLDS, allowedLevel, worldFor, worldLabel, FLEET_LEVELS, PORT_LEVELS, PORT_WORLD, CANOPY_LEVELS, CANOPY_WORLD, GARDEN, VZ_LEVELS, vzCost, HASH_LINES, BRAND_LEVELS, BRAND_SYMBOLS, BRAND_COLORS, RES, RES_STYLES, RES_COLORS, RES_PARTS, RES_CARS, CAR_COLORS, prestige, rivalOf, MEX_WORLD, worldOf, RIVER_WORLD, RAIL_WORLD, portLevels, portName, HAC_LEVELS, HAC_PARTS, HAC_COLORS , localOf, THAI_WORLD, TRUCK_WORLD, TERRA_WORLD, GP, GP_COLORS, PARIS_WORLD, NAPOLI_WORLD, gpIncome, upFor, plotTypesFor } from './data.js';
 
 export const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -774,9 +775,12 @@ export function tickHour(s) {
       }
     }
   }
+  // Porto Vesta: Monte Vesta (Phasenwechsel als Nachricht, Hafen zeitweise eingeschränkt)
+  const vf = (s.world ?? 0) === NAPOLI_WORLD ? (vestaTick(s, (txt, k) => out.push(note(s, txt, k))), vestaPortFactor(s)) : 1;
   // Frachthafen: an Abfahrtstagen legen die Frachter um 18 Uhr ab
-  if (s.hour === 18 && (s.port?.level ?? 0) > 0 && portDay(s)) {
-    const L = portLevels(s)[s.port.level - 1], kg = Math.min(L.cap, Math.max(0, s.inventory) * 0.8);
+  if (s.hour === 18 && (s.port?.level ?? 0) > 0 && portDay(s) && vf === 0) out.push(note(s, 'Asche über dem Hafen: Der Frachter bleibt heute im Terminal.', 'info'));
+  else if (s.hour === 18 && (s.port?.level ?? 0) > 0 && portDay(s)) {
+    const L = portLevels(s)[s.port.level - 1], kg = Math.min(L.cap * vf, Math.max(0, s.inventory) * 0.8);
     if (kg >= 1) {
       const val = kg * e.priceBase * s.invMult * L.price;
       s.inventory -= kg; s.port.trips = (s.port.trips ?? 0) + 1; s.port.kg = (s.port.kg ?? 0) + kg; s.port.dh = (s.port.dh ?? 0) + val;
