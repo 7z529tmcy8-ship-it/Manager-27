@@ -1057,6 +1057,7 @@ export function createUI(api) {
     api.pauseFor('menu', true);
     modalHTML(`<div class="title-big">RIF <i>EMPIRE</i></div><p class="muted" style="margin:0">${esc(s.company || 'Deine Firma')} · ${esc(s.player?.name ?? '')} · Tag ${s.day} · Vermögen ${dh(E.netWorth(s))}</p>
       <div class="menu-list">
+        <button class="btn wide" id="m-switch" style="background:#7a1f33">Spiel wechseln: Terra Nobile (Wein &amp; Trüffel)</button>
         <div class="toggle"><span>Schatten</span><button class="sw ${api.opts.shadows ? 'on' : ''}" id="m-sh" aria-label="Schatten"></button></div>
         <div class="toggle"><span>Hohe Auflösung</span><button class="sw ${api.opts.hires ? 'on' : ''}" id="m-hr" aria-label="Auflösung"></button></div>
         <div class="toggle"><span>Ton</span><button class="sw ${api.opts.sound ? 'on' : ''}" id="m-so" aria-label="Ton"></button></div>
@@ -1069,7 +1070,6 @@ export function createUI(api) {
         <button class="btn ghost wide" id="m-me">Firma &amp; Figur bearbeiten</button>
         <button class="btn ghost wide" id="m-help">Steuerung &amp; Tipps</button>
         <button class="btn ghost wide" id="m-new">Neues Spiel</button>
-        <button class="btn ghost wide" id="m-switch">Spiel wechseln (Terra Nobile)</button>
         <button class="btn ghost wide" id="m-dev">${api.dev?.on ? 'Entwickler-Ansicht beenden' : 'Entwickler-Ansicht'}</button>
         <button class="btn wide" id="m-close">Weiterspielen</button>
       </div><p class="small muted" style="margin:10px 0 0">Wird automatisch gespeichert. Alle Personen, Orte und Firmen sind frei erfunden.</p>`);
@@ -1080,7 +1080,7 @@ export function createUI(api) {
     $('m-nt').onclick = (e) => { api.opts.night = !(api.opts.night !== false); e.target.classList.toggle('on', api.opts.night); api.applyOpts(); };
     $('m-so').onclick = (e) => { api.opts.sound = !api.opts.sound; e.target.classList.toggle('on', api.opts.sound); api.applyOpts(); };
     $('m-me').onclick = () => { hideModal(); api.pauseFor('menu', false); showCreator(false); };
-    $('m-switch').onclick = () => { location.href = './?wahl'; };
+    $('m-switch').onclick = () => { try { localStorage.setItem('spiel-wahl', 'nobile'); } catch {} location.href = 'nobile/'; };
     $('m-new').onclick = () => { if (confirm('Neues Spiel starten? Der aktuelle Spielstand geht verloren.')) { hideModal(); api.pauseFor('menu', false); api.newGame(); } };
     $('m-close').onclick = () => { hideModal(); api.pauseFor('menu', false); };
     $('m-dev').onclick = () => (api.dev?.on ? api.dev.stop() : showDev());

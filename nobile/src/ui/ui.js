@@ -231,8 +231,8 @@ export function createUI(api) {
   function viewChronik(s) { return { html: s.log.map((l) => `<div class="log"><small>${MONTHS[l.day % 12].slice(0, 3)} ${2027 + Math.floor(l.day / 12)}</small><span>${l.text}</span></div>`).join('') || '<div class="note">Noch nichts passiert.</div>', title: 'Chronik' }; }
   function viewMenu(s) {
     const o = api.opts, tg = (k, t) => `<div class="card"><div class="row"><div class="grow t">${t}</div><button class="toggle ${o[k] ? 'on' : ''}" data-act="opt:${k}"></button></div></div>`;
-    return { html: `${tg('sound', 'Ton')}${tg('shadows', 'Schatten')}${tg('hires', 'Hohe Auflösung')}
-      <h3>Spiel</h3><div class="card"><div class="row"><div class="grow"><div class="t">Spiel wechseln</div><div class="sub">Zurück zur Auswahl: Rif Empire oder Terra Nobile. Dein Weingut bleibt gespeichert.</div></div><button class="btn ghost" data-act="switch">Wechseln</button></div></div>
+    return { html: `<div class="card"><div class="row"><div class="grow"><div class="t">Spiel wechseln</div><div class="sub">Zurück zu Rif Empire. Dein Weingut bleibt gespeichert.</div></div><button class="btn" data-act="switch">Wechseln</button></div></div>${tg('sound', 'Ton')}${tg('shadows', 'Schatten')}${tg('hires', 'Hohe Auflösung')}
+      <h3>Spiel</h3>
       <div class="card"><div class="row"><div class="grow"><div class="t">Neues Weingut</div><div class="sub">Löscht diesen Spielstand.</div></div><button class="btn ${confirmNew ? '' : 'ghost'}" data-act="new">${confirmNew ? 'Wirklich löschen' : 'Neu anfangen'}</button></div></div>
       <div class="card"><div class="row"><div class="grow t">Zum Gut fliegen</div><button class="btn ghost" data-act="home">Los</button></div></div>
       <div class="note">${WORLDS[s.world].name}, ${WORLDS[s.world].land}. Alle Orte, Personen, Restaurants und Firmen in diesem Spiel sind erfunden. Ein Spiel von Up!Studios.</div>`, title: 'Menü' };
@@ -288,7 +288,7 @@ export function createUI(api) {
       case 'del': { const r = RS.deleteOwn(s, arg); if (r.ok) { api.changed(); render(true); } else toast(r.why, 'warn'); break; }
       case 'move': { const ns = S.moveWorld(s); if (ns) api.replace(ns); else toast('Noch nicht genug Geld.', 'warn'); break; }
       case 'opt': api.setOpt(arg, !api.opts[arg]); render(true); break;
-      case 'switch': S.save(s); location.href = '../?wahl'; break;
+      case 'switch': S.save(s); try { localStorage.setItem('spiel-wahl', 'rif'); } catch { /* egal */ } location.href = '../'; break;
       case 'new': if (confirmNew) api.wipe(); else { confirmNew = true; render(true); setTimeout(() => { confirmNew = false; }, 4000); } break;
       case 'home': closeSheet(); api.homeView(); break;
       default: break;
