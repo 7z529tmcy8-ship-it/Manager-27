@@ -13,8 +13,54 @@
   <link rel="stylesheet" href="style.css">
   <link rel="preload" as="image" href="assets/splash-hoch.jpg" media="(orientation: portrait)">
   <link rel="preload" as="image" href="assets/splash-quer.jpg" media="(orientation: landscape)">
+
+  <style>
+    #spielwahl { display: none; }
+    .wahl-offen #spielwahl { display: grid; position: fixed; inset: 0; z-index: 9999; place-items: center; background: radial-gradient(circle at 50% 30%, #2a2a3a, #0e0e16 75%); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; padding: 20px; }
+    .sw-in { width: min(100%, 440px); text-align: center; }
+    .sw-logo { font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: #aab; }
+    #spielwahl h1 { font-size: 28px; margin: 8px 0 22px; }
+    .sw-card { display: flex; align-items: stretch; width: 100%; margin-bottom: 14px; border: 0; border-radius: 22px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; color: inherit; font: inherit; box-shadow: 0 10px 30px rgba(0,0,0,.4); transition: transform .15s; }
+    .sw-card:active { transform: scale(.98); }
+    .sw-art { width: 120px; flex: none; min-height: 120px; }
+    .sw-t { padding: 18px 16px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+    .sw-t b { font-size: 21px; } .sw-t small { font-size: 13.5px; opacity: .85; line-height: 1.35; }
+    .sw-rif { background: linear-gradient(135deg, #d8862e, #a8501e); }
+    .sw-rif .sw-art { background: linear-gradient(180deg, #7ec8f0 0 45%, #e8b860 45% 70%, #5a9a3a 70%); }
+    .sw-nob { background: linear-gradient(135deg, #7a1f33, #4a1220); }
+    .sw-nob .sw-art { background: radial-gradient(circle at 50% 58%, #e2c070 0 14px, transparent 15px), linear-gradient(180deg, #f6c888 0 38%, #3a7aa0 38% 52%, #6a8a3a 52% 70%, #8a6a3a 70%); }
+    .sw-note { font-size: 12.5px; color: #aab; margin-top: 10px; }
+  </style>
 </head>
 <body>
+  <script>
+    // Spielauswahl: Rif Empire oder Terra Nobile. Getrennte Spielstände. Mit ?wahl erscheint die Auswahl wieder.
+    (function () {
+      var q = location.search.indexOf('wahl') >= 0, c = null;
+      try { c = localStorage.getItem('spiel-wahl'); } catch (e) {}
+      if (c === 'nobile' && !q) { location.replace('nobile/'); return; }
+      if (c === 'rif' && !q) return;
+      document.documentElement.classList.add('wahl-offen');
+    })();
+  </script>
+  <div id="spielwahl">
+    <div class="sw-in">
+      <div class="sw-logo">Up!Studios</div>
+      <h1>Welches Spiel?</h1>
+      <button class="sw-card sw-rif" data-spiel="rif"><span class="sw-art"></span><span class="sw-t"><b>Rif Empire</b><small>Farm, Handel und Welten rund um die Welt</small></span></button>
+      <button class="sw-card sw-nob" data-spiel="nobile"><span class="sw-art"></span><span class="sw-t"><b>Terra Nobile</b><small>Weingut und Trüffel an der Riviera und der Côte</small></span></button>
+      <p class="sw-note">Beide Spiele speichern getrennt. Wechseln kannst du jederzeit im Menü.</p>
+    </div>
+  </div>
+  <script>
+    document.querySelectorAll('#spielwahl [data-spiel]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.dataset.spiel; try { localStorage.setItem('spiel-wahl', k); } catch (e) {}
+        if (k === 'nobile') location.href = 'nobile/';
+        else { document.documentElement.classList.remove('wahl-offen'); if (location.search) history.replaceState(null, '', location.pathname); }
+      });
+    });
+  </script>
   <div id="splash" aria-hidden="true"><picture><source media="(orientation: landscape)" srcset="assets/splash-quer.jpg"><img src="assets/splash-hoch.jpg" alt=""></picture></div>
   <div id="app">
     <canvas id="view"></canvas>

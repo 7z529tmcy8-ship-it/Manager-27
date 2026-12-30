@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2a1418">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Terra Nobile</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="intro"><div class="intro-in"><div class="crest"></div><h1>Terra Nobile</h1><p>Wein &amp; Trüffel</p><small>Up!Studios</small></div></div>
+  <div id="app">
+    <canvas id="view"></canvas>
+    <header id="top">
+      <button id="t-cash" class="pill money" aria-label="Finanzen"><b id="t-cashv">0 €</b><small id="t-profit">± 0 € gestern</small></button>
+      <button id="t-date" class="pill date" aria-label="Kalender"><span id="t-season" class="season"></span><span class="col"><b id="t-month">März</b><small id="t-year">2027 · 07:00</small></span></button>
+      <div class="speed" role="group" aria-label="Tempo">
+        <button data-speed="0" aria-label="Pause"><svg viewBox="0 0 10 10"><rect x="2" y="2" width="2" height="6"/><rect x="6" y="2" width="2" height="6"/></svg></button>
+        <button data-speed="1" aria-label="Normal"><svg viewBox="0 0 10 10"><path d="M3 2v6l5-3z"/></svg></button>
+        <button data-speed="3" aria-label="Schnell"><svg viewBox="0 0 10 10"><path d="M1 2v6l4-3zM5 2v6l4-3z"/></svg></button>
+        <button data-speed="8" aria-label="Sehr schnell"><svg viewBox="0 0 10 10"><path d="M0 2.5v5l2.6-2.5zM2.5 2.5v5l2.6-2.5zM5 2.5v5l2.6-2.5zM7.4 2.5v5L10 5z"/></svg></button>
+      </div>
+      <button id="t-menu" class="pill round" aria-label="Menü"><svg viewBox="0 0 10 10"><rect x="1.5" y="2" width="7" height="1.2" rx=".5"/><rect x="1.5" y="4.4" width="7" height="1.2" rx=".5"/><rect x="1.5" y="6.8" width="7" height="1.2" rx=".5"/></svg></button>
+    </header>
+    <div id="chips">
+      <button class="chip" id="c-cellar" aria-label="Keller"><span class="ic" data-ic="flasche"></span><b id="c-cellarv">0</b></button>
+      <button class="chip" id="c-truffle" aria-label="Trüffel"><span class="ic" data-ic="trueffel"></span><b id="c-trufflev">0 g</b></button>
+      <button class="chip" id="c-ruf" aria-label="Ruf"><span class="ic" data-ic="stern"></span><b id="c-rufv">12</b></button>
+      <button class="chip" id="c-news" aria-label="Chronik"><span class="ic" data-ic="chronik"></span><b id="c-newsv">0</b></button>
+    </div>
+    <div id="lese" class="hidden"></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="labels"></div>
+    <section id="sheet" class="closed">
+      <div class="grab"></div>
+      <div class="sheet-head"><h2 id="sheet-h"></h2><button class="x" id="sheet-x" aria-label="Schließen">×</button></div>
+      <div id="sheet-body"></div>
+    </section>
+    <nav id="nav">
+      <button data-tab="gut"><span class="ic" data-ic="gut"></span>Weingut</button>
+      <button data-tab="keller"><span class="ic" data-ic="fass"></span>Keller</button>
+      <button data-tab="trueffel"><span class="ic" data-ic="trueffel"></span>Trüffel</button>
+      <button data-tab="verkauf"><span class="ic" data-ic="markt"></span>Verkauf</button>
+      <button data-tab="rebschule"><span class="ic" data-ic="rebe"></span>Rebschule</button>
+    </nav>
+    <div id="modal" class="hidden"><div class="card" id="modal-card"></div></div>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
