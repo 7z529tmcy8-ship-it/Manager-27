@@ -231,7 +231,7 @@ export function createUI(api) {
   function viewChronik(s) { return { html: s.log.map((l) => `<div class="log"><small>${MONTHS[l.day % 12].slice(0, 3)} ${2027 + Math.floor(l.day / 12)}</small><span>${l.text}</span></div>`).join('') || '<div class="note">Noch nichts passiert.</div>', title: 'Chronik' }; }
   function viewMenu(s) {
     const o = api.opts, tg = (k, t) => `<div class="card"><div class="row"><div class="grow t">${t}</div><button class="toggle ${o[k] ? 'on' : ''}" data-act="opt:${k}"></button></div></div>`;
-    return { html: `<div class="card"><div class="row"><div class="grow"><div class="t">Spiel wechseln</div><div class="sub">Zurück zu Rif Empire. Dein Weingut bleibt gespeichert.</div></div><button class="btn" data-act="switch">Wechseln</button></div></div>${tg('sound', 'Ton')}${tg('shadows', 'Schatten')}${tg('hires', 'Hohe Auflösung')}
+    return { html: `<div class="card"><div class="row"><div class="grow"><div class="t">Spiel wechseln</div><div class="sub">Zurück zu Rif Empire. Dein Weingut bleibt gespeichert.</div></div><button class="btn" data-act="switch">Wechseln</button></div></div>${tg('sound', 'Ton')}${tg('shadows', 'Schatten')}${tg('hires', 'Hohe Auflösung')}${tg('night', 'Tag und Nacht')}
       <h3>Spiel</h3>
       <div class="card"><div class="row"><div class="grow"><div class="t">Neues Weingut</div><div class="sub">Löscht diesen Spielstand.</div></div><button class="btn ${confirmNew ? '' : 'ghost'}" data-act="new">${confirmNew ? 'Wirklich löschen' : 'Neu anfangen'}</button></div></div>
       <div class="card"><div class="row"><div class="grow t">Zum Gut fliegen</div><button class="btn ghost" data-act="home">Los</button></div></div>

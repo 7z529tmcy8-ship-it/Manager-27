@@ -12,7 +12,7 @@ import { HOUR_SEC, WORLDS, YARD } from './sim/data.js';
 import { setSound, harvestSound, coinSound, tickSound } from '../../src/ui/sound.js';
 
 const OPT_KEY = 'terra-nobile-opts';
-const opts = (() => { const d = { shadows: true, sound: true, hires: true }; try { return { ...d, ...JSON.parse(localStorage.getItem(OPT_KEY) || '{}') }; } catch { return d; } })();
+const opts = (() => { const d = { shadows: true, sound: true, hires: true, night: true }; try { return { ...d, ...JSON.parse(localStorage.getItem(OPT_KEY) || '{}') }; } catch { return d; } })();
 setSound(opts.sound);
 const params = new URLSearchParams(location.search);
 let s = params.has('neu') ? null : S.load();
@@ -193,7 +193,7 @@ function frame(now) {
     if (n) ui.refresh(s);
   }
   const hf = s.hour + (speed > 0 ? Math.min(0.999, acc / HOUR_SEC) : 0);
-  lightFor(hf);
+  lightFor(opts.night === false ? 13 : hf);   // Tag und Nacht aus: immer heller Mittag
   sea.uni.uTime.value = time; foam.uni.uTime.value = time;
   estate.update(dt, s, time, night, hf);
   life.update(dt, time, night, s);
