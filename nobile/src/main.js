@@ -17,6 +17,7 @@ setSound(opts.sound);
 const params = new URLSearchParams(location.search);
 let s = params.has('neu') ? null : S.load();
 if (!s) { s = S.newGame(0); S.save(s); }
+if (params.has('neu')) history.replaceState(null, '', location.pathname);
 const W = WORLDS[s.world];
 
 // ---------- Renderer und Szene ----------
@@ -51,7 +52,7 @@ const life = createLife(mats, scene, s);
 const C = {
   day: { sky: new THREE.Color(0x5a94d4), hor: new THREE.Color(0xd4e8f2), hemi: new THREE.Color(0xd8ecf8), sun: new THREE.Color(0xfff0d8), fog: new THREE.Color(0xcfe0ea) },
   dusk: { sky: new THREE.Color(0x6a6aa8), hor: new THREE.Color(0xf0b080), hemi: new THREE.Color(0xf0c8a8), sun: new THREE.Color(0xffa860), fog: new THREE.Color(0xe8b890) },
-  night: { sky: new THREE.Color(0x0a1228), hor: new THREE.Color(0x1e2a48), hemi: new THREE.Color(0x4a5a90), sun: new THREE.Color(0x8aa0e0), fog: new THREE.Color(0x18223a) },
+  night: { sky: new THREE.Color(0x0a1228), hor: new THREE.Color(0x1e2a48), hemi: new THREE.Color(0x6a7ab8), sun: new THREE.Color(0x9ab0f0), fog: new THREE.Color(0x18223a) },
 };
 const tc = new THREE.Color();
 let night = 0;
@@ -64,8 +65,8 @@ function lightFor(hf) {
   sky.uni.uTop.value.copy(mixc('sky')); sky.uni.uHor.value.copy(mixc('hor')); sky.uni.uSun.value.copy(SUN); sky.uni.uNight.value = night;
   sky.uni.uSunCol.value.copy(C.day.sun).lerp(C.dusk.sun, duskK).multiplyScalar(1 - night);
   scene.fog.color.copy(mixc('fog'));
-  hemi.color.copy(mixc('hemi')); hemi.intensity = 0.35 + 0.75 * (1 - night);
-  sun.color.copy(C.day.sun).lerp(C.dusk.sun, duskK).lerp(C.night.sun, night); sun.intensity = 0.25 + 2.1 * dayK * (1 - night * 0.9);
+  hemi.color.copy(mixc('hemi')); hemi.intensity = 0.8 + 0.3 * (1 - night);
+  sun.color.copy(C.day.sun).lerp(C.dusk.sun, duskK).lerp(C.night.sun, night); sun.intensity = 0.25 + 0.35 * night + 2.1 * dayK * (1 - night * 0.9);
   sea.uni.uNight.value = night; foam.uni.uNight.value = night; sea.uni.uSky.value.copy(mixc('hor'));
   mats.w.userData.night.value = Math.max(0, Math.min(1, (night - 0.25) * 2));
   void dayK;
@@ -164,7 +165,7 @@ const api = {
   get s() { return s; }, flyTo, setSpeed, floatLabel, opts,
   setOpt(k, v) { opts[k] = v; localStorage.setItem(OPT_KEY, JSON.stringify(opts)); if (k === 'sound') setSound(v); if (k === 'shadows') { renderer.shadowMap.enabled = v; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); } if (k === 'hires') resize(); },
   changed() { estate.sync(s); life.sync?.(s); ui.refresh(s); S.save(s); },
-  replace(ns) { S.save(ns); location.reload(); },
+  replace(ns) { s = ns; S.save(ns); location.reload(); },
   homeView() { flyTo(home.x, home.z, 150); },
   plotCenter: (id) => estate.centerOf({ kind: 'plot', id }),
   wipe() { localStorage.removeItem(S.SAVE_KEY); location.href = location.pathname; },

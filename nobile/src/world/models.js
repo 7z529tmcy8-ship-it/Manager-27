@@ -125,7 +125,7 @@ export function oak(b, seed = 1, s = 1) {
   b.box(0, 0, 0, tw, th, tw, 0x5a4a3a); b.box(0.8 * s, th * 0.6, 0, tw * 0.7, th * 0.5, tw * 0.7, 0x5a4a3a, 'm', { tilt: 0.4, yaw: R(seed, 1) * 6 });
   const greens = [0x4a6230, 0x56703a, 0x3f5a2c, 0x5e7a40];
   for (let k = 0; k < 6; k++) { const a = R(seed, k + 2) * 6.28, r = (2 + R(seed, k + 9) * 4) * s; b.box(Math.cos(a) * r, th + (R(seed, k + 20) * 4 - 1) * s, Math.sin(a) * r, (7 + R(seed, k) * 4) * s, (4 + R(seed, k + 3) * 3) * s, (7 + R(seed, k + 5) * 4) * s, greens[k % 4]); }
-  b.box(0, th + 3 * s, 0, 9 * s, 5 * s, 9 * s, greens[(seed | 0) % 4]);
+  b.box(0, th + 3 * s, 0, 9 * s, 5 * s, 9 * s, greens[Math.abs(seed | 0) % 4]);
 }
 /** Schirmpinie mit flacher Krone */
 export function pine(b, h = 34, seed = 1) {

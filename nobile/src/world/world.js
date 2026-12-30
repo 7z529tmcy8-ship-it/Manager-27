@@ -148,7 +148,7 @@ function buildProvenceVillages(b, block, isFree, lights) {
       const a = k / n * Math.PI * 2 + ring * 0.4, x = hx + Math.cos(a) * rad, z = hz + Math.sin(a) * rad * 0.9;
       if (!isFree(x, z) || rnd(k, ring) < 0.12) continue;
       const h = heightAt(x, z), w = 26 + Math.floor(rnd(x, z) * 10), d = 28;
-      b.at(x, h, z, -a + Math.PI / 2, VOXU); M.provHouse(b, w, d, 2 + Math.floor(rnd(z, x) * 2), M.PROV_STONE[seed % 6], seed, { lavender: rnd(seed, 2) > 0.7 });
+      b.at(x, h, z, -a + Math.PI / 2, VOXU); M.provHouse(b, w, d, 2 + Math.floor(rnd(z, x) * 2), M.PROV_STONE[Math.abs(Math.floor(seed)) % 6], seed, { lavender: rnd(seed, 2) > 0.7 });
       block(x - 4, z - 4, x + 4, z + 4); seed++;
     }
   }
